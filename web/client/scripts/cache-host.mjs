@@ -1,0 +1,53 @@
+// Serves the game server's own cache to the browser client, in the layout the client's loader
+// reads: caches.json, <name>/main_file_cache.{dat2,idx*} and <name>/keys.json, with HTTP ranges.
+// node web/client/scripts/cache-host.mjs <server .data/cache/LIVE dir> [port] [allowed origin]
+import { createReadStream, existsSync, readdirSync, statSync } from "node:fs";
+import http from "node:http";
+import { join } from "node:path";
+
+const [cacheDir, portArg = "8090", origin = "*"] = process.argv.slice(2);
+if (!cacheDir || !existsSync(join(cacheDir, "main_file_cache.dat2"))) {
+    console.error("usage: cache-host.mjs <dir with main_file_cache.dat2> [port] [allowed origin]");
+    process.exit(1);
+}
+const NAME = "server";
+const REVISION = 242;
+const files = new Map(
+    readdirSync(cacheDir).filter((f) => f.startsWith("main_file_cache.")).map((f) => [`/${NAME}/${f}`, join(cacheDir, f)]),
+);
+
+const caches = () => {
+    const dat2 = statSync(join(cacheDir, "main_file_cache.dat2"));
+    return JSON.stringify([{
+        name: NAME, game: "oldschool", environment: "live", revision: REVISION,
+        timestamp: dat2.mtime.toISOString(), size: dat2.size,
+    }]);
+};
+
+http.createServer((req, res) => {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Access-Control-Allow-Headers", "Range");
+    res.setHeader("Access-Control-Expose-Headers", "Content-Range, Content-Length, Accept-Ranges, ETag, Last-Modified");
+    res.setHeader("Cache-Control", "no-cache");
+    if (req.method === "OPTIONS") return res.writeHead(204).end();
+    const path = new URL(req.url, "http://host").pathname;
+    if (path === "/caches.json") return res.writeHead(200, { "Content-Type": "application/json" }).end(caches());
+    if (path === `/${NAME}/keys.json`) return res.writeHead(200, { "Content-Type": "application/json" }).end("{}");
+    const file = files.get(path);
+    if (!file) return res.writeHead(404).end();
+    const stat = statSync(file);
+    const size = stat.size;
+    res.setHeader("Accept-Ranges", "bytes");
+    res.setHeader("Last-Modified", stat.mtime.toUTCString());
+    res.setHeader("ETag", `"${size}-${Math.floor(stat.mtimeMs)}"`);
+    const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? "");
+    if (range) {
+        const start = Number(range[1]);
+        const end = Math.min(range[2] ? Number(range[2]) : size - 1, size - 1);
+        if (start >= size) return res.writeHead(416, { "Content-Range": `bytes */${size}` }).end();
+        res.writeHead(206, { "Content-Range": `bytes ${start}-${end}/${size}`, "Content-Length": end - start + 1 });
+        return req.method === "HEAD" ? res.end() : createReadStream(file, { start, end }).pipe(res);
+    }
+    res.writeHead(200, { "Content-Length": size });
+    return req.method === "HEAD" ? res.end() : createReadStream(file).pipe(res);
+}).listen(Number(portArg), () => console.log(`cache host: ${cacheDir} on :${portArg}`));
