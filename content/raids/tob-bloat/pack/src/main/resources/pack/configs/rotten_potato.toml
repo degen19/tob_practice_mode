@@ -1,5 +1,5 @@
 [[item]]
 id = "obj.rotten_potato"
 inherit = "obj.rotten_potato"
-interfaceOptions = ["Settings", "Toggle deaths", "Toggle NPC HP", "Gear", "Restart room"]
-examine = "Practice settings, your gear and supplies, and a room restart."
+interfaceOptions = ["Settings", "Toggle deaths", "Gear", "Restart room", "Return to lobby"]
+examine = "Practice settings, your gear and supplies, a room restart and the way back to the lobby."

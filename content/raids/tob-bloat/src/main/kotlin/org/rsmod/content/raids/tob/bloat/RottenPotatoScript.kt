@@ -17,22 +17,22 @@ import org.rsmod.plugin.scripts.ScriptContext
  * The rotten potato: the practice switches ([PracticeSettings]) on its right-click. Settings lists them all (deaths,
  * NPC hitpoints, supplies, infinite prayer, always max hit, infinite special attack, Nylo wave numbers and death
  * indicators) and stays open while you flip
- * them; Toggle deaths and Toggle NPC HP flip theirs straight away (any time, mid-fight too). Gear opens the supplies (what
- * the lobby's chest has). Restart room puts you back outside the barrier with the room as it was (Verzik: in the middle
- * before P1, the Dawnbringer on the floor).
+ * them; Toggle deaths flips that straight away (any time, mid-fight too). Gear opens the supplies (the lobby's gear rack).
+ * Restart room puts you back outside the barrier with the room as it was (Verzik: in the middle before P1, the
+ * Dawnbringer on the floor). Return to lobby leaves the room (or the bot team you're watching).
  */
 class RottenPotatoScript @Inject constructor(private val solo: SoloRaids) : PluginScript() {
     override fun ScriptContext.startup() {
         onOpHeld1(POTATO) { settings() }
         onOpHeld2(POTATO) { toggleDeaths() }
-        onOpHeld3(POTATO) { toggleNpcHp() }
-        onOpHeld4(POTATO) { solo.supplies?.invoke(this) ?: mes("The supplies aren't ready yet.") }
-        onOpHeld5(POTATO) {
-            if (solo.rewatch?.invoke(player) == true) return@onOpHeld5 mes("A fresh trio heads in from outside.")
-            val room = solo.forPlayer(player) ?: return@onOpHeld5 mes("You can only restart a room from inside the Theatre.")
+        onOpHeld3(POTATO) { solo.supplies?.invoke(this) ?: mes("The supplies aren't ready yet.") }
+        onOpHeld4(POTATO) {
+            if (solo.rewatch?.invoke(player) == true) return@onOpHeld4 mes("A fresh trio heads in from outside.")
+            val room = solo.forPlayer(player) ?: return@onOpHeld4 mes("You can only restart a room from inside the Theatre.")
             room.restart(this)
             mes("${room.id.label} restarted.")
         }
+        onOpHeld5(POTATO) { solo.returnToLobby?.invoke(this) }
     }
 
     /** The settings list stays open as you flip things, showing each one's new state; Done closes it. */
@@ -74,11 +74,6 @@ class RottenPotatoScript @Inject constructor(private val solo: SoloRaids) : Plug
     private fun ProtectedAccess.toggleDeaths() {
         PracticeSettings.noDeaths = !PracticeSettings.noDeaths
         mes("Player deaths: ${if (PracticeSettings.noDeaths) "off - you take the hits but stay on at least 1 HP" else "on"}.")
-    }
-
-    private fun ProtectedAccess.toggleNpcHp() {
-        PracticeSettings.infiniteHp = !PracticeSettings.infiniteHp
-        mes("NPC hitpoints: ${if (PracticeSettings.infiniteHp) "infinite - hits show but take nothing off" else "normal"}.")
     }
 
     private companion object {

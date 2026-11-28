@@ -76,9 +76,11 @@ constructor(
     override fun ScriptContext.startup() {
         raids.travel = { p, r, a -> travel(p, r, a) }
         raids.rewatch = { p -> rewatch(p) }
+        raids.returnToLobby = { a -> returnToLobby(a.player, a) }
         raids.startGroup = { leader, group, room -> startGroup(leader, group, room) }
         raids.gearUp = { group, at -> gearUp(group, at) }
         SoloBarrier.onStarted = { room -> followIn(room) }
+        SoloBarrier.partyOf = { p -> raids.partyOf?.invoke(p) }
         if (System.getenv("TOB_NODEATH") != null) org.rsmod.api.player.PracticeSettings.noDeaths = true
         onEvent<GameLifecycle.StartCycle> { tickRooms() }
         onEvent<GameLifecycle.LateCycle> {
@@ -899,6 +901,9 @@ object SoloBarrier {
     /** Set by [SoloRaidScript]: someone just started [SoloRoom] at its barrier (a team's bots go in with them). */
     var onStarted: ((SoloRoom) -> Unit)? = null
 
+    /** Set by [SoloRaidScript]: the people in a player's party (null when they're on their own). */
+    var partyOf: ((Player) -> List<Player>?)? = null
+
     suspend fun pass(access: ProtectedAccess, room: SoloRoom, barrier: Bounds) {
         with(access) {
             val here = room.real(player.coords)
@@ -908,6 +913,8 @@ object SoloBarrier {
                 if (room.cleared) return mes("The room is clear: head on.")
                 if (watching && room.t < 0 && room.passAt != player.currentMapClock) return mes("Your party's leader goes in first.")
                 if (room.t < 0 && player !in noAsk && !watching) {
+                    val missing = partyOf?.invoke(player).orEmpty().filter { !room.contains(it.coords) }
+                    if (missing.isNotEmpty()) return mes("Your whole party has to be here first: ${missing.joinToString { it.displayName }}.")
                     val choice = chatMenu("Is your party ready to fight?", "Yes, let's begin.", "No, don't start yet.")
                     if (choice != 0) return
                     SoloRespawn.save(player)

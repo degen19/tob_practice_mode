@@ -123,6 +123,9 @@ class SoloRaids {
     /** Set by [SoloRaidScript]: take a player to a room (closing the one they're in); pass the script's access from inside one. */
     var travel: ((Player, TobRoom, ProtectedAccess?) -> Unit)? = null
 
+    /** Set by [SoloRaidScript]: leave the room you're in (or a bot team you're watching) for the lobby. */
+    var returnToLobby: ((ProtectedAccess) -> Unit)? = null
+
     /** Set by [SoloRaidScript]: the potato's Restart room for someone watching a bot trio (false: they aren't). */
     var rewatch: ((Player) -> Boolean)? = null
 
