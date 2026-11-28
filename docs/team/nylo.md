@@ -65,12 +65,14 @@ Nylo bots now play every party size (`NyloScales.kt`, `tob/nylo_scales.tsv`, `ny
 HP at four and 11/22 at five. Server, 12 rooms each (mean boss tick; top 50 Blert rooms' median in brackets): solo 407
 (4:03.6), duo 333 (3:09.6), trio 296 (2:52.8), 4s 287 (2:52.8), 5s 283 (2:51.6). The duo is the one still far off.
 
-Two Eye of Ayak findings that touch every room:
+Eye of Ayak and range findings that touch every room:
 - Bots' Ayaks had no charges. The first cast turned it uncharged and every switch back failed, so it bashed in melee.
   `NyloCrew.prepare` now sets `varobj.charges_65535`; other rooms' bots carrying an Ayak likely need the same.
 - The server has no confliction gauntlets passive (a missed magic attack with a one-handed weapon makes the next one at
-  the same target roll accuracy twice). Measured cleanly on Blert (casts on full-HP nylos nobody else hit first),
-  humans' Ayak kills 84-86% of smalls and 75-80% of 16 HP bigs at every scale. On the server, in the same gear, the
-  mage gets 84% and 59%. The passive only matters after a miss and misses are rare here (1-5%), so it can't close
-  most of the big-nylo gap; the server's Ayak max hit is worth checking too (45 for the bot mage; the wiki gives
-  floor(Magic / 3) - 6 before magic damage bonuses).
+  the same target roll accuracy twice). Misses are rare at Nylocas (1-5% of Ayak casts deal 0), so it changes little
+  here. Measured on Blert (casts on full-HP nylos nobody else attacked first), smalls die as often to humans as to the
+  server: Ayak 84% / 84%, scythe 86% / 86%, chins 73% / 83%. Bigs look harder on the server (Ayak 78% / 59%), but
+  Blert logs only an attack's main target, so chins, barrage and scythe splash from attacks on other nylos lands
+  unseen on the big ones; that gap is probably the measure, not the server's damage.
+- Ranges, from Blert's attack distances: the Ayak casts from 8 tiles at most (2,888 casts at 8, 22 beyond) and the
+  Ascension crossbows 6 on rapid (8 on longrange). The bots and the sim had 10 and 7; both now use 8 and 6.

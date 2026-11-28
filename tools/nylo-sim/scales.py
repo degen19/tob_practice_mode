@@ -16,13 +16,13 @@ STYLE = {31113: 'G', 21006: 'G', 27275: 'G', 22323: 'G', 12904: 'G',
 ROLES = {1: ['S'], 2: ['G', 'R'], 3: ['G', 'R', 'M'], 4: ['G', 'R', 'M', 'F'], 5: ['GE', 'GW', 'R', 'ME', 'MW']}
 STYLE_OF = {'S': 'S', 'G': 'G', 'R': 'R', 'M': 'M', 'F': 'G', 'GE': 'G', 'GW': 'G', 'ME': 'M', 'MW': 'M'}
 KITS = {
-    'S': ['crossbows', 'ayak', 'tbow', 'chins', 'smash', 'scythe', 'claws'],
+    'S': ['crossbows', 'ayak', 'tbow', 'chins', 'smash', 'scythe', 'claws', 'blades'],
     'G': ['barrage', 'tome', 'crossbows', 'tbow', 'scythe', 'claws', 'tomespec'],
     'R': ['tbow', 'chins', 'crossbows', 'ayak', 'scythe', 'claws'],
-    'M': ['scythe', 'smash', 'thrust', 'dinh', 'crossbows', 'ayak', 'tbow'],
+    'M': ['scythe', 'smash', 'thrust', 'dinh', 'crossbows', 'ayak', 'tbow', 'blades'],
 }
-DUO_KITS = {'G': ['ayak', 'smash', 'crossbows', 'barrage', 'tbow', 'claws'], 'R': KITS['R']}
-FREEZE_KIT = ['barrage', 'ayak', 'smash', 'crossbows', 'claws']
+DUO_KITS = {'G': ['ayak', 'smash', 'crossbows', 'barrage', 'tbow', 'claws', 'blades'], 'R': KITS['R']}
+FREEZE_KIT = ['barrage', 'ayak', 'smash', 'crossbows', 'claws', 'blades']
 PILLAR = lambda n: 130 * (2 + 5 - n) // 2
 
 

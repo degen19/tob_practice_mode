@@ -62,6 +62,7 @@ object NyloLoadout {
 
     val SCYTHE = GearSet(MELEE_ARMOUR + (Wearpos.RightHand to "obj.scythe_of_vitur"))
     val OBLIGATOR = GearSet(MELEE_ARMOUR + (Wearpos.RightHand to "obj.obligator"))
+    val BLADES = GearSet(MELEE_ARMOUR + (Wearpos.RightHand to "obj.sulphur_blades"))
     val CLAWS = GearSet(MELEE_ARMOUR + (Wearpos.RightHand to "obj.dragon_claws"))
     val DINH = GearSet(MELEE_ARMOUR + (Wearpos.RightHand to "obj.dinhs_bulwark"))
     const val EYE_OF_AYAK = "obj.eye_of_ayak"

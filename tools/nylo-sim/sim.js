@@ -32,19 +32,20 @@ const WEAPONS = {
   thrust: { hits: 'M', speed: 5, range: 1, area: 'line', set: 'obligator', dmg: 'obligator', type: 'melee' },
   tbow: { hits: 'R', speed: 5, range: 10, area: 'single', set: 'tbow', dmg: 'crossbows', type: 'ranged' },
   chins: { hits: 'R', speed: 3, range: 9, area: 'square', set: 'chins', type: 'ranged' },
-  crossbows: { hits: 'R', speed: 2, range: 7, area: 'single', set: 'crossbows', type: 'ranged' },
-  ayak: { hits: 'G', speed: 3, range: 10, area: 'single', set: 'ayak', type: 'magic' },
+  crossbows: { hits: 'R', speed: 2, range: 6, area: 'single', set: 'crossbows', type: 'ranged' },
+  ayak: { hits: 'G', speed: 3, range: 8, area: 'single', set: 'ayak', type: 'magic' },
   tome: { hits: 'G', speed: 3, range: 10, area: 'single', set: 'tome', type: 'magic' },
   barrage: { hits: 'G', speed: 5, range: 10, area: 'square', set: 'barrage', type: 'magic', freeze: true },
   dinh: { hits: 'M', speed: 5, range: 1, area: 'bash', set: 'dinh', type: 'melee', spec: 500, once: true },
   claws: { hits: 'M', speed: 4, range: 1, area: 'single', set: 'claws', type: 'melee', spec: 500, hitsplats: 4 },
   tomespec: { hits: 'G', speed: 3, range: 10, area: 'single', set: 'tome', dmg: 'tome', type: 'magic', spec: 500, once: true },
+  blades: { hits: 'M', speed: 4, range: 1, area: 'single', set: 'blades', type: 'melee', hitsplats: 2 },
 };
 const WEAPON_NAMES = Object.keys(WEAPONS);
 const KITS = {
   G: ['barrage', 'tome', 'crossbows', 'tbow', 'scythe', 'claws', 'tomespec'],
   R: ['tbow', 'chins', 'crossbows', 'ayak', 'scythe', 'claws'],
-  M: ['scythe', 'smash', 'thrust', 'dinh', 'crossbows', 'ayak', 'tbow'],
+  M: ['scythe', 'smash', 'thrust', 'dinh', 'crossbows', 'ayak', 'tbow', 'blades'],
 };
 const DC_CHARGES = 2, DC_TICKS = 100, DC_ENERGY = 150, FLOW_PER_SPEC = 3, FLOW_MAX = 5, FLOW_TICKS = 50, FLOW_SPEED = 2, FLOW_ACC = 1.5, FLOW_DMG = 0.6;
 const AREA_MAX = 9, LINE_TILES = 3, BASH_RADIUS = 5, BASH_MAX = 10;
@@ -350,7 +351,7 @@ class Room {
       if (v.style !== W.hits || v.nulled & bit) continue;
       let dmg;
       if (W.area === 'scythe' && v.big) { const a = this.sample(w, false, p.style); dmg = a + Math.floor(a / 2) + Math.floor(a / 4); }
-      else if (W.hitsplats) { dmg = 0; for (let k = 0; k < W.hitsplats; k++) dmg += this.sample(w, true, p.style); }
+      else if (W.hitsplats) { dmg = 0; for (let k = 0; k < W.hitsplats; k++) dmg += this.sample(w, W.spec ? true : v.big, p.style); }
       else if (boosts) { dmg = this.sample(w, v.big, p.style); if (dmg === 0 && this.rng.next() < FLOW_ACC * boosts / (1 + FLOW_ACC * boosts)) dmg = this.sample(w, v.big, p.style); dmg = Math.floor(dmg * (1 + FLOW_DMG * boosts)); }
       else dmg = this.sample(w, v.big, p.style);
       if (dmg > 0) landed = true;

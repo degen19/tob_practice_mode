@@ -79,13 +79,14 @@ class NyloCrew(
         Thrust(NyloLoadout.OBLIGATOR, 'M', 5, 1, Area.Line, 0),
         Tbow(NyloLoadout.TBOW, 'R', 5, 10, Area.Single, 1),
         Chins(NyloLoadout.CHINS, 'R', 3, 9, Area.Square, 1),
-        Crossbows(NyloLoadout.CROSSBOWS, 'R', 2, 7, Area.Single, 1),
-        Ayak(NyloLoadout.AYAK, 'G', 3, 10, Area.Single, 0),
+        Crossbows(NyloLoadout.CROSSBOWS, 'R', 2, 6, Area.Single, 1),
+        Ayak(NyloLoadout.AYAK, 'G', 3, 8, Area.Single, 0),
         Tome(NyloLoadout.TOME, 'G', 3, 10, Area.Single, 0),
         Barrage(NyloLoadout.BARRAGE, 'G', 5, 10, Area.Square, 0),
         Dinh(NyloLoadout.DINH, 'M', 5, 1, Area.Bash, 0),
         Claws(NyloLoadout.CLAWS, 'M', 4, 1, Area.Single, 1),
         TomeSpec(NyloLoadout.TOME, 'G', 3, 10, Area.Single, 0),
+        Blades(NyloLoadout.BLADES, 'M', 4, 1, Area.Single, 1),
     }
 
     enum class Area { Single, Square, Line, Scythe, Bash }
