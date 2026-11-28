@@ -5,3 +5,6 @@ lunar_bake_pie = 64602
 lunar_string_jewellery = 64603
 lunar_plank_make = 64604
 lunar_dream = 64605
+
+[gamevals.enum]
+lunar_contact_names = 1702

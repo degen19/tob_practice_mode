@@ -1,0 +1,10 @@
+# The names the spellbook's right-click shows for the last Astral Contact ("Contact <name>",
+# magic_spellbook_modifyops reads this enum by varbit.lunar_contact_lastid). This world's contacts.
+[[enum]]
+id = "enum.lunar_contact_names"
+keyType = "INT"
+valueType = "STRING"
+
+[enum.values]
+1 = "Washer"
+2 = "TM 19"
