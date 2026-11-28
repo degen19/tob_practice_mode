@@ -13,8 +13,5 @@ HP, down timings, hand and fly patterns. Then build a crew in the style of the M
 
 **Sounds:** the flies' attack sounds and the death sound were added recently. Check them against a real recording.
 
-**From the Admin (0c3c9b0, held):** the real stalls and Blert's tiles are right, but by your own numbers the trio got
-much slower: median 84 -> 114 ticks, rooms ending in the first down 12/12 -> 11/24. Blert's fast trios end it in the
-first down, so the room's outcome is now further from Blert than before. Find what costs the 30 ticks (the swings lost
-to the locks, the dodges off hand tiles, or the hand-off between Blert rooms when he leaves the path) and push again
-with the trio back near Blert's first-down kills. The LunarStall and vial changes can ship with it.
+**From the owner (on 0c3c9b0):** accuracy of behaviour first, even when it costs kills or time; once the bots
+behave right, PPO takes care of the speed. 0c3c9b0 went live on that basis (trio median 84 -> 114 by your numbers).
