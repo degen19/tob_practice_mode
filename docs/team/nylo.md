@@ -76,3 +76,6 @@ Eye of Ayak and range findings that touch every room:
   unseen on the big ones; that gap is probably the measure, not the server's damage.
 - Ranges, from Blert's attack distances: the Ayak casts from 8 tiles at most (2,888 casts at 8, 22 beyond) and the
   Ascension crossbows 6 on rapid (8 on longrange). The bots and the sim had 10 and 7; both now use 8 and 6.
+- Duo weights retrained on the above (f932329): interleaved, 48 duo rooms a side, mean 332.67 -> 330.67, median
+  3:19.2 -> 3:16.8. Training tried sulphur blades next to the Obligator and dropped them. Trio retraining on the
+  real ranges gained 0.7 ticks of mean in the sim with the median unchanged at 296, so it isn't proposed.
