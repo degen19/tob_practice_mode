@@ -10,6 +10,7 @@ import org.rsmod.api.invtx.invAdd
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.game.entity.Player
 import org.rsmod.game.inv.InvObj
+import org.rsmod.game.inv.Inventory
 import org.rsmod.game.inv.isType
 
 /**
@@ -20,6 +21,9 @@ import org.rsmod.game.inv.isType
  *   exchanges it with the worn ammunition; Quiver-Remove takes it out.
  * - A ranged attack whose worn ammunition can't be fired uses the quiver's instead
  *   ([swapIn]/[swapOut] around the attack).
+ * - With the quiver worn or carried and other ammunition worn, equipping arrows or bolts puts them in
+ *   the quiver when it's empty or holds the same ([equipInto]); with both full, they replace the worn
+ *   ammunition as usual.
  */
 public object DizanasQuiver {
     private const val AMMO = "varp.dizanas_quiver_temp_ammo"
@@ -42,6 +46,34 @@ public object DizanasQuiver {
     public fun isWorn(player: Player): Boolean {
         val back = player.worn[Wearpos.Back.slot] ?: return false
         return QUIVERS.any { back.isType(it) }
+    }
+
+    public fun isCarried(player: Player): Boolean =
+        isWorn(player) || player.inv.objs.any { obj -> obj != null && QUIVERS.any { obj.isType(it) } }
+
+    /**
+     * Equipping the arrows or bolts in [invSlot] of [inventory]: into the quiver instead of the ammo slot
+     * when a quiver is worn or carried, different ammunition is worn, and the quiver is empty or holds the
+     * same (what would pass [Int.MAX_VALUE] stays in the inventory). True when they went in.
+     */
+    public fun equipInto(player: Player, inventory: Inventory, invSlot: Int): Boolean {
+        val obj = inventory[invSlot] ?: return false
+        val worn = player.worn[Wearpos.Quiver.slot] ?: return false
+        if (worn.id == obj.id || !isCarried(player) || !storable(obj.id)) return false
+        val held = storedObj(player)
+        if (held != EMPTY && held != obj.id) return false
+        val stored = if (held == obj.id) storedCount(player).toLong() else 0L
+        val total = stored + obj.count
+        val kept = (total - Int.MAX_VALUE).coerceAtLeast(0L).toInt()
+        if (kept == obj.count) return false
+        store(player, obj.id, (total - kept).toInt())
+        inventory[invSlot] = if (kept > 0) obj.copy(count = kept) else null
+        return true
+    }
+
+    private fun storable(obj: Int): Boolean {
+        val type = dev.openrune.ServerCacheManager.getItem(obj) ?: return false
+        return STORABLE.any { type.isCategory(dev.openrune.types.aconverted.CategoryType(it.asRSCM(dev.openrune.rscm.RSCMType.CATEGORY))) }
     }
 
     public fun storedObj(player: Player): Int = if (storedCount(player) > 0) player.vars[AMMO] else EMPTY
@@ -78,9 +110,7 @@ public object DizanasQuiver {
     public fun fill(player: Player): String? {
         if (!isWorn(player)) return null
         val worn = player.worn[Wearpos.Quiver.slot] ?: return "You have nothing in your worn quiver to fill your Dizana's Quiver with."
-        val type = dev.openrune.ServerCacheManager.getItem(worn.id) ?: return null
-        val storable = STORABLE.any { type.isCategory(dev.openrune.types.aconverted.CategoryType(it.asRSCM(dev.openrune.rscm.RSCMType.CATEGORY))) }
-        if (!storable) return "Only arrows and bolts can be stored in Dizana's quiver."
+        if (!storable(worn.id)) return "Only arrows and bolts can be stored in Dizana's quiver."
         val held = storedObj(player)
         if (held != EMPTY && held != worn.id) return "Your quiver already holds different ammunition."
         val total = worn.count.toLong() + (if (held == worn.id) storedCount(player) else 0)

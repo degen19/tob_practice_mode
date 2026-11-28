@@ -1,6 +1,7 @@
 [proc,lunar_contact_npc_draw](component $component)
 // This world's Astral Contact list: Washer (contact 1) and TM 19 (contact 2). The heads are
-// borrowed from the Honest Jimmy and Dark Mage rows of the npc_contact table.
+// borrowed from the Honest Jimmy and Dark Mage rows of the npc_contact table. Each contact is three
+// children (layer, head, name), so the server reads the clicked contact from the layer's comsub (0, 3).
 cc_deleteall($component);
 def_int $count = 0;
 def_int $int12 = 0;
@@ -26,7 +27,6 @@ while ($count < 2) {
     cc_setonmouseover("lunar_contact_text_mouseover($component, $int12)");
     cc_setonmouseleave("lunar_contact_text_mouseleave($component, $int12)");
     cc_setop(1, "Contact <col=ff981f><$string>");
-    cc_setonop("lunar_contact_op($contact, event_op)");
     $int12 = calc($int12 + 1);
     cc_create_child(^iftype_model, $int12);
     cc_setsize(0, 0, ^setsize_minus, ^setsize_minus);

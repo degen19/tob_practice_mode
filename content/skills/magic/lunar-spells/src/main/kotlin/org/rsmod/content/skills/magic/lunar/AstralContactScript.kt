@@ -1,13 +1,14 @@
 package org.rsmod.content.skills.magic.lunar
 
+import dev.openrune.definition.type.widget.IfEvent
 import dev.openrune.types.aconverted.interf.IfButtonOp
 import jakarta.inject.Inject
 import org.rsmod.api.player.dialogue.mesanims
 import org.rsmod.api.player.protect.ProtectedAccess
-import org.rsmod.api.player.ui.IfScriptArgs
+import org.rsmod.api.player.ui.ifSetEvents
 import org.rsmod.api.player.vars.intVarBit
 import org.rsmod.api.script.onIfOverlayButton
-import org.rsmod.api.script.onIfScriptTrigger
+import org.rsmod.api.script.onIfModalButton
 import org.rsmod.game.entity.Player
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
@@ -17,16 +18,17 @@ private var Player.lastContact by intVarBit("varbit.lunar_contact_lastid")
 /**
  * Astral Contact (Lunar, level 67): opens the "Choose a character" window. On this world the
  * window (drawn by the client from the lunar-spells pack's `lunar_contact_npc_draw` override)
- * lists two contacts, Washer and TM 19. Picking one pays the runes, gives the cast experience,
+ * lists two contacts, Washer and TM 19 (picked through the list's op 1, by comsub). Picking one pays the runes, gives the cast experience,
  * plays the cast and opens a chat with that contact. The right-click option contacts the last
  * one picked straight away.
  */
 class AstralContactScript @Inject constructor(private val caster: LunarCaster) : PluginScript() {
     override fun ScriptContext.startup() {
         onIfOverlayButton("component.magic_spellbook:npc_contact") { open(it.op) }
-        onIfScriptTrigger<ContactChoice>("component.lunar_contact_npc:scrolllayer") {
+        onIfModalButton(LIST) {
+            if (it.op != IfButtonOp.Op1) return@onIfModalButton
             ifClose()
-            contact(it.contact)
+            contact(it.comsub / CHILDREN_PER_CONTACT + 1)
         }
     }
 
@@ -40,6 +42,7 @@ class AstralContactScript @Inject constructor(private val caster: LunarCaster) :
             return
         }
         ifOpenMainModal(INTERFACE)
+        player.ifSetEvents(LIST, 0 until Contact.entries.size * CHILDREN_PER_CONTACT, IfEvent.Op1)
     }
 
     private suspend fun ProtectedAccess.contact(id: Int) {
@@ -59,8 +62,6 @@ class AstralContactScript @Inject constructor(private val caster: LunarCaster) :
         }
     }
 
-    internal data class ContactChoice(val contact: Int, val option: Int) : IfScriptArgs
-
     /** The ids match the contact ids the client override sends back. */
     private enum class Contact(val id: Int, val title: String, val head: String, val line: String) {
         Washer(1, "Washer", "npc.honest_jimmy", "Fuck off"),
@@ -74,6 +75,8 @@ class AstralContactScript @Inject constructor(private val caster: LunarCaster) :
     private companion object {
         const val SPELL_OBJ = "obj.67_npc_contact"
         const val INTERFACE = "interface.lunar_contact_npc"
+        const val LIST = "component.lunar_contact_npc:scrolllayer"
+        const val CHILDREN_PER_CONTACT = 3
         const val CAST_ANIM = "seq.lunar_human_magic_summon2"
         const val CAST_SPOTANIM = "spotanim.quest_lunar_spellbook_string_jewelery_spot_anim"
     }

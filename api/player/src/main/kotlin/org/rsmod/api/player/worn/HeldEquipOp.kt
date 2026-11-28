@@ -35,6 +35,9 @@ constructor(
         val objType = getInvObj(obj)
 
         val result = equip(player, objType)
+        if (result is HeldEquipResult.Success && result.equipWearpos == Wearpos.Quiver && DizanasQuiver.equipInto(player, inventory, invSlot)) {
+            return HeldEquipResult.Success(emptyList(), Wearpos.Quiver)
+        }
 
         if (result is HeldEquipResult.Success) {
             val (unequipWearpos, primaryWearpos) = result
