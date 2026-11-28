@@ -34,14 +34,16 @@ def pose(spec):
 # The lobby's mode-switch animations, as runs of frames (sequence, first, last; last -1 is its end, and a run that
 # counts down plays backwards). "calm" (to Entry) runs from the frozen pose into the idle and holds its first frame;
 # "rising" (back to Normal) runs from there to the frozen pose and holds it. "npc" is the boss whose model plays them.
-# "rest", for bosses whose idle fades parts of them, keeps those fading once calm, on the held body.
+# "rest" is where each boss settles once calm: the held body, still, so nothing replays the calm animation when the
+# boss comes back into someone's view (a client restarts an npc's stand animation then). Parts its idle fades go on
+# fading.
 TRANSITIONS = {
-    "maiden": {"npc": 8360, "calm": [(8092, 16, -1), (8090, 0, 0)], "rising": [(8092, 0, 16)]},
+    "maiden": {"npc": 8360, "calm": [(8092, 16, -1), (8090, 0, 0)], "rising": [(8092, 0, 16)], "rest": {"idle": 8090}},
     "bloat": {"npc": 8359, "calm": [(8082, 100, -1), (8080, 0, 0)], "rising": [(8082, 82, 100)], "rest": {"idle": 8080}},
-    "nylocas": {"npc": 8355, "calm": [(8075, 6, -1), (8002, 0, 0)], "rising": [(8075, -1, 6)]},
+    "nylocas": {"npc": 8355, "calm": [(8075, 6, -1), (8002, 0, 0)], "rising": [(8075, -1, 6)], "rest": {"idle": 8002}},
     "sotetseg": {"npc": 8388, "calm": [(8138, 10, -1), (8137, 0, 0)], "rising": [(8138, 0, 10)], "rest": {"idle": 8137}},
-    "xarpus": {"npc": 8340, "calm": [(8058, 30, -1), (8061, -1, 0), (8060, 0, 0)], "rising": [(8061, 0, -1), (8058, 0, 30)]},
-    "verzik": {"npc": 8374, "calm": [(8123, 12, -1), (8120, 0, 0)], "rising": [(8123, 0, 12)]},
+    "xarpus": {"npc": 8340, "calm": [(8061, 24, 0), (8060, 0, 0)], "rising": [(8061, 0, 24)], "rest": {"idle": 8060}},
+    "verzik": {"npc": 8374, "calm": [(8123, 12, -1), (8120, 0, 0)], "rising": [(8123, 0, 12)], "rest": {"idle": 8120}},
 }
 
 
@@ -177,7 +179,7 @@ def main():
         "bloat": bloat(),
         "nylocas": nylocas(),
         "sotetseg": pose("npc:8388:8138:10"),
-        "xarpus": pose("npc:8340:8058:30"),
+        "xarpus": pose("npc:8340:8061:24"),
         "verzik": verzik(),
         "board": pose("loc:32655:-1:0"),
         "case": pose("loc:61674:-1:0"),

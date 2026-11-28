@@ -70,7 +70,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         }
         for ((i, entrance) in ENTRANCES.withIndex()) {
             val (npc, room) = entrance
-            for (form in listOfNotNull(npc, CALM[i], RISING[i], RESTING[i])) onOpNpc1(form) { enter(room) }
+            for (form in listOf(npc, CALM[i], RISING[i], RESTING[i])) onOpNpc1(form) { enter(room) }
         }
         onOpNpc1(TM19) { mes("TM 19: Behind that door, a random room, role and scale. I'll brief you once it's open.") }
         onOpLoc1(TRAPDOOR) { if (inLobby(player)) mes("The trapdoor's bolted for now: the random raid isn't ready yet.") }
@@ -222,9 +222,10 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
 
     /**
      * Someone switched mode, so the bosses round the hall show it (everyone in the hall sees the same bosses). To Entry:
-     * each plays out its attack and holds its idle; Bloat and Sotetseg then rest with their lights and glow still fading.
-     * Back to Normal: each climbs to its pose and holds it, and then its frozen model (with its swirl, ring or flies)
-     * takes over again.
+     * each plays out its attack into its idle, then rests there held still (Bloat's lights and Sotetseg's glow still
+     * fading). Back to Normal: each climbs to its pose and holds it, then its frozen model (with its swirl, ring or
+     * flies) takes over again. Neither moving form is left in place: a client restarts an npc's stand animation when
+     * the npc comes back into view, which would replay the switch.
      */
     private fun showMode(entry: Boolean) {
         for ((i, boss) in bosses.withIndex()) {
@@ -232,8 +233,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
             val type = npcType(moving)
             boss.transmog(type, Int.MAX_VALUE)
             val then = if (entry) RESTING[i] else null
-            val ticks = TobLobbyEnums.tob_lobby_settle_ticks.getOrNull(type)
-            if (ticks != null && (then != null || !entry)) settles[boss] = d.mapClock.cycle + ticks to then else settles.remove(boss)
+            settles[boss] = d.mapClock.cycle + (TobLobbyEnums.tob_lobby_settle_ticks.getOrNull(type) ?: 0) to then
         }
     }
 
@@ -433,15 +433,15 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
                 "npc.tob_lobby_verzik_rising",
             )
 
-        /** Where calm goes next for the bosses whose idles have effects of their own (the rest just hold their idle). */
-        val RESTING =
+        /** Where each boss settles once calm: held still, so a client bringing it back into view replays nothing. */
+        val RESTING: List<String> =
             listOf(
-                null,
+                "npc.tob_lobby_maiden_resting",
                 "npc.tob_lobby_bloat_resting",
-                null,
+                "npc.tob_lobby_nylocas_resting",
                 "npc.tob_lobby_sotetseg_resting",
-                null,
-                null,
+                "npc.tob_lobby_xarpus_resting",
+                "npc.tob_lobby_verzik_resting",
             )
 
         /** Clockwise from the trapdoor: Maiden north-east round to Verzik north-west, the spawn's gap at south. */

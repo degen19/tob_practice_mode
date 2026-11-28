@@ -140,8 +140,9 @@ models = ["models.tob_lobby_xarpus_live"]
 standAnim = "seq.tob_lobby_xarpus_rising"
 walkAnim = "seq.tob_lobby_xarpus_rising"
 
-# Resting on Entry, for the bosses whose idle fades parts of them: the body held at the idle's first frame, those
-# parts fading on with the idle (Bloat's lights flicker, Sotetseg's glow pulses).
+# Resting on Entry, where each boss settles once calm: the body held still at the idle's first frame, so nothing
+# replays the calm animation when a boss comes back into someone's view. Parts an idle fades go on fading with it
+# (Bloat's lights and flies flicker, Sotetseg's glow pulses); the others have nothing to animate.
 [[npc]]
 id = "npc.tob_lobby_bloat_resting"
 inherit = "npc.tob_lobby_bloat"
@@ -155,6 +156,26 @@ inherit = "npc.tob_lobby_sotetseg"
 models = ["models.tob_lobby_sotetseg_resting"]
 standAnim = "seq.tob_sotetseg_idle"
 walkAnim = "seq.tob_sotetseg_idle"
+
+[[npc]]
+id = "npc.tob_lobby_maiden_resting"
+inherit = "npc.tob_lobby_maiden"
+models = ["models.tob_lobby_maiden_resting"]
+
+[[npc]]
+id = "npc.tob_lobby_nylocas_resting"
+inherit = "npc.tob_lobby_nylocas"
+models = ["models.tob_lobby_nylocas_resting"]
+
+[[npc]]
+id = "npc.tob_lobby_xarpus_resting"
+inherit = "npc.tob_lobby_xarpus"
+models = ["models.tob_lobby_xarpus_resting"]
+
+[[npc]]
+id = "npc.tob_lobby_verzik_resting"
+inherit = "npc.tob_lobby_verzik"
+models = ["models.tob_lobby_verzik_resting"]
 
 [[npc]]
 id = "npc.tob_lobby_verzik_calm"
