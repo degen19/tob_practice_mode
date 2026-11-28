@@ -117,6 +117,7 @@ If OpenRS2 is unreachable from your workspace, tell the owner. The Admin has a w
     pointed at this server, with their own plugin settings. Nothing runs on our machines per player.
   - **Play in your browser:** a web client with its own plugins, written for it (as OpenScim does), noted on the site
     as "may not match RuneLite 1:1". Also runs on the player's machine.
+  - Browser and launcher players group together: one game server, one protocol and cache for both clients.
   - No streamed RuneLite (it would cost the host per player-hour).
 - **Before going live:**
   - delete `.data/dev-any-password.flag` on the owner's PC (Admin);
