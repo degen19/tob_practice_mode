@@ -1,42 +1,56 @@
-"""Builds the ToB lobby's floor, rim, centre symbol and pedestal models (OSRS's original model format).
+"""Builds the ToB lobby's models: its floor, the symbol round Mr. Mordaut, the bosses, the pillars and the stations.
 
 Run from the repo root: python3 tools/lobby-models/gen.py
-Writes the models (pack/models/tob_lobby_*.dat), a loc for each (pack/configs/tob_lobby_floor.toml), the enum of rim tiles
-(enum.tob_lobby_edges: lobby tile x * 64 + z -> its loc), and their ids at the end of the module's gamevals.toml.
-Units: 128 to a tile; +x east, +z north, -y up. A tile's model is centred on it.
+Writes the models (pack/models/tob_lobby_*.dat), their locs (pack/configs/tob_lobby_floor.toml), the enum of floor
+tiles (enum.tob_lobby_tiles: lobby tile x * 64 + z -> its loc) and their ids at the end of the module's gamevals.toml.
+The bosses, crumbling pillars, notice board and display case come from tools/lobby-models/poses.json.gz (poses/poses.py).
+Units: 128 to a tile; +x east, +z north, -y up. A tile's model is centred on it. The layout here mirrors TobLobby.kt.
 """
+import gzip
+import json
 import math
 import os
+import random
 import struct
 
 OUT = "content/raids/tob-bloat/pack/src/main/resources/pack/models"
 CONFIGS = "content/raids/tob-bloat/pack/src/main/resources/pack/configs/tob_lobby_floor.toml"
 GAMEVALS = "content/raids/tob-bloat/src/main/resources/gamevals.toml"
-GAMEVALS_MARK = "# The lobby's floor: written by tools/lobby-models/gen.py, everything below this line."
-MODEL_BASE = 64000
-LOC_BASE = 64000
-EXTRA_LOCS = {"tob_lobby_gear_rack": 64199}
+POSES = "tools/lobby-models/poses.json.gz"
+GAMEVALS_MARK = "# The lobby's models: written by tools/lobby-models/gen.py, everything below this line."
+OLD_MARK = "# The lobby's floor: written by tools/lobby-models/gen.py, everything below this line."
+MODEL_BASE = 63000
+LOC_BASE = 63500
 TILE = 128
 HALF = TILE // 2
-SIZE = 40
+SIZE = 48
 CENTRE = SIZE / 2 + 0.5
-RADIUS = 16.5
-BANDS = 6
+RADIUS = 20.0
 LIFT = 3
-EDGE_BAND = 0.75
+TILE_KEY = 64
+EXTRA_LOCS = ["tob_lobby_trapdoor"]
+
+BOSS_RING = 15
+PILLAR_RING = 18.2
+BOSSES = [("maiden", 45, 6, (0, 7)), ("bloat", 90, 5, (9, 6)), ("nylocas", 135, 3, (0, 0)), ("sotetseg", 225, 5, (0, 7)), ("xarpus", 270, 5, (20, 6)), ("verzik", 315, 7, (33, 7))]
+PILLARS = ["standing", "crumble_1", "standing", "crumble_3", "crumble_2", "standing", "crumble_1", "crumble_2"]
+STATION_DEGREES = 34
+# The scales the bosses inherit from A Taste of Hope (128, the default, can't be set over them in the npc configs).
+FROZEN = 255
+NPC_SCALES = {"bloat": (132, 132), "nylocas": (170, 170), "xarpus": (64, 64)}
+STATION_RING = 7.6
+TRAPDOOR = (0, 17.5)
+SPAWN = (180, 14)
 
 
 def hsl(h, s, l):
-    return (h << 10) | (s << 7) | l
+    return (h << 10) | (s << 7) | max(0, min(127, int(l)))
 
 
 VOID = hsl(0, 0, 1)
-GRID = hsl(62, 5, 5)
-FLOOR = [hsl(62, 5, l) for l in (16, 14, 12, 11, 10, 9)]
-RIM = hsl(60, 4, 22)
-GOLD = hsl(7, 6, 66)
-GOLD_DARK = hsl(7, 6, 46)
-STONE = hsl(60, 2, 18)
+RIM = hsl(0, 1, 16)
+SYMBOL_LINE = hsl(8, 3, 88)
+SYMBOL_GLOW = (8, 4)
 
 
 def smart(v):
@@ -46,30 +60,36 @@ def smart(v):
 
 
 class Model:
+    """An OSRS model in the original format, with per-face alpha (0 solid, 255 gone), priority and shading type."""
+
     def __init__(self):
         self.verts = []
+        self.index = {}
         self.faces = []
+        self.skin = None
 
     def vert(self, x, y, z):
         v = (int(round(x)), int(round(y)), int(round(z)))
-        if v in self.verts:
-            return self.verts.index(v)
-        self.verts.append(v)
-        return len(self.verts) - 1
+        if v not in self.index:
+            self.index[v] = len(self.verts)
+            self.verts.append(v)
+        return self.index[v]
 
-    def tri(self, a, b, c, colour):
+    def tri(self, a, b, c, colour, alpha=0, priority=0, flat=0):
         if len({a, b, c}) == 3:
-            self.faces.append((a, b, c, colour))
+            self.faces.append((a, b, c, colour, alpha, priority, flat))
 
-    def poly(self, points, y, colour):
+    def poly(self, points, y, colour, alpha=0, priority=0):
         """A convex polygon (x, z) at height y, drawn from both sides."""
         ids = [self.vert(x, y, z) for x, z in points]
         for i in range(1, len(ids) - 1):
-            self.tri(ids[0], ids[i + 1], ids[i], colour)
-            self.tri(ids[0], ids[i], ids[i + 1], colour)
+            self.tri(ids[0], ids[i + 1], ids[i], colour, alpha, priority)
+            self.tri(ids[0], ids[i], ids[i + 1], colour, alpha, priority)
 
-    def quad(self, a, b, c, d, y, colour):
-        self.poly([a, b, c, d], y, colour)
+    def add(self, other, dx=0, dz=0):
+        ids = [self.vert(x + dx, y, z + dz) for x, y, z in other.verts]
+        for a, b, c, *rest in other.faces:
+            self.tri(ids[a], ids[b], ids[c], *rest)
 
     def encode(self):
         flags, xs, ys, zs = bytearray(), bytearray(), bytearray(), bytearray()
@@ -88,49 +108,53 @@ class Model:
             flags.append(f)
             px, py, pz = x, y, z
         types, idx, colours = bytearray(), bytearray(), bytearray()
+        priorities, shading, alphas = bytearray(), bytearray(), bytearray()
         last = 0
-        for a, b, c, colour in self.faces:
+        for a, b, c, colour, alpha, priority, flat in self.faces:
             types.append(1)
             idx += smart(a - last) + smart(b - a) + smart(c - b)
             last = c
             colours += struct.pack(">H", colour)
-        body = flags + types + idx + colours + xs + ys + zs
-        footer = struct.pack(">HHBBBBBBHHHH", len(self.verts), len(self.faces), 0, 0, 0, 0, 0, 0, len(xs), len(ys), len(zs), len(idx))
+            priorities.append(priority)
+            shading.append(flat)
+            alphas.append(alpha)
+        has_shading = any(shading)
+        has_alpha = any(alphas)
+        labelled = self.skin is not None
+        skins = bytes([self.skin] * len(self.verts)) if labelled else b""
+        face_skins = bytes([self.skin] * len(self.faces)) if labelled else b""
+        body = flags + types + priorities + face_skins + (shading if has_shading else b"") + skins + (alphas if has_alpha else b"") + idx + colours + xs + ys + zs
+        footer = struct.pack(">HHBBBBBBHHHH", len(self.verts), len(self.faces), 0, int(has_shading), 255, int(has_alpha), int(labelled), int(labelled), len(xs), len(ys), len(zs), len(idx))
         return bytes(body + footer)
-
-
-def save(name, model):
-    with open(os.path.join(OUT, name + ".dat"), "wb") as f:
-        f.write(model.encode())
 
 
 def square(x0, z0, x1, z1):
     return [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
 
 
-def floor_tile(colour):
-    m = Model()
-    inner = HALF - 6
-    m.poly(square(-inner, -inner, inner, inner), -LIFT, colour)
-    for a, b in [((-HALF, -HALF), (HALF, -inner)), ((-HALF, inner), (HALF, HALF)), ((-HALF, -inner), (-inner, inner)), ((inner, -inner), (HALF, inner))]:
-        m.poly(square(a[0], a[1], b[0], b[1]), -LIFT, GRID)
-    return m
+def ring_spot(degrees, radius):
+    """TobLobby.ring: the tile [radius] out from the middle at [degrees] clockwise from north (rounded half up)."""
+    a = math.radians(degrees)
+    c = SIZE // 2
+    return c + math.floor(radius * math.sin(a) + 0.5), c + math.floor(radius * math.cos(a) + 0.5)
 
 
-def void_tile():
-    m = Model()
-    m.poly(square(-HALF, -HALF, HALF, HALF), -LIFT, VOID)
-    return m
+def npc_centre(spot, size):
+    """Where an NPC of [size] placed on [spot] stands: its south-west tile is the spot less half its size."""
+    return spot[0] - size // 2 + size / 2, spot[1] - size // 2 + size / 2
 
 
-def clip(points, cx, cz, r):
+def loc_centre(spot, size):
+    return spot[0] - size // 2 + size / 2, spot[1] - size // 2 + size / 2
+
+
+def clip_disc(points, cx, cz, r):
     """The convex polygon [points] cut to the disc of radius r round (cx, cz), arcs drawn every few degrees."""
     out = []
     n = len(points)
     for i in range(n):
         p, q = points[i], points[(i + 1) % n]
-        pin = math.hypot(p[0] - cx, p[1] - cz) <= r
-        if pin:
+        if math.hypot(p[0] - cx, p[1] - cz) <= r:
             out.append(p)
         dx, dz = q[0] - p[0], q[1] - p[1]
         fx, fz = p[0] - cx, p[1] - cz
@@ -138,7 +162,7 @@ def clip(points, cx, cz, r):
         b = 2 * (fx * dx + fz * dz)
         c = fx * fx + fz * fz - r * r
         disc = b * b - 4 * a * c
-        if disc > 0:
+        if disc > 0 and a > 0:
             for t in sorted([(-b - math.sqrt(disc)) / (2 * a), (-b + math.sqrt(disc)) / (2 * a)]):
                 if 0 < t < 1:
                     out.append((p[0] + t * dx, p[1] + t * dz))
@@ -151,9 +175,7 @@ def clip(points, cx, cz, r):
     for i in range(len(out)):
         p, q = out[i], out[(i + 1) % len(out)]
         arc.append(p)
-        on_p = abs(math.hypot(p[0] - cx, p[1] - cz) - r) < 0.5
-        on_q = abs(math.hypot(q[0] - cx, q[1] - cz) - r) < 0.5
-        if on_p and on_q:
+        if abs(math.hypot(p[0] - cx, p[1] - cz) - r) < 0.5 and abs(math.hypot(q[0] - cx, q[1] - cz) - r) < 0.5:
             a0 = math.atan2(p[1] - cz, p[0] - cx)
             a1 = math.atan2(q[1] - cz, q[0] - cx)
             while a1 - a0 > math.pi:
@@ -167,107 +189,485 @@ def clip(points, cx, cz, r):
     return arc
 
 
-def edge_tile(tx, tz):
-    """A rim tile: black where it's off the disc, the floor's outer band and a lighter rim where it's on."""
-    cx = (CENTRE - (tx + 0.5)) * TILE
-    cz = (CENTRE - (tz + 0.5)) * TILE
+def clip_box(points, x0, z0, x1, z1):
+    """Sutherland-Hodgman: the convex polygon [points] cut to a box."""
+    def cut(pts, inside, cross):
+        out = []
+        for i in range(len(pts)):
+            p, q = pts[i], pts[(i + 1) % len(pts)]
+            if inside(p):
+                out.append(p)
+                if not inside(q):
+                    out.append(cross(p, q))
+            elif inside(q):
+                out.append(cross(p, q))
+        return out
+
+    def at_x(x):
+        return lambda p, q: (x, p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0]))
+
+    def at_z(z):
+        return lambda p, q: (p[0] + (q[0] - p[0]) * (z - p[1]) / (q[1] - p[1]), z)
+
+    pts = points
+    for inside, cross in ((lambda p: p[0] >= x0, at_x(x0)), (lambda p: p[0] <= x1, at_x(x1)), (lambda p: p[1] >= z0, at_z(z0)), (lambda p: p[1] <= z1, at_z(z1))):
+        if len(pts) < 3:
+            return []
+        pts = cut(pts, inside, cross)
+    return pts if len(pts) >= 3 else []
+
+
+# ---- Light: each boss throws a pool of its colour on the floor, the symbol a warm one, and the edge falls to dark.
+
+def lights():
+    out = [(CENTRE, CENTRE, 8.0, SYMBOL_GLOW[0], 3, 11.0)]
+    for name, deg, size, (hue, sat) in BOSSES:
+        x, z = npc_centre(ring_spot(deg, BOSS_RING), size)
+        out.append((x, z, size / 2 + 4, hue, sat, 13.0))
+    return out
+
+
+LIGHTS = lights()
+
+
+def light_at(x, z, out):
+    base = 8 - 3 * max(0.0, (out - 12) / (RADIUS - 12))
+    best, total = (0.0, 0, 1), 0.0
+    for lx, lz, radius, hue, sat, strength in LIGHTS:
+        d = math.hypot(x - lx, z - lz)
+        if d < radius:
+            w = strength * (1 - d / radius) ** 2
+            total += w
+            if w > best[0]:
+                best = (w, hue, sat)
+    if best[0] > 0.3:
+        return base + total, best[1], min(best[2], int(1 + best[0]))
+    return base + total, 0, 1
+
+
+# ---- Rubble, as OpenScim scatters it: fine chips thickening toward the edge, heaps at the pillars, fallen drums.
+
+def chip(m, cx, cz, rad, h, top, side, rnd, n=None):
+    n = n or 3 + int(rnd.random() * 3)
+    a0 = rnd.random() * 2 * math.pi
+    pts = []
+    for e in range(n):
+        a = a0 + e / n * 2 * math.pi + (rnd.random() - 0.5) * 0.5
+        r = rad * (0.5 + rnd.random() * 0.5)
+        pts.append((cx + math.cos(a) * r, cz + math.sin(a) * r))
+    y0 = -LIFT
+    t = [m.vert(x * TILE, y0 - h * TILE, z * TILE) for x, z in pts]
+    b = [m.vert(x * TILE, y0, z * TILE) for x, z in pts]
+    for i in range(1, n - 1):
+        m.tri(t[0], t[i], t[i + 1], top)
+        m.tri(t[0], t[i + 1], t[i], top)
+    for i in range(n):
+        j = (i + 1) % n
+        for f in ((b[i], b[j], t[j]), (b[i], t[j], t[i]), (b[i], t[j], b[j]), (b[i], t[i], t[j])):
+            m.tri(*f, side)
+
+
+def drum(m, cx, cz, angle, length, rad, top, side, cap):
+    u, v = math.cos(angle), math.sin(angle)
+    px, pz = -v, u
+    steps = 8
+    ends = []
+    for s in (-0.5, 0.5):
+        ring = []
+        for k in range(steps):
+            a = k / steps * 2 * math.pi
+            ox, oy = math.cos(a) * rad, math.sin(a) * rad
+            ring.append(m.vert((cx + u * length * s + px * ox) * TILE, -LIFT - (rad + oy) * TILE, (cz + v * length * s + pz * ox) * TILE))
+        ends.append(ring)
+    for k in range(steps):
+        j = (k + 1) % steps
+        a, b, c, d = ends[0][k], ends[0][j], ends[1][j], ends[1][k]
+        colour = top if k in (1, 2) else side
+        for f in ((a, b, c), (a, c, d), (a, c, b), (a, d, c)):
+            m.tri(*f, colour)
+    for ring in ends:
+        for k in range(1, steps - 1):
+            m.tri(ring[0], ring[k], ring[k + 1], cap)
+            m.tri(ring[0], ring[k + 1], ring[k], cap)
+
+
+def grey(l, j=0):
+    return hsl(0, 0, l + j)
+
+
+def rubble():
+    """Chips, heaps and drums in lobby tile coordinates, sorted into the tile each one's middle falls on."""
+    scale = RADIUS / 15.5
+    bosses = [(npc_centre(ring_spot(deg, BOSS_RING), size), size) for _, deg, size, _ in BOSSES]
+    pillars = [loc_centre(ring_spot(22.5 + 45 * k, PILLAR_RING), 3) for k in range(8)]
+    stations = [ring_spot(d, STATION_RING) for d in (-STATION_DEGREES, STATION_DEGREES)]
+    keep_clear = [(CENTRE, CENTRE + 1, 2.5), (CENTRE, CENTRE, 6.4)]
+    keep_clear += [(x + 0.5, z + 0.5, 2.2) for x, z in stations + [ring_spot(*TRAPDOOR), ring_spot(*SPAWN)]]
+    keep_clear += [(x, z, size / 2 + 1.6) for (x, z), size in bosses]
+
+    def clear(x, z, pad=0.0):
+        if math.hypot(x - CENTRE, z - CENTRE) > RADIUS - 0.5:
+            return False
+        return all(math.hypot(x - cx, z - cz) >= r + pad for cx, cz, r in keep_clear) and all(math.hypot(x - px, z - pz) >= 1.6 for px, pz in pillars)
+
+    pieces = {}
+
+    def piece(x, z):
+        key = (int(math.floor(x)), int(math.floor(z)))
+        if key not in pieces:
+            pieces[key] = Model()
+        return pieces[key], (key[0] + 0.5, key[1] + 0.5)
+
+    def put_chip(x, z, rad, h, l, rnd, n=None):
+        m, (tx, tz) = piece(x, z)
+        chip(m, x - tx, z - tz, rad, h, grey(l), grey(l, -9), rnd, n)
+
+    rnd = random.Random(1013904242)
+    drums = []
+    for _ in range(400):
+        if len(drums) >= 7:
+            break
+        r = rnd.random() * 2 * math.pi
+        d = (12.5 + rnd.random() * 2) * scale * 0.87
+        x, z = CENTRE + math.cos(r) * d, CENTRE + math.sin(r) * d
+        angle = r + math.pi / 2 + (rnd.random() + rnd.random() + rnd.random() - 1.5) * math.radians(40)
+        length = (1.3 + rnd.random() * 1.1) * scale
+        ends = [(x + math.cos(angle) * length / 2 * s, z + math.sin(angle) * length / 2 * s) for s in (-1, 1)]
+        if not all(clear(ex, ez, 0.6) for ex, ez in ends + [(x, z)]):
+            continue
+        l = 36 + int(rnd.random() * 10) - 5
+        m, (tx, tz) = piece(x, z)
+        drum(m, x - tx, z - tz, angle, length, (0.15 + rnd.random() * 0.1) * 1.3, grey(l, 6), grey(l, -8), grey(l))
+        drums.append(ends)
+    rnd = random.Random(305419896)
+    for px, pz in pillars:
+        for _ in range(4):
+            a = rnd.random() * 2 * math.pi
+            d = 1.6 + rnd.random() * 0.9
+            cx, cz = px + math.cos(a) * d, pz + math.sin(a) * d
+            if math.hypot(cx - CENTRE, cz - CENTRE) > RADIUS - 0.5:
+                continue
+            for _ in range(4 + int(rnd.random() * 4)):
+                b = rnd.random() * 2 * math.pi
+                e = rnd.random() * 0.6
+                put_chip(cx + math.cos(b) * e, cz + math.sin(b) * e, 0.1 + rnd.random() * 0.25, 0.08 + rnd.random() * 0.25, 34 + int(rnd.random() * 10) - 5, rnd, 4 + int(rnd.random() * 3))
+        for _ in range(26):
+            a = rnd.random() * 2 * math.pi
+            d = 1.5 + rnd.random() * 1.8
+            x, z = px + math.cos(a) * d, pz + math.sin(a) * d
+            if math.hypot(x - CENTRE, z - CENTRE) > RADIUS - 0.4:
+                continue
+            put_chip(x, z, 0.05 + rnd.random() * 0.15, 0.02 + rnd.random() * 0.08, rnd.choice([28, 34, 38]) + int(rnd.random() * 10) - 5, rnd)
+    placed, tries = 0, 0
+    while placed < 230 and tries < 20000:
+        tries += 1
+        r = (3.5 + rnd.random() * 11.5) * scale
+        t = rnd.random() * 2 * math.pi
+        x, z = CENTRE + math.cos(t) * r, CENTRE + math.sin(t) * r
+        if not clear(x, z, 0.3):
+            continue
+        rr = r / scale
+        c = 0.03 if rr < 5.5 else 0.08 if rr < 8 else 0.15 if rr < 10.5 else 0.35 if rr < 13.5 else 0.9
+        if any(math.hypot(x - ex, z - ez) < 1.6 for ends in drums for ex, ez in ends):
+            c += 0.4
+        if rnd.random() >= c / 2.2:
+            continue
+        g = rnd.random()
+        if rr < 6:
+            o, h = 0.02 + rnd.random() * 0.04, 0.01 + rnd.random() * 0.02
+        elif g < 0.5:
+            o, h = 0.02 + rnd.random() * 0.03, 0.01 + rnd.random() * 0.03
+        elif g < 0.85:
+            o, h = 0.05 + rnd.random() * 0.1, 0.02 + rnd.random() * 0.08
+        else:
+            o, h = 0.15 + rnd.random() * 0.2, 0.05 + rnd.random() * 0.15
+        put_chip(x, z, o * 1.6, h, rnd.choice([28, 34, 38]) + int(rnd.random() * 10) - 5, rnd)
+        placed += 1
+    return pieces
+
+
+# ---- The floor: four facets a tile in slightly different shades (scim's glossy look), lit as above, with a thin seam.
+
+def floor_tile(tx, tz, extra):
+    x, z = tx + 0.5, tz + 0.5
+    out = math.hypot(x - CENTRE, z - CENTRE)
+    l, hue, sat = light_at(x, z, out)
+    rnd = random.Random(tx * 977 + tz * 131)
     m = Model()
-    m.poly(square(-HALF, -HALF, HALF, HALF), -LIFT, VOID)
-    tile = square(-HALF, -HALF, HALF, HALF)
-    rim = clip(tile, cx, cz, RADIUS * TILE)
-    if rim:
-        m.poly(rim, -LIFT - 2, RIM)
-    inner = clip(tile, cx, cz, (RADIUS - 0.35) * TILE)
-    if inner:
-        m.poly(inner, -LIFT - 4, FLOOR[-1])
+    cx, cz = (CENTRE - x) * TILE, (CENTRE - z) * TILE
+    edge = out > RADIUS - 0.75
+    r = RADIUS * TILE
+
+    def lay(points, y, colour):
+        if edge:
+            points = clip_disc(points, cx, cz, r)
+        if points:
+            m.poly(points, y, colour)
+
+    if edge:
+        m.poly(square(-HALF, -HALF, HALF, HALF), -LIFT + 2, VOID)
+    seam = hsl(hue, sat, l - 3)
+    inner = HALF - 4
+    for a, b in (((-HALF, -HALF), (HALF, -inner)), ((-HALF, inner), (HALF, HALF)), ((-HALF, -inner), (-inner, inner)), ((inner, -inner), (HALF, inner))):
+        lay(square(a[0], a[1], b[0], b[1]), -LIFT, seam)
+    fx, fz = rnd.uniform(-20, 20), rnd.uniform(-20, 20)
+    corners = [(-inner, -inner), (inner, -inner), (inner, inner), (-inner, inner)]
+    for i in range(4):
+        shade = max(1, min(60, int(l + rnd.choice([-2, -1, -1, 0, 0, 1, 2]))))
+        lay([(fx, fz), corners[i], corners[(i + 1) % 4]], -LIFT, hsl(hue, sat, shade))
+    if edge:
+        for i in range(96):
+            a0, a1 = 2 * math.pi * i / 96, 2 * math.pi * (i + 1) / 96
+            band = [(cx + (r - 14) * math.cos(a0), cz + (r - 14) * math.sin(a0)), (cx + r * math.cos(a0), cz + r * math.sin(a0)), (cx + r * math.cos(a1), cz + r * math.sin(a1)), (cx + (r - 14) * math.cos(a1), cz + (r - 14) * math.sin(a1))]
+            band = clip_box(band, -HALF, -HALF, HALF, HALF)
+            if band:
+                m.poly(band, -LIFT - 2, RIM)
+    if extra is not None:
+        m.add(extra)
     return m
 
 
-def ring(m, r0, r1, y, colour, steps=96, a0=0.0, a1=2 * math.pi):
-    for i in range(steps):
-        t0 = a0 + (a1 - a0) * i / steps
-        t1 = a0 + (a1 - a0) * (i + 1) / steps
-        pts = [(r0 * math.cos(t0), r0 * math.sin(t0)), (r1 * math.cos(t0), r1 * math.sin(t0)), (r1 * math.cos(t1), r1 * math.sin(t1)), (r0 * math.cos(t1), r0 * math.sin(t1))]
-        m.poly(pts, y, colour)
+def void_tile(seed=None):
+    """Black off the disc, with a few faint specks of starlight on some."""
+    m = Model()
+    m.poly(square(-HALF, -HALF, HALF, HALF), -LIFT, VOID)
+    if seed is not None:
+        rnd = random.Random(seed)
+        for _ in range(rnd.choice([0, 0, 1, 1, 2])):
+            star(m, rnd.uniform(-50, 50), -LIFT - 1, rnd.uniform(-50, 50), rnd.uniform(4, 9), None, rnd)
+    return m
+
+
+def star(m, x, y, z, size, facing, rnd):
+    """A speck of starlight: a small diamond, flat on the floor ([facing] None) or upright turned to face [facing]."""
+    light = rnd.choice([70, 85, 100, 115, 125])
+    colour = hsl(42, 1, light) if rnd.random() < 0.7 else hsl(48, 3, light - 10)
+    if facing is None:
+        m.poly([(x - size, z), (x, z - size), (x + size, z), (x, z + size)], y, colour, 0, 3)
+        return
+    ux, uz = -math.sin(facing), math.cos(facing)
+    pts = [(x - ux * size, y, z - uz * size), (x, y - size, z), (x + ux * size, y, z + uz * size), (x, y + size, z)]
+    ids = [m.vert(*p) for p in pts]
+    for f in ((ids[0], ids[1], ids[2]), (ids[0], ids[2], ids[3]), (ids[0], ids[2], ids[1]), (ids[0], ids[3], ids[2])):
+        m.tri(*f, colour, 0, 3)
+
+
+SKY_SEGMENTS = 16
+SKY_RING = 22.5
+SKY_STARS = 95
+
+
+def sky(k):
+    """One sixteenth of a ring of stars standing round the hall beyond the rim, the night sky the void has none of."""
+    rnd = random.Random(7000 + k)
+    sx, sz = ring_spot(360 / SKY_SEGMENTS * (k + 0.5), SKY_RING)
+    ox, oz = (sx + 0.5 - CENTRE) * TILE, (sz + 0.5 - CENTRE) * TILE
+    m = Model()
+    a0 = 2 * math.pi * k / SKY_SEGMENTS
+    for i in range(SKY_STARS):
+        a = a0 + rnd.random() * 2 * math.pi / SKY_SEGMENTS
+        r = rnd.uniform(23.5, 27) * TILE
+        x, z = r * math.sin(a), r * math.cos(a)
+        y = -rnd.uniform(0.5, 22) * TILE
+        big = rnd.random() < 0.03
+        star(m, x - ox, y, z - oz, rnd.uniform(10, 16) * (2.2 if big else 1), a, rnd)
+    return m
+
+
+# ---- Light effects, all faint and see-through: a swirl and a glow on the floor, a shaft of light from above.
+
+def disc_glow(m, radius, hue, sat, light, peak, priority=0, y=-LIFT - 5):
+    rings = 10
+    for k in range(rings):
+        r0, r1 = radius * k / rings, radius * (k + 1) / rings
+        strength = peak * (1 - (k + 0.5) / rings) ** 1.5
+        alpha = int(255 * (1 - strength))
+        for i in range(32):
+            a0, a1 = 2 * math.pi * i / 32, 2 * math.pi * (i + 1) / 32
+            m.poly([(r0 * math.cos(a0), r0 * math.sin(a0)), (r1 * math.cos(a0), r1 * math.sin(a0)), (r1 * math.cos(a1), r1 * math.sin(a1)), (r0 * math.cos(a1), r0 * math.sin(a1))], y, hsl(hue, sat, light), alpha, priority)
+
+
+def swirl(m, size, hue, sat):
+    """OpenScim's boss vortex: three sets of eight curling arms, fading out to their tips."""
+    n = (size / 2 + 0.8) / 3 * TILE
+    y = -LIFT - 8
+
+    def arms(r0, r1, segs, turn, w0, w1, op0, op1, light):
+        for e in range(8):
+            a = e / 8 * 2 * math.pi + math.pi / 4
+            for k in range(segs):
+                t0, t1 = k / segs, (k + 1) / segs
+                ra, rb = (r0 + (r1 - r0) * t0) * n, (r0 + (r1 - r0) * t1) * n
+                aa, ab = a + t0 * turn, a + t1 * turn
+                wa, wb = w0 + (w1 - w0) * t0, w0 + (w1 - w0) * t1
+                op = op0 + (op1 - op0) * (t0 + t1) / 2
+                pts = [(math.cos(aa - wa) * ra, math.sin(aa - wa) * ra), (math.cos(aa + wa) * ra, math.sin(aa + wa) * ra), (math.cos(ab + wb) * rb, math.sin(ab + wb) * rb), (math.cos(ab - wb) * rb, math.sin(ab - wb) * rb)]
+                m.poly(pts, y, hsl(hue, sat, light), int(255 * (1 - min(0.95, op))), 1)
+
+    arms(0, 0.8, 16, 2, 0.35, 0.2, 0.6, 0.3, 22)
+    arms(0.8, 2, 20, 2.5, 0.25, 0.05, 0.4, 0, 48)
+    arms(2, 3, 16, 3, 0.17, 0.02, 0.2, 0, 48)
+
+
+def shaft(m, size, hue, sat, faint=0.13):
+    """Nested cones of light from high above, brightest at the floor."""
+    scale = (size / 2 + 0.5) / 1.8
+    for r0, r1, height, op, light, segs in ((0.35, 0.12, 15, 0.45, 90, 16), (0.9, 0.4, 13, 0.3, 70, 18), (1.5, 1.05, 11, 0.2, 55, 20), (1.9, 1.4, 12, 0.12, 45, 24)):
+        bands = 8
+        for b in range(bands):
+            t0, t1 = b / bands, (b + 1) / bands
+            ra, rb = (r0 + (r1 - r0) * t0) * scale * TILE, (r0 + (r1 - r0) * t1) * scale * TILE
+            ya, yb = -(t0 * height * TILE) - 20, -(t1 * height * TILE) - 20
+            alpha = int(255 * (1 - faint * op * (1 - (t0 + t1) / 2) ** 1.8))
+            if alpha >= 254:
+                continue
+            for k in range(segs):
+                a0, a1 = 2 * math.pi * k / segs, 2 * math.pi * (k + 1) / segs
+                v = [m.vert(ra * math.cos(a0), ya, ra * math.sin(a0)), m.vert(ra * math.cos(a1), ya, ra * math.sin(a1)), m.vert(rb * math.cos(a1), yb, rb * math.sin(a1)), m.vert(rb * math.cos(a0), yb, rb * math.sin(a0))]
+                for f in ((v[0], v[1], v[2]), (v[0], v[2], v[3]), (v[0], v[2], v[1]), (v[0], v[3], v[2])):
+                    m.tri(*f, hsl(hue, sat, light), alpha, 10)
+
+
+def boss_light(size, hue, sat, offset):
+    m = Model()
+    inner = Model()
+    disc_glow(inner, (size / 2 + 0.5) * TILE, hue, sat, 50, 0.3)
+    swirl(inner, size, hue, sat)
+    shaft(inner, size, hue, sat)
+    m.add(inner, offset[0] * TILE, offset[1] * TILE)
+    return m
 
 
 def symbol():
-    """The gold circle on the floor round Mr. Mordaut: two rings, ticks between them, and an eight-pointed star."""
+    """OpenScim's circle round Mr. Mordaut in thin pale-gold lines: three rings, a scale of ticks, two squares as a star."""
     m = Model()
+    big = 5.8 * TILE
+    width = 0.028 * big
     y = -LIFT - 6
-    t = TILE
-    ring(m, 5.55 * t, 5.8 * t, y, GOLD)
-    ring(m, 4.55 * t, 4.7 * t, y, GOLD)
+
+    def seg(p, q, w):
+        dx, dz = q[0] - p[0], q[1] - p[1]
+        n = math.hypot(dx, dz) or 1
+        ox, oz = -dz / n * w / 2, dx / n * w / 2
+        m.poly([(p[0] + ox, p[1] + oz), (q[0] + ox, q[1] + oz), (q[0] - ox, q[1] - oz), (p[0] - ox, p[1] - oz)], y, SYMBOL_LINE, 40, 2)
+
+    def circle(r, w, steps=96):
+        for i in range(steps):
+            a0, a1 = 2 * math.pi * i / steps, 2 * math.pi * (i + 1) / steps
+            seg((r * math.cos(a0), r * math.sin(a0)), (r * math.cos(a1), r * math.sin(a1)), w)
+
+    circle(0.94 * big, width)
+    circle(0.80 * big, width)
+    circle(0.40 * big, width * 0.8)
     for i in range(48):
         a = 2 * math.pi * i / 48
-        long_tick = i % 4 == 0
-        r0, r1 = (4.7 * t, 5.55 * t) if long_tick else (5.05 * t, 5.55 * t)
-        w = 0.035 if long_tick else 0.02
-        pts = [(r0 * math.cos(a - w * 5.5 / 4.7), r0 * math.sin(a - w * 5.5 / 4.7)), (r1 * math.cos(a - w), r1 * math.sin(a - w)), (r1 * math.cos(a + w), r1 * math.sin(a + w)), (r0 * math.cos(a + w * 5.5 / 4.7), r0 * math.sin(a + w * 5.5 / 4.7))]
-        m.poly(pts, y, GOLD if long_tick else GOLD_DARK)
-    for i in range(8):
-        a = 2 * math.pi * i / 8
-        tip = (4.4 * t * math.cos(a), 4.4 * t * math.sin(a))
-        left = (2.3 * t * math.cos(a - math.pi / 8), 2.3 * t * math.sin(a - math.pi / 8))
-        right = (2.3 * t * math.cos(a + math.pi / 8), 2.3 * t * math.sin(a + math.pi / 8))
-        m.poly([left, tip, right], y, GOLD)
-        inner = (2.0 * t * math.cos(a), 2.0 * t * math.sin(a))
-        m.poly([left, inner, right], y, GOLD_DARK)
-    ring(m, 2.25 * t, 2.4 * t, y, GOLD)
+        r1 = (0.91 if i % 4 == 0 else 0.86) * big
+        seg((0.82 * big * math.cos(a), 0.82 * big * math.sin(a)), (r1 * math.cos(a), r1 * math.sin(a)), width * 0.7)
+    corner = 0.78 * big
+    for rot in (0, math.pi / 4):
+        pts = [(corner * math.cos(rot + k * math.pi / 2 + math.pi / 4), corner * math.sin(rot + k * math.pi / 2 + math.pi / 4)) for k in range(4)]
+        for k in range(4):
+            seg(pts[k], pts[(k + 1) % 4], width * 0.8)
+    disc_glow(m, 6.5 * TILE, SYMBOL_GLOW[0], SYMBOL_GLOW[1], 70, 0.25)
+    shaft(m, 9, SYMBOL_GLOW[0], 3)
     return m
 
 
-def pedestal(size):
-    """A boss's spot: a dark stone disc a little wider than it, gold round the edge."""
+def from_pose(p, scale=(128, 128)):
+    """A posed model; [scale] is the width and height scale its NPC still applies (the pose already has it in).
+
+    Every vertex and face carries the one label no animation touches: without labels a client counts them all as label 0,
+    which the bosses' stand animations fold away (and Bloat's fades out).
+    """
     m = Model()
-    r = (size / 2 + 0.5) * TILE
-    ring(m, 0, r - 12, -LIFT - 6, STONE, steps=48)
-    ring(m, r - 12, r, -LIFT - 7, GOLD, steps=48)
+    m.skin = FROZEN
+    ids = [m.vert(x * 128 / scale[0], y * 128 / scale[1], z * 128 / scale[0]) for x, y, z in p["v"]]
+    for f in p["f"]:
+        m.tri(ids[f[0]], ids[f[1]], ids[f[2]], f[3], f[4], f[6], f[7])
     return m
+
+
+def save(name, model):
+    with open(os.path.join(OUT, name + ".dat"), "wb") as f:
+        f.write(model.encode())
 
 
 def main():
+    with gzip.open(POSES, "rt") as f:
+        poses = json.load(f)
     os.makedirs(OUT, exist_ok=True)
     for f in os.listdir(OUT):
         if f.startswith("tob_lobby_"):
             os.remove(os.path.join(OUT, f))
-    for i, colour in enumerate(FLOOR):
-        save(f"tob_lobby_floor_{i}", floor_tile(colour))
-    save("tob_lobby_void", void_tile())
-    save("tob_lobby_symbol", symbol())
-    for size in (3, 4, 5, 6, 7):
-        save(f"tob_lobby_pedestal_{size}", pedestal(size))
-    edges = []
+    models = {}
+    pieces = rubble()
+    tiles = {}
+    seen = {}
     for tx in range(SIZE):
         for tz in range(SIZE):
-            near = math.hypot(tx + 0.5 - CENTRE, tz + 0.5 - CENTRE)
-            if abs(near - RADIUS) <= EDGE_BAND:
-                save(f"tob_lobby_edge_{tx}_{tz}", edge_tile(tx, tz))
-                edges.append((tx, tz))
-    floors = [f"tob_lobby_floor_{i}" for i in range(len(FLOOR))] + ["tob_lobby_void"]
-    scenery = ["tob_lobby_symbol"] + [f"tob_lobby_pedestal_{size}" for size in (3, 4, 5, 6, 7)]
-    tiles = floors + [f"tob_lobby_edge_{x}_{z}" for x, z in edges]
-    names = tiles + scenery
+            if math.hypot(tx + 0.5 - CENTRE, tz + 0.5 - CENTRE) > RADIUS + 0.75:
+                continue
+            data = floor_tile(tx, tz, pieces.get((tx, tz))).encode()
+            if data not in seen:
+                seen[data] = f"tob_lobby_tile_{len(seen)}"
+                models[seen[data]] = data
+            tiles[(tx, tz)] = seen[data]
+    voids = []
+    for v in range(4):
+        models[f"tob_lobby_void_{v}"] = void_tile(900 + v).encode()
+        voids.append(f"tob_lobby_void_{v}")
+    for tx in range(SIZE):
+        for tz in range(SIZE):
+            if (tx, tz) not in tiles:
+                tiles[(tx, tz)] = voids[(tx * 7 + tz * 13) % 4]
+    models["tob_lobby_void"] = void_tile().encode()
+    skies = []
+    for k in range(SKY_SEGMENTS):
+        models[f"tob_lobby_sky_{k}"] = sky(k).encode()
+        skies.append(f"tob_lobby_sky_{k}")
+    models["tob_lobby_symbol"] = symbol().encode()
+    lights = []
+    for name, deg, size, (hue, sat) in BOSSES:
+        models[f"tob_lobby_{name}"] = from_pose(poses[name], NPC_SCALES.get(name, (128, 128))).encode()
+        spot = ring_spot(deg, BOSS_RING)
+        centre = npc_centre(spot, size)
+        offset = (centre[0] - spot[0] - 0.5, centre[1] - spot[1] - 0.5)
+        models[f"tob_lobby_{name}_light"] = boss_light(size, hue, sat, offset).encode()
+        lights.append(f"tob_lobby_{name}_light")
+    for name in ("crumble_1", "crumble_2", "crumble_3"):
+        models[f"tob_lobby_pillar_{name}"] = from_pose(poses[name]).encode()
+    models["tob_lobby_notice_board"] = from_pose(poses["board"]).encode()
+    models["tob_lobby_display_case"] = from_pose(poses["case"]).encode()
+    for name, data in models.items():
+        with open(os.path.join(OUT, name + ".dat"), "wb") as f:
+            f.write(data)
+    floors = sorted({n for n in tiles.values() if n.startswith("tob_lobby_tile_")}, key=lambda n: int(n.rsplit("_", 1)[1])) + voids + ["tob_lobby_void"]
+    scenery = ["tob_lobby_symbol"] + lights + skies
+    pillars = [f"tob_lobby_pillar_{n}" for n in ("crumble_1", "crumble_2", "crumble_3")]
     with open(CONFIGS, "w") as f:
-        f.write("# The lobby's floor, rim, centre symbol and pedestals: written by tools/lobby-models/gen.py.\n")
-        for name in tiles:
+        f.write("# The lobby's floor, symbol, boss lights and crumbling pillars: written by tools/lobby-models/gen.py.\n")
+        for name in floors:
             f.write(f'\n[[object]]\nid = "loc.{name}"\nobjectModels = ["models.{name}"]\nobjectTypes = [22]\ninteractive = 0\nblockWalk = 0\nblockRange = false\n')
         for name in scenery:
             f.write(f'\n[[object]]\nid = "loc.{name}"\nobjectModels = ["models.{name}"]\ninteractive = 0\nblockWalk = 0\nblockRange = false\n')
-        f.write('\n[[enum]]\nisServerOnly = true\nid = "enum.tob_lobby_edges"\nkeyType = "INT"\nvalueType = "LOC"\n\n[enum.values]\n')
-        for x, z in edges:
-            f.write(f'{x * 64 + z} = "loc.tob_lobby_edge_{x}_{z}"\n')
+        for name in pillars:
+            f.write(f'\n[[object]]\nid = "loc.{name}"\ninherit = "loc.tob_dungeon_verzik_pillar"\nobjectModels = ["models.{name}"]\n')
+        f.write('\n[[enum]]\nisServerOnly = true\nid = "enum.tob_lobby_tiles"\nkeyType = "INT"\nvalueType = "LOC"\n\n[enum.values]\n')
+        for (x, z), name in sorted(tiles.items()):
+            f.write(f'{x * TILE_KEY + z} = "loc.{name}"\n')
+    names = list(models)
+    locs = floors + scenery + pillars + EXTRA_LOCS
     with open(GAMEVALS) as f:
         text = f.read()
-    if GAMEVALS_MARK in text:
-        text = text[: text.index(GAMEVALS_MARK)]
+    for mark in (GAMEVALS_MARK, OLD_MARK):
+        if mark in text:
+            text = text[: text.index(mark)]
     text = text.rstrip("\n") + "\n\n" + GAMEVALS_MARK + "\n[gamevals.models]\n"
     text += "".join(f"{n} = {MODEL_BASE + i}\n" for i, n in enumerate(names))
-    text += "\n[gamevals.loc]\n" + "".join(f"{n} = {LOC_BASE + i}\n" for i, n in enumerate(names))
-    text += "".join(f"{n} = {i}\n" for n, i in EXTRA_LOCS.items())
+    text += "\n[gamevals.loc]\n" + "".join(f"{n} = {LOC_BASE + i}\n" for i, n in enumerate(locs))
     with open(GAMEVALS, "w") as f:
         f.write(text)
-    print(len(edges), "edge tiles,", len(names), "models and locs")
+    print(len(tiles), "tiles in", len(floors), "models;", len(names), "models,", len(locs), "locs")
 
 
 if __name__ == "__main__":

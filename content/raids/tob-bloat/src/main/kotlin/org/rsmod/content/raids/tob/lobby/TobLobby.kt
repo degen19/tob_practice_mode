@@ -34,11 +34,13 @@ import org.rsmod.plugin.scripts.ScriptContext
 import org.rsmod.routefinder.flag.CollisionFlag
 
 /**
- * The loading lobby, a shared hall everyone logs into, laid out as OpenScim's: a dark disc in a black void. The six bosses
- * stand on pedestals round it with the castle door at north and the spawn at south, Verzik's pillars on the ring between
- * them; Mr. Mordaut and his desk (the bot table) sit on a gold circle in the middle with bots wandering round it; the
- * party board and the gear rack stand by the door. The disc is floor decoration over Verzik's arena floor (tiled, so the
- * client has tiles to walk on), shaded in bands out from the middle; tob_lobby_edges holds the rim's clipped tiles.
+ * The loading lobby, a shared hall everyone logs into, laid out as OpenScim's: a dark disc under a ring of stars. The six
+ * bosses stand frozen mid-fight round it, each in a swirl and a shaft of its own light, with a trapdoor at north, the
+ * spawn at south and Verzik's pillars, some crumbling, on the ring between them. Mr. Mordaut and his desk (the bot table)
+ * sit on the circle in the middle with bots wandering round it; the party board and the gear stand behind him. The disc
+ * is floor decoration over Verzik's arena floor (tiled, so the client has tiles to walk on): tob_lobby_tiles gives every
+ * tile its own piece, lit by the bosses and strewn with rubble (specks of starlight off the disc), all made by
+ * tools/lobby-models/gen.py to this same layout.
  */
 class TobLobby
 @Inject
@@ -63,9 +65,9 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         }
         for ((npc, room) in ENTRANCES) onOpNpc1(npc) { enter(room) }
         onOpNpc1(TM19) { mes("TM 19: Behind that door, a random room, role and scale. I'll brief you once it's open.") }
-        onOpLoc1(CASTLE_DOOR) { if (inLobby(player)) mes("The castle door is locked for now: the random raid isn't ready yet.") }
-        onOpLoc1(NOTICE_BOARD) { if (inLobby(player)) mes("The party board isn't up yet: ::party invite / request for now.") }
-        onOpLoc1(GEAR_RACK) { raids.supplies?.invoke(this) }
+        onOpLoc1(TRAPDOOR) { if (inLobby(player)) mes("The trapdoor's bolted for now: the random raid isn't ready yet.") }
+        onOpNpc1(BOARD) { mes("The party board isn't up yet: ::party invite / request for now.") }
+        onOpNpc1(GEAR) { raids.supplies?.invoke(this) }
     }
 
     private fun ProtectedAccess.enter(room: TobRoom) {
@@ -114,17 +116,19 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         base = at
         raids.lobby = at.translate(SPAWN.first, SPAWN.second)
         lay(at)
-        for ((npc, spot) in BOSS_SPOTS) {
-            val boss = place(npc, at, spot)
-            loc(PEDESTALS.getValue(boss.visType.size.coerceIn(PEDESTAL_SIZES)), at, spot, LocAngle.West)
-        }
+        for ((npc, spot) in BOSS_SPOTS) place(npc, at, spot)
+        for ((light, spot) in LIGHTS.zip(BOSS_SPOTS.map { it.second })) loc(light, at, spot, LocAngle.West)
         loc(SYMBOL, at, CENTRE, LocAngle.West)
-        place(TEACHER, at, CENTRE).faceSquare(at.translate(SPAWN.first, SPAWN.second))
+        place(TEACHER, at, TEACHER_SPOT).faceSquare(at.translate(TEACHER_SPOT.first, SIZE - 1))
         place(TM19, at, TM19_SPOT)
-        for (deg in PILLAR_DEGREES) loc(PILLAR, at, ring(deg, PILLAR_RING), LocAngle.West)
-        loc(CASTLE_DOOR, at, DOOR_SPOT, DOOR_ANGLE)
-        loc(NOTICE_BOARD, at, BOARD_SPOT, STATION_ANGLE)
-        loc(GEAR_RACK, at, RACK_SPOT, STATION_ANGLE)
+        place(BOARD, at, BOARD_SPOT)
+        place(GEAR, at, GEAR_SPOT)
+        for ((pillar, deg) in PILLARS.zip(PILLAR_DEGREES)) {
+            val spot = ring(deg, PILLAR_RING)
+            loc(pillar, at, spot, facingMiddle(spot))
+        }
+        loc(TRAPDOOR, at, TRAPDOOR_SPOT, LocAngle.West)
+        for ((i, sky) in SKY.withIndex()) loc(sky, at, ring(360.0 / SKY.size * (i + 0.5), SKY_RING), LocAngle.West)
         for ((i, name) in BOT_NAMES.withIndex()) {
             val spot = ring(i * 360 / BOT_NAMES.size, BOT_RING)
             bots.spawn(name, at.translate(spot.first, spot.second), emptyList(), emptyList())?.let { wanderers += it }
@@ -133,20 +137,14 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         System.getenv("TOB_LOBBY_DUMP")?.let { dump(at) }
     }
 
-    /** The disc tile by tile: its shade band inside, a clipped rim tile on the edge, black off it (and no walking there). */
+    /** The disc tile by tile, each its own piece of floor, black off it (and no walking there). */
     private fun lay(at: CoordGrid) {
-        val edges = NamedEnums.tob_lobby_edges
+        val tiles = NamedEnums.tob_lobby_tiles
         for (x in 0 until SIZE) {
             for (z in 0 until SIZE) {
                 val out = Math.hypot(x + 0.5 - DISC_CENTRE, z + 0.5 - DISC_CENTRE)
                 val tile = at.translate(x, z)
-                val edge = edges.getOrNull(x * EDGE_KEY + z)
-                val type =
-                    when {
-                        edge != null -> edge.internalName
-                        out < DISC_RADIUS -> FLOORS[(out / DISC_RADIUS * FLOORS.size).toInt().coerceAtMost(FLOORS.size - 1)]
-                        else -> VOID
-                    }
+                val type = tiles.getOrNull(x * TILE_KEY + z)?.internalName ?: VOID
                 d.locRepo.add(tile, type, Int.MAX_VALUE, LocAngle.West, LocShape.GroundDecor)
                 if (out > DISC_RADIUS - WALK_MARGIN) d.collision.add(tile.x, tile.z, tile.level, CollisionFlag.BLOCK_WALK)
             }
@@ -169,6 +167,18 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         val w = (if (turned) def?.length else def?.width) ?: 1
         val l = (if (turned) def?.width else def?.length) ?: 1
         d.locRepo.add(at.translate(spot.first - w / 2, spot.second - l / 2), type, Int.MAX_VALUE, angle, LocShape.CentrepieceStraight)
+    }
+
+    /** The quarter turn that points a loc's front (south at angle 0) most nearly at the middle. */
+    private fun facingMiddle(spot: Pair<Int, Int>): LocAngle {
+        val dx = CENTRE.first - spot.first
+        val dz = CENTRE.second - spot.second
+        return when {
+            Math.abs(dz) >= Math.abs(dx) && dz < 0 -> LocAngle.West
+            Math.abs(dz) >= Math.abs(dx) -> LocAngle.East
+            dx < 0 -> LocAngle.North
+            else -> LocAngle.South
+        }
     }
 
     private fun tick(at: CoordGrid) {
@@ -196,11 +206,11 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
             val row = (0 until SIZE).joinToString("") { x -> if (d.collision[at.x + x, at.z + z, 0] == 0) "." else "#" }
             logger.info { "tob lobby map z=${"%02d".format(z)} $row" }
         }
-        for ((type, _) in BOSS_SPOTS + listOf(TEACHER to CENTRE, TM19 to TM19_SPOT)) {
+        for ((type, _) in BOSS_SPOTS + listOf(TEACHER to TEACHER_SPOT, TM19 to TM19_SPOT, BOARD to BOARD_SPOT, GEAR to GEAR_SPOT)) {
             val def = ServerCacheManager.getNpc(type.asRSCM(RSCMType.NPC))
             logger.info { "tob lobby npc $type: ${def?.name} size ${def?.size} op1 ${def?.actions?.getOpOrNull(0)}" }
         }
-        for (type in listOf(CASTLE_DOOR, NOTICE_BOARD, GEAR_RACK, PILLAR, SYMBOL)) {
+        for (type in PILLARS.distinct() + LIGHTS + listOf(TRAPDOOR, SYMBOL)) {
             val def = ServerCacheManager.getObject(type.asRSCM(RSCMType.LOC))
             logger.info { "tob lobby loc $type: ${def?.name} ${def?.width}x${def?.length} op1 ${def?.actions?.getOpOrNull(0)}" }
         }
@@ -208,17 +218,19 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
 
     companion object {
         const val BUILD_AT = 5
-        const val SIZE_ZONES = 5
+        const val SIZE_ZONES = 6
         const val SIZE = SIZE_ZONES * 8
         const val MAX_PLAYERS = 2000
         const val FLOOR_ZONE_X = 395
         const val FLOOR_ZONE_Z = 538
         const val DISC_CENTRE = SIZE / 2 + 0.5
-        const val DISC_RADIUS = 16.5
+        const val DISC_RADIUS = 20.0
         const val WALK_MARGIN = 0.4
-        const val EDGE_KEY = 64
-        const val BOSS_RING = 10.5
-        const val PILLAR_RING = 14.5
+        const val TILE_KEY = 64
+        const val BOSS_RING = 15
+        const val PILLAR_RING = 18.2
+        const val STATION_RING = 7.6
+        const val STATION_DEGREES = 34
         const val BOT_RING = 7
         const val BOT_RING_MIN = 4
         const val WANDER_ODDS = 12
@@ -227,28 +239,58 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         const val POTATO = "obj.rotten_potato"
         const val TEACHER = "npc.tob_lobby_teacher"
         const val TM19 = "npc.tob_lobby_tm19"
-        const val CASTLE_DOOR = "loc.tob_surface_castle_entrance"
-        const val NOTICE_BOARD = "loc.tob_surface_notice_board"
-        const val GEAR_RACK = "loc.tob_lobby_gear_rack"
-        const val PILLAR = "loc.tob_dungeon_verzik_pillar"
+        const val BOARD = "npc.tob_lobby_board"
+        const val GEAR = "npc.tob_lobby_gear"
+        const val TRAPDOOR = "loc.tob_lobby_trapdoor"
         const val SYMBOL = "loc.tob_lobby_symbol"
         const val VOID = "loc.tob_lobby_void"
-        val FLOORS = listOf("loc.tob_lobby_floor_0", "loc.tob_lobby_floor_1", "loc.tob_lobby_floor_2", "loc.tob_lobby_floor_3", "loc.tob_lobby_floor_4", "loc.tob_lobby_floor_5")
-        val PEDESTAL_SIZES = 3..7
-        val PEDESTALS =
-            mapOf(
-                3 to "loc.tob_lobby_pedestal_3",
-                4 to "loc.tob_lobby_pedestal_4",
-                5 to "loc.tob_lobby_pedestal_5",
-                6 to "loc.tob_lobby_pedestal_6",
-                7 to "loc.tob_lobby_pedestal_7",
+        const val STANDING = "loc.tob_dungeon_verzik_pillar"
+
+        /** Round from north-east, standing pillars between ones starting to crumble (gen.py's PILLARS, in the same order). */
+        val PILLARS =
+            listOf(
+                STANDING,
+                "loc.tob_lobby_pillar_crumble_1",
+                STANDING,
+                "loc.tob_lobby_pillar_crumble_3",
+                "loc.tob_lobby_pillar_crumble_2",
+                STANDING,
+                "loc.tob_lobby_pillar_crumble_1",
+                "loc.tob_lobby_pillar_crumble_2",
             )
 
-        /** The castle door's front faces east at angle 1 (Ver Sinhaza): turned once more it faces in from the north. */
-        val DOOR_ANGLE = LocAngle.East
+        /** Each boss's swirl, glow and shaft of light, in BOSS_SPOTS' order. */
+        val LIGHTS =
+            listOf(
+                "loc.tob_lobby_maiden_light",
+                "loc.tob_lobby_bloat_light",
+                "loc.tob_lobby_nylocas_light",
+                "loc.tob_lobby_sotetseg_light",
+                "loc.tob_lobby_xarpus_light",
+                "loc.tob_lobby_verzik_light",
+            )
 
-        /** The weapon rack's front faces west at angle 0 (Keldagrim): three turns face it south, to the middle. */
-        val STATION_ANGLE = LocAngle.South
+        /** The stars, a ring of them standing beyond the rim in sixteen pieces, each placed at the middle of its arc. */
+        val SKY =
+            listOf(
+                "loc.tob_lobby_sky_0",
+                "loc.tob_lobby_sky_1",
+                "loc.tob_lobby_sky_2",
+                "loc.tob_lobby_sky_3",
+                "loc.tob_lobby_sky_4",
+                "loc.tob_lobby_sky_5",
+                "loc.tob_lobby_sky_6",
+                "loc.tob_lobby_sky_7",
+                "loc.tob_lobby_sky_8",
+                "loc.tob_lobby_sky_9",
+                "loc.tob_lobby_sky_10",
+                "loc.tob_lobby_sky_11",
+                "loc.tob_lobby_sky_12",
+                "loc.tob_lobby_sky_13",
+                "loc.tob_lobby_sky_14",
+                "loc.tob_lobby_sky_15",
+            )
+        const val SKY_RING = 22.5
         val NO_LOBBY = CoordGrid(0, 0, 0)
         val CENTRE = SIZE / 2 to SIZE / 2
 
@@ -269,14 +311,15 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
                 "npc.tob_lobby_verzik" to TobRoom.VERZIK,
             )
 
-        /** Clockwise from the door: Maiden north-east round to Verzik north-west, the spawn's gap at south. */
+        /** Clockwise from the trapdoor: Maiden north-east round to Verzik north-west, the spawn's gap at south. */
         val BOSS_SPOTS = ENTRANCES.zip(listOf(45, 90, 135, 225, 270, 315)) { (npc, _), deg -> npc to ring(deg, BOSS_RING) }
         val PILLAR_DEGREES = listOf(22.5, 67.5, 112.5, 157.5, 202.5, 247.5, 292.5, 337.5)
-        val DOOR_SPOT = ring(0, 15)
-        val TM19_SPOT = ring(14, 13)
-        val SPAWN = ring(180, 13)
-        val BOARD_SPOT = ring(354, 9.5)
-        val RACK_SPOT = ring(14, 9.5)
+        val TRAPDOOR_SPOT = ring(0, 17.5)
+        val TM19_SPOT = ring(10, 16)
+        val SPAWN = ring(180, 14)
+        val TEACHER_SPOT = CENTRE.first to CENTRE.second + 1
+        val BOARD_SPOT = ring(-STATION_DEGREES, STATION_RING)
+        val GEAR_SPOT = ring(STATION_DEGREES, STATION_RING)
         val POTATO_SPOT = CENTRE.first + 3 to CENTRE.second - 4
 
         val BOT_NAMES = listOf("Tick Perfect", "Bloat Goat", "Nylo Ninja", "Sote Note", "Scythe Guy", "Verz Herder")
