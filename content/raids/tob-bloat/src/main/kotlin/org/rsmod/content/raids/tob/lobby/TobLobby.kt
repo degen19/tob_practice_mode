@@ -193,6 +193,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
     private fun tick(at: CoordGrid) {
         if (at == NO_LOBBY) return
         val cycle = d.mapClock.cycle
+        for (player in d.players) widenView(player)
         if (cycle % POTATO_CHECK == 0) {
             val tile = at.translate(POTATO_SPOT.first, POTATO_SPOT.second)
             if (d.objRepo.findAll(tile).none { it.type == POTATO.asRSCM(RSCMType.OBJ) }) d.objRepo.add(POTATO, tile, Int.MAX_VALUE)
@@ -207,6 +208,20 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         if (cycle % PUN_EVERY == 0 && wanderers.isNotEmpty()) {
             val bot = wanderers[d.random.of(wanderers.size)]
             if (bot.isSlotAssigned) bot.say(PUNS[d.random.of(PUNS.size)])
+        }
+    }
+
+    /**
+     * The hall is wider than the 15 tiles npcs and players are sent from, so anyone in it is sent everyone in it (the
+     * client's own draw distance still decides the scenery). Leaving puts the defaults back.
+     */
+    private fun widenView(player: Player) {
+        if (inLobby(player)) {
+            if (player.npcViewDistance != VIEW_DISTANCE) player.npcViewDistance = VIEW_DISTANCE
+            if (player.playerViewDistance != VIEW_DISTANCE) player.playerViewDistance = VIEW_DISTANCE
+        } else {
+            if (player.npcViewDistance == VIEW_DISTANCE) player.npcViewDistance = null
+            if (player.playerViewDistance == VIEW_DISTANCE) player.playerViewDistance = null
         }
     }
 
@@ -235,6 +250,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         const val DISC_CENTRE = SIZE / 2 + 0.5
         const val DISC_RADIUS = 20.0
         const val WALK_MARGIN = 0.4
+        const val VIEW_DISTANCE = SIZE
         const val TILE_KEY = 64
         const val BOSS_RING = 15
         const val PILLAR_RING = 18.2
