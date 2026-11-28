@@ -49,6 +49,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
     private val logger = InlineLogger()
     private var base: CoordGrid? = null
     private val wanderers = ArrayList<Player>()
+    private val viewing = HashSet<Player>()
 
     override fun ScriptContext.startup() {
         onEvent<GameLifecycle.StartCycle> {
@@ -81,6 +82,23 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         val dx = player.coords.x - at.x
         val dz = player.coords.z - at.z
         return player.coords.level == at.level && dx in 0 until SIZE && dz in 0 until SIZE
+    }
+
+    private fun view() {
+        viewing.removeAll { p ->
+            val gone = !p.isSlotAssigned || !inLobby(p)
+            if (gone && p.isSlotAssigned && p.npcViewDistance == VIEW_DISTANCE) {
+                p.npcViewDistance = null
+                p.playerViewDistance = null
+            }
+            gone
+        }
+        for (p in d.players) {
+            if (p.accountId < 0 || !inLobby(p)) continue
+            p.npcViewDistance = VIEW_DISTANCE
+            p.playerViewDistance = VIEW_DISTANCE
+            viewing += p
+        }
     }
 
     private fun build() {
@@ -193,6 +211,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
     private fun tick(at: CoordGrid) {
         if (at == NO_LOBBY) return
         val cycle = d.mapClock.cycle
+        view()
         if (cycle % POTATO_CHECK == 0) {
             val tile = at.translate(POTATO_SPOT.first, POTATO_SPOT.second)
             if (d.objRepo.findAll(tile).none { it.type == POTATO.asRSCM(RSCMType.OBJ) }) d.objRepo.add(POTATO, tile, Int.MAX_VALUE)
@@ -229,6 +248,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         const val BUILD_AT = 5
         const val SIZE_ZONES = 6
         const val SIZE = SIZE_ZONES * 8
+        const val VIEW_DISTANCE = SIZE
         const val MAX_PLAYERS = 2000
         const val FLOOR_ZONE_X = 395
         const val FLOOR_ZONE_Z = 538
