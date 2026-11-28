@@ -91,28 +91,23 @@ class RspAvatarSync(private val infos: Infos) {
         }
 
     private fun Player.syncNpcViewDistance() {
-        val distance = npcViewDistance
+        val distance = maxOf(npcViewDistance ?: 0, MIN_VIEW_DISTANCE)
         if (distance == knownNpcViewDistance) {
             return
         }
         val npcInfo = infos.npcInfo
-        if (distance == null) {
-            npcInfo.resetRenderDistance()
-            npcInfo.setZoneSearchRadius(DEFAULT_NPC_ZONE_SEARCH_RADIUS)
-        } else {
-            npcInfo.setRenderDistance(distance)
-            val radius = (distance + ZONE_SIZE - 1) / ZONE_SIZE
-            npcInfo.setZoneSearchRadius(maxOf(DEFAULT_NPC_ZONE_SEARCH_RADIUS, radius))
-        }
+        npcInfo.setRenderDistance(distance)
+        val radius = (distance + ZONE_SIZE - 1) / ZONE_SIZE
+        npcInfo.setZoneSearchRadius(maxOf(DEFAULT_NPC_ZONE_SEARCH_RADIUS, radius))
         knownNpcViewDistance = distance
     }
 
     private fun Player.syncPlayerViewDistance() {
-        val distance = playerViewDistance
+        val distance = maxOf(playerViewDistance ?: 0, MIN_VIEW_DISTANCE)
         if (distance == knownPlayerViewDistance) {
             return
         }
-        playerInfo.avatar.setPreferredResizeRange(distance ?: DEFAULT_PLAYER_VIEW_DISTANCE)
+        playerInfo.avatar.setPreferredResizeRange(distance)
         knownPlayerViewDistance = distance
     }
 
@@ -356,6 +351,6 @@ class RspAvatarSync(private val infos: Infos) {
     private companion object {
         private const val ZONE_SIZE = 8
         private const val DEFAULT_NPC_ZONE_SEARCH_RADIUS = 3
-        private const val DEFAULT_PLAYER_VIEW_DISTANCE = 15
+        private const val MIN_VIEW_DISTANCE = 60
     }
 }
