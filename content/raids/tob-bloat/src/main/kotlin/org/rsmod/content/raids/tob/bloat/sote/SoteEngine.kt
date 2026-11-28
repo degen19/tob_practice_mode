@@ -70,8 +70,8 @@ class SoteEngine(
         var sharks = plan.sharks
         var rests = if (team == 1) 0 else plan.rests
         var restores = plan.restores
-        val how = if (team == 1) listOf("redemption", "redemption") else plan.mazes.take(2).map { if (it == "redemption" && team > 4) "pneck" else it }
-        val sharkMazes = if (team == 1) emptyList() else listOf(0, 1).filter { how[it] == "shark" }
+        var how = if (team == 1) listOf("redemption", "redemption") else plan.mazes.take(2).map { if (it == "redemption" && team > 4) "pneck" else it }
+        var sharkMazes = if (team == 1) emptyList() else listOf(0, 1).filter { how[it] == "shark" }
         var spec = plan.startSpec
         val surgePlan = plan.surge
         var regen = 0
@@ -757,6 +757,7 @@ class SoteEngine(
             }
         }
         if (!blocked) healOthers(t)
+        if (!blocked && mazes.size < 2 && kill == null && team in 2..4 && hp - stopAt <= max * ORB_DOWN_AT) unfed(t)
         if (!blocked && mazes.size < 2 && kill == null) orbDown(t)
         if (!blocked && (mazes.size >= 2 || team == 2) && kill == null) locatorOrbs(t)
         landHits(t)
@@ -876,6 +877,32 @@ class SoteEngine(
                 break
             }
         }
+    }
+
+    /**
+     * A crossing they haven't the food for (owner; Blert: no duo dies on a maze, and top duos redemption skip most): near
+     * the proc, a shark skip without the sharks / rests it takes from their HP, or a phoenix necklace stall that kills
+     * them with no shark left to eat before it, becomes a redemption skip. Not in 5s, where Redemption doesn't get them
+     * through.
+     */
+    private fun unfed(t: Int) {
+        val ph = mazes.size
+        for (p in alive()) {
+            if (p.restores < 1 || (p.how[ph] != "shark" && p.how[ph] != "pneck")) continue
+            val short = if (p.how[ph] == "shark") !sharkSkipFed(p) else p.sharks == 0 && stallDead(p.hp, p, alive().size - 1)
+            if (!short) continue
+            L("t$t ${p.name} hasn't the food for the ${if (p.how[ph] == "shark") "shark skip" else "stall"} (HP ${p.hp}, ${p.sharks} sharks, ${p.rests} sips): a redemption skip instead")
+            p.how = p.how.mapIndexed { k, x -> if (k == ph) "redemption" else x }
+            p.sharkMazes = p.sharkMazes.filter { it != ph }
+        }
+    }
+
+    /** Whether a shark skipper has the sharks and Guthix rest sips the skip takes from their HP (with the shark + rest first below [SHARK_SKIP_MIN]). */
+    private fun sharkSkipFed(p: P): Boolean {
+        val low = if (p.hp < SHARK_SKIP_MIN) 1 else 0
+        val from = if (low == 1) min(99, p.hp + SHARK_HEAL + REST_HEAL) else p.hp
+        val eats = (SHARK_SKIP.firstOrNull { from >= it.first }?.second ?: SHARK_SKIP.last().second).values
+        return p.sharks >= low + eats.count { it == 'S' } && p.rests >= low + eats.count { it == 'G' }
     }
 
     /**
