@@ -1,0 +1,20 @@
+[[interface]]
+name = "interface.tob_nylo_count"
+width = 512
+height = 334
+on_load = ["clientscript.tob_nylo_count_init", "component.tob_nylo_count:area", "component.tob_nylo_count:box"]
+
+[[component]]
+name = "area"
+type = "layer"
+width = 512
+height = 334
+
+[[component]]
+name = "box"
+type = "layer"
+parent = "area"
+x = 8
+y = 64
+width = 36
+height = 14

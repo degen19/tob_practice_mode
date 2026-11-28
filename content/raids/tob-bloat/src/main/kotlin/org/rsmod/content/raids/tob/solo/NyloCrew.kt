@@ -211,6 +211,7 @@ class NyloCrew(
                 if (weapon.range <= 1 && !meleeReach(target)) continue
                 val victims = victims(weapon, target, wanted, here)
                 val nulls = nulled(bot, weapon, target, here)
+                if (nulls.any { n -> members.all { (m, _) -> m === bot || m in n.nulledBy } }) continue
                 val life = room.lifeLeft(target)
                 val gone = life + if (target.big) LIFE else 0
                 f.fill(0.0)

@@ -1,6 +1,7 @@
 [gamevals.interface]
 tob_supplies = 1130
 tob_supplies_side = 1132
+tob_nylo_count = 1133
 
 [gamevals.inv]
 tob_supplies = 1131
@@ -9,6 +10,11 @@ tob_supplies = 1131
 tob_supplies_init = 45600
 tob_supplies_draw = 45603
 tob_supplies_tabs = 45606
+tob_nylo_count_init = 45609
+tob_nylo_count_drag = 45612
+tob_nylo_count_alt = 45615
+tob_nylo_count_set = 45618
+tob_nylo_count_toggle = 45621
 
 [gamevals.enum]
 combo_rune_aether = 65408

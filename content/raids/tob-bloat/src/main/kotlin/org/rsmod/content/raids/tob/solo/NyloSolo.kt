@@ -110,6 +110,9 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     private var bossLast = -100
     private var bossDead = -1
     private var allDown = false
+    private var lastGoneAt = -1
+    private val bossForms = IntArray(STYLES.length)
+    private val splitStyles = IntArray(STYLES.length)
 
     override fun build() {
         nylos.clear()
@@ -124,6 +127,9 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         bossTarget = null
         bossDead = -1
         allDown = false
+        lastGoneAt = -1
+        bossForms.fill(0)
+        splitStyles.fill(0)
         val standing = findLocs(PILLAR_PRISTINE)
         for (p in pillars) {
             p.hp = pillarHp
@@ -240,6 +246,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         if (wave < WAVES.size || bossAt >= 0 || roomCount() > 0 || Int.MAX_VALUE in dying) return
         recordEvent(122, "\"nyloWave\":{\"wave\":$wave,\"nylosAlive\":0,\"roomCap\":$CAP_LATE}")
         bossAt = t + Math.floorMod(WAVE_TICK - instanceTick, CYCLE) + CYCLE * (BOSS_CYCLES - 1)
+        lastGoneAt = t
         logger.info { "nylocas: last one gone at t$t, Vasilias at t$bossAt" }
     }
 
@@ -251,6 +258,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val alive = roomCount()
         if (alive >= cap) {
             stalls++
+            mes("Wave ${wave + 1} - Stall | Total Stalls $stalls")
             recordEvent(121, "\"nyloWave\":{\"wave\":${wave + 1},\"nylosAlive\":$alive,\"roomCap\":$cap}")
             return
         }
@@ -261,6 +269,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         logger.info { "nylocas: wave $wave at t$t, clock ${d.mapClock.cycle}, instance tick $instanceTick" }
         lastWaveAt = t
         nextWaveAt = t + w.stall.coerceAtLeast(CYCLE)
+        if (wave == WAVES.size) mes("Waves: ${clock(t)} | $stalls stalls")
     }
 
     /**
@@ -286,6 +295,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     private fun split(at: CoordGrid, parent: String) {
         for (i in 0 until 2) {
             val style = "MRG"[rand(3)]
+            splitStyles[STYLES.indexOf(style)]++
             val c = CoordGrid(at.x + i, at.z + i, 0)
             val npc = spawn(typeOf(false, false, style), c, hp(SMALL_HP[partyIndex()], ENTRY_SMALL_HP))
             npc.moveRestrict = dev.openrune.types.MoveRestrict.BlockedNormal
@@ -540,12 +550,28 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         }
     }
 
+    override fun hudFor(viewer: Player) {
+        if (bossAt >= 0 && t >= bossAt) return NyloCount.close(viewer, d.eventBus)
+        NyloCount.show(viewer, roomCount(), cap, d.eventBus)
+    }
+
     /* ---- Nylocas Vasilias */
+
+    /** Mage(n), Range(n), Melee(n) in the chat's style colours. */
+    private fun byStyle(counts: IntArray): String =
+        "<col=$MAGE_COL>Mage(${counts[STYLES.indexOf('G')]})</col>, <col=$RANGE_COL>Range(${counts[STYLES.indexOf('R')]})</col>, " +
+            "Melee(${counts[STYLES.indexOf('M')]})"
+
+    private fun clock(ticks: Int): String = org.rsmod.content.raids.tob.solo.raidTime(ticks)
+
+    private fun seconds(ticks: Int): String = "%d.%d".format(ticks * 6 / 10, ticks * 6 % 10)
 
     private fun bossTick(party: List<Player>) {
         if (bossAt < 0 || t < bossAt) return
         if (t == bossAt) {
             recordEvent(123, "\"nyloBoss\":{}")
+            mes("Cleanup: ${clock(lastGoneAt)}")
+            mes("Boss Spawn: ${clock(bossAt)} | Spawn: ${seconds(bossAt - lastGoneAt)}")
             if (FATE_TRACE) for (o in npcs) if (o.isSlotAssigned && pillars.none { it.npc === o }) println("nyloleft ${owner.username} t$t ${o.visType.id} ${real(o.coords)} hp ${o.hitpoints}")
             val b = spawn(BOSS_SPAWNING, CoordGrid(BOSS_X, BOSS_Y, 0), hp(BOSS_HP, entryHp(1800)))
             b.anim(NyloLooks.BOSS_SPAWN)
@@ -559,6 +585,9 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             // the room is done at the start of the first cycle after his death animation
             if (!cleared && t - bossDead >= BOSS_DEATH_SEQ_TICKS && instanceTick == WAVE_TICK) {
                 cleared = true
+                mes("Nylo Boss: ${clock(t - bossAt)} ${byStyle(bossForms)}")
+                mes("Big Splits: ${byStyle(splitStyles)}")
+                mes("Total Time: ${clock(t)}")
                 mes("The way on is open: go back out through the barrier for Sotetseg.")
             }
             return
@@ -606,6 +635,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     private fun form(s: Char) {
         val b = boss ?: return
         bossStyle = s
+        bossForms[STYLES.indexOf(s)]++
         formAt = t
         // a new form is a new npc to the client: anyone attacking him stops
         for (p in d.players) {
@@ -708,6 +738,9 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     override fun debug(): String = nylos.take(4).joinToString(" ") { "${real(it.npc.coords).x - OX},${real(it.npc.coords).z - OY}${it.style}" } + " wave $wave nylos ${nylos.size} (${nylos.count { it.aggro }} aggro) pillars ${pillars.map { it.hp }} boss ${boss?.hitpoints} $bossStyle"
 
     private companion object {
+        const val STYLES = "MRG"
+        const val MAGE_COL = "0000ff"
+        const val RANGE_COL = "008000"
         const val OX = 3264
         const val OY = 4224
         const val FIRST_WAVE = 3

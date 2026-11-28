@@ -78,6 +78,7 @@ class Room {
     this.smallHp = sc.smallHp; this.bigHp = sc.bigHp; this.prefires = sc.prefires;
     this.pillars = PILLARS0.map(([name, x, y]) => ({ name, x, y, hp: sc.pillarHp }));
     this.stalls = 0;
+    this.aggroTicks = 0;
     this.bossAt = -1;
     this.lastWaveAt = 0;
     this.hits = []; // {at, nylo, dmg, player, wrong}
@@ -189,6 +190,7 @@ class Room {
       const d = boxDist(p.x, p.z, n.x, n.z, n.x + n.size - 1, n.z + n.size - 1);
       const spots = this.meleeSpots(p.x, p.z, n.size);
       const inPlace = n.style === 'M' ? spots.some(([x, z]) => x === n.x && z === n.z) : d >= 1 && d <= AGGRO_RANGE;
+      if (inPlace) this.aggroTicks++;
       if (!inPlace) {
         let goal = null;
         if (n.style === 'M' || d === 0) { let bd = 1e9; for (const [x, z] of spots) if (this.free(x, z, n.size)) { const dd = cheb(n.x, n.z, x, z); if (dd < bd) { bd = dd; goal = [x, z]; } } }
@@ -241,7 +243,7 @@ class Room {
     this.t++;
   }
 
-  run(maxT = 600) { while (this.bossAt < 0 && this.t < maxT) this.step(); return { boss: this.bossAt < 0 ? maxT + 20 : this.bossAt, stalls: this.stalls, w31: this.wave31At ?? -1, gone: this.lastGone ?? -1, pillars: this.pillars.filter((p) => p.hp > 0).length }; }
+  run(maxT = 600) { while (this.bossAt < 0 && this.t < maxT) this.step(); return { boss: this.bossAt < 0 ? maxT + 20 : this.bossAt, stalls: this.stalls, aggro: this.aggroTicks, w31: this.wave31At ?? -1, gone: this.lastGone ?? -1, pillars: this.pillars.filter((p) => p.hp > 0).length }; }
 
   /* ---- players */
   targets() { return this.nylos.filter((n) => !n.gone && n.hp > 0 && n.exploding < 0); }

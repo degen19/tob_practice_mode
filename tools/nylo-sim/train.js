@@ -1,4 +1,6 @@
 'use strict';
+/** What a tick of an aggressive nylo attacking a player costs, in room ticks: the sim deals no damage, a real raid does. */
+const AGGRO_COST = +(process.env.NYLO_AGGRO_COST ?? 0.25);
 const { Worker } = require('worker_threads');
 const fs = require('fs');
 const { Room } = require('./sim');
@@ -48,7 +50,7 @@ let m = new Float64Array(DIM), v = new Float64Array(DIM), bestVal = 1e9;
     for (let k = 0; k < POP / 2; k++) { const e = new Float64Array(DIM); for (let i = 0; i < DIM; i++) e[i] = gauss(); eps.push(e); for (const sgn of [1, -1]) { const c = new Float64Array(DIM); for (let i = 0; i < DIM; i++) c[i] = theta[i] + sgn * SIGMA * e[i]; cands.push(c); } }
     const seeds = Array.from({ length: SEEDS }, () => Math.floor(rnd() * 1e9));
     const res = await evalAll(cands, seeds);
-    const fit = res.map((r) => -(r.gone + 0.5 * r.boss));
+    const fit = res.map((r) => -(r.gone + 0.5 * r.boss + AGGRO_COST * r.aggro));
     const order = fit.map((f, i) => [f, i]).sort((a, b) => a[0] - b[0]);
     const rank = new Float64Array(fit.length); order.forEach(([, i], k) => { rank[i] = k / (fit.length - 1) - 0.5; });
     const grad = new Float64Array(DIM);

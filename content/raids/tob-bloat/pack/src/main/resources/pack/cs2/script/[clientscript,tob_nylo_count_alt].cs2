@@ -1,0 +1,11 @@
+// Clicks go through the box to the game unless Alt is held; with Alt it takes the mouse and shows its outline.
+[clientscript,tob_nylo_count_alt](component $box)
+def_boolean $alt = keyheld(86);
+if_setnoclickthrough($alt, $box);
+if (cc_find($box, 0) = true) {
+    if ($alt = true) {
+        cc_sethide(false);
+    } else {
+        cc_sethide(true);
+    }
+}
