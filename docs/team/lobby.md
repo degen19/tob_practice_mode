@@ -37,6 +37,21 @@ and goes in with bots filling the empty seats.
    - `crewFor` hands each room's crew the group config instead of today's fixed trio and 4s lists.
    - Rooms without a crew yet just get the people.
 
+## The lobby's models
+
+Every model in the hall is generated. `lobby/TobLobby.kt` and `tools/lobby-models/gen.py` share one layout, so a change
+to a position goes in both.
+
+- **`tools/lobby-models/poses/`:** freezes the bosses and the crumbling pillars at their chosen frames into
+  `tools/lobby-models/poses.json.gz`. It only needs re-running to change a pose; the steps are in `poses.py`.
+- **`python3 tools/lobby-models/gen.py`:** writes the rest from that file:
+  - every floor tile, lit by the bosses and strewn with rubble;
+  - the symbol, each boss's swirl and light, and the stars;
+  - the models, their locs, `enum.tob_lobby_tiles` and the gamevals block.
+
+  Then run `buildCache`.
+- **Frozen models carry label 255** on every vertex and face, so the bosses' stand animations leave them alone.
+
 ## Rules
 
 - **Interfaces look like Jagex's:** see AGENTS.md "Interface design" (steel border, standard components, cache fonts).
