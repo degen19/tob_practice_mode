@@ -427,24 +427,16 @@ def floor_tile(tx, tz, extra):
     return m
 
 
-def void_tile(seed=None):
-    """Black off the disc, with a few faint specks of starlight on some."""
+def void_tile():
     m = Model()
     m.poly(square(-HALF, -HALF, HALF, HALF), -LIFT, VOID)
-    if seed is not None:
-        rnd = random.Random(seed)
-        for _ in range(rnd.choice([0, 0, 1, 1, 2])):
-            star(m, rnd.uniform(-50, 50), -LIFT - 1, rnd.uniform(-50, 50), rnd.uniform(4, 9), None, rnd)
     return m
 
 
 def star(m, x, y, z, size, facing, rnd):
-    """A speck of starlight: a small diamond, flat on the floor ([facing] None) or upright turned to face [facing]."""
+    """A speck of starlight: a small upright diamond turned to face [facing]."""
     light = rnd.choice([70, 85, 100, 115, 125])
     colour = hsl(42, 1, light) if rnd.random() < 0.7 else hsl(48, 3, light - 10)
-    if facing is None:
-        m.poly([(x - size, z), (x, z - size), (x + size, z), (x, z + size)], y, colour, 0, 3)
-        return
     ux, uz = -math.sin(facing), math.cos(facing)
     pts = [(x - ux * size, y, z - uz * size), (x, y - size, z), (x + ux * size, y, z + uz * size), (x, y + size, z)]
     ids = [m.vert(*p) for p in pts]
@@ -454,7 +446,7 @@ def star(m, x, y, z, size, facing, rnd):
 
 SKY_SEGMENTS = 16
 SKY_RING = 22.5
-SKY_STARS = 95
+SKY_STARS = 81
 
 
 def sky(k):
@@ -468,7 +460,7 @@ def sky(k):
         a = a0 + rnd.random() * 2 * math.pi / SKY_SEGMENTS
         r = rnd.uniform(23.5, 27) * TILE
         x, z = r * math.sin(a), r * math.cos(a)
-        y = -rnd.uniform(0.5, 22) * TILE
+        y = -rnd.uniform(2.5, 22) * TILE
         big = rnd.random() < 0.03
         star(m, x - ox, y, z - oz, rnd.uniform(10, 16) * (2.2 if big else 1), a, rnd)
     return m
@@ -612,14 +604,6 @@ def main():
                 seen[data] = f"tob_lobby_tile_{len(seen)}"
                 models[seen[data]] = data
             tiles[(tx, tz)] = seen[data]
-    voids = []
-    for v in range(4):
-        models[f"tob_lobby_void_{v}"] = void_tile(900 + v).encode()
-        voids.append(f"tob_lobby_void_{v}")
-    for tx in range(SIZE):
-        for tz in range(SIZE):
-            if (tx, tz) not in tiles:
-                tiles[(tx, tz)] = voids[(tx * 7 + tz * 13) % 4]
     models["tob_lobby_void"] = void_tile().encode()
     skies = []
     for k in range(SKY_SEGMENTS):
@@ -641,7 +625,7 @@ def main():
     for name, data in models.items():
         with open(os.path.join(OUT, name + ".dat"), "wb") as f:
             f.write(data)
-    floors = sorted({n for n in tiles.values() if n.startswith("tob_lobby_tile_")}, key=lambda n: int(n.rsplit("_", 1)[1])) + voids + ["tob_lobby_void"]
+    floors = sorted({n for n in tiles.values() if n.startswith("tob_lobby_tile_")}, key=lambda n: int(n.rsplit("_", 1)[1])) + ["tob_lobby_void"]
     scenery = ["tob_lobby_symbol"] + lights + skies
     pillars = [f"tob_lobby_pillar_{n}" for n in ("crumble_1", "crumble_2", "crumble_3")]
     with open(CONFIGS, "w") as f:

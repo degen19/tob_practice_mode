@@ -39,8 +39,8 @@ import org.rsmod.routefinder.flag.CollisionFlag
  * spawn at south and Verzik's pillars, some crumbling, on the ring between them. Mr. Mordaut and his desk (the bot table)
  * sit on the circle in the middle with bots wandering round it; the party board and the gear stand behind him. The disc
  * is floor decoration over Verzik's arena floor (tiled, so the client has tiles to walk on): tob_lobby_tiles gives every
- * tile its own piece, lit by the bosses and strewn with rubble (specks of starlight off the disc), all made by
- * tools/lobby-models/gen.py to this same layout.
+ * tile its own piece, lit by the bosses and strewn with rubble, all made by tools/lobby-models/gen.py to this same
+ * layout.
  */
 class TobLobby
 @Inject
