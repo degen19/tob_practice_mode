@@ -1,0 +1,86 @@
+name: Web - launcher release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Launcher version (must match web/launcher/build.gradle.kts and Launcher.VERSION)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  jar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Test and build
+        working-directory: web/launcher
+        run: ../../gradlew --no-daemon test jar
+      - name: Check the version
+        run: |
+          grep -q "VERSION = \"${{ inputs.version }}\"" web/launcher/src/main/java/tob/launcher/Launcher.java
+          grep -q "version = \"${{ inputs.version }}\"" web/launcher/build.gradle.kts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jar
+          path: web/launcher/build/libs/tob-launcher.jar
+
+  installers:
+    needs: jar
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            type: msi
+          - os: macos-latest
+            type: dmg
+          - os: ubuntu-latest
+            type: deb
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/download-artifact@v4
+        with:
+          name: jar
+          path: input
+      - name: Runtime image
+        shell: bash
+        run: jlink --add-modules ALL-MODULE-PATH --strip-debug --no-header-files --no-man-pages --output runtime
+      - name: Package
+        shell: bash
+        run: >
+          jpackage --type ${{ matrix.type }} --name "ToB Practice" --app-version "${{ inputs.version }}"
+          --vendor "ToB Practice" --input input --main-jar tob-launcher.jar
+          --main-class tob.launcher.Launcher --runtime-image runtime --dest dist
+          $( [ "${{ matrix.type }}" = msi ] && echo "--win-menu --win-shortcut --win-upgrade-uuid 3f6c2b1e-6a9d-4b7e-9a51-2d0c7e4b8f10" )
+          $( [ "${{ matrix.type }}" = deb ] && echo "--linux-shortcut" )
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.type }}
+          path: dist/*
+
+  release:
+    needs: [jar, installers]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Checksums
+        run: cd out && sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: launcher-v${{ inputs.version }}
+          name: Launcher ${{ inputs.version }}
+          make_latest: true
+          files: out/*

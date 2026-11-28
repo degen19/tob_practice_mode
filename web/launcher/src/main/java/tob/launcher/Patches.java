@@ -1,0 +1,115 @@
+package tob.launcher;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Pattern;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.IntInsnNode;
+import org.objectweb.asm.tree.LdcInsnNode;
+import org.objectweb.asm.tree.MethodNode;
+
+/**
+ * The three changes that point RuneLite at this server instead of Jagex's. Each is found by what
+ * the code does, never by an obfuscated name, so a new RuneLite pin either still matches or fails
+ * the verify pass before anyone launches it.
+ *
+ * <ul>
+ *   <li>jav_config host: RuneLite only fetches a jav_config from *.jagex.com or *.runescape.com.
+ *       The launcher serves one on 127.0.0.1, so ".jagex.com" becomes "127.0.0.1".
+ *   <li>Game host: the client's own host check (the methods that fail with "invalidhost") lets
+ *       127.0.0.1 through; that literal becomes this server's host.
+ *   <li>Login key: the RSA modulus literal becomes this server's modulus.
+ * </ul>
+ */
+public final class Patches {
+    public static final String CLIENT_LOADER = "net/runelite/client/rs/ClientLoader";
+
+    private static final String JAGEX_CONFIG_SUFFIX = ".jagex.com";
+    private static final String LOOPBACK = "127.0.0.1";
+    private static final String INVALID_HOST = "invalidhost";
+    private static final Pattern MODULUS = Pattern.compile("[0-9a-f]{200,}");
+
+    public enum Kind {
+        JAV_CONFIG_HOST,
+        GAME_HOST,
+        RSA_MODULUS,
+    }
+
+    public record Hit(Kind kind, String owner, String method) {}
+
+    private final String gameHost;
+    private final String modulus;
+
+    public Patches(String gameHost, String modulus) {
+        this.gameHost = gameHost;
+        this.modulus = modulus.toLowerCase();
+        if (!MODULUS.matcher(this.modulus).matches()) {
+            throw new IllegalArgumentException("modulus is not a hex RSA modulus");
+        }
+    }
+
+    /** Returns the patched class, or null when the class needs no change. */
+    public byte[] transform(byte[] classBytes, List<Hit> hits) {
+        ClassReader reader = new ClassReader(classBytes);
+        ClassNode node = new ClassNode();
+        reader.accept(node, 0);
+        List<Hit> found = new ArrayList<>();
+        for (MethodNode method : node.methods) {
+            boolean hostCheck = containsLdc(method, INVALID_HOST);
+            for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                if (!(insn instanceof LdcInsnNode ldc) || !(ldc.cst instanceof String value)) {
+                    continue;
+                }
+                if (node.name.equals(CLIENT_LOADER) && value.equals(JAGEX_CONFIG_SUFFIX)) {
+                    ldc.cst = LOOPBACK;
+                    found.add(new Hit(Kind.JAV_CONFIG_HOST, node.name, method.name));
+                } else if (hostCheck && value.equals(LOOPBACK)) {
+                    ldc.cst = gameHost;
+                    found.add(new Hit(Kind.GAME_HOST, node.name, method.name));
+                } else if (MODULUS.matcher(value).matches() && isRadix16(ldc.getNext())) {
+                    ldc.cst = modulus;
+                    found.add(new Hit(Kind.RSA_MODULUS, node.name, method.name));
+                }
+            }
+        }
+        if (found.isEmpty()) {
+            return null;
+        }
+        hits.addAll(found);
+        ClassWriter writer = new ClassWriter(reader, 0);
+        node.accept(writer);
+        return writer.toByteArray();
+    }
+
+    private static boolean containsLdc(MethodNode method, String value) {
+        for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+            if (insn instanceof LdcInsnNode ldc && value.equals(ldc.cst)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isRadix16(AbstractInsnNode next) {
+        while (next != null && next.getOpcode() == -1) {
+            next = next.getNext();
+        }
+        return next instanceof IntInsnNode push && push.getOpcode() == Opcodes.BIPUSH && push.operand == 16;
+    }
+
+    /** What a correct pin must give: one config check, at least one host check, one key. */
+    public static String check(List<Hit> hits) {
+        long config = hits.stream().filter(h -> h.kind() == Kind.JAV_CONFIG_HOST).count();
+        long host = hits.stream().filter(h -> h.kind() == Kind.GAME_HOST).count();
+        long rsa = hits.stream().filter(h -> h.kind() == Kind.RSA_MODULUS).count();
+        if (config == 1 && host >= 1 && rsa == 1) {
+            return null;
+        }
+        return "patch points found: jav_config check " + config + " (want 1), host check " + host
+            + " (want 1+), RSA modulus " + rsa + " (want 1)";
+    }
+}
