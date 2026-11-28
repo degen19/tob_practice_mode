@@ -6,6 +6,7 @@ import org.rsmod.api.invtx.invAdd
 import org.rsmod.api.player.output.soundSynth
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.table.TobXarpusScalesRow
+import org.rsmod.game.client.NoopClient
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.hit.Hit
@@ -25,9 +26,9 @@ import org.rsmod.map.CoordGrid
  *   stood on and leaves a pool, then bounces once or twice: to the tiles the next players in turn stood on when he
  *   spat, or random tiles once there's nobody left. Stand under him on the tick he spits and he tramples you (two hits
  *   of up to 8) instead of throwing it. Standing in a pool poisons you harder the longer you stay.
- * - At 33% (on his next 4-tick cycle) he screeches: no more spitting. He stares at one quarter of the room and turns
- *   to another every 8 ticks (never the same one twice); attack him from the quarter he's looking at and he spits back
- *   for 50-80.
+ * - At 33% (on his next 4-tick cycle) he screeches: no more spitting. 8 ticks later he starts staring at one quarter of
+ *   the room and turns to another every 8 ticks (never the same one twice; Blert: none of it before the first turn);
+ *   attack him from the quarter he's looking at and he spits back for 50-80.
  */
 class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: CoordGrid, copyBase: CoordGrid) :
     SoloRoom(TobRoom.XARPUS, owner, session, d, origin, copyBase) {
@@ -97,6 +98,10 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     val nextTurnAt: Int
         get() = if (phase == 3) gazeAt + GAZE_TICKS else -1
 
+    /** The tick of his first turn, 8 after the screech (-1 before it). */
+    val firstTurnAt: Int
+        get() = if (screechAt < 0) -1 else screechAt + GAZE_TICKS
+
     /**
      * The tick he'll screech on, once he's at or under 33% in phase 2 (-1 till then): the next instance tick 1. Asked
      * between steps, when [t] is the next one and [instanceTick] still the last one's.
@@ -129,6 +134,17 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         pools.clear()
         xarpus = spawn(COMBAT, CoordGrid(X + 1, Y + 1, 1), hp)
         transmog(xarpus, STATIC)
+    }
+
+    /**
+     * A player's "ready to fight?" answer comes in after the room's tick has gone by, a tick after the 4 they clicked
+     * on, so the fight starts on that tick: entering on a 4 brings the first exhumed on room tick 8, as Blert has it,
+     * not 11. Bots (no client) start on the 4 itself, inside the rooms' tick.
+     */
+    override fun start() {
+        if (t >= 0) return
+        super.start()
+        if (owner.client !== NoopClient) tick()
     }
 
     override fun onStart() {
@@ -286,8 +302,9 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             screechAt = t
             recordEvent(140, "\"xarpusPhase\":2")
             xarpus.anim("seq.tob_xarpus_fly_up")
+            xarpus.say("Screeeeech!")
             mes("Xarpus begins to stare intently.")
-            turn()
+            gazeAt = t
         }
         val party = party()
         for (p in party) poison(p)
