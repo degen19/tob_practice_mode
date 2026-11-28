@@ -539,11 +539,26 @@ class MaidenCrew(
     }
 
     /**
-     * Tiles from the bot's post by her north-east corner, where the north spawns walk in: the ranger north of her, the
-     * melee on her east side (room to line up its Dinh's without losing a swing).
+     * A four's DPS runs in for its opening tbow and shoots from [PREFIRE_GAP] tiles (Blert: from 9 on tick 5), so its maul
+     * or scythe is beside her on 10. Ordered from the barrier, the game walks it in only to the tbow's 10 and the swing
+     * after comes a tick late.
+     */
+    private fun runsIn(b: Bot): Boolean {
+        if (!quad || b.dps == null || b.step != 0 || b.raw() !in PREFIRE_LINES) return false
+        val here = room.real(b.player.coords)
+        val gap = room.gapToHer(here)
+        if (gap <= PREFIRE_GAP) return false
+        walk(b, CoordGrid(here.x - (gap - PREFIRE_GAP), here.z, here.level))
+        return true
+    }
+
+    /**
+     * Tiles from the bot's post: the ranger north of her by her north-east corner, where the north spawns walk in; the
+     * melee on her east side (in a four mid-way down it, a step from an S1, N1 or N2), room to line up its Dinh's
+     * without losing a swing.
      */
     private fun fromPost(b: Bot, c: CoordGrid): Int {
-        val (px, py) = if (b.dps == MELEE_DPS) MX1 + 1 to MT_Y + 1 else MX1 to MT_Y - 1
+        val (px, py) = if (b.dps == MELEE_DPS) MX1 + 1 to if (quad) MELEE_POST_Y else MT_Y + 1 else MX1 to MT_Y - 1
         return maxOf(abs(c.x - ROOM_X - px), abs(ROOM_Y - c.z - py))
     }
 
@@ -1020,6 +1035,7 @@ class MaidenCrew(
     private fun decide(b: Bot) {
         val tt = b.next
         curT = tt
+        if (runsIn(b)) return
         if (offTick(b, tt)) return
         // a four's mage rapid-bows on through (its freezes go a tick after the melee freeze's)
         val stand = if (b.role.freezes && b.force == null && !(quad && b.role == NyloRole.Mage && room.phase != WAVES.size - 1)) standFor(b, tt) else null
@@ -3076,6 +3092,13 @@ class MaidenCrew(
         const val MAGE_ROWS = 3
         const val SWING = 5
         const val POST_NEAR = 2
+
+        /** A four's melee's post row on her east side: its middle, where a step and a swing reach an S1, N1 or N2 (the owner). */
+        const val MELEE_POST_Y = (MT_Y + MY1) / 2
+
+        /** Tiles out a four's DPS shoots its opening tbow from. */
+        const val PREFIRE_GAP = 9
+        val PREFIRE_LINES = setOf("tbr", "tba")
         const val SPLIT_HP = 40
         const val PROC_SEEN = 2
         const val STACK_HP = 100
