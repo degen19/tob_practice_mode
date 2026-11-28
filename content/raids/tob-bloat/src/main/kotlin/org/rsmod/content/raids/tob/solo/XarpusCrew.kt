@@ -8,6 +8,7 @@ import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sign
+import org.rsmod.api.config.constants
 import org.rsmod.api.invtx.invAdd
 import org.rsmod.api.player.stat.hitpoints
 import org.rsmod.api.player.syncPrayerOverrides
@@ -77,6 +78,8 @@ class XarpusCrew(
         var attacks = 0
         var lbLeft = src.lbCycles
         var lastSpec = -1
+        var regenTimed = false
+        var freeRegen = false
         var holdTill = -1
         var clean: CoordGrid? = null
         var lastAt = -1
@@ -140,6 +143,7 @@ class XarpusCrew(
         VarPlayerIntMapSetter.set(bot, "varbit.spellbook", ARCEUUS)
         val b = crew.firstOrNull { it.player === bot } ?: return
         VarPlayerIntMapSetter.set(bot, "varp.sa_energy", b.src.startSpec * SPEC_UNIT)
+        bot.softTimer("timer.spec_regen", REGEN_HOLD)
         if (b.src.lbCycles > 0) bot.invAdd(bot.inv, NyloLoadout.LIGHTBEARER, 1, strict = false)
     }
 
@@ -367,6 +371,7 @@ class XarpusCrew(
         val home = home(b)
         val due = t + max(0, b.player.actionDelay - clock.cycle)
         if (room.phase == 3) return stare(b, here, due)
+        if (room.phase == 2 && room.screechDue() >= 0) return brace(b, here, due)
         if (due == t) return false
         if (size == 2) return pair(b, here, due)
         if (size == 1 && room.phase == 2) return solo(b, here, due)
@@ -479,34 +484,57 @@ class XarpusCrew(
     }
 
     /**
+     * The screech is due: no more spits, so no step-backs. Wait on a tile beside a side's middle, where his first stare
+     * can be got out of in a run tick whichever quarter it is.
+     */
+    private fun brace(b: Bot, here: CoordGrid, due: Int): Boolean {
+        if (due == t) return false
+        val spots = SAFESPOTS.map { tile(it) }
+        if (b.home !in spots || b.home in room.pooled) {
+            val homes = crew.filter { it !== b }.map { it.home }.toSet()
+            val reach = maxOf(1, due - t)
+            spots.minWithOrNull(compareBy<CoordGrid> { runTicks(here, it) > reach }.thenBy { it in room.pooled }.thenBy { it in homes }.thenBy { abs(it.x - here.x) + abs(it.z - here.z) })
+                ?.let { b.home = it }
+        }
+        if (here == b.home) return false
+        walk(b, b.home)
+        return true
+    }
+
+    /**
      * Phase 3: he never turns back to the quarter he's staring at. A swing that lands before his next turn goes from any
      * other quarter; one the tick after it, with no time to see where he turned, from the quarter he's staring at now
      * (standing there costs nothing, only hitting does); a later one waits where, whichever quarter he turns to, a
      * tile outside it is a run tick away, and moves once it sees the turn. A bot moves when where it stands isn't safe
-     * for its next swing or is acid - to a safe tile beside him it can reach in time, clean if it can - so a turn never
-     * costs a swing. A crew tick's swing is judged on the stare after the room's step before it: it lands after the
-     * turn when it's past the turn's tick.
+     * for its next swing, is acid or isn't beside a side's middle - to a safe tile beside him it can reach in time:
+     * beside a side's middle if it can (a corner or a middle is slower to cross from), then clean - so a turn never
+     * costs a swing. Till his first turn, 8 ticks after the screech, he stares at nobody, and a swing the tick after it
+     * can't see where he turned, so it goes anyway. A crew tick's swing is judged on the stare after the room's step
+     * before it: it lands after the turn when it's past the turn's tick.
      */
     private fun stare(b: Bot, here: CoordGrid, due: Int): Boolean {
         val turn = room.nextTurnAt
+        val blind = room.gaze < 0 || due == room.firstTurnAt + 1
         val safe: (CoordGrid) -> Boolean =
             when {
                 due <= turn -> { c -> room.quarter(c) != room.gaze }
+                due == turn + 1 && room.gaze < 0 -> { _ -> true }
                 due == turn + 1 -> { c -> room.quarter(c) == room.gaze }
                 else -> { c -> (0..3).all { q -> q == room.gaze || RING.any { r -> tile(r).let { room.quarter(it) != q && cheb(c, it) <= 2 } } } }
             }
-        if (!safe(b.home) || b.home in room.pooled) {
+        val spots = SAFESPOTS.map { tile(it) }
+        if (!safe(b.home) || b.home in room.pooled || b.home !in spots) {
             val homes = crew.filter { it !== b }.map { it.home }.toSet()
             val reach = maxOf(1, due - t)
             RING.map { tile(it) }.filter { safe(it) }
-                .minWithOrNull(compareBy<CoordGrid> { runTicks(here, it) > reach }.thenBy { it in room.pooled }.thenBy { it in homes }.thenBy { abs(it.x - here.x) + abs(it.z - here.z) })
+                .minWithOrNull(compareBy<CoordGrid> { runTicks(here, it) > reach }.thenBy { it !in spots }.thenBy { it in room.pooled }.thenBy { it in homes }.thenBy { abs(it.x - here.x) + abs(it.z - here.z) })
                 ?.let {
                     trace { "t$t ${b.player.username} for its t$due swing (turn t$turn): ${it.x - X},${it.z - Y}" }
                     b.home = it
                 }
         }
         if (here == b.home) return false
-        if (due == t && safe(here) && besideHim(here)) return false
+        if (due == t && (safe(here) || blind) && besideHim(here)) return false
         walk(b, b.home)
         return true
     }
@@ -594,12 +622,14 @@ class XarpusCrew(
             val id = obj.asRSCM(RSCMType.OBJ)
             if (p.worn[slot.slot]?.id != id) bots.equip(p, slot.slot, id)
         }
-        if (b.lbLeft > 0 && b.spec < MAX_SPEC) NyloLoadout.LIGHTBEARER.asRSCM(RSCMType.OBJ).let { if (p.worn[Wearpos.Ring.slot]?.id != it) bots.equip(p, Wearpos.Ring.slot, it) }
+        val first = move.cost > 0 && !b.regenTimed
+        if (b.lbLeft > 0 && b.spec < MAX_SPEC && (b.regenTimed || first)) NyloLoadout.LIGHTBEARER.asRSCM(RSCMType.OBJ).let { if (p.worn[Wearpos.Ring.slot]?.id != it) bots.equip(p, Wearpos.Ring.slot, it) }
         if (move == Move.Zcb) NyloLoadout.RUBY_BOLTS.asRSCM(RSCMType.OBJ).let { if (p.worn[Wearpos.Quiver.slot]?.id != it) bots.equip(p, Wearpos.Quiver.slot, it) }
         VarPlayerIntMapSetter.set(p, "varp.com_mode", move.stance)
         if (move.cost > 0) {
             VarPlayerIntMapSetter.set(p, "varp.sa_attack", 1)
             b.lastSpec = b.spec - move.cost
+            if (first) timeRegen(b)
             flights += Flight(b, move, t + move.lands, room.xarpus.defenceLvl, role)
         }
         if (move.cost > 0 || current(p) !== room.xarpus || b.attacks == 0) bots.attack(p, room.xarpus)
@@ -609,12 +639,26 @@ class XarpusCrew(
         room.recordEvent(5, "\"player\":{\"name\":\"${p.username}\"},\"attack\":{\"type\":${move.blert},\"weapon\":{\"id\":${p.worn[Wearpos.RightHand.slot]?.id ?: -1}}}", here(b))
     }
 
+    /**
+     * The sim's spec regen: none till a bot's first spec; then from under 100% a free one straight after it (no
+     * Lightbearer cycle), from 100% a full one (Lightbearer's if it has cycles to run).
+     */
+    private fun timeRegen(b: Bot) {
+        b.regenTimed = true
+        b.freeRegen = b.spec < MAX_SPEC
+        val ticks = if (b.freeRegen) FREE_REGEN_IN else if (b.lbLeft > 0) constants.spec_regen_interval / 2 else constants.spec_regen_interval
+        b.player.softTimer("timer.spec_regen", ticks)
+    }
+
     /* ---- the plan: the sim's rules (verzikSim engine/xarpus.js), on what the room does */
 
     /** Specs that have landed: mauls counted off his Defence (each that lands takes 35% of it), Lightbearer cycles. */
     private fun landings() {
         for (b in crew) {
-            if (b.lbLeft > 0 && b.lastSpec >= 0 && b.spec > b.lastSpec) {
+            if (b.freeRegen && b.lastSpec >= 0 && b.spec > b.lastSpec) {
+                b.freeRegen = false
+                trace { "t$t ${b.player.username} regens to ${b.spec} (free)" }
+            } else if (b.lbLeft > 0 && b.lastSpec >= 0 && b.spec > b.lastSpec) {
                 b.lbLeft--
                 trace { "t$t ${b.player.username} regens to ${b.spec} (${b.lbLeft} Lightbearer cycles left)" }
             }
@@ -782,6 +826,8 @@ class XarpusCrew(
         const val SOLO_OUT = 4
         const val SOLO_SPREAD = 2
         const val SPEC_UNIT = 10
+        const val REGEN_HOLD = 10_000
+        const val FREE_REGEN_IN = 2
         const val MAX_SPEC = 1000
         const val MELEE_LANDS = 1
         const val ZCB_LANDS = 2
