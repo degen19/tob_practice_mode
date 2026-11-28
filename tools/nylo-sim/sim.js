@@ -6,13 +6,13 @@ const path = require('path');
 const WAVES = JSON.parse(fs.readFileSync(path.join(__dirname, 'waves.json')));
 const PREFIRES = JSON.parse(fs.readFileSync(path.join(__dirname, 'prefires.json')));
 const DMG = JSON.parse(fs.readFileSync(path.join(__dirname, 'dmg.json')));
+const SCALES = JSON.parse(fs.readFileSync(path.join(__dirname, 'scales.json'))); // per party size: roles, kits, prefires, hitpoints
 
 const FIRST_WAVE = 3, CYCLE = 4, CAP_WAVE = 20, CAP_EARLY = 12, CAP_LATE = 24;
 const SMALL_HP = 8, BIG_HP = 16, SMALL_LIFE = 52, BIG_LIFE = 53, BIG_BOOM_TICKS = 3, DETONATE_TICKS = 2;
 const BIG_DEATH = 6, SMALL_DEATH = 2, NYLO_SPEED = 4, AGGRO_RANGE = 2, LANE_TICKS = 14;
 const FLICK_1 = 5, FLICK_2 = 7, FLICK_3 = 26, BOSS_LEAD = 16, FREEZE_TICKS = 33;
 const PILLARS0 = [['SW', 25, 18], ['NW', 25, 29], ['SE', 36, 18], ['NE', 36, 29]];
-const PILLAR_HP = 260; // 130 x (2 + 5 - 3) / 2, a trio
 // local tiles (real - 3264, real - 4224)
 const inR = (v, a, b) => v >= a && v <= b;
 function nyloTile(x, z) {
@@ -71,13 +71,15 @@ class Room {
     this.nextWaveAt = FIRST_WAVE;
     this.nylos = [];
     this.dying = [];
-    this.pillars = PILLARS0.map(([name, x, y]) => ({ name, x, y, hp: PILLAR_HP }));
+    const sc = SCALES[opts.scale || 3];
+    this.smallHp = sc.smallHp; this.bigHp = sc.bigHp; this.prefires = sc.prefires;
+    this.pillars = PILLARS0.map(([name, x, y]) => ({ name, x, y, hp: sc.pillarHp }));
     this.stalls = 0;
     this.bossAt = -1;
     this.lastWaveAt = 0;
     this.hits = []; // {at, nylo, dmg, player, wrong}
     this.nextId = 1;
-    this.players = ROLES.map((r, i) => ({ i, role: r, x: 32, z: 30, readyAt: 0, set: KITS[r][0], target: null, spec: 1000, tx: 32, tz: 30, used: {}, flow: 0, flowUntil: -1, dc: r === 'G' ? null : { charges: DC_CHARGES, until: DC_TICKS } }));
+    this.players = sc.roles.map((r, i) => ({ i, role: r.key, style: r.style, kit: r.kit, x: 32, z: 30, readyAt: 0, set: r.kit[0], target: null, spec: 1000, tx: 32, tz: 30, used: {}, flow: 0, flowUntil: -1, dc: r.style === 'G' ? null : { charges: DC_CHARGES, until: DC_TICKS } }));
     this.log = opts.log ? [] : null;
     this.stats = opts.stats ? [] : null;
   }
@@ -89,7 +91,7 @@ class Room {
   lifeLeft(n) { return (n.big ? BIG_LIFE : SMALL_LIFE) - (this.t - n.born); }
 
   spawnNylo(s) {
-    const n = { id: this.nextId++, x: s.x, z: s.y, big: s.big, size: s.big ? 2 : 1, hp: s.big ? BIG_HP : SMALL_HP, born: this.t, lane: s.lane, rot: s.rot, style: s.rot[0],
+    const n = { id: this.nextId++, x: s.x, z: s.y, big: s.big, size: s.big ? 2 : 1, hp: s.big ? this.bigHp : this.smallHp, born: this.t, lane: s.lane, rot: s.rot, style: s.rot[0],
       aggro: s.target === 'A', pillar: s.target === 'A' ? null : this.pillars.find((p) => p.name === s.target), wave: this.wave, nulled: 0, pending: 0, diedAt: -1, exploding: -1,
       frozenUntil: -1, nextAttack: 0, biting: false, gone: false, key: `w${this.wave}:${s.x}:${s.y}:${s.big ? 'B' : 's'}`, split: false };
     this.nylos.push(n);
@@ -97,7 +99,7 @@ class Room {
   split(x, z) {
     for (let i = 0; i < 2; i++) {
       const style = 'MRG'[this.rng.int(0, 2)];
-      const n = { id: this.nextId++, x: x + i, z: z + i, big: false, size: 1, hp: SMALL_HP, born: this.t, lane: null, rot: style, style, aggro: false, pillar: this.nearestPillar(x + i, z + i),
+      const n = { id: this.nextId++, x: x + i, z: z + i, big: false, size: 1, hp: this.smallHp, born: this.t, lane: null, rot: style, style, aggro: false, pillar: this.nearestPillar(x + i, z + i),
         wave: this.wave, nulled: 0, pending: 0, diedAt: -1, exploding: -1, frozenUntil: -1, nextAttack: 0, biting: false, gone: false, key: 's', split: true };
       this.nylos.push(n);
     }
@@ -232,11 +234,11 @@ class Room {
     this.cleanupEnd();
     for (const p of this.players) this.player(p);
     this.land(); // hits land after the room's own step: a kill shows the tick after, as in the server
-    for (const p of this.players) if (this.t % (p.role === 'G' ? 25 : 50) === 0) p.spec = Math.min(1000, p.spec + 100);
+    for (const p of this.players) if (this.t % (p.style === 'G' ? 25 : 50) === 0) p.spec = Math.min(1000, p.spec + 100);
     this.t++;
   }
 
-  run(maxT = 420) { while (this.bossAt < 0 && this.t < maxT) this.step(); return { boss: this.bossAt < 0 ? maxT + 20 : this.bossAt, stalls: this.stalls, w31: this.wave31At ?? -1, gone: this.lastGone ?? -1, pillars: this.pillars.filter((p) => p.hp > 0).length }; }
+  run(maxT = 600) { while (this.bossAt < 0 && this.t < maxT) this.step(); return { boss: this.bossAt < 0 ? maxT + 20 : this.bossAt, stalls: this.stalls, w31: this.wave31At ?? -1, gone: this.lastGone ?? -1, pillars: this.pillars.filter((p) => p.hp > 0).length }; }
 
   /* ---- players */
   targets() { return this.nylos.filter((n) => !n.gone && n.hp > 0 && n.exploding < 0); }
@@ -385,7 +387,7 @@ class Room {
       const choice = this.policy.choose(this, p, all);
       if (choice && choice.post) { p.plan = null; p.post = choice.post; p.tx = choice.x; p.tz = choice.z; }
       else if (choice) { p.post = null; const spot = this.attackSpot(p, choice.w, choice.n); const same = p.plan && p.plan.n === choice.n && p.plan.w === choice.w; if (spot) p.plan = { w: choice.w, n: choice.n, x: spot[0], z: spot[1], at: same ? p.plan.at : t }; else p.plan = null; }
-      else { p.plan = null; const pf = PREFIRES[Math.min(this.wave, PREFIRES.length - 1)][ROLES.indexOf(p.role)]; p.tx = pf[0]; p.tz = pf[1]; }
+      else { p.plan = null; const pf = this.prefires[Math.min(this.wave, this.prefires.length - 1)][p.i]; p.tx = pf[0]; p.tz = pf[1]; }
     }
     if (p.plan) {
       const sp = this.attackSpot(p, p.plan.w, p.plan.n);
@@ -404,4 +406,4 @@ class Room {
   }
 }
 
-module.exports = { PREFIRES, Room, WEAPONS, WEAPON_NAMES, KITS, ROLES, WAVES, dist, cheb, overlaps, STAND, MOUTHS, CAP_LATE, SMALL_LIFE, BIG_LIFE };
+module.exports = { SCALES, PREFIRES, Room, WEAPONS, WEAPON_NAMES, KITS, ROLES, WAVES, dist, cheb, overlaps, STAND, MOUTHS, CAP_LATE, SMALL_LIFE, BIG_LIFE };

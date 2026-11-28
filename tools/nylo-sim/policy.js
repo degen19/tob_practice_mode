@@ -25,9 +25,9 @@ const POST_FEATURES = ['pbias', 'untilWave', 'ownLane', 'allLane', 'bigLane', 'p
 const NP = POST_FEATURES.length;
 const LANES = ['W', 'S', 'E'];
 /** The tile a role covers a lane's mouth from: Blert's for the next wave if it's by that mouth, else the mouth. */
-function postTile(room, role, lane) {
+function postTile(room, p, lane) {
   const m = MOUTHS[lane];
-  const b = PREFIRES[Math.min(room.wave, PREFIRES.length - 1)][ROLES.indexOf(role)];
+  const b = room.prefires[Math.min(room.wave, room.prefires.length - 1)][p.i];
   return cheb(b[0], b[1], m[0], m[1]) <= 3 ? b : m;
 }
 
@@ -37,7 +37,7 @@ function features(room, p, w, n, vic, wrong, ctx) {
   const life = room.lifeLeft(n);
   let kills = 0; for (const v of vic) kills += killP(w, v.big, v.hp - v.pending);
   f[0] = 1;
-  f[1] = n.style === p.role ? 1 : 0;
+  f[1] = n.style === p.style ? 1 : 0;
   f[2] = vic.length;
   f[3] = vic.filter((v) => v.big).length;
   f[4] = wrong.length;
@@ -70,8 +70,9 @@ function features(room, p, w, n, vic, wrong, ctx) {
   f[30] = room.wave >= 26 ? 1 : 0;
   f[31] = ctx.cleanup && n.big ? 1 : 0;
   f[32] = n.aggro && room.wave >= 26 ? 1 : 0;
-  let others = 0; for (let k = 0; k < 3; k++) if (k !== p.i && n.nulled & (1 << k)) others++;
-  f[33] = others / 2;
+  const party = room.players.length;
+  let others = 0; for (let k = 0; k < party; k++) if (k !== p.i && n.nulled & (1 << k)) others++;
+  f[33] = others / Math.max(1, party - 1);
   f[34] = Math.max(0, Math.min(2, (room.wave - n.wave) / 5));
   f[35] = room.wave >= 28 ? f[34] : 0;
   f[36] = w === 'tome' && p.flow > 0 && room.t < p.flowUntil ? 1 : 0;
@@ -112,10 +113,10 @@ class LinearPolicy {
       for (const lane of LANES) {
         const sp = next.filter((s) => s.lane === lane);
         if (!sp.length) continue;
-        const [x, z] = postTile(room, p.role, lane);
+        const [x, z] = postTile(room, p, lane);
         const f = new Float64Array(NP);
         f[0] = 1; f[1] = untilWave / 4;
-        f[2] = sp.filter((s) => s.rot[Math.min(2, s.rot.length - 1)] === p.role).length;
+        f[2] = sp.filter((s) => s.rot[Math.min(2, s.rot.length - 1)] === p.style).length;
         f[3] = sp.length; f[4] = sp.filter((s) => s.big).length;
         f[5] = cheb(p.x, p.z, x, z) / 5;
         f[6] = room.players.filter((q) => q !== p && q.post === lane).length;
@@ -127,7 +128,7 @@ class LinearPolicy {
     }
     if (!wanted.length) return best;
     const ctx = context(room, all);
-    for (const w of KITS[p.role]) {
+    for (const w of p.kit) {
       const W = WEAPONS[w];
       if (W.spec && p.spec < W.spec) continue;
       if (W.once && p.used[w]) continue;
