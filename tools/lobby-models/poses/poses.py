@@ -17,31 +17,46 @@ BLOOD = (0 << 10) | (7 << 7) | 22
 WEB = 115
 
 
-def pose(spec):
+def poses_of(specs):
     with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as f:
         path = f.name
-    subprocess.run(["java", "-cp", os.environ["CLASSPATH"], "Pose", "pose", path, spec], check=True, capture_output=True)
+    subprocess.run(["java", "-cp", os.environ["CLASSPATH"], "Pose", "pose", path] + specs, check=True, capture_output=True)
     with open(path) as f:
         data = json.load(f)
     os.remove(path)
-    return next(iter(data.values()))
+    return [data[s] for s in specs]
 
 
-# The attack each boss is frozen in, the frame it's frozen at, and its idle: gen.py builds the lobby's mode-switch
-# animations from these (on to Entry: the attack plays out into the idle; back to Normal: up from the idle to the frame).
-# "npc" is the boss whose model plays them.
+def pose(spec):
+    return poses_of([spec])[0]
+
+
+# The lobby's mode-switch animations, as runs of frames (sequence, first, last; last -1 is its end, and a run that
+# counts down plays backwards). "calm" (to Entry) runs from the frozen pose into the idle and holds its first frame;
+# "rising" (back to Normal) runs from there to the frozen pose and holds it. "npc" is the boss whose model plays them.
+# "rest", for bosses whose idle fades parts of them, keeps those fading once calm, on the held body.
 TRANSITIONS = {
-    "maiden": {"npc": 8360, "attack": 8092, "frame": 16, "idle": 8090, "rise_from": 0},
-    "bloat": {"npc": 8359, "attack": 8082, "frame": 100, "idle": 8080, "rise_from": 82},
-    "nylocas": {"npc": 8355, "attack": 8075, "frame": 6, "idle": 8002, "reverse": True},
-    "sotetseg": {"npc": 8388, "attack": 8138, "frame": 10, "idle": 8137, "rise_from": 0},
-    "xarpus": {"npc": 8340, "idle": 8058},
-    "verzik": {"npc": 8374, "attack": 8123, "frame": 12, "idle": 8120, "rise_from": 0},
+    "maiden": {"npc": 8360, "calm": [(8092, 16, -1), (8090, 0, 0)], "rising": [(8092, 0, 16)]},
+    "bloat": {"npc": 8359, "calm": [(8082, 100, -1), (8080, 0, 0)], "rising": [(8082, 82, 100)], "rest": {"idle": 8080}},
+    "nylocas": {"npc": 8355, "calm": [(8075, 6, -1), (8002, 0, 0)], "rising": [(8075, -1, 6)]},
+    "sotetseg": {"npc": 8388, "calm": [(8138, 10, -1), (8137, 0, 0)], "rising": [(8138, 0, 10)], "rest": {"idle": 8137}},
+    "xarpus": {"npc": 8340, "calm": [(8058, 30, -1), (8061, -1, 0), (8060, 0, 0)], "rising": [(8061, 0, -1), (8058, 0, 30)]},
+    "verzik": {"npc": 8374, "calm": [(8123, 12, -1), (8120, 0, 0)], "rising": [(8123, 0, 12)]},
 }
 
 
+def sequences_of(ids):
+    with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as f:
+        path = f.name
+    subprocess.run(["java", "-cp", os.environ["CLASSPATH"], "Pose", "seqs", path] + [str(i) for i in ids], check=True, capture_output=True)
+    with open(path) as f:
+        data = json.load(f)
+    os.remove(path)
+    return data
+
+
 def sequences():
-    ids = sorted({v for t in TRANSITIONS.values() for k, v in t.items() if k in ("attack", "idle")})
+    ids = sorted({run[0] for t in TRANSITIONS.values() for k in ("calm", "rising") for run in t[k]})
     ids = [str(i) for i in ids] + [f"npc:{t['npc']}" for t in TRANSITIONS.values()]
     with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as f:
         path = f.name
@@ -145,27 +160,39 @@ def pillars():
     return out
 
 
+def rest(npc, idle):
+    """The idle's first frame held still (FROZEN in gen.py), with the faces the idle fades keeping their labels, so the
+    idle goes on fading them: Bloat's lights flicker, Sotetseg's glow pulses. (Moving effects can't be kept: the idle
+    swings them round pivots it works out from the whole body, which is held.)"""
+    count = len(sequences_of([idle])[str(idle)]["frames"])
+    frames = poses_of([f"npc:{npc}:{idle}:{f}" for f in range(count)])
+    first = frames[0]
+    faded = [max(f["f"][j][4] for f in frames) - min(f["f"][j][4] for f in frames) for j in range(len(first["f"]))]
+    return {"held": first, "live": [j for j in range(len(first["f"])) if faded[j] > 20]}
+
+
 def main():
     poses = {
         "maiden": maiden(),
         "bloat": bloat(),
         "nylocas": nylocas(),
         "sotetseg": pose("npc:8388:8138:10"),
-        "xarpus": pose("npc:8340:8058:0"),
+        "xarpus": pose("npc:8340:8058:30"),
         "verzik": verzik(),
         "board": pose("loc:32655:-1:0"),
         "case": pose("loc:61674:-1:0"),
     }
     poses.update(pillars())
     for name, m in poses.items():
-        if name == "transitions":
+        if name in ("transitions", "rests"):
             continue
         keep = [f for f in m["f"] if f[4] < 250 and area(m, f) >= 1]
         m["f"] = keep
     poses["transitions"] = {"bosses": TRANSITIONS, "sequences": sequences()}
+    poses["rests"] = {name: rest(t["npc"], t["rest"]["idle"]) for name, t in TRANSITIONS.items() if "rest" in t}
     with gzip.open(OUT, "wt") as f:
         json.dump(poses, f, separators=(",", ":"))
-    print({k: (len(m["v"]), len(m["f"])) for k, m in poses.items() if k != "transitions"})
+    print({k: (len(m["v"]), len(m["f"])) for k, m in poses.items() if k not in ("transitions", "rests")})
 
 
 if __name__ == "__main__":

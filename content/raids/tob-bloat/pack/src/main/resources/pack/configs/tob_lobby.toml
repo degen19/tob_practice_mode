@@ -63,9 +63,9 @@ actions = { ops = [{ text = "Enter" }] }
 examine = "Enter: start at Verzik Vitur."
 
 # The bosses on the move, for a mode switch (TobLobby.showMode): each is its lobby boss on its real, animated model.
-# Calm (to Entry) plays the rest of the attack into the idle, which loops; rising (back to Normal) climbs from the idle
-# to the frozen pose and holds it until the frozen model takes over. Xarpus just flaps when calm. Maiden's swirl is
-# recoloured to the frozen pose's blood red.
+# Calm (to Entry) plays the rest of the attack into the idle and holds it (Xarpus folds back into his crouch from
+# phase one); rising (back to Normal) climbs from there to the frozen pose and holds it until the frozen model takes
+# over (Xarpus gets up to the top of a flap). Maiden's swirl is recoloured to the frozen pose's blood red.
 [[npc]]
 id = "npc.tob_lobby_maiden_calm"
 inherit = "npc.tob_lobby_maiden"
@@ -132,6 +132,29 @@ inherit = "npc.tob_lobby_xarpus"
 models = ["models.tob_lobby_xarpus_live"]
 standAnim = "seq.tob_lobby_xarpus_calm"
 walkAnim = "seq.tob_lobby_xarpus_calm"
+
+[[npc]]
+id = "npc.tob_lobby_xarpus_rising"
+inherit = "npc.tob_lobby_xarpus"
+models = ["models.tob_lobby_xarpus_live"]
+standAnim = "seq.tob_lobby_xarpus_rising"
+walkAnim = "seq.tob_lobby_xarpus_rising"
+
+# Resting on Entry, for the bosses whose idle fades parts of them: the body held at the idle's first frame, those
+# parts fading on with the idle (Bloat's lights flicker, Sotetseg's glow pulses).
+[[npc]]
+id = "npc.tob_lobby_bloat_resting"
+inherit = "npc.tob_lobby_bloat"
+models = ["models.tob_lobby_bloat_resting"]
+standAnim = "seq.tob_bloat_ready"
+walkAnim = "seq.tob_bloat_ready"
+
+[[npc]]
+id = "npc.tob_lobby_sotetseg_resting"
+inherit = "npc.tob_lobby_sotetseg"
+models = ["models.tob_lobby_sotetseg_resting"]
+standAnim = "seq.tob_sotetseg_idle"
+walkAnim = "seq.tob_sotetseg_idle"
 
 [[npc]]
 id = "npc.tob_lobby_verzik_calm"

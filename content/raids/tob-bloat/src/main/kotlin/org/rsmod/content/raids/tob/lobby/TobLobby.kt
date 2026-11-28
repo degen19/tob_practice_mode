@@ -51,7 +51,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
     private val wanderers = ArrayList<Player>()
     private val trails = HashMap<String, ArrayDeque<CoordGrid>>()
     private val bosses = ArrayList<Npc>()
-    private val settles = HashMap<Npc, Int>()
+    private val settles = HashMap<Npc, Pair<Int, String?>>()
 
     override fun ScriptContext.startup() {
         onEvent<GameLifecycle.LateCycle> { if (base != null) follow() }
@@ -219,31 +219,27 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
 
     /**
      * Someone switched mode, so the bosses round the hall show it (everyone in the hall sees the same bosses). To Entry:
-     * each plays out its attack and settles into its idle. Back to Normal: each climbs from its idle to its pose, and once
-     * that animation is done its frozen model (with its swirl, ring or flies) takes over again.
+     * each plays out its attack and holds its idle; Bloat and Sotetseg then rest with their lights and glow still fading.
+     * Back to Normal: each climbs to its pose and holds it, and then its frozen model (with its swirl, ring or flies)
+     * takes over again.
      */
     private fun showMode(entry: Boolean) {
         for ((i, boss) in bosses.withIndex()) {
-            settles.remove(boss)
-            val calm = CALM[i]
-            val rising = RISING[i]
-            when {
-                entry -> boss.transmog(npcType(calm), Int.MAX_VALUE)
-                rising == null -> boss.resetTransmog()
-                else -> {
-                    val type = npcType(rising)
-                    boss.transmog(type, Int.MAX_VALUE)
-                    settles[boss] = d.mapClock.cycle + (TobLobbyEnums.tob_lobby_rising_ticks.getOrNull(type) ?: 0)
-                }
-            }
+            val moving = if (entry) CALM[i] else RISING[i]
+            val type = npcType(moving)
+            boss.transmog(type, Int.MAX_VALUE)
+            val then = if (entry) RESTING[i] else null
+            val ticks = TobLobbyEnums.tob_lobby_settle_ticks.getOrNull(type)
+            if (ticks != null && (then != null || !entry)) settles[boss] = d.mapClock.cycle + ticks to then else settles.remove(boss)
         }
     }
 
     private fun settle(cycle: Int) {
-        val done = settles.filterValues { it <= cycle }.keys
-        for (boss in done) {
+        for ((boss, due) in settles.entries.toList()) {
+            if (due.first > cycle) continue
             settles.remove(boss)
-            boss.resetTransmog()
+            val next = due.second
+            if (next != null) boss.transmog(npcType(next), Int.MAX_VALUE) else boss.resetTransmog()
         }
     }
 
@@ -409,7 +405,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
             )
 
         /** Each boss on the move for a mode switch, in ENTRANCES' order: to Entry (calm), and back to Normal (rising). */
-        val CALM =
+        val CALM: List<String> =
             listOf(
                 "npc.tob_lobby_maiden_calm",
                 "npc.tob_lobby_bloat_calm",
@@ -418,14 +414,25 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
                 "npc.tob_lobby_xarpus_calm",
                 "npc.tob_lobby_verzik_calm",
             )
-        val RISING =
+        val RISING: List<String> =
             listOf(
                 "npc.tob_lobby_maiden_rising",
                 "npc.tob_lobby_bloat_rising",
                 "npc.tob_lobby_nylocas_rising",
                 "npc.tob_lobby_sotetseg_rising",
-                null,
+                "npc.tob_lobby_xarpus_rising",
                 "npc.tob_lobby_verzik_rising",
+            )
+
+        /** Where calm goes next for the bosses whose idles have effects of their own (the rest just hold their idle). */
+        val RESTING =
+            listOf(
+                null,
+                "npc.tob_lobby_bloat_resting",
+                null,
+                "npc.tob_lobby_sotetseg_resting",
+                null,
+                null,
             )
 
         /** Clockwise from the trapdoor: Maiden north-east round to Verzik north-west, the spawn's gap at south. */

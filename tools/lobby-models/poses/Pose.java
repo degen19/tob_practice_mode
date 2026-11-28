@@ -66,7 +66,7 @@ public class Pose {
     }
     StringBuilder out = new StringBuilder("{"); boolean first = true;
     for (int ai = 2; ai < args.length; ai++) {
-      String[] kv = args[ai].split(":"); String key = kv[0] + ":" + kv[1];
+      String[] kv = args[ai].split(":"); String key = args[ai];
       int id = Integer.parseInt(kv[1]); int seq = kv.length > 2 ? Integer.parseInt(kv[2]) : -2; int fi = kv.length > 3 ? Integer.parseInt(kv[3]) : 0;
       List<Integer> models; List<Integer> from = List.of(), to = List.of(); double sx=1, sy=1, sz=1;
       if (kv[0].equals("npc")) { var n = p.getNpcs().get(id); models = n.getModels(); if (seq == -2) seq = n.getStandAnim();
@@ -111,7 +111,7 @@ public class Pose {
       for (int[] q:V){ if(v.length()>0)v.append(','); v.append('[').append((int)(q[0]*sx)).append(',').append((int)(q[1]*sy)).append(',').append((int)(q[2]*sz)).append(']'); }
       int fiX=0; for (int[] q:F){ int ix=fiX++; if(fsb.length()>0)fsb.append(','); fsb.append('[').append(q[0]).append(',').append(q[1]).append(',').append(q[2]).append(',').append(q[3]).append(',').append(q[4]).append(',').append(ix).append(',').append(q[5]).append(',').append(q[6]).append(']'); }
       if(!first) out.append(','); first=false;
-      out.append('"').append(key).append("\":{\"v\":[").append(v).append("],\"f\":[").append(fsb).append("]}");
+      out.append('"').append(key).append("\":{\"v\":[").append(v).append("],\"f\":[").append(fsb).append("],\"vs\":").append(vs).append(",\"fs\":").append(fs).append("}");
     }
     out.append('}'); Files.writeString(Path.of(args[1]), out);
   }

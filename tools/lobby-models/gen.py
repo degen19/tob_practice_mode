@@ -3,8 +3,8 @@
 Run from the repo root: python3 tools/lobby-models/gen.py
 Writes the models (pack/models/tob_lobby_*.dat), their locs (pack/configs/tob_lobby_floor.toml), the enums of floor
 tiles (enum.tob_lobby_tiles: lobby tile x * 64 + z -> its loc) and of the starlight round the disc
-(enum.tob_lobby_void_stars: zone x * 6 + z -> its loc), how many ticks each boss takes to rise back to its pose
-(enum.tob_lobby_rising_ticks), and their ids at the end of the module's gamevals.toml.
+(enum.tob_lobby_void_stars: zone x * 6 + z -> its loc), how many ticks each boss takes to settle after a mode switch,
+rising to its pose or calming to its idle where a resting form follows (enum.tob_lobby_settle_ticks), and their ids at the end of the module's gamevals.toml.
 The bosses, crumbling pillars, notice board and display case come from tools/lobby-models/poses.json.gz (poses/poses.py).
 Units: 128 to a tile; +x east, +z north, -y up. A tile's model is centred on it. The layout here mirrors TobLobby.kt.
 """
@@ -68,18 +68,21 @@ class Model:
         self.verts = []
         self.index = {}
         self.faces = []
+        self.vskins = []
         self.skin = None
 
-    def vert(self, x, y, z):
+    def vert(self, x, y, z, skin=None):
         v = (int(round(x)), int(round(y)), int(round(z)))
-        if v not in self.index:
-            self.index[v] = len(self.verts)
+        key = v if skin is None else v + (skin,)
+        if key not in self.index:
+            self.index[key] = len(self.verts)
             self.verts.append(v)
-        return self.index[v]
+            self.vskins.append(skin)
+        return self.index[key]
 
-    def tri(self, a, b, c, colour, alpha=0, priority=0, flat=0):
+    def tri(self, a, b, c, colour, alpha=0, priority=0, flat=0, skin=None):
         if len({a, b, c}) == 3:
-            self.faces.append((a, b, c, colour, alpha, priority, flat))
+            self.faces.append((a, b, c, colour, alpha, priority, flat, skin))
 
     def poly(self, points, y, colour, alpha=0, priority=0):
         """A convex polygon (x, z) at height y, drawn from both sides."""
@@ -89,7 +92,7 @@ class Model:
             self.tri(ids[0], ids[i], ids[i + 1], colour, alpha, priority)
 
     def add(self, other, dx=0, dz=0):
-        ids = [self.vert(x + dx, y, z + dz) for x, y, z in other.verts]
+        ids = [self.vert(x + dx, y, z + dz, k) for (x, y, z), k in zip(other.verts, other.vskins)]
         for a, b, c, *rest in other.faces:
             self.tri(ids[a], ids[b], ids[c], *rest)
 
@@ -112,7 +115,7 @@ class Model:
         types, idx, colours = bytearray(), bytearray(), bytearray()
         priorities, shading, alphas = bytearray(), bytearray(), bytearray()
         last = 0
-        for a, b, c, colour, alpha, priority, flat in self.faces:
+        for a, b, c, colour, alpha, priority, flat, _ in self.faces:
             types.append(1)
             idx += smart(a - last) + smart(b - a) + smart(c - b)
             last = c
@@ -122,9 +125,10 @@ class Model:
             alphas.append(alpha)
         has_shading = any(shading)
         has_alpha = any(alphas)
-        labelled = self.skin is not None
-        skins = bytes([self.skin] * len(self.verts)) if labelled else b""
-        face_skins = bytes([self.skin] * len(self.faces)) if labelled else b""
+        labelled = self.skin is not None or any(k is not None for k in self.vskins)
+        default = self.skin or 0
+        skins = bytes(default if k is None else k for k in self.vskins) if labelled else b""
+        face_skins = bytes(default if f[7] is None else f[7] for f in self.faces) if labelled else b""
         body = flags + types + priorities + face_skins + (shading if has_shading else b"") + skins + (alphas if has_alpha else b"") + idx + colours + xs + ys + zs
         footer = struct.pack(">HHBBBBBBHHHH", len(self.verts), len(self.faces), 0, int(has_shading), 255, int(has_alpha), int(labelled), int(labelled), len(xs), len(ys), len(zs), len(idx))
         return bytes(body + footer)
@@ -621,28 +625,35 @@ CYCLES_PER_TICK = 30
 
 
 def transitions(data):
-    """The bosses' mode-switch animations: to Entry, the attack plays out from the frozen frame into the idle, which
-    then loops (frameStep steps back over the idle); back to Normal, up from the idle to the frozen frame, which holds
-    (frameStep 1). Nylocas climbs on down its thread to idle, and back up it the same way in reverse."""
+    """The bosses' mode-switch animations from poses.py's runs of frames: calm (to Entry) and rising (back to Normal)
+    each end on a frame that holds (frameStep 1 steps back onto it)."""
     seqs = data["sequences"]
     out = {}
     for name, t in data["bosses"].items():
-        idle = seqs[str(t["idle"])]
-        if "attack" not in t:
-            out[f"tob_lobby_{name}_calm"] = (idle["frames"], idle["delays"], len(idle["frames"]))
-            continue
-        attack = seqs[str(t["attack"])]
-        frame = t["frame"]
-        rest = list(zip(attack["frames"], attack["delays"]))[frame:]
-        loop = list(zip(idle["frames"], idle["delays"]))
-        calm = rest + loop
-        if t.get("reverse"):
-            rise = list(reversed(rest))
-        else:
-            rise = list(zip(attack["frames"], attack["delays"]))[t["rise_from"]:frame + 1]
-        out[f"tob_lobby_{name}_calm"] = ([f for f, _ in calm], [d for _, d in calm], len(loop))
-        out[f"tob_lobby_{name}_rising"] = ([f for f, _ in rise], [d for _, d in rise], 1)
+        for kind in ("calm", "rising"):
+            run = []
+            for seq, first, last in t[kind]:
+                pairs = list(zip(seqs[str(seq)]["frames"], seqs[str(seq)]["delays"]))
+                first, last = (len(pairs) - 1 if i < 0 else i for i in (first, last))
+                run += pairs[first:last + 1] if first <= last else list(reversed(pairs[last:first + 1]))
+            out[f"tob_lobby_{name}_{kind}"] = ([f for f, _ in run], [d for _, d in run], 1)
     return out
+
+
+def rest_model(r, scale):
+    """The idle's first frame held still (FROZEN), with the faces the idle fades keeping their own labels, for the idle
+    to go on fading them (Bloat's lights, Sotetseg's glow)."""
+    m = Model()
+    m.skin = FROZEN
+    live = set(r["live"])
+    held = r["held"]
+    sx, sy = 128 / scale[0], 128 / scale[1]
+    ids = [m.vert(x * sx, y * sy, z * sx) for x, y, z in held["v"]]
+    for j, f in enumerate(held["f"]):
+        if f[4] >= 250 and j not in live:
+            continue
+        m.tri(ids[f[0]], ids[f[1]], ids[f[2]], f[3], f[4], f[6], f[7], held["fs"][j] if j in live else None)
+    return m
 
 
 def save(name, model):
@@ -692,6 +703,8 @@ def main():
         offset = (centre[0] - spot[0] - 0.5, centre[1] - spot[1] - 0.5)
         models[f"tob_lobby_{name}_light"] = boss_light(size, hue, sat, offset).encode()
         lights.append(f"tob_lobby_{name}_light")
+    for name, r in poses["rests"].items():
+        models[f"tob_lobby_{name}_resting"] = rest_model(r, NPC_SCALES.get(name, (128, 128))).encode()
     for name in ("crumble_1", "crumble_2", "crumble_3"):
         models[f"tob_lobby_pillar_{name}"] = from_pose(poses[name]).encode()
     board, gear = (npc_centre(ring_spot(d, STATION_RING), 3) for d in (-STATION_DEGREES, STATION_DEGREES))
@@ -715,9 +728,9 @@ def main():
             f.write(f'\n[[object]]\nid = "loc.{name}"\ninherit = "loc.tob_dungeon_verzik_pillar"\nobjectModels = ["models.{name}"]\n')
         for name, (frames, delays, step) in animations.items():
             f.write(f'\n[[animation]]\nid = "seq.{name}"\nframeIDs = {frames}\nframeDelays = {delays}\nframeStep = {step}\nmaxLoops = 99\n')
-        f.write('\n[[enum]]\nisServerOnly = true\nid = "enum.tob_lobby_rising_ticks"\nkeyType = "NPC"\nvalueType = "INT"\n\n[enum.values]\n')
+        f.write('\n[[enum]]\nisServerOnly = true\nid = "enum.tob_lobby_settle_ticks"\nkeyType = "NPC"\nvalueType = "INT"\n\n[enum.values]\n')
         for name, (frames, delays, step) in animations.items():
-            if name.endswith("_rising"):
+            if name.endswith("_rising") or name.replace("_calm", "") in (f"tob_lobby_{n}" for n in poses["rests"]):
                 # a tick over the animation, so the held pose is on screen before the frozen model replaces it
                 f.write(f'"npc.{name}" = {-(-sum(delays) // CYCLES_PER_TICK) + 1}\n')
         f.write('\n[[enum]]\nisServerOnly = true\nid = "enum.tob_lobby_tiles"\nkeyType = "INT"\nvalueType = "LOC"\n\n[enum.values]\n')
