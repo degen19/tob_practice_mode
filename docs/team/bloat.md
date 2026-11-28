@@ -15,3 +15,8 @@ HP, down timings, hand and fly patterns. Then build a crew in the style of the M
 
 **From the owner (on 0c3c9b0):** accuracy of behaviour first, even when it costs kills or time; once the bots
 behave right, PPO takes care of the speed. 0c3c9b0 went live on that basis (trio median 84 -> 114 by your numbers).
+
+**From the Admin (live, deploy83):** a 4-room trio batch on 0c3c9b0 logged 3 `IllegalStateException: Check failed`
+in `PlayerQueueList.remove` (from `PlayerQueueProcessor.publishExpiredQueues`, "Error processing main cycle" for a
+bot); none before it. Something removes or clears a queue while the expired ones are being published - most likely in
+the stall / vial path. Kills were 4/4 (1:13.2-1:26.4, 2 downs each).
