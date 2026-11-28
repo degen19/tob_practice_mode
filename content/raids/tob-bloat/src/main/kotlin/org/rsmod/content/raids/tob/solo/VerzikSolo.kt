@@ -89,7 +89,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     /** The tick her last yellows started (-1 until then). */
     private var yellowAt = -1
-    private var invulnerable = false
+    private var webStart = -1
+    private var enragedAt = -1
     private var enraged = false
     private var tornado: Npc? = null
     private var tornadoAt = -1
@@ -121,7 +122,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         special = 0
         specialUntil = -1
         yellowAt = -1
-        invulnerable = false
+        webStart = -1
+        enragedAt = -1
         enraged = false
         tornado = null
         tornadoAt = -1
@@ -204,7 +206,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             return if (hit.type == styleType(c.style)) hit.damage else 0
         }
         if (npc !== verzik) return null
-        if (dead >= 0 || invulnerable || phase == 0 || phase == 12 || phase == 23) return 0
+        if (dead >= 0 || phase == 0 || phase == 12 || phase == 23) return 0
         if (phase == 1) {
             val dawn = hit.righthandType()?.id == DAWNBRINGER.asRSCM(dev.openrune.rscm.RSCMType.OBJ)
             if (dawn && hit.damage >= DAWN_SPEC_MIN) return hit.damage
@@ -680,6 +682,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         }
         if (!enraged && v.hitpoints * 100 <= v.baseHitpointsLvl * ENRAGE_PCT) {
             enraged = true
+            enragedAt = t
             v.say("I'm not done with you just yet!")
             tornadoAt = t + 1
             // her next attack 5 ticks from the proc, sooner or later than it was due (verzikSim); not mid-special
@@ -689,11 +692,6 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         tornadoTick(v, p)
         if (specialUntil >= 0) {
             specialTick(v, p)
-            // her last web thrown and its spin done, she's free to move again (Blert: first step 35 ticks after webs)
-            if (specialUntil >= 0 && yellow == null && specialUntil - t <= WEB_MOVE_LEFT) {
-                unblockWebs()
-                move(v, p)
-            }
             return
         }
         val dist = move(v, p)
@@ -747,8 +745,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
                 crawler(p)
             }
             1 -> {
-                invulnerable = true
-                specialUntil = t + WEB_TICKS
+                webStart = t
+                specialUntil = t + WEB_LAST
                 v.routeDestination.clear()
                 v.walk(at(P3_X, P3_Y))
                 v.anim("seq.verzik_phase3_attack_webspin")
@@ -795,7 +793,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             return
         }
         // webs: three at a time every other tick, one on your tile
-        if (left > WEB_AFTER && left % 2 == 0) {
+        if (t - webStart < WEB_THROWS && (t - webStart) % 2 == 0) {
             val here = real(p.coords)
             for (i in 0 until 3) {
                 val tile = if (i == 0) here else CoordGrid(here.x + rand(-3, 3), here.z + rand(-3, 3), 0)
@@ -804,7 +802,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
                 later(lands) { web(tile) }
             }
         }
-        if (left == 0) endSpecial(1)
+        // her last web tick: she moves again from here, and attacks 8 ticks on - 5 if the 20% procs on this tick
+        if (left == 0) endSpecial(if (enragedAt == t) P3_EVERY_ENRAGED else POST_WEBS_GAP)
     }
 
     /**
@@ -828,7 +827,6 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private fun endSpecial(next: Int) {
         unblockWebs()
         specialUntil = -1
-        invulnerable = false
         nextAttack = t + next
     }
 
@@ -1192,9 +1190,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val P3_MAX_ENRAGED = 34
         const val P3_MELEE_MAX = 63
         const val ENRAGE_PCT = 20
-        const val WEB_TICKS = 44
-        const val WEB_AFTER = 14
-        const val WEB_MOVE_LEFT = 9
+        const val WEB_LAST = 35
+        const val WEB_THROWS = 30
+        const val POST_WEBS_GAP = 8
         private val OUT_STEPS = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
         const val WEB_HP = 10
         const val WEB_LIFE = 30

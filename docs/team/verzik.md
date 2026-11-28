@@ -187,8 +187,11 @@ ranged/magic 4 (628 of 1,311), P3 melee 2.
 2. Standing under her: she steps out a random way (N/E/S/W, the first open) each tick you're under her, unless your
    last click was on her (attacking her - the red X - keeps her still; a walk-here doesn't; someone else's click
    doesn't count, it's whoever she's on). Her steps never hold up her attacks.
-3. After webs: she's free to move from 35 ticks after the spin starts (her last web thrown and its animation done;
-   Blert's solos and duos: first step at +35/+36, her next attack +41 to +44). Was: still till the spin's end (+44).
+3. After webs (verzikSim's webs, Blert's solos for the ticks): her last web tick is 35 after the spin starts; she
+   moves again from it (Blert: first step +35/+36) and attacks 8 ticks later (+43; Blert's solos 36 of 40 at +43) -
+   5 if the 20% procs on that last web tick; a proc earlier in webs leaves the +8 (then cooldown 5); one after it
+   is the usual reset to 5. Webs were 44 ticks with her first attack at +45. She also takes damage through webs now
+   (she was invulnerable; Blert: ~230 off her in a solo's webs). Test: webs t590, last tick t625, attack t633.
 4. Her "Is your party ready to fight?" is a chatbox menu now (number keys pick: 1 is yes), as the other rooms' barrier
    prompt; was a popup.
 
