@@ -55,8 +55,6 @@ class AstralContactScript @Inject constructor(private val caster: LunarCaster) :
         anim(CAST_ANIM)
         spotanim(CAST_SPOTANIM, height = 92)
         player.stall(CONTACT_STALL)
-        delay(CONTACT_STALL + 1)
-        resetAnim()
         startDialogue {
             chatNpcSpecific(contact.title, contact.head, mesanims.neutral, contact.line)
         }
