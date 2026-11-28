@@ -92,6 +92,10 @@ object SoteRules {
      * players above finishing first doesn't bring them out; a solo comes out at the foot of the maze instead.
      */
     const val SHADOW_REGION = 13379
+
+    /** What the chosen player sees when a maze procs (owner). */
+    const val CHOSEN = "\"If you aint first - you last\" - Ricky Bobby"
+
     const val SHADOW_LEVEL = 3
     const val SHADOW_X = 3354
     const val SHADOW_A = 4311
