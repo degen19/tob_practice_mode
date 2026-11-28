@@ -404,19 +404,19 @@ class SoteEngine(
     }
 
     /**
-     * Running the maze (everyone, if anyone runs): a real maze is rolled. The player under reaches the first tile in
-     * 1-3 ticks by its column and runs the best route; the runners reach it 1-4 ticks after leaving (by its column),
-     * follow the same route, wait on row N and click off on the next i3; she's attackable on the i1 after, everyone
-     * swings on the i2. No maze damage, veng allowed, a shark whenever below 85 HP.
+     * Running the maze (everyone, if anyone runs; owner): a real maze is rolled. The player under reaches the first tile
+     * in 1-3 ticks by its column - it lights. The players above head for the middle of the maze (nobody knows the first
+     * tile in advance), click it as it lights and run to it from the next tick; the player under waits on it until one
+     * of them is 2 ticks away, then runs the best route (route[k] on go + k - 1), them a tile a tick behind. On row N
+     * they wait and click off on the next i3; she's attackable on the i1 after, everyone swings on the i2. No maze
+     * damage, veng allowed, a shark whenever below 85 HP.
      */
     private fun runMaze(t: Int, mSkip: Int, live: List<P>, under: P?) {
         val mz = SoteMaze.roll(rng)
         val u = SoteMaze.underToStart(mz.start)
-        val r = SoteMaze.runnersToStart(mz.start)
         val light = t + 4 + u
-        val leave = max(t + 7, light + 1)
-        val onFirst = leave + r - 1
-        val go = light + 1 + (if (r > 3) 1 else 0)
+        val onFirst = light + SoteMaze.aboveToStart(mz.start, u)
+        val go = max(light, onFirst - 2) + 1
         val onN = onFirst + mz.toN
         var c = onN
         while (instanceOf(c) != 3) c++
