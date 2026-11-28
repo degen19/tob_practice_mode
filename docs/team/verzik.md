@@ -179,3 +179,11 @@ ranged/magic 4 (628 of 1,311), P3 melee 2.
 5. Reds: a green spawning swirl played on each red's tile; in the WR the red just rises (that swirl is the purple's
    landing). Taken off. Still to find: the pale-blue dome round her as she summons (and a smaller one at her feet
    on every P2 attack) - not identified in the cache.
+
+## Next (the owner, 28 Nov): the sim from the lobby
+
+Players run verzikSim from the lobby (Mr. Mordaut), in the launcher or the browser, and get its charts and numbers
+there, so they don't need a second site. The sim's UI keeps improving alongside the server. You own the sim side: a
+build of it that can run inside the game's clients (a page the launcher and the browser client open, or an in-game
+interface fed by the server), and saving a procedure the room can then load. Settle the shape with the lobby agent and
+the Admin before building.

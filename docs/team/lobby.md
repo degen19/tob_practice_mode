@@ -69,3 +69,15 @@ to a position goes in both.
   live long enough to reach the periodic save; the raid crews' bots are gone before it, so the fix probably belongs in
   `RaidBots` (shared file: say so in the commit). Everything
   else checked out: the cache builds, "tob lobby at 10304,64: 6 bosses, 6 bots", Maiden trio 130.2 on 12 rooms.
+
+## Next (the owner, 28 Nov)
+
+1. **People-only grouping, ready to release:** parties of people go through the whole raid, Maiden to Verzik, with no
+   bot seats and no bot commands for players. Bots stay on the owner's test server: one switch (a `game.yml` key or an
+   env var, the Admin's call with you) turns every bot feature on or off, so the live server and the test server run
+   the same build.
+2. **Saved setups, like RuneLite's Inventory Setups:** a player saves their gear, inventory and spellbook (and a
+   procedure) under a name, and loads it in from the lobby (Gear) or the potato. Stored per account on the server, so it
+   works the same in the launcher and the browser.
+3. **The sim from the lobby (Mr. Mordaut):** see `verzik.md`; you own the in-game side (where it opens, how a
+   procedure is picked and saved).
