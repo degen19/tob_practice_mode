@@ -1,8 +1,11 @@
 # The lobby's bosses, frozen mid-fight round the hall: models posed by tools/lobby-models (no animation holds them, so
 # their stand animations move nothing; the models allow for the scales they inherit). Enter takes your party to that room.
+# Each name ends in a non-breaking space: it shows as nothing, but keeps them from matching the real bosses' names in
+# name-matching client plugins (RuneLite's NPC indicators compares the whole name).
 [[npc]]
 id = "npc.tob_lobby_maiden"
 inherit = "npc.tobquest_maiden"
+name = "The Maiden of Sugadinti\u00A0"
 models = ["models.tob_lobby_maiden"]
 defaultMode = "None"
 wanderRange = 0
@@ -12,6 +15,7 @@ examine = "Enter: start at the Maiden of Sugadinti."
 [[npc]]
 id = "npc.tob_lobby_bloat"
 inherit = "npc.tobquest_bloat"
+name = "Pestilent Bloat\u00A0"
 models = ["models.tob_lobby_bloat"]
 defaultMode = "None"
 wanderRange = 0
@@ -21,6 +25,7 @@ examine = "Enter: start at the Pestilent Bloat."
 [[npc]]
 id = "npc.tob_lobby_nylocas"
 inherit = "npc.tobquest_nyloboss"
+name = "Nylocas Vasilias\u00A0"
 models = ["models.tob_lobby_nylocas"]
 defaultMode = "None"
 wanderRange = 0
@@ -30,6 +35,7 @@ examine = "Enter: start at the Nylocas."
 [[npc]]
 id = "npc.tob_lobby_sotetseg"
 inherit = "npc.tobquest_sotetseg"
+name = "Sotetseg\u00A0"
 models = ["models.tob_lobby_sotetseg"]
 defaultMode = "None"
 wanderRange = 0
@@ -39,6 +45,7 @@ examine = "Enter: start at Sotetseg."
 [[npc]]
 id = "npc.tob_lobby_xarpus"
 inherit = "npc.tobquest_xarpus"
+name = "Xarpus\u00A0"
 models = ["models.tob_lobby_xarpus"]
 defaultMode = "None"
 wanderRange = 0
@@ -48,6 +55,7 @@ examine = "Enter: start at Xarpus."
 [[npc]]
 id = "npc.tob_lobby_verzik"
 inherit = "npc.verzik_phase2_to3_transition"
+name = "Verzik Vitur\u00A0"
 models = ["models.tob_lobby_verzik"]
 defaultMode = "None"
 wanderRange = 0
