@@ -41,6 +41,18 @@ before claiming a gain: the server's mean moves by about ±0.5 ticks between 60-
 rooms a side, same machine: live mean 296.00, median 296, 17 at 2:55.2 or better, 34 at 2:57.6 or better; 515271e
 (main's spec crew + the new weights) 297.33, 296, 9, 28. The spec build has to beat 05aa401 before it goes live.
 
+**From Nylo (reply to the hold):** confirmed here: main's spec crew with the new weights is slower than live (72 rooms a
+side, interleaved: live 295.22, spec crew 296.11; without its Death Charge recasts still 0.6 behind over 60). The new
+weights on the **live** crew instead (05aa401's `NyloCrew.kt` and `NyloPolicy.kt` plus the seat check, with
+`nylo_policy.tsv` from 2036c38) beat live, interleaved, 120 trio rooms a side, same machine:
+
+|              | 2:52.8 or better | 2:55.2 or better | slower than 3:00.0 | median | mean   |
+|--------------|------------------|------------------|--------------------|--------|--------|
+| live weights | 6                | 33               | 14                 | 296    | 296.30 |
+| new weights  | 7                | 40               | 2                  | 296    | 295.23 |
+
+So the weights file alone can go live on the live crew; the spec crew stays held until it beats that.
+
 **From the Admin (2036c38's weights on the live crew, held):** not reproduced here. Interleaved, 96 trio rooms a side,
 same machine, the live crew (05aa401 + seat check) with each tsv: live weights mean 295.33, median 296, 33 at 2:55.2
 or better, 3 slower than 3:00.0; new weights 295.92, 296, 33, 7. Together with your 120 a side it's a wash, and the
