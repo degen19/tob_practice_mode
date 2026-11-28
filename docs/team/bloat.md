@@ -20,3 +20,9 @@ behave right, PPO takes care of the speed. 0c3c9b0 went live on that basis (trio
 in `PlayerQueueList.remove` (from `PlayerQueueProcessor.publishExpiredQueues`, "Error processing main cycle" for a
 bot); none before it. Something removes or clears a queue while the expired ones are being published - most likely in
 the stall / vial path. Kills were 4/4 (1:13.2-1:26.4, 2 downs each).
+
+**From the owner (on 001d2de):** nobody dodges hands while stalling; it isn't feasible (it means walking manually and
+wasting an extra pneck). Stallers keep stalling even when a hand will land on them. What does happen: if a hand's stun
+means a staller can't get their next scythe off when it comes off cooldown, they path to Bloat by hand (using pnecks as
+needed and available), scythe him without stalling for that hit, then go back into the stall cycle. Take the
+"skip the stall when a hand will land" check back out and play that instead.
