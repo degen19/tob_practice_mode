@@ -157,5 +157,21 @@ reaches the login screen. Login and play over the revision 242 protocol are next
 
 ### Next
 
-Lay the network layer into TSPS: players and NPCs, then interfaces, combat effects and the ToB
-instances.
+Lay the network layer into TSPS (`overlay/`). The seam, from reading TSPS at the pinned commit:
+
+- Inbound: TSPS decodes its own packets (`network/packet/ServerBinaryDecoder.ts`) into plain message
+  objects and hands each to `processServerMessage` (`network/serverConnection/handlers/dispatch.ts`).
+  An `Osrs242Session` in the overlay decodes the real 242 packets (`client/src/net`) and calls
+  `processServerMessage` with the same shapes, so TSPS's handlers, scene and widgets stay as they are.
+  Player and NPC info are the exception: decode 242 PLAYER_INFO / NPC_INFO straight into TSPS's
+  `PlayerSyncFrame` (`game/sync/PlayerSyncTypes.ts`) and its NPC equivalent, not into TSPS's own
+  bit format. RSProx's `protocol` module (osrs-242 decoders, MIT) is the reference for every payload.
+- Outbound: TSPS sends through `network/serverConnection/connection/send.ts`; the overlay routes those
+  calls to 242 client packets (walk, op npc/loc/player, if button, chat, ...).
+- Connection: `connection/init.ts` opens the relay WebSocket and runs the 242 login from
+  `client/src/net/login.js` instead of TSPS's handshake.
+
+Milestone 1 (the owner tries it on his PC): log in, walk the lobby, see launcher players and NPCs,
+form a party. Then interfaces, combat effects, the ToB instances, and the owner's game size setting.
+Before it goes public: the per-IP cap (PROXY protocol through the relay), relay hardening, the login
+response length and the underscore rejection.
