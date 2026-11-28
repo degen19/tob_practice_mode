@@ -210,7 +210,7 @@ class Player:
         self.max_hp = 99
 
 
-def run(proc, seed, record=False, weapons=None):
+def run(proc, seed, record=False, weapons=None, policy=None):
     rng = random.Random(seed)
     team = len(proc["players"])
     start, direction = None, None
@@ -338,8 +338,10 @@ def run(proc, seed, record=False, weapons=None):
             stallers = [q.pos for q in ps if q.stall and not q.dead and 8 <= q.pos[0] < 24]
             rewalk = down is None and room.walk_n > 1
             nxt = None
-            if p.walk_swings is not None and down is None and room.walk_n == 1:
+            if team < 3 and p.walk_swings is not None and down is None and room.walk_n == 1:
                 nxt = min([x for x in p.walk_swings if x > p.last_swing] or [10 ** 6])
+            elif team >= 3 and down is None and not (rewalk and not p.rewalk_attack):
+                nxt = max(p.next_attack, p.first)
             hiding = (t < p.first and down is None) or (rewalk and not p.rewalk_attack) or (nxt is not None and nxt - t > 4 and t >= p.next_attack - 1)
             first_act = min([p.first] + [k for k in p.walk_specs if k >= t])
             if down is None and t <= first_act and first_act - t <= 6:
@@ -374,7 +376,12 @@ def run(proc, seed, record=False, weapons=None):
             stalled = p.stall_cast >= 0 and p.stall_cast <= t < p.stall_cast + STALL_LOCK
             if stalled:
                 moving = False
-            if moving:
+            chosen = None
+            if policy is not None and down is None and t >= p.first and not stalled and (moving or wpn):
+                chosen = policy.choose(p, ps, room, t, hands_by, nxt, wpn, target)
+            if chosen is not None:
+                p.pos = chosen
+            elif moving:
                 p.pos = safe_step(p.pos, target, hands_by.get(t + 1, set()), bx, by, seen_now)
             elif not stalled and p.pos in hands_by.get(t + 1, set()):
                 p.pos = safe_step(p.pos, p.pos, hands_by.get(t + 1, set()))
@@ -392,7 +399,7 @@ def run(proc, seed, record=False, weapons=None):
                 p.next_attack = t + SPEED[wpn]
                 p.last_swing = t
                 acts.append([p.i, wpn])
-                if p.stall and down is None and (p.walk_stalls is None or t in p.walk_stalls):
+                if p.stall and down is None and (p.walk_stalls is None or t in p.walk_stalls if team < 3 else True) and (policy is None or policy.stall(p, ps, room, t)):
                     p.stall_cast = t + 1
             elif p.necks > 0 and p.neck != "pneck":
                 p.neck = "pneck"
@@ -427,12 +434,15 @@ def run(proc, seed, record=False, weapons=None):
             if p.hp <= 0:
                 p.dead = True
                 p.cause = (t, p.neck, p.necks, t < p.stunned_until)
+        if policy is not None:
+            policy.tick(ps, room, t, acts)
         if record:
             frames.append(frame(t, ps, room, acts, spells))
         if all(p.dead for p in ps):
             break
     result = {"ticks": death_tick, "deaths": sum(p.dead for p in ps), "stuns": stuns,
-              "necks": sum(p.necks_used for p in ps), "downs": [e[0] for e in room.events if e[1] == "down"]}
+              "necks": sum(p.necks_used for p in ps), "downs": [e[0] for e in room.events if e[1] == "down"],
+              "causes": [(p.i,) + p.cause for p in ps if p.dead]}
     if record:
         result["frames"] = frames
         result["names"] = [p.name for p in ps]

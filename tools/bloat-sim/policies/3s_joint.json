@@ -1,0 +1,64 @@
+{
+ "features": [
+  "seen",
+  "mates_see",
+  "exposed_see",
+  "stallers_see",
+  "lane",
+  "hand_next",
+  "hand_soon",
+  "slack",
+  "moved",
+  "under",
+  "front",
+  "stay",
+  "hidden_way"
+ ],
+ "stall_features": [
+  "bias",
+  "seen",
+  "hp",
+  "necks",
+  "mates_see",
+  "late"
+ ],
+ "stall": [
+  -4.44,
+  0.424,
+  -3.291,
+  1.619,
+  5.848,
+  -8.008,
+  -2.683,
+  1.395,
+  -0.799,
+  -4.003,
+  -0.356,
+  -1.739,
+  1.024
+ ],
+ "free": [
+  -4.507,
+  1.458,
+  -1.243,
+  -0.042,
+  4.499,
+  -8.074,
+  -1.004,
+  0.019,
+  1.02,
+  -6.784,
+  1.857,
+  -0.19,
+  2.1
+ ],
+ "stall_choice": [
+  4.596,
+  -1.255,
+  -1.282,
+  0.473,
+  -2.095,
+  6.077
+ ],
+ "move_stallers": true
+}

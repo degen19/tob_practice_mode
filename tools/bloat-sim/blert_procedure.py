@@ -90,7 +90,8 @@ def build(scale, uuid=None):
         cast = set(stalls.get(n, []))
         walk_stalls = [t for t in walk_ticks if t + 1 in cast]
         stall = len(walk_stalls) >= 2
-        rewalk = any(downs[0] + 33 <= t < (downs[1] if len(downs) > 1 else 10 ** 6) for t, _ in swings.get(n, [])) if downs else True
+        rewalked = downs and any(t >= downs[0] + 33 for t, _ in swings.get(n, []) + specs.get(n, []))
+        rewalk = any(downs[0] + 33 <= t < (downs[1] if len(downs) > 1 else 10 ** 6) for t, _ in swings.get(n, [])) if rewalked else True
         players.append({
             "name": n, "gate": gate, "enter": first_in, "stall": stall, "necks": 8 if not stall else 6, "hp": 115,
             "first_swing": min(walk_ticks + [t for t in (s["tick"] for s in wspecs)] or [999]),

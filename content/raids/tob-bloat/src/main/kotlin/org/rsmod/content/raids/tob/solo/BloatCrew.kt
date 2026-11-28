@@ -167,7 +167,14 @@ class BloatCrew(
             b.nextAttack = maxOf(b.nextAttack, t + seat.downStart[minOf(n, seat.downStart.size) - 1])
         }
         val rewalk = !inDown && bloat.walks > 1
-        val next = if (copy != null && !inDown) copy.next(b.lastSwing) else seat.walkSwings?.takeIf { !inDown && bloat.walks == 1 }?.let { s -> s.filter { it > b.lastSwing }.minOrNull() ?: Int.MAX_VALUE }
+        val next =
+            when {
+                inDown -> null
+                copy != null -> copy.next(b.lastSwing)
+                rewalk && !seat.rewalkAttack -> null
+                team.size < ON_COOLDOWN -> seat.walkSwings?.takeIf { bloat.walks == 1 }?.let { s -> s.filter { it > b.lastSwing }.minOrNull() ?: Int.MAX_VALUE }
+                else -> maxOf(b.nextAttack, seat.firstSwing)
+            }
         val ready = t >= b.nextAttack
         var weapon: String? =
             when {
@@ -202,7 +209,7 @@ class BloatCrew(
         val moving = track != null || hiding || !seat.stall || inDown || t < seat.firstSwing || t >= b.nextAttack
         val swinging = weapon != null && inReach(pos, bx, by) || weapon != null && moving && inReach(step(pos, target, landing[t + 1].orEmpty(), bx, by), bx, by)
         if (swinging) {
-            swing(b, weapon!!, t, inDown, if (copy != null) copy.castsAt(t + 1) else seat.walkStalls == null || t in seat.walkStalls)
+            swing(b, weapon!!, t, inDown, copy?.castsAt(t + 1) ?: (team.size >= ON_COOLDOWN || seat.walkStalls == null || t in seat.walkStalls))
         } else {
             if (track != null) walk(b, target)
             else if (moving && target != pos) walk(b, step(pos, target, landing[t + 1].orEmpty(), bx, by))
@@ -577,6 +584,7 @@ class BloatCrew(
         private const val SAFE_SALVE_HP = 35
         private const val SOUTH_NORTH_MAX = 19
         private const val MID = 14
+        private const val ON_COOLDOWN = 3
         private const val PROTECT_MISSILES = "varbit.prayer_protectfrommissiles"
         private const val FOLLOW_MIN = 3
         private const val ROLE = 20

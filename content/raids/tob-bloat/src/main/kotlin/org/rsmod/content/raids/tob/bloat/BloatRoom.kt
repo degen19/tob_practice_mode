@@ -390,8 +390,8 @@ class BloatRoom(
     }
 
     /**
-     * The stomp's screen shake: a random jitter both ways (no sway) through the counter's 2 and 1, about twice the size
-     * the 6 we had was (a real clip: a pixel or two each frame for two ticks; ours barely showed).
+     * The stomp's screen shake: a random jitter both ways (no sway) through the counter's 2, 1 and 0, about twice the
+     * size the 6 we had was (a real clip: a pixel or two each frame; the owner has it last a tick past the 1).
      */
     private fun shake(p: Player) {
         org.rsmod.api.player.output.Camera.camShake(p, org.rsmod.api.player.output.CamShakeAxis.LEFT_RIGHT, SHAKE_RANDOM, 0, 0)
@@ -495,7 +495,7 @@ class BloatRoom(
         const val FLY_TICKS = 1
         const val ENTRY_MAX_FLIES = 8
         const val SHAKE_RANDOM = 12
-        const val SHAKE_TICKS = 2
+        const val SHAKE_TICKS = 3
         const val STUN_SPOT = "spotanim.tob_bloat_stunned"
         val FLESH =
             listOf(
