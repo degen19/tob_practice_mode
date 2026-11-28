@@ -43,3 +43,58 @@ This chat must be linked to the owner's computer (the Claude desktop app). The s
 ## Tracking
 
 Keep the shared to-do list in `README.md` current: what's live, what each branch is doing, what's open.
+
+## Handoff notes (from the first Admin, 28 Nov)
+
+### The owner's standing rules (beyond README)
+
+- **Accuracy first:** a change that makes bots or rooms behave more like the real game ships even when it's slower;
+  speed comes later from PPO. Only hold a change that is slower *and* no more correct, or that breaks something.
+- **Updates only when something is pushed or deployed**, short (2–4 lines a branch), to save tokens. Give the exact
+  in-game command to watch, and say "restart your client" whenever the cache was rebuilt.
+- Each new generation of Nylo bots goes live (parity with what the owner watches).
+- Watch commands: `::<room><size> bots` / `::<room><size> blert` (`::maiden3 bots`, `::nylo1-5 bots`,
+  `::bloat1-5 bots`, `::xarpus1-5 bots`, `::sote1-5 bots`, `::verzik2-5 bots|blert`; creepy Maiden will be
+  `::creepy bots|blert`). `::watch` is gone.
+
+### State at handoff
+
+- main = what's on the PC, except the Nylo files are main's (deployed since deploy84). Last deploy: deploy114.
+- Owner's open items: vyrewatch spots in each room as in the real game (waiting on the owner for a recording or
+  screenshots: none found in the uploads); the Verzik entrance door can't take a right-click-only op (any loc op
+  outranks Walk here) - the potato's Return to lobby covers it, the owner hasn't answered; hosting (needs the owner:
+  the public address and the server's RSA key go into web/site/server.json).
+- Agents: maiden, bloat, nylo, sote, xarpus, verzik, lobby, web (`docs/team/web.md`). The lobby agent has next
+  steps in `lobby.md` (people-only grouping, live/test bot switch with the Admin, saved setups, sim from the lobby).
+
+### Your scratch server (rebuild it in a new session)
+
+- A second checkout of this repo (e.g. `$SCRATCH/OpenRune-Server`), `cp game.example.yml game.yml`,
+  `./gradlew install`, `./gradlew -q :or-cache:buildCache`, `service postgresql start`,
+  `./gradlew -q :server:app:classes`. If the container restarts: `service postgresql start` again.
+- To test a branch: `git checkout -B admin/test main && git merge origin/room/<x>`, then copy the changed trees into
+  the scratch checkout (`git archive admin/test content/raids/tob-bloat/src content/raids/tob-bloat/pack/src <other
+  changed paths> | tar -x -C $SCRATCH/OpenRune-Server`), buildCache if a pack/gamevals/CS2/interface changed, compile.
+- Batches (`tools/bot-batch/batch.sh <room> <params> <log>`, or env directly): `GAME_TICK_MS=60 TOB_TRIO=<n>
+  TOB_TRIO_ROOM=maiden|nylo|bloat|xarpus TOB_TRIO_SIZE=<size> TOB_TRIO_PARAMS=<file with n blank lines>
+  ./gradlew -q :server:app:run`, then grep the result lines (`maiden trio`, `nylocas trio`, `bloat trio`,
+  `xarpus trio`). Bloat uses `TOB_TRIO=<n> TOB_TRIO_ROOM=bloat` without params. Use 12 rooms a run; compare main and
+  the branch interleaved (main, branch, main, branch), 24-48 rooms a side for a speed call.
+- Self-tests: `SOTE_SELFTEST=1/s1,2/s2,3/s3,4/s4,5/s5,3/run/s133` (each line must end on the index's tick),
+  `VERZIK_SELFTEST=sim:2:median,sim:3:median,sim:4:median,sim:5:median,4:1` (hp drift 0), `TOB_SELFTEST=verzik`
+  (solo room: P1 down ~t435-440, P2 at ~t450-455).
+- Always grep the log for `Exception`. Known harmless: none now (bot login/save errors were fixed, and the queue
+  "Check failed" was fixed in PlayerQueueList).
+- Kill the server between runs: `pkill -f GameServerKt` (a leftover one gives "Address already in use").
+
+### Deploy details learned the hard way
+
+- New files: `mkdir -p` the directory before `cat > file`. Deleted files: move them to `.data/_to_delete/dN/`
+  (deleting needs the owner's approval).
+- A deploy that changes gamevals / generated enum accessors can fail its first build on the PC (`e: ...
+  Unresolved reference` in server.log): `server.bat` loops and the second build succeeds. Wait for `Server ready in`
+  on the newer `start` line before reporting.
+- The PC's folders are too deep to stage directly (7-level limit): copy a file up to `.data/` first, then stage it.
+- After a merge the stop hook may report "unpushed" commits: `git fetch origin main:refs/remotes/origin/main`.
+- Branch watch: poll `git ls-remote origin 'refs/heads/room/*'` every 3 minutes and report new commits (handle
+  rewritten branches: log the tip when `old..new` fails).
