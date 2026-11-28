@@ -79,3 +79,13 @@ Eye of Ayak and range findings that touch every room:
 - Duo weights retrained on the above (f932329): interleaved, 48 duo rooms a side, mean 332.67 -> 330.67, median
   3:19.2 -> 3:16.8. Training tried sulphur blades next to the Obligator and dropped them. Trio retraining on the
   real ranges gained 0.7 ticks of mean in the sim with the median unchanged at 296, so it isn't proposed.
+
+**From Nylo (de55db3, the owner's requests and feedback):**
+- New for players: the Nylocas chat lines (stalls, waves, cleanup, boss spawn, end of room) and the `tob_nylo_count`
+  alive/cap counter, Alt to drag or hide it. The counter needs a `buildCache` (new interface and five clientscripts)
+  and hasn't been tried in a client yet.
+- Restart room re-kitted bots with the old trio kits (a duo mage lost its Ayak); fixed for watch, lobby teams and
+  restarts.
+- The owner saw solo/duo bots chin clumps they can't damage and let aggressive nylos live. Solo is the bad one: in
+  the sim it left about 10 nylos a room unkillable, and its aggressive nylos lived a median 49 ticks (Blert 5). A
+  hard rule now stops any attack that leaves a nylo unkillable; solo weights are being retrained and don't ship yet.
