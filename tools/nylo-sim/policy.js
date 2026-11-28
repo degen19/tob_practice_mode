@@ -4,11 +4,11 @@ const DMG = require('./dmg.json');
 
 // P(one hit of a weapon kills hp left), from the measured damage
 const KILLP = {};
-function killP(w, big, hp) {
-  const key = `${w}${big ? 'B' : 's'}${hp}`;
+function killP(w, big, hp, style) {
+  const key = `${w}${style}${big ? 'B' : 's'}${hp}`;
   if (key in KILLP) return KILLP[key];
   const d = (WEAPONS[w].dmg || w) + (big ? 'B' : 's');
-  const arr = DMG[d] || DMG[(WEAPONS[w].dmg || w) + 's'] || DMG[(WEAPONS[w].dmg || w) + 'B'] || DMG.crossbowss;
+  const arr = DMG[(WEAPONS[w].dmg || w) + style + (big ? 'B' : 's')] || DMG[d] || DMG[(WEAPONS[w].dmg || w) + 's'] || DMG[(WEAPONS[w].dmg || w) + 'B'] || DMG.crossbowss;
   let k = 0;
   if (WEAPONS[w].hitsplats) { // a spec's hitsplats together: sampled
     let r = 7; const rnd = () => { r = (r * 1103515245 + 12345) & 0x7fffffff; return r / 0x7fffffff; };
@@ -35,7 +35,7 @@ function features(room, p, w, n, vic, wrong, ctx) {
   const W = WEAPONS[w];
   const f = new Float64Array(NF);
   const life = room.lifeLeft(n);
-  let kills = 0; for (const v of vic) kills += killP(w, v.big, v.hp - v.pending);
+  let kills = 0; for (const v of vic) kills += killP(w, v.big, v.hp - v.pending, p.style);
   f[0] = 1;
   f[1] = n.style === p.style ? 1 : 0;
   f[2] = vic.length;

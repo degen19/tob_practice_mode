@@ -321,9 +321,9 @@ class Room {
     return best;
   }
 
-  sample(w, big) {
+  sample(w, big, style) {
     const key = (WEAPONS[w].dmg || w) + (big ? 'B' : 's');
-    const arr = DMG[key] || DMG[(WEAPONS[w].dmg || w) + 's'] || DMG[(WEAPONS[w].dmg || w) + 'B'] || DMG['crossbowss'];
+    const arr = DMG[(WEAPONS[w].dmg || w) + style + (big ? 'B' : 's')] || DMG[key] || DMG[(WEAPONS[w].dmg || w) + 's'] || DMG[(WEAPONS[w].dmg || w) + 'B'] || DMG['crossbowss'];
     return arr[Math.floor(this.rng.next() * arr.length)];
   }
 
@@ -349,10 +349,10 @@ class Room {
     for (const v of vic) {
       if (v.style !== W.hits || v.nulled & bit) continue;
       let dmg;
-      if (W.area === 'scythe' && v.big) { const a = this.sample(w, false); dmg = a + Math.floor(a / 2) + Math.floor(a / 4); }
-      else if (W.hitsplats) { dmg = 0; for (let k = 0; k < W.hitsplats; k++) dmg += this.sample(w, true); }
-      else if (boosts) { dmg = this.sample(w, v.big); if (dmg === 0 && this.rng.next() < FLOW_ACC * boosts / (1 + FLOW_ACC * boosts)) dmg = this.sample(w, v.big); dmg = Math.floor(dmg * (1 + FLOW_DMG * boosts)); }
-      else dmg = this.sample(w, v.big);
+      if (W.area === 'scythe' && v.big) { const a = this.sample(w, false, p.style); dmg = a + Math.floor(a / 2) + Math.floor(a / 4); }
+      else if (W.hitsplats) { dmg = 0; for (let k = 0; k < W.hitsplats; k++) dmg += this.sample(w, true, p.style); }
+      else if (boosts) { dmg = this.sample(w, v.big, p.style); if (dmg === 0 && this.rng.next() < FLOW_ACC * boosts / (1 + FLOW_ACC * boosts)) dmg = this.sample(w, v.big, p.style); dmg = Math.floor(dmg * (1 + FLOW_DMG * boosts)); }
+      else dmg = this.sample(w, v.big, p.style);
       if (dmg > 0) landed = true;
       const dealt = Math.min(dmg, v.hp);
       v.pending += dealt;
