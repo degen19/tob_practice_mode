@@ -89,3 +89,13 @@ Eye of Ayak and range findings that touch every room:
 - The owner saw solo/duo bots chin clumps they can't damage and let aggressive nylos live. Solo is the bad one: in
   the sim it left about 10 nylos a room unkillable, and its aggressive nylos lived a median 49 ticks (Blert 5). A
   hard rule now stops any attack that leaves a nylo unkillable; solo weights are being retrained and don't ship yet.
+
+**From the owner (2026-11-28, via Nylo), standing:** each new generation of Nylo bots goes on the server, so what
+the owner watches in replays and what plays live stay the same ("to keep parity"). Each generation I push to
+room/nylo says it's one in its commit and comes with server rooms recorded from that exact build.
+
+The current one is room/nylo at 6e7bf172: bots for every party size, the charged Ayak, Restart's kits, the
+unkillable-nylo rule, the chat lines and the counter (buildCache needed). Against live's 05aa401 crew on the same
+machine, 12 rooms each: trio median 2:57.6 for both (296.3 vs 298.0 mean); duo 3:12.0-3:26.4 with 2-10 nulls a room
+vs 3:55.2-4:26.4 with 45-62. Live's solo, duo, 4s and 5s are trio bots in other seats, and that is the gap the
+owner saw.
