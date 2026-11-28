@@ -47,6 +47,8 @@ public class PlayerQueueList {
     }
 
     private fun remove(node: Node) {
+        if (node.removed) return
+        node.removed = true
         val prev = node.prev
         val next = node.next
 
@@ -151,7 +153,8 @@ public class PlayerQueueList {
 
     override fun toString(): String = "PlayerQueueList(size=$size, first=$first, last=$last)"
 
-    internal class Node(val queue: Queue, var prev: Node?, var next: Node? = null)
+    /** [removed]: unlinked already (a queue's handler can clear others while the list is being walked). */
+    internal class Node(val queue: Queue, var prev: Node?, var next: Node? = null, var removed: Boolean = false)
 
     public data class Queue(
         public val id: Int,
@@ -176,9 +179,13 @@ public class PlayerQueueList {
         private var next: Node? = null
         private var curr: Node? = null
 
-        public fun hasNext(): Boolean = next != null
+        public fun hasNext(): Boolean {
+            while (next?.removed == true) next = next?.next
+            return next != null
+        }
 
         public fun next(): Queue {
+            if (!hasNext()) throw NoSuchElementException()
             val node = next ?: throw NoSuchElementException()
             curr = node
             next = node.next
