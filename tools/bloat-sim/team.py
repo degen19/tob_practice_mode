@@ -17,8 +17,8 @@ sys.path.insert(0, HERE)
 from bloat import Room, in_tank, LOOP, CORNERS
 from combat import Weapons
 
-SPEC_COST = {"CLAW_SPEC": 50, "BGS_SPEC": 50, "CHALLY_SPEC": 30, "ZCB_SPEC": 75}
-SPEED = {"SCYTHE": 5, "CLAW_SPEC": 4, "BGS_SPEC": 6, "CHALLY_SPEC": 7, "ZCB_SPEC": 5}
+SPEC_COST = {"BLOWPIPE": 50, "CLAW_SPEC": 50, "BGS_SPEC": 50, "CHALLY_SPEC": 30, "ZCB_SPEC": 75}
+SPEED = {"BLOWPIPE": 2, "ZCB_AUTO": 5, "TWISTED_BOW": 5, "SCYTHE": 5, "CLAW_SPEC": 4, "BGS_SPEC": 6, "CHALLY_SPEC": 7, "ZCB_SPEC": 5}
 RING = [(x, y) for x in range(12, 20) for y in range(12, 20) if not in_tank(x, y)]
 RING_SET = set(RING)
 STALL_LOCK = 3
@@ -105,7 +105,7 @@ def route(p, goal, bx, by, avoid=()):
                 if (dx or dy) and 8 <= n[0] <= 23 and 8 <= n[1] <= 23 and not in_tank(*n):
                     if dx and dy and (in_tank(x + dx, y) or in_tank(x, y + dy)):
                         continue
-                    w = 1 + (5 if n in under else 0) + (6 if n in avoid else 0) + (0 if n in RING_SET else 0.5)
+                    w = 1 + (5 if n in under else 0) + (6 if n in avoid else 0) + (0 if n in RING_SET else 4)
                     if c + w < best.get(n, 10 ** 9):
                         best[n] = c + w
                         prev[n] = cur
@@ -153,7 +153,7 @@ def safe_step(p, goal, landing_next, bx=None, by=None, avoid=()):
         return nxt
     opts = [(x, y) for x in range(p[0] - 2, p[0] + 3) for y in range(p[1] - 2, p[1] + 3)
             if 8 <= x <= 23 and 8 <= y <= 23 and not in_tank(x, y) and (x, y) not in landing_next]
-    return min(opts, key=lambda c: max(abs(c[0] - goal[0]), abs(c[1] - goal[1]))) if opts else nxt
+    return min(opts, key=lambda c: (c not in RING_SET, max(abs(c[0] - goal[0]), abs(c[1] - goal[1])))) if opts else nxt
 
 
 def step_towards(p, goal, n):
@@ -189,6 +189,8 @@ class Player:
         self.rewalk_attack = spec.get("rewalk_attack", True)
         self.walk_swings = spec.get("walk_swings")
         self.walk_sides = spec.get("walk_sides", [])
+        self.walk_stalls = spec.get("walk_stalls")
+        self.track = {int(k): tuple(v) for k, v in spec.get("track", {}).items()}
         self.down_start = spec.get("down_start", [0])
         self.pray = spec.get("pray_missiles", True)
         self.pos = pos
@@ -220,6 +222,11 @@ def run(proc, seed, record=False, weapons=None):
     if start is not None:
         start = LOOP[(LOOP.index(start) - direction) % len(LOOP)]
     room = Room(team, rng, start, direction)
+    bloat_track = {int(k): tuple(v) for k, v in proc.get("bloat_track", {}).items()}
+    rec_downs = set(proc.get("downs", []))
+    flip = bool(bloat_track) and (bloat_track[0][1] >= 14) != (LOOP[(room.li + room.dir) % len(LOOP)][1] >= 14)
+    mirror_b = (lambda y: 27 - y) if flip else (lambda y: y)
+    mirror_p = (lambda c: (c[0], 31 - c[1])) if flip else (lambda c: c)
     w = weapons or Weapons()
     factor = proc.get("damage_factor", 1.0)
     if factor != 1.0:
@@ -259,16 +266,72 @@ def run(proc, seed, record=False, weapons=None):
         for when, tiles in room.hands:
             hands_by.setdefault(when, set()).update(tiles)
         seen_now = {c for c in OUTER if ray_clear(bx + 2, by + 2, *c)}
+        rec = bloat_track.get(t)
+        in_sync = rec is not None and (rec[0], mirror_b(rec[1])) == (bx, by) and (t not in rec_downs or room.mode == "down")
         for p in ps:
             if p.dead or t < p.stunned_until:
                 continue
             if p.pos[0] >= 24 or p.pos[0] <= 7:
-                if t >= p.enter:
+                rec_in = mirror_p(p.track[t]) if in_sync and t in p.track else None
+                if rec_in is not None:
+                    p.pos = rec_in
+                    continue
+                if rec_in is None and t >= p.enter:
                     side_x = 23 if p.pos[0] >= 24 else 8
                     first_act = min([p.first] + [k for k in p.walk_specs if k >= t])
                     p.pos = (side_x, 15)
                     aim = plan_tile(p, room, t, hands_by, [], ready=max(first_act, t + 1), side="any", still=True)
                     p.pos = (side_x, min(max(aim[1], 14), 17))
+                continue
+            want = mirror_p(p.track[t]) if in_sync and t in p.track else None
+            if want is not None and 8 <= want[0] <= 23:
+                stalled = p.stall_cast >= 0 and p.stall_cast <= t < p.stall_cast + STALL_LOCK
+                stalls_soon = p.stall and down is None and p.walk_stalls is not None and any(t <= x <= t + 1 for x in p.walk_stalls)
+                reach = STALL_LOCK + 2 if stalls_soon else 1
+                danger = set().union(*[v for when, v in hands_by.items() if t < when <= t + reach]) if hands_by else set()
+                if want in danger and not stalled:
+                    near = [c for c in OUTER if max(abs(c[0] - p.pos[0]), abs(c[1] - p.pos[1])) <= 2 and c not in danger]
+                    if stalls_soon:
+                        near = [c for c in near if in_reach(c, bx, by)] or near
+                    want = min(near, key=lambda c: (c not in RING_SET, max(abs(c[0] - want[0]), abs(c[1] - want[1])))) if near else want
+                if not stalled:
+                    p.pos = want
+                rewalk = down is None and room.walk_n > 1
+                nxt = min([x for x in p.walk_swings if x > p.last_swing] or [10 ** 6]) if p.walk_swings is not None and down is None and room.walk_n == 1 else None
+                wpn = None
+                if down is not None:
+                    k = t - room.down_at
+                    if k == 0:
+                        n_down = sum(1 for e in room.events if e[1] == "down")
+                        p.down_specs = {d["at"]: d["weapon"] for d in p.down_spec_list if d.get("down", n_down) == n_down}
+                        p.next_attack = max(p.next_attack, t + p.down_start[min(n_down, len(p.down_start)) - 1])
+                    if t >= p.next_attack:
+                        wpn = p.down_specs.get(k, "SCYTHE")
+                elif t in p.walk_specs and t >= p.next_attack:
+                    wpn = p.walk_specs[t]
+                elif t >= p.next_attack and nxt is not None and nxt <= t:
+                    wpn = "SCYTHE"
+                if wpn in SPEC_COST and p.energy < SPEC_COST[wpn]:
+                    wpn = "SCYTHE"
+                if wpn and in_reach(p.pos, bx, by):
+                    p.energy -= SPEC_COST.get(wpn, 0)
+                    salve = p.necks == 0 or down is not None or (p.salve == "always" and p.hp >= SAFE_SALVE_HP)
+                    hits = w.hits(wpn, room.defence, rng) if salve else [(a, x * 5 // 6) for a, x in w.hits(wpn, room.defence, rng)]
+                    if salve:
+                        p.neck = "salve"
+                    for delay, dmg in hits:
+                        landing.setdefault(t + delay, []).append((dmg, wpn))
+                    p.next_attack = t + SPEED[wpn]
+                    p.last_swing = t
+                    acts.append([p.i, wpn])
+                    if p.stall and down is None and (p.walk_stalls is None or t in p.walk_stalls):
+                        p.stall_cast = t + 1
+                elif p.necks > 0 and p.neck != "pneck":
+                    p.neck = "pneck"
+                if t == p.stall_cast:
+                    spells.append([p.i, "HUMIDIFY"])
+                    p.locked_until = t + STALL_LOCK
+                    p.stalls += 1
                 continue
             hold = 5 if p.stall and down is None else 1
             danger = set().union(*[v for when, v in hands_by.items() if t < when <= t + hold]) if hands_by else set()
@@ -281,15 +344,16 @@ def run(proc, seed, record=False, weapons=None):
             first_act = min([p.first] + [k for k in p.walk_specs if k >= t])
             if down is None and t <= first_act and first_act - t <= 6:
                 target = plan_tile(p, room, t, hands_by, stallers, ready=first_act, side="any", still=True)
-            elif nxt is not None and nxt < 10 ** 6 and not p.stall and t >= p.first and down is None:
-                target = sneak(p, room, t, nxt, hands_by, stallers)
+            elif nxt is not None and nxt < 10 ** 6 and t >= p.first and down is None and (not p.stall or t > p.stall_cast + STALL_LOCK) and t < nxt:
+                hiding = True
+                target = sneak(p, room, t, nxt, hands_by, stallers, [q.pos for q in ps if q is not p and not q.dead and 8 <= q.pos[0] < 24])
             elif hiding:
                 danger = set().union(*[v for when, v in hands_by.items() if t < when <= t + 3]) if hands_by else set()
-                target = hide_tile(p, room, danger, 5 if nxt is None else min(nxt - t, 8))
+                target = hide_tile(p, room, danger, 5 if nxt is None else min(nxt - t, 8), stallers)
             elif not p.stall and down is None:
                 target = plan_tile(p, room, t, hands_by, stallers)
             else:
-                target = goal_tile(p, bx, by, danger, None if p.stall else stallers)
+                target = goal_tile(p, bx, by, danger, None if (p.stall or down is not None) else stallers)
             ready = t >= p.next_attack
             wpn = None
             if down is not None:
@@ -306,10 +370,13 @@ def run(proc, seed, record=False, weapons=None):
             elif ready and t >= p.first and not (rewalk and not p.rewalk_attack) and (nxt is None or nxt <= t):
                 wpn = "SCYTHE"
             landing_soon = set().union(*[v for when, v in hands_by.items() if t < when <= t + 3]) if hands_by else set()
-            moving = hiding or not p.stall or down is not None or t < p.first or t >= p.next_attack or p.pos in landing_soon
+            moving = hiding or not p.stall or down is not None or t < p.first or t >= p.next_attack
+            stalled = p.stall_cast >= 0 and p.stall_cast <= t < p.stall_cast + STALL_LOCK
+            if stalled:
+                moving = False
             if moving:
                 p.pos = safe_step(p.pos, target, hands_by.get(t + 1, set()), bx, by, seen_now)
-            elif p.pos in hands_by.get(t + 1, set()):
+            elif not stalled and p.pos in hands_by.get(t + 1, set()):
                 p.pos = safe_step(p.pos, p.pos, hands_by.get(t + 1, set()))
             if wpn in SPEC_COST and p.energy < SPEC_COST[wpn]:
                 wpn = "SCYTHE" if (down is not None or t >= p.first) else None
@@ -325,7 +392,7 @@ def run(proc, seed, record=False, weapons=None):
                 p.next_attack = t + SPEED[wpn]
                 p.last_swing = t
                 acts.append([p.i, wpn])
-                if p.stall and down is None:
+                if p.stall and down is None and (p.walk_stalls is None or t in p.walk_stalls):
                     p.stall_cast = t + 1
             elif p.necks > 0 and p.neck != "pneck":
                 p.neck = "pneck"
@@ -372,7 +439,7 @@ def run(proc, seed, record=False, weapons=None):
     return result
 
 
-def hide_tile(p, room, danger, lead):
+def hide_tile(p, room, danger, lead, stallers=()):
     """Out of his sight now and a tick on, clear of hands, near where he'll be in `lead` ticks; hugging the tank if it can."""
     fx, fy = future_sw(room, lead)
     bx, by = room.sw
@@ -380,7 +447,8 @@ def hide_tile(p, room, danger, lead):
     near = [c for c in OUTER if max(abs(c[0] - p.pos[0]), abs(c[1] - p.pos[1])) <= 6]
     def cost(c):
         seen = ray_clear(bx + 2, by + 2, *c) or ray_clear(nx + 2, ny + 2, *c)
-        return (c in danger, seen, c in footprint(bx, by), abs(c[0] - fx - 2) + abs(c[1] - fy - 2) + (0 if c in RING_SET else 2))
+        watched = not p.stall and any(ray_clear(*a, *c) for a in stallers)
+        return (c in danger, c not in RING_SET, watched, seen, c in footprint(bx, by), abs(c[0] - fx - 2) + abs(c[1] - fy - 2))
     return min(near or OUTER, key=cost)
 
 
@@ -418,7 +486,8 @@ def plan_tile(p, room, t, hands_by, stallers, ready=None, side="front", still=Fa
     ready = max(p.next_attack, t) if ready is None else ready
     fbx, fby = future_sw(room, ready - t)
     nbx, nby = room.sw
-    hand_at = set().union(*[v for when, v in hands_by.items() if ready <= when <= ready + 1]) if hands_by else set()
+    stays = STALL_LOCK + 2 if p.stall and (p.walk_stalls is None or ready in p.walk_stalls) else 1
+    hand_at = set().union(*[v for when, v in hands_by.items() if ready <= when <= ready + stays]) if hands_by else set()
     best, best_cost = None, None
     ax, ay = future_sw(room, ready - t + 1)
     heading = (ax - fbx, ay - fby)
@@ -438,15 +507,54 @@ def plan_tile(p, room, t, hands_by, stallers, ready=None, side="front", still=Fa
             ahead = -ahead
         elif side == "any":
             ahead = 0
-        cost = (c in hand_at, ahead, d, ring, seen_now and bounce, seen_now) if still else (c in hand_at, ahead, ring, seen_now and bounce, seen_now, d)
+        staller_los = not p.stall and bounce
+        cost = (c in hand_at, ahead, d, ring, seen_now and bounce, seen_now) if still else (c in hand_at, ring, staller_los, ahead, seen_now and bounce, seen_now, d)
         if best_cost is None or cost < best_cost:
             best, best_cost = c, cost
     return best or goal_tile(p, nbx, nby, hand_at, stallers)
 
 
-def sneak(p, room, t, swing_at, hands_by, stallers):
-    """A long gap between swings: route to the next swing's tile out of his sight (round the tank if need be), and wait
-    on the last tile of that route he can't see until it's time to step out and swing."""
+def sneak(p, room, t, swing_at, hands_by, stallers, others=()):
+    """Between swings: this tick's tile, within a run of here, that still makes the next swing's tile on time - out of
+    his sight, then out of sight of any teammate he sees (so his flies can't bounce over), then closest to the swing.
+    So a non-staller backs round the tank between hits and steps out to swing without losing a tick."""
+    bx, by = room.sw
+    k = p.walk_swings.index(swing_at) if swing_at in p.walk_swings else -1
+    side = p.walk_sides[k] if 0 <= k < len(p.walk_sides) else "front"
+    goal = plan_tile(p, room, t, hands_by, stallers, ready=swing_at, side=side)
+    if swing_at <= t:
+        return goal
+    nx, ny = future_sw(room, 1)
+    exposed = [q for q in others if ray_clear(bx + 2, by + 2, *q) or ray_clear(nx + 2, ny + 2, *q)]
+    landing_next = hands_by.get(t + 1, set())
+    budget = 2 * (swing_at - t)
+    seen_set = {c for c in OUTER if ray_clear(bx + 2, by + 2, *c)}
+    best, best_cost = None, None
+    near = [c for c in OUTER if max(abs(c[0] - p.pos[0]), abs(c[1] - p.pos[1])) <= 2 and steps_to(p.pos, c, bx, by) <= 2]
+    lane = [c for c in near if (c in RING_SET or c == goal) and c not in landing_next]
+    cx, cy = nx + 2, ny + 2
+    away = lambda c: max(abs(c[0] - cx), abs(c[1] - cy))
+    if p.pos in landing_next:
+        back = [c for c in lane if away(c) >= away(p.pos) and steps_to(c, goal, bx, by) <= budget]
+        if back:
+            return min(back, key=lambda c: (ray_clear(nx + 2, ny + 2, *c), -away(c), steps_to(c, goal, bx, by)))
+        out = [c for c in near if c not in RING_SET and c not in landing_next and steps_to(p.pos, c, bx, by) == 1 and steps_to(c, goal, bx, by) <= budget]
+        if out:
+            return min(out, key=lambda c: steps_to(c, goal, bx, by))
+    for c in lane or near:
+        hidden = len(route(c, goal, bx, by, seen_set)) - 1
+        to_goal = hidden if hidden <= budget else steps_to(c, goal, bx, by)
+        if to_goal > budget:
+            continue
+        seen = ray_clear(nx + 2, ny + 2, *c) or ray_clear(bx + 2, by + 2, *c)
+        bounce = any(ray_clear(*q, *c) for q in (stallers if not p.stall else exposed))
+        cost = (c in landing_next, bounce, seen, hidden > budget, to_goal, max(abs(c[0] - p.pos[0]), abs(c[1] - p.pos[1]))) if not p.stall else (c in landing_next, seen, bounce, hidden > budget, to_goal, max(abs(c[0] - p.pos[0]), abs(c[1] - p.pos[1])))
+        if best_cost is None or cost < best_cost:
+            best, best_cost = c, cost
+    return best or goal
+
+
+def _old_sneak(p, room, t, swing_at, hands_by, stallers):
     bx, by = room.sw
     k = p.walk_swings.index(swing_at) if swing_at in p.walk_swings else -1
     side = p.walk_sides[k] if 0 <= k < len(p.walk_sides) else "front"

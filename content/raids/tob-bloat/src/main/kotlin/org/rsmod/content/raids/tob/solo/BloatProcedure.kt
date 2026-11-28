@@ -7,7 +7,15 @@ import com.fasterxml.jackson.databind.ObjectMapper
  * A team's plan for Bloat, the same file the offline sim plays (`tools/bloat-sim/procedures`): when they go in, and
  * per player their gate, entry tick, stalls, necklaces, swing ticks and specs. See the sim's README for each field.
  */
-class BloatProcedure(val name: String, val entryX: Int, val east: Boolean, val players: List<Seat>) {
+class BloatProcedure(
+    val name: String,
+    val entryX: Int,
+    val east: Boolean,
+    val players: List<Seat>,
+    val bloatTrack: Map<Int, Pair<Int, Int>> = emptyMap(),
+    val downs: Set<Int> = emptySet(),
+    val source: String = "",
+) {
     class Seat(
         val name: String,
         val gateWest: Boolean,
@@ -22,6 +30,8 @@ class BloatProcedure(val name: String, val entryX: Int, val east: Boolean, val p
         val downSpecs: List<DownSpec>,
         val downStart: List<Int>,
         val rewalkAttack: Boolean,
+        val walkStalls: Set<Int>? = null,
+        val track: Map<Int, Pair<Int, Int>> = emptyMap(),
     )
 
     class DownSpec(val weapon: String, val at: Int, val down: Int?)
@@ -42,7 +52,15 @@ class BloatProcedure(val name: String, val entryX: Int, val east: Boolean, val p
             val root = MAPPER.readTree(text)
             val entry = root.path("entry")
             val seats = root.path("players").map { p -> seat(p) }
-            return BloatProcedure(root.path("name").asText("Bloat"), entry.path("x").asInt(17), entry.path("heading").asText("east") == "east", seats)
+            return BloatProcedure(
+                root.path("name").asText("Bloat"),
+                entry.path("x").asInt(17),
+                entry.path("heading").asText("east") == "east",
+                seats,
+                tiles(root.path("bloat_track")),
+                root.path("downs").map { it.asInt() }.toSet(),
+                root.path("source").asText(""),
+            )
         }
 
         private fun seat(p: JsonNode): Seat {
@@ -61,7 +79,12 @@ class BloatProcedure(val name: String, val entryX: Int, val east: Boolean, val p
                 downSpecs = p.path("down_specs").map { DownSpec(it.path("weapon").asText(), it.path("at").asInt(), it.get("down")?.asInt()) },
                 downStart = p.get("down_start")?.map { it.asInt() } ?: listOf(0),
                 rewalkAttack = p.path("rewalk_attack").asBoolean(true),
+                walkStalls = p.get("walk_stalls")?.map { it.asInt() }?.toSet(),
+                track = tiles(p.path("track")),
             )
         }
+
+        private fun tiles(node: JsonNode): Map<Int, Pair<Int, Int>> =
+            node.fields().asSequence().associate { (k, v) -> k.toInt() to (v[0].asInt() to v[1].asInt()) }
     }
 }
