@@ -8,9 +8,11 @@ import org.rsmod.game.entity.Player
  * going off on the same target. Spellbook Swap and Humidify lock 3 (a 4-tick cycle), NPC Contact 7.
  */
 internal fun Player.stall(locked: Int) {
+    val cast = currentMapClock
     afterInteraction += {
-        delay(locked + 1)
-        pathHeldUntil = currentMapClock + locked + 1
+        val end = if (currentMapClock > cast) cast + locked else cast + locked + 1
+        delay(end - currentMapClock)
+        pathHeldUntil = end
     }
 }
 
