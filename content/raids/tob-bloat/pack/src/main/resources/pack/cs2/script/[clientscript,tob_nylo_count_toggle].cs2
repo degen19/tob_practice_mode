@@ -1,0 +1,18 @@
+// Hide: only the marker stays, where the count was. Show: the count again.
+[clientscript,tob_nylo_count_toggle](component $box)
+if (cc_find($box, 1) = false) {
+    return;
+}
+if (cc_gethide = true) {
+    cc_sethide(false);
+    if_setop(1, "Hide", $box);
+    if (cc_find($box, 2) = true) {
+        cc_sethide(true);
+    }
+} else {
+    cc_sethide(true);
+    if_setop(1, "Show", $box);
+    if (cc_find($box, 2) = true) {
+        cc_sethide(false);
+    }
+}

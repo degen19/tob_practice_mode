@@ -1,0 +1,7 @@
+// Only with Alt held, and kept inside the game area.
+[clientscript,tob_nylo_count_drag](component $box, int $x, int $y)
+if (keyheld(86) = false) {
+    return;
+}
+def_component $area = if_getlayer($box);
+if_setposition(~minmax(0, calc(if_getwidth($area) - if_getwidth($box)), $x), ~minmax(0, calc(if_getheight($area) - if_getheight($box)), $y), ^setpos_abs_left, ^setpos_abs_top, $box);

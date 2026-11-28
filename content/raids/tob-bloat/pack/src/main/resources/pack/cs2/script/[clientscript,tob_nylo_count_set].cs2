@@ -1,0 +1,4 @@
+[clientscript,tob_nylo_count_set](component $box, string $text)
+if (cc_find($box, 1) = true) {
+    cc_settext($text);
+}

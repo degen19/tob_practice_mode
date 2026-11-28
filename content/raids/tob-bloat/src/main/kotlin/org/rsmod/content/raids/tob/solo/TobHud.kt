@@ -38,6 +38,7 @@ object TobHud {
     }
 
     fun close(player: Player, eventBus: EventBus) {
+        NyloCount.close(player, eventBus)
         update(player, null, emptyList())
         player.partyStatus = 0
         player.partySlot = 0

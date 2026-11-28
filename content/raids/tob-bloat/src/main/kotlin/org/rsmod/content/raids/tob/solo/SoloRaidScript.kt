@@ -27,6 +27,7 @@ import org.rsmod.api.player.stat.statBoost
 import org.rsmod.api.player.syncPrayerOverrides
 import org.rsmod.api.player.vars.varMoveSpeed
 import org.rsmod.api.repo.region.RegionTemplate
+import org.rsmod.api.script.onIfOverlayButton
 import org.rsmod.api.script.onCommand
 import org.rsmod.api.script.onEvent
 import org.rsmod.api.script.onOpLoc1
@@ -74,6 +75,8 @@ constructor(
     private val logger = InlineLogger()
 
     override fun ScriptContext.startup() {
+        // Hide/Show on the nylocas counter is the client's own (tob_nylo_count_toggle); nothing to do here
+        onIfOverlayButton("component.tob_nylo_count:box") {}
         raids.travel = { p, r, a -> travel(p, r, a) }
         raids.rewatch = { p -> rewatch(p) }
         raids.returnToLobby = { a -> returnToLobby(a.player, a) }
@@ -99,6 +102,27 @@ constructor(
         System.getenv("TOB_TRIO")?.toIntOrNull()?.let { teams ->
             org.rsmod.api.player.PracticeSettings.noDeaths = true
             onEvent<GameLifecycle.StartCycle> { if (d.mapClock.cycle == SELF_TEST_AT) startTrios(teams) }
+        }
+        System.getenv("TOB_WATCH")?.let { spec ->
+            val (teams, runs) = spec.split(':').map { it.toInt() }
+            val size = System.getenv("TOB_TRIO_SIZE")?.toIntOrNull() ?: 3
+            val left = HashMap<Player, Int>()
+            org.rsmod.api.player.PracticeSettings.noDeaths = true
+            onEvent<GameLifecycle.StartCycle> {
+                if (d.mapClock.cycle == SELF_TEST_AT) {
+                    for (i in 1..teams) {
+                        val watcher = bots.spawn("Watch$i", EXIT, emptyList(), emptyList()) ?: continue
+                        left[watcher] = runs - 1
+                        watch(watcher, TobRoom.NYLOCAS, size)
+                    }
+                }
+                for ((watcher, n) in left.entries.toList()) {
+                    if (n > 0 && watching(watcher)?.let { it in finished } == true) {
+                        left[watcher] = n - 1
+                        rewatch(watcher)
+                    }
+                }
+            }
         }
         System.getenv("TOB_SELFTEST")?.let { list ->
             val rooms = ArrayDeque(list.split(',').mapNotNull { TobRoom.parse(it.trim()) })
@@ -342,17 +366,10 @@ constructor(
         require(group.people.isEmpty()) { "a bot team has no people seated" }
         val maiden = where == TobRoom.MAIDEN
         val xarpus = where == TobRoom.XARPUS
-        val quad = group.size == 4
         val crew =
             group.seats.mapIndexed { k, seat ->
                 val role = seat.role
-                val sets =
-                    when {
-                        xarpus -> NyloLoadout.xarpusSets()
-                        maiden -> NyloLoadout.maidenSets(role, quad)
-                        where == TobRoom.NYLOCAS -> NyloScales.roles(group.size)[k].sets
-                        else -> NyloLoadout.sets(role)
-                    }
+                val sets = if (xarpus) NyloLoadout.xarpusSets() else gearFor(where, group.size, k, role)
                 val again = group.seats.take(k).any { it.role == role }
                 seat to spawnCrewBot(if (xarpus) "X${k + 1}_$tag" else "${role.name}$tag${if (again) "_${k + 1}" else ""}", seat, sets, maiden || xarpus)
             }
@@ -421,7 +438,6 @@ constructor(
             if (group.size !in sizes) return "The bots play ${where.label} as a team of ${sizes.first}${if (sizes.last > sizes.first) " to ${sizes.last}" else ""} for now."
         }
         val maiden = where == TobRoom.MAIDEN
-        val quad = group.size == 4
         val tag = "g${++groupRuns}"
         val geared = ArrayDeque(raids.followers.remove(leader.username)?.filter { it.isSlotAssigned && it in bots.all } ?: emptyList())
         if (geared.size != group.bots.size) {
@@ -429,10 +445,11 @@ constructor(
             geared.clear()
         }
         val members =
-            group.seats.map { seat ->
+            group.seats.mapIndexed { k, seat ->
+                val sets = gearFor(where, group.size, k, seat.role)
                 seat.person?.let { name -> people.first { it.username == name } }
-                    ?: geared.removeFirstOrNull()?.also { refit(it, seat, maiden, quad) }
-                    ?: spawnCrewBot("${seat.role.name}$tag", seat, if (maiden) NyloLoadout.maidenSets(seat.role, quad) else NyloLoadout.sets(seat.role), maiden)
+                    ?: geared.removeFirstOrNull()?.also { refit(it, seat, sets, maiden) }
+                    ?: spawnCrewBot("${seat.role.name}$tag", seat, sets, maiden)
             }
         if (members.any { it == null }) {
             for (m in members) if (m != null) bots.remove(m)
@@ -532,8 +549,9 @@ constructor(
         finished -= room
         readied -= room
         val maiden = room.id == TobRoom.MAIDEN
-        for ((seat, member) in crew) {
-            if (member in bots.all) refit(member, seat, maiden, seats.size == 4)
+        for ((k, pair) in crew.withIndex()) {
+            val (seat, member) = pair
+            if (member in bots.all) refit(member, seat, gearFor(room.id, seats.size, k, seat.role), maiden)
             org.rsmod.game.entity.util.PathingEntityCommon.telejump(member, d.collision, room.at(room.entry))
         }
         trios[room] = crewFor(room, crew.map { (seat, bot) -> bot to seat.role }, "") ?: return false
@@ -602,10 +620,16 @@ constructor(
         return (NyloLoadout.pack(role, sets) + extra + swap).distinct()
     }
 
+    /** The gear seat [k] of a team of [size] walks into [where] with: at the Nylocas, the kit its policy picks from. */
+    private fun gearFor(where: TobRoom, size: Int, k: Int, role: NyloRole): List<GearSet> =
+        when (where) {
+            TobRoom.MAIDEN -> NyloLoadout.maidenSets(role, size == 4)
+            TobRoom.NYLOCAS -> NyloScales.roles(size)[k].sets
+            else -> NyloLoadout.sets(role)
+        }
+
     /** Back to a fresh bot's gear and pack (a restarted room: supplies, charges and ammo as they walked in with). */
-    private fun refit(bot: Player, seat: TobSeat, maiden: Boolean, quad: Boolean = false) {
-        val role = seat.role
-        val sets = if (maiden) NyloLoadout.maidenSets(role, quad) else NyloLoadout.sets(role)
+    private fun refit(bot: Player, seat: TobSeat, sets: List<GearSet>, maiden: Boolean) {
         for (slot in 0 until bot.worn.size) bot.worn[slot] = null
         for (slot in 0 until bot.inv.size) bot.inv[slot] = null
         for ((slot, obj) in NyloLoadout.worn(sets)) bot.worn[slot] = org.rsmod.game.inv.InvObj(obj)

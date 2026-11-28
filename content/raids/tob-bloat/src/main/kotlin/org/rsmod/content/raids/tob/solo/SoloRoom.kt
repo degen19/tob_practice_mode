@@ -247,10 +247,19 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
 
     private fun hud() {
         val members = listOf(owner) + helpers
-        for (w in watchers) if (w.isSlotAssigned) TobHud.update(w, progress(), members)
+        for (w in watchers) if (w.isSlotAssigned) {
+            TobHud.update(w, progress(), members)
+            hudFor(w)
+        }
         val p = player() ?: return
         TobHud.update(p, progress(), members)
+        hudFor(p)
         if (id in TIMED_ROOMS) p.say("${if (instanceTick == 0) INSTANCE_CYCLE else instanceTick}")
+    }
+
+    /** Each tick, for each player seeing this room's HUD: anything the room shows on top of it. */
+    protected open fun hudFor(viewer: Player) {
+        NyloCount.close(viewer, d.eventBus)
     }
 
     /** A tick before the room has started. */
