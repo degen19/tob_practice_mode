@@ -6,6 +6,8 @@ const path = require('path');
 const WAVES = JSON.parse(fs.readFileSync(path.join(__dirname, 'waves.json')));
 const PREFIRES = JSON.parse(fs.readFileSync(path.join(__dirname, 'prefires.json')));
 const DMG = JSON.parse(fs.readFileSync(path.join(__dirname, 'dmg.json')));
+// NYLO_NOSPEC: the crew as live (05aa401): no Death Charge, Lightbearer or Tome spec, Dinh's not once a room
+const NOSPEC = !!process.env.NYLO_NOSPEC;
 const SCALES = JSON.parse(fs.readFileSync(path.join(__dirname, 'scales.json'))); // per party size: roles, kits, prefires, hitpoints
 
 const FIRST_WAVE = 3, CYCLE = 4, CAP_WAVE = 20, CAP_EARLY = 12, CAP_LATE = 24;
@@ -79,7 +81,7 @@ class Room {
     this.lastWaveAt = 0;
     this.hits = []; // {at, nylo, dmg, player, wrong}
     this.nextId = 1;
-    this.players = sc.roles.map((r, i) => ({ i, role: r.key, style: r.style, kit: r.kit, x: 32, z: 30, readyAt: 0, set: r.kit[0], target: null, spec: 1000, tx: 32, tz: 30, used: {}, flow: 0, flowUntil: -1, dc: r.style === 'G' ? null : { charges: DC_CHARGES, until: DC_TICKS } }));
+    this.players = sc.roles.map((r, i) => ({ i, role: r.key, style: r.style, kit: NOSPEC ? r.kit.filter((w) => w !== 'tomespec') : r.kit, x: 32, z: 30, readyAt: 0, set: r.kit[0], target: null, spec: 1000, tx: 32, tz: 30, used: {}, flow: 0, flowUntil: -1, dc: r.style === 'G' || NOSPEC ? null : { charges: DC_CHARGES, until: DC_TICKS } }));
     this.log = opts.log ? [] : null;
     this.stats = opts.stats ? [] : null;
   }
@@ -234,7 +236,7 @@ class Room {
     this.cleanupEnd();
     for (const p of this.players) this.player(p);
     this.land(); // hits land after the room's own step: a kill shows the tick after, as in the server
-    for (const p of this.players) if (this.t % (p.style === 'G' ? 25 : 50) === 0) p.spec = Math.min(1000, p.spec + 100);
+    for (const p of this.players) if (this.t % (p.style === 'G' && !NOSPEC ? 25 : 50) === 0) p.spec = Math.min(1000, p.spec + 100);
     this.t++;
   }
 
@@ -360,7 +362,7 @@ class Room {
     for (const o of wrong) o.nulled |= bit;
     if (W.freeze) for (const o of [...vic, ...wrong].slice(0, AREA_MAX)) o.frozenUntil = this.t + FREEZE_TICKS;
     if (W.spec) p.spec -= W.spec;
-    if (W.once) p.used[w] = 1;
+    if (W.once && !NOSPEC) p.used[w] = 1;
     if (w === 'tomespec' && landed) { p.flow = Math.min(FLOW_MAX, p.flow + FLOW_PER_SPEC); p.flowUntil = this.t + FLOW_TICKS; }
     p.set = W.set;
     p.readyAt = this.t + (w === 'tome' && boosts ? FLOW_SPEED : W.speed);
