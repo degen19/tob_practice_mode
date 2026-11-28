@@ -90,3 +90,11 @@ Every event has `type`, `stage`, `tick`, `xCoord`, `yCoord`, plus:
     tick after, so the acid lands off the ring (a solo steps under him instead). Damage taken per player, P2 / P3: solo
     308 / 53, duo 19 / 27, trio 32 / 17, 4s 22 / 20, 5s 22 / 16.
   - every P2 scythe is swung from a tile touching him (distance 1).
+
+## Xarpus batch tools (`xarpus/`)
+
+`xarpus-top.tgz` holds Blert's top 50 Xarpus rooms per scale (`xtop/<scale>/*.json`, stage 14 events). From the repo
+root: `tools/blert/xarpus/run.sh <size> <teams> <dir>` runs bot teams and keeps their recordings and result lines;
+`check.py <dir>...` gives median, rise -> screech, ZCBs, screech holds, any other late attack (should be `{}`), P3
+swing tiles and damage; `spit.py`, `ring.py`, `acid.py` and `grid.py` compare acid and step-backs with Blert;
+`sim.mjs` prints the sim's medians (verzikSim next to this repo).
