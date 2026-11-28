@@ -27,6 +27,7 @@ import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.util.PathingEntityCommon
 import org.rsmod.game.loc.LocAngle
 import org.rsmod.game.loc.LocShape
+import org.rsmod.game.map.Direction
 import org.rsmod.map.CoordGrid
 import org.rsmod.map.zone.ZoneKey
 import org.rsmod.plugin.scripts.PluginScript
@@ -119,7 +120,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         for ((npc, spot) in BOSS_SPOTS) place(npc, at, spot)
         for ((light, spot) in LIGHTS.zip(BOSS_SPOTS.map { it.second })) loc(light, at, spot, LocAngle.West)
         loc(SYMBOL, at, CENTRE, LocAngle.West)
-        place(TEACHER, at, TEACHER_SPOT).faceSquare(at.translate(TEACHER_SPOT.first, SIZE - 1))
+        place(TEACHER, at, TEACHER_SPOT, Direction.North)
         place(TM19, at, TM19_SPOT)
         place(BOARD, at, BOARD_SPOT)
         place(GEAR, at, GEAR_SPOT)
@@ -155,12 +156,17 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
     }
 
     /** An NPC centred on [spot] (its south-west tile is offset by half its size), facing the middle. */
-    private fun place(type: String, at: CoordGrid, spot: Pair<Int, Int>): Npc {
+    /**
+     * Puts [type] down facing [facing]. A turn reaches a client only on the tick it happens, so anyone logging in later
+     * sees an npc's spawn direction: that is what has to point the right way (the bosses' and stations' models have
+     * their turn to the middle built in, facing south).
+     */
+    private fun place(type: String, at: CoordGrid, spot: Pair<Int, Int>, facing: Direction = Direction.South): Npc {
         val size = ServerCacheManager.getNpc(type.asRSCM(RSCMType.NPC))?.size ?: 1
         val npc = Npc(type, at.translate(spot.first - size / 2, spot.second - size / 2))
+        npc.respawnDir = facing
         d.npcRepo.add(npc, Int.MAX_VALUE)
         npc.respawns = false
-        if (spot != CENTRE) npc.faceSquare(at.translate(CENTRE.first, CENTRE.second))
         return npc
     }
 

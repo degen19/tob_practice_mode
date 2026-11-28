@@ -587,15 +587,27 @@ def symbol():
     return m
 
 
-def from_pose(p, scale=(128, 128)):
+def facing_middle(centre):
+    """The turn that points a model's front (south, -z) at the middle of the hall from [centre]."""
+    return math.atan2(CENTRE - centre[0], -(CENTRE - centre[1]))
+
+
+def from_pose(p, scale=(128, 128), turn=0.0):
     """A posed model; [scale] is the width and height scale its NPC still applies (the pose already has it in).
+
+    [turn] is built in: an npc's facing reaches a client only on the tick it changes, so anyone arriving after the
+    lobby is built sees each npc's default (south). The models face the middle from there instead.
 
     Every vertex and face carries the one label no animation touches: without labels a client counts them all as label 0,
     which the bosses' stand animations fold away (and Bloat's fades out).
     """
     m = Model()
     m.skin = FROZEN
-    ids = [m.vert(x * 128 / scale[0], y * 128 / scale[1], z * 128 / scale[0]) for x, y, z in p["v"]]
+    c, s = math.cos(turn), math.sin(turn)
+    ids = []
+    for x, y, z in p["v"]:
+        x, y, z = x * 128 / scale[0], y * 128 / scale[1], z * 128 / scale[0]
+        ids.append(m.vert(x * c - z * s, y, x * s + z * c))
     for f in p["f"]:
         m.tri(ids[f[0]], ids[f[1]], ids[f[2]], f[3], f[4], f[6], f[7])
     return m
@@ -642,16 +654,17 @@ def main():
     models["tob_lobby_symbol"] = symbol().encode()
     lights = []
     for name, deg, size, (hue, sat) in BOSSES:
-        models[f"tob_lobby_{name}"] = from_pose(poses[name], NPC_SCALES.get(name, (128, 128))).encode()
         spot = ring_spot(deg, BOSS_RING)
         centre = npc_centre(spot, size)
+        models[f"tob_lobby_{name}"] = from_pose(poses[name], NPC_SCALES.get(name, (128, 128)), facing_middle(centre)).encode()
         offset = (centre[0] - spot[0] - 0.5, centre[1] - spot[1] - 0.5)
         models[f"tob_lobby_{name}_light"] = boss_light(size, hue, sat, offset).encode()
         lights.append(f"tob_lobby_{name}_light")
     for name in ("crumble_1", "crumble_2", "crumble_3"):
         models[f"tob_lobby_pillar_{name}"] = from_pose(poses[name]).encode()
-    models["tob_lobby_notice_board"] = from_pose(poses["board"]).encode()
-    models["tob_lobby_display_case"] = from_pose(poses["case"]).encode()
+    board, gear = (npc_centre(ring_spot(d, STATION_RING), 3) for d in (-STATION_DEGREES, STATION_DEGREES))
+    models["tob_lobby_notice_board"] = from_pose(poses["board"], turn=facing_middle(board)).encode()
+    models["tob_lobby_display_case"] = from_pose(poses["case"], turn=facing_middle(gear)).encode()
     for name, data in models.items():
         with open(os.path.join(OUT, name + ".dat"), "wb") as f:
             f.write(data)
