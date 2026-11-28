@@ -131,7 +131,13 @@ constructor(
         for (loc in ROOM_LOCS) onOpLoc1(loc) { roomLoc(loc, it.loc.coords, 1) }
         onOpLoc1(PASSAGE) { passage(it.loc.coords) }
         onOpLoc2(PASSAGE) { passage(it.loc.coords) }
-        onOpNpc1(VYREWATCH) { returnToLobby(player, this) }
+        onOpNpc1(VYREWATCH) {
+            startDialogue(it.npc) {
+                chatNpc(neutral, "Done in here? I can take you back to the lobby.")
+                if (choice2("Take me back to the lobby.", true, "Not yet.", false)) returnToLobby(player, access)
+            }
+        }
+        onOpNpc2(VYREWATCH) { returnToLobby(player, this) }
         onOpNpc1("npc.verzik_initial") { (raids.forPlayer(player) as? VerzikSolo)?.begin(this) }
         onOpNpc2("npc.verzik_initial") { (raids.forPlayer(player) as? VerzikSolo)?.begin(this) }
         onOpNpc3("npc.verzik_initial") { (raids.forPlayer(player) as? VerzikSolo)?.begin(this) }
