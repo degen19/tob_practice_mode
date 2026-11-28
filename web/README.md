@@ -8,7 +8,7 @@ game server, revision 242.
 | --- | --- | --- |
 | `site/` | The landing page with the two choices, and `server.json` | Ready; needs the host and key filled in |
 | `launcher/` | The open-source launcher | Works: logs in to this server from RuneLite 1.13.7 |
-| `client/` | The browser client (TSPS fork, revision 242 network layer, OpenScim's plugins) | Network layer, cache over JS5 and settings import done; the TSPS base is next |
+| `client/` | The browser client (TSPS fork, revision 242 network layer, OpenScim's plugins) | TSPS base runs on the server's cache up to the login screen; logging in over 242 is next |
 | `relay/` | WebSocket to game-port relay for the browser client | Works locally |
 
 ## server.json
@@ -129,6 +129,22 @@ Interface Styles, Inventory Tags) are checked against RuneLite's source: group, 
 default. Plugin Hub ones keep browser defaults until their keys are checked. The upload page goes on
 the site with the client, since the settings are kept in the client's origin.
 `node --test web/client/test/import.test.mjs`.
+
+### Running the client (TSPS base)
+
+```
+node web/client/scripts/fetch-upstream.mjs        # TSPS at the commit in upstream.json, plus overlay/
+(cd web/client/upstream/client && corepack enable && yarn install)
+node web/client/scripts/cache-host.mjs .data/cache/LIVE 8090
+cd web/client/upstream/client && BROWSER=none PORT=3100 REACT_APP_CACHE_BASE_URL=http://localhost:8090/ \
+  node ../scripts/run-with-env.mjs development ./node_modules/@craco/craco/dist/bin/craco.js start
+# open http://localhost:3100/play
+```
+
+`cache-host.mjs` serves the game server's own cache (the `.dat2`/`.idx` files in `.data/cache/LIVE`) in
+the layout the TSPS loader reads, with HTTP ranges, so the client always runs on exactly the server's
+cache. Status: the client loads it (about 240 MB on a first visit, kept by the browser after that) and
+reaches the login screen. Login and play over the revision 242 protocol are next (`overlay/`).
 
 ### Requirements from the owner
 
