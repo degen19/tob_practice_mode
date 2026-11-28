@@ -188,6 +188,9 @@ class BloatCrew(
         if (weapon != null && weapon != SCYTHE && !carries(p, weapon)) weapon = SCYTHE
         if (weapon != null && weapon != SCYTHE && energy(p) < SPEC_COST.getValue(weapon)) weapon = if (inDown || t >= seat.firstSwing) SCYTHE else null
 
+        val stomp = inDown && k in BloatRules.STOMP_AT - STOMP_LEAD..BloatRules.STOMP_AT &&
+            bloat.npc.hitpoints > STOMP_FINISH * team.count { inside(it) && it.player.hitpoints > 0 }
+        if (stomp) weapon = null
         var hiding = (t < seat.firstSwing && !inDown) || (rewalk && !seat.rewalkAttack) || (next != null && next - t > 4 && t >= b.nextAttack - 1)
         val soon = landing.filterKeys { it in t + 1..t + 3 }.values.flatten().toSet()
         val hold = if (seat.stall && !inDown) STALL_LOCK + 2 else 1
@@ -196,6 +199,7 @@ class BloatCrew(
         val others = team.filter { it !== b && inside(it) && it.player.hitpoints > 0 }.map { local(it) }
         val target =
             when {
+                stomp -> OUTER.filter { !BloatRules.rayClear(bx + 2, by + 2, it.first, it.second) && it !in soon }.minWithOrNull(compareBy({ steps(pos, it) }, { if (it in RING) 0 else 1 })) ?: pos
                 track != null -> safeTrack(b, t, pos, track, landing, bx, by, copy!!)
                 !inDown && t <= firstAct && firstAct - t <= 6 -> planTile(b, t, pos, landing, stallers, firstAct, "any", still = true)
                 next != null && next < Int.MAX_VALUE && t >= seat.firstSwing && !inDown && (!seat.stall || t > b.stallCast + STALL_LOCK) && t < next -> {
@@ -206,7 +210,7 @@ class BloatCrew(
                 !seat.stall && !inDown -> planTile(b, t, pos, landing, stallers, maxOf(b.nextAttack, t), "front")
                 else -> goalTile(pos, bx, by, danger, if (seat.stall || inDown) null else stallers)
             }
-        val moving = track != null || hiding || !seat.stall || inDown || t < seat.firstSwing || t >= b.nextAttack
+        val moving = stomp || track != null || hiding || !seat.stall || inDown || t < seat.firstSwing || t >= b.nextAttack
         val swinging = weapon != null && inReach(pos, bx, by) || weapon != null && moving && inReach(step(pos, target, landing[t + 1].orEmpty(), bx, by), bx, by)
         if (swinging) {
             val handInLock = landing.any { (at, tiles) -> at in t + 1..t + 1 + STALL_LOCK && pos in tiles }
@@ -586,6 +590,8 @@ class BloatCrew(
         private const val SAFE_SALVE_HP = 35
         private const val SOUTH_NORTH_MAX = 19
         private const val MID = 14
+        private const val STOMP_LEAD = 3
+        private const val STOMP_FINISH = 60
         private const val ON_COOLDOWN = 3
         private const val PROTECT_MISSILES = "varbit.prayer_protectfrommissiles"
         private const val FOLLOW_MIN = 3

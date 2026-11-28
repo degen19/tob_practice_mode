@@ -372,6 +372,8 @@ public class Player(
         get() = !isHaltMovementRequired()
 
     private fun isHaltMovementRequired(): Boolean {
+        // A stall (Lunar spells) holds the caster in place outright, even when following a moving target.
+        if (currentMapClock < pathHeldUntil) return true
         // It seems that only "old" interactions (active for > 1 cycle) will bypass this movement
         // restriction. This can be tested by starting an interaction and opening a modal on the
         // same cycle while having a pending queue. In that case, movement will be stopped until
@@ -380,7 +382,7 @@ public class Player(
         val hasOngoingInteraction = interaction != null && hasMovedPreviousCycle
         if (hasOngoingInteraction) return false
         if (ui.modals.isNotEmpty() && hasPendingQueue) return true
-        return currentMapClock < pathHeldUntil && (hasPendingQueue || timerMap.isNotEmpty)
+        return false
     }
 
     @InternalApi
