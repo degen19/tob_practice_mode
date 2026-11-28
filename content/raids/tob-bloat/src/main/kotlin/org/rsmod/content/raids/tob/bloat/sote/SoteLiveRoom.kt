@@ -102,10 +102,11 @@ class SoteLiveRoom(
      * crosses it (on it from [from], the teleport), who is below ([below]: the player under, or a solo), and the glow
      * above on their tile.
      */
-    private class Visual(val maze: SoteMaze.Maze, val crossers: List<SoteEngine.P>, val from: Int, val below: SoteEngine.P?) {
+    private class Visual(val maze: SoteMaze.Maze, val crossers: List<SoteEngine.P>, val from: Int, val below: SoteEngine.P?, val trail: Boolean = false) {
         val tiles = SoteMaze.tiles(maze.seed)
         val path = SoteMaze.path(tiles, maze.seed)
         var glow: Pair<Pair<Int, Int>, LocInfo>? = null
+        val lit = LinkedHashSet<Pair<Int, Int>>()
     }
 
     val finished: Boolean
@@ -247,7 +248,8 @@ class SoteLiveRoom(
             endMaze(v)
             return
         }
-        glowAt(v, v.below?.let { botOf(it) }?.let { below(it.coords) })
+        val under = v.below?.let { botOf(it) }?.let { below(it.coords) }
+        if (v.trail) trailAt(v, under) else glowAt(v, under)
         var past = false
         if (engine.t >= v.from) for (p in v.crossers) {
             val bot = botOf(p) ?: continue
@@ -290,6 +292,15 @@ class SoteLiveRoom(
         val x = c.x - base.x
         val row = c.z - base.z
         return if (x in 0 until SoteMaze.W && row in 0 until SoteMaze.H && c.level == base.level) x to SoteMaze.H - 1 - row else null
+    }
+
+    /** A run: each tile the player under reaches below lights up above and stays lit, the path the others follow. */
+    private fun trailAt(v: Visual, tile: Pair<Int, Int>?) {
+        if (tile != null && v.lit.add(tile)) {
+            floor.remove(tile)?.let { locRepo.del(it, Int.MAX_VALUE) }
+            floor[tile] = locRepo.add(mazeTile(tile.first, tile.second), LIT, Int.MAX_VALUE, LocAngle.West, LocShape.GroundDecor)
+        }
+        if (v.lit.isNotEmpty()) lit = v.lit.joinToString(";") { "${it.first},${SoteMaze.H - 1 - it.second}" }
     }
 
     private fun glowAt(v: Visual, tile: Pair<Int, Int>?) {
@@ -445,14 +456,13 @@ class SoteLiveRoom(
         override fun mazeRun(t: Int, n: Int, run: SoteEngine.Run, under: SoteEngine.P?) {
             val runners = engine.ps.filter { !it.dead && it !== under }
             teleport(t, under, runners)
-            maze = Visual(run.maze, runners, t + SoteRules.TELEPORT_AFTER, under)
+            maze = Visual(run.maze, runners, t + SoteRules.TELEPORT_AFTER, under, trail = true)
             val route = run.maze.route.map { mazeTile(it.x, it.y) }
             fun all(f: (Player) -> Unit) = runners.forEach { p -> botOf(p)?.let(f) }
             at(t + 5) { all { clicks.walk(it, at(SoteRules.MAZE_X + 3, SoteRules.MAZE_A - 1)) } }
             at(t + 6) { all { clicks.walk(it, at(SoteRules.MAZE_X + 5, SoteRules.MAZE_A - 1)) } }
             at(run.onFirst - SoteMaze.runnersToStart(run.maze.start)) { all { clicks.walk(it, route[0]) } }
             for (k in 1..run.maze.toN) at(run.onFirst + k - 1) { all { clicks.walk(it, route[k]) } }
-            at(run.light) { lit = run.maze.route.joinToString(";") { "${it.x},${SoteMaze.H - 1 - it.y}" } }
             // the player under lights the route below for them, a tile a tick from its first tile, then out by the portal
             under?.let { u ->
                 val below = run.maze.route.map { shadowTile(it.x, it.y) }
