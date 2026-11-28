@@ -62,6 +62,91 @@ wanderRange = 0
 actions = { ops = [{ text = "Enter" }] }
 examine = "Enter: start at Verzik Vitur."
 
+# The bosses on the move, for a mode switch (TobLobby.showMode): each is its lobby boss on its real, animated model.
+# Calm (to Entry) plays the rest of the attack into the idle, which loops; rising (back to Normal) climbs from the idle
+# to the frozen pose and holds it until the frozen model takes over. Xarpus just flaps when calm. Maiden's swirl is
+# recoloured to the frozen pose's blood red.
+[[npc]]
+id = "npc.tob_lobby_maiden_calm"
+inherit = "npc.tob_lobby_maiden"
+models = ["models.tob_lobby_maiden_live"]
+standAnim = "seq.tob_lobby_maiden_calm"
+originalColours = [0]
+modifiedColours = [918]
+walkAnim = "seq.tob_lobby_maiden_calm"
+
+[[npc]]
+id = "npc.tob_lobby_maiden_rising"
+inherit = "npc.tob_lobby_maiden"
+models = ["models.tob_lobby_maiden_live"]
+standAnim = "seq.tob_lobby_maiden_rising"
+originalColours = [0]
+modifiedColours = [918]
+walkAnim = "seq.tob_lobby_maiden_rising"
+
+[[npc]]
+id = "npc.tob_lobby_bloat_calm"
+inherit = "npc.tob_lobby_bloat"
+models = ["models.tob_lobby_bloat_live"]
+standAnim = "seq.tob_lobby_bloat_calm"
+walkAnim = "seq.tob_lobby_bloat_calm"
+
+[[npc]]
+id = "npc.tob_lobby_bloat_rising"
+inherit = "npc.tob_lobby_bloat"
+models = ["models.tob_lobby_bloat_live"]
+standAnim = "seq.tob_lobby_bloat_rising"
+walkAnim = "seq.tob_lobby_bloat_rising"
+
+[[npc]]
+id = "npc.tob_lobby_nylocas_calm"
+inherit = "npc.tob_lobby_nylocas"
+models = ["models.tob_lobby_nylocas_live"]
+standAnim = "seq.tob_lobby_nylocas_calm"
+walkAnim = "seq.tob_lobby_nylocas_calm"
+
+[[npc]]
+id = "npc.tob_lobby_nylocas_rising"
+inherit = "npc.tob_lobby_nylocas"
+models = ["models.tob_lobby_nylocas_live"]
+standAnim = "seq.tob_lobby_nylocas_rising"
+walkAnim = "seq.tob_lobby_nylocas_rising"
+
+[[npc]]
+id = "npc.tob_lobby_sotetseg_calm"
+inherit = "npc.tob_lobby_sotetseg"
+models = ["models.tob_lobby_sotetseg_live"]
+standAnim = "seq.tob_lobby_sotetseg_calm"
+walkAnim = "seq.tob_lobby_sotetseg_calm"
+
+[[npc]]
+id = "npc.tob_lobby_sotetseg_rising"
+inherit = "npc.tob_lobby_sotetseg"
+models = ["models.tob_lobby_sotetseg_live"]
+standAnim = "seq.tob_lobby_sotetseg_rising"
+walkAnim = "seq.tob_lobby_sotetseg_rising"
+
+[[npc]]
+id = "npc.tob_lobby_xarpus_calm"
+inherit = "npc.tob_lobby_xarpus"
+models = ["models.tob_lobby_xarpus_live"]
+standAnim = "seq.tob_lobby_xarpus_calm"
+walkAnim = "seq.tob_lobby_xarpus_calm"
+
+[[npc]]
+id = "npc.tob_lobby_verzik_calm"
+inherit = "npc.tob_lobby_verzik"
+models = ["models.tob_lobby_verzik_live"]
+standAnim = "seq.tob_lobby_verzik_calm"
+walkAnim = "seq.tob_lobby_verzik_calm"
+
+[[npc]]
+id = "npc.tob_lobby_verzik_rising"
+inherit = "npc.tob_lobby_verzik"
+models = ["models.tob_lobby_verzik_live"]
+standAnim = "seq.tob_lobby_verzik_rising"
+walkAnim = "seq.tob_lobby_verzik_rising"
+
 [[npc]]
 id = "npc.tob_lobby_teacher"
 inherit = "npc.pattern_teacher"

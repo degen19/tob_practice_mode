@@ -3,7 +3,8 @@
 Run from the repo root: python3 tools/lobby-models/gen.py
 Writes the models (pack/models/tob_lobby_*.dat), their locs (pack/configs/tob_lobby_floor.toml), the enums of floor
 tiles (enum.tob_lobby_tiles: lobby tile x * 64 + z -> its loc) and of the starlight round the disc
-(enum.tob_lobby_void_stars: zone x * 6 + z -> its loc), and their ids at the end of the module's gamevals.toml.
+(enum.tob_lobby_void_stars: zone x * 6 + z -> its loc), how many ticks each boss takes to rise back to its pose
+(enum.tob_lobby_rising_ticks), and their ids at the end of the module's gamevals.toml.
 The bosses, crumbling pillars, notice board and display case come from tools/lobby-models/poses.json.gz (poses/poses.py).
 Units: 128 to a tile; +x east, +z north, -y up. A tile's model is centred on it. The layout here mirrors TobLobby.kt.
 """
@@ -597,7 +598,8 @@ def from_pose(p, scale=(128, 128), turn=0.0):
     """A posed model; [scale] is the width and height scale its NPC still applies (the pose already has it in).
 
     [turn] is built in: an npc's facing reaches a client only on the tick it changes, so anyone arriving after the
-    lobby is built sees each npc's default (south). The models face the middle from there instead.
+    lobby is built sees each npc's spawn direction. The stations face the middle from south that way; the bosses stand
+    on the eight compass points round it, so their spawn direction faces them in (and their real models can turn too).
 
     Every vertex and face carries the one label no animation touches: without labels a client counts them all as label 0,
     which the bosses' stand animations fold away (and Bloat's fades out).
@@ -612,6 +614,35 @@ def from_pose(p, scale=(128, 128), turn=0.0):
     for f in p["f"]:
         m.tri(ids[f[0]], ids[f[1]], ids[f[2]], f[3], f[4], f[6], f[7])
     return m
+
+
+SEQ_BASE = 15400
+CYCLES_PER_TICK = 30
+
+
+def transitions(data):
+    """The bosses' mode-switch animations: to Entry, the attack plays out from the frozen frame into the idle, which
+    then loops (frameStep steps back over the idle); back to Normal, up from the idle to the frozen frame, which holds
+    (frameStep 1). Nylocas climbs on down its thread to idle, and back up it the same way in reverse."""
+    seqs = data["sequences"]
+    out = {}
+    for name, t in data["bosses"].items():
+        idle = seqs[str(t["idle"])]
+        if "attack" not in t:
+            out[f"tob_lobby_{name}_calm"] = (idle["frames"], idle["delays"], len(idle["frames"]))
+            continue
+        attack = seqs[str(t["attack"])]
+        frame = t["frame"]
+        rest = list(zip(attack["frames"], attack["delays"]))[frame:]
+        loop = list(zip(idle["frames"], idle["delays"]))
+        calm = rest + loop
+        if t.get("reverse"):
+            rise = list(reversed(rest))
+        else:
+            rise = list(zip(attack["frames"], attack["delays"]))[t["rise_from"]:frame + 1]
+        out[f"tob_lobby_{name}_calm"] = ([f for f, _ in calm], [d for _, d in calm], len(loop))
+        out[f"tob_lobby_{name}_rising"] = ([f for f, _ in rise], [d for _, d in rise], 1)
+    return out
 
 
 def save(name, model):
@@ -657,7 +688,7 @@ def main():
     for name, deg, size, (hue, sat) in BOSSES:
         spot = ring_spot(deg, BOSS_RING)
         centre = npc_centre(spot, size)
-        models[f"tob_lobby_{name}"] = from_pose(poses[name], NPC_SCALES.get(name, (128, 128)), facing_middle(centre)).encode()
+        models[f"tob_lobby_{name}"] = from_pose(poses[name], NPC_SCALES.get(name, (128, 128))).encode()
         offset = (centre[0] - spot[0] - 0.5, centre[1] - spot[1] - 0.5)
         models[f"tob_lobby_{name}_light"] = boss_light(size, hue, sat, offset).encode()
         lights.append(f"tob_lobby_{name}_light")
@@ -669,17 +700,26 @@ def main():
     for name, data in models.items():
         with open(os.path.join(OUT, name + ".dat"), "wb") as f:
             f.write(data)
+    animations = transitions(poses["transitions"])
     floors = sorted({n for n in tiles.values() if n.startswith("tob_lobby_tile_")}, key=lambda n: int(n.rsplit("_", 1)[1])) + ["tob_lobby_void"]
     scenery = ["tob_lobby_symbol"] + lights + skies + list(starry.values())
     pillars = [f"tob_lobby_pillar_{n}" for n in ("crumble_1", "crumble_2", "crumble_3")]
     with open(CONFIGS, "w") as f:
-        f.write("# The lobby's floor, symbol, boss lights and crumbling pillars: written by tools/lobby-models/gen.py.\n")
+        f.write("# The lobby's floor, symbol, boss lights, crumbling pillars and the bosses' mode-switch animations: written by\n")
+        f.write("# tools/lobby-models/gen.py.\n")
         for name in floors:
             f.write(f'\n[[object]]\nid = "loc.{name}"\nobjectModels = ["models.{name}"]\nobjectTypes = [22]\ninteractive = 0\nblockWalk = 0\nblockRange = false\n')
         for name in scenery:
             f.write(f'\n[[object]]\nid = "loc.{name}"\nobjectModels = ["models.{name}"]\ninteractive = 0\nblockWalk = 0\nblockRange = false\n')
         for name in pillars:
             f.write(f'\n[[object]]\nid = "loc.{name}"\ninherit = "loc.tob_dungeon_verzik_pillar"\nobjectModels = ["models.{name}"]\n')
+        for name, (frames, delays, step) in animations.items():
+            f.write(f'\n[[animation]]\nid = "seq.{name}"\nframeIDs = {frames}\nframeDelays = {delays}\nframeStep = {step}\nmaxLoops = 99\n')
+        f.write('\n[[enum]]\nisServerOnly = true\nid = "enum.tob_lobby_rising_ticks"\nkeyType = "NPC"\nvalueType = "INT"\n\n[enum.values]\n')
+        for name, (frames, delays, step) in animations.items():
+            if name.endswith("_rising"):
+                # a tick over the animation, so the held pose is on screen before the frozen model replaces it
+                f.write(f'"npc.{name}" = {-(-sum(delays) // CYCLES_PER_TICK) + 1}\n')
         f.write('\n[[enum]]\nisServerOnly = true\nid = "enum.tob_lobby_tiles"\nkeyType = "INT"\nvalueType = "LOC"\n\n[enum.values]\n')
         for (x, z), name in sorted(tiles.items()):
             f.write(f'{x * TILE_KEY + z} = "loc.{name}"\n')
@@ -695,7 +735,10 @@ def main():
             text = text[: text.index(mark)]
     text = text.rstrip("\n") + "\n\n" + GAMEVALS_MARK + "\n[gamevals.models]\n"
     text += "".join(f"{n} = {MODEL_BASE + i}\n" for i, n in enumerate(names))
+    live = {f"tob_lobby_{n}_live": poses["transitions"]["sequences"][f"npc:{t['npc']}"][0] for n, t in poses["transitions"]["bosses"].items()}
+    text += "".join(f"{n} = {m}\n" for n, m in live.items())
     text += "\n[gamevals.loc]\n" + "".join(f"{n} = {LOC_BASE + i}\n" for i, n in enumerate(locs))
+    text += "\n[gamevals.seq]\n" + "".join(f"{n} = {SEQ_BASE + i}\n" for i, n in enumerate(animations))
     with open(GAMEVALS, "w") as f:
         f.write(text)
     print(len(tiles), "tiles in", len(floors), "models;", len(names), "models,", len(locs), "locs")

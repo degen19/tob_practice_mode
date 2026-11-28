@@ -43,6 +43,20 @@ public class Pose {
   public static void main(String[] args) throws Exception {
     cache = Cache.Companion.load(Path.of(System.getProperty("cache", ".data/cache/LIVE")));
     p = new OsrsCacheProvider(cache, 240); p.init();
+    if (args[0].equals("seqs")) {
+      StringBuilder out = new StringBuilder("{");
+      for (int i = 2; i < args.length; i++) {
+        if (i > 2) out.append(',');
+        if (args[i].startsWith("npc:")) {
+          out.append('"').append(args[i]).append("\":").append(p.getNpcs().get(Integer.parseInt(args[i].substring(4))).getModels());
+          continue;
+        }
+        var q = p.getAnims().get(Integer.parseInt(args[i]));
+        out.append('"').append(args[i]).append("\":{\"frames\":").append(q.getFrameIDs()).append(",\"delays\":").append(q.getFrameDelays()).append('}');
+      }
+      Files.writeString(Path.of(args[1]), out.append('}'));
+      return;
+    }
     if (args[0].equals("list")) {
       var n = p.getNpcs().get(Integer.parseInt(args[1])); var st = p.getAnims().get(n.getStandAnim());
       int map = frame(st.getFrameIDs().get(0)).map();

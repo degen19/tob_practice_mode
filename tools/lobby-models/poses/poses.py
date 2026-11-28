@@ -27,6 +27,31 @@ def pose(spec):
     return next(iter(data.values()))
 
 
+# The attack each boss is frozen in, the frame it's frozen at, and its idle: gen.py builds the lobby's mode-switch
+# animations from these (on to Entry: the attack plays out into the idle; back to Normal: up from the idle to the frame).
+# "npc" is the boss whose model plays them.
+TRANSITIONS = {
+    "maiden": {"npc": 8360, "attack": 8092, "frame": 16, "idle": 8090, "rise_from": 0},
+    "bloat": {"npc": 8359, "attack": 8082, "frame": 100, "idle": 8080, "rise_from": 82},
+    "nylocas": {"npc": 8355, "attack": 8075, "frame": 6, "idle": 8002, "reverse": True},
+    "sotetseg": {"npc": 8388, "attack": 8138, "frame": 10, "idle": 8137, "rise_from": 0},
+    "xarpus": {"npc": 8340, "idle": 8058},
+    "verzik": {"npc": 8374, "attack": 8123, "frame": 12, "idle": 8120, "rise_from": 0},
+}
+
+
+def sequences():
+    ids = sorted({v for t in TRANSITIONS.values() for k, v in t.items() if k in ("attack", "idle")})
+    ids = [str(i) for i in ids] + [f"npc:{t['npc']}" for t in TRANSITIONS.values()]
+    with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as f:
+        path = f.name
+    subprocess.run(["java", "-cp", os.environ["CLASSPATH"], "Pose", "seqs", path] + ids, check=True, capture_output=True)
+    with open(path) as f:
+        data = json.load(f)
+    os.remove(path)
+    return data
+
+
 def area(m, f):
     a, b, c = m["v"][f[0]], m["v"][f[1]], m["v"][f[2]]
     u = [b[i] - a[i] for i in range(3)]
@@ -132,12 +157,15 @@ def main():
         "case": pose("loc:61674:-1:0"),
     }
     poses.update(pillars())
-    for m in poses.values():
+    for name, m in poses.items():
+        if name == "transitions":
+            continue
         keep = [f for f in m["f"] if f[4] < 250 and area(m, f) >= 1]
         m["f"] = keep
+    poses["transitions"] = {"bosses": TRANSITIONS, "sequences": sequences()}
     with gzip.open(OUT, "wt") as f:
         json.dump(poses, f, separators=(",", ":"))
-    print({k: (len(m["v"]), len(m["f"])) for k, m in poses.items()})
+    print({k: (len(m["v"]), len(m["f"])) for k, m in poses.items() if k != "transitions"})
 
 
 if __name__ == "__main__":

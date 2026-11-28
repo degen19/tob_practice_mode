@@ -93,16 +93,32 @@ class SoloRaids {
 
     fun isEntry(player: Player): Boolean = player.username in entryMode
 
-    /** Flips the player's mode; returns true if they're now on Entry mode. */
-    /** Switches the player between Entry and Normal mode and rebuilds the room they're at (outside its barrier). */
+    /**
+     * Switches Entry/Normal mode: a party's mode is its leader's, so only the leader switches it and the party switches
+     * with them; on your own you switch yourself. Rebuilds the room the switcher is at (outside its barrier).
+     */
     fun switchMode(player: Player) {
-        val entry = toggleEntry(player)
-        player.mes(if (entry) "The Theatre is now on Entry mode: weaker bosses, unlimited deaths." else "The Theatre is now on Normal mode.")
+        val party = partyOf?.invoke(player)
+        if (party != null && party.first() !== player) return player.mes("Only ${party.first().displayName} can switch the party's mode.")
+        val entry = !isEntry(player)
+        for (p in party ?: listOf(player)) {
+            setEntry(p, entry)
+            p.mes(if (entry) "The Theatre is now on Entry mode: weaker bosses, unlimited deaths." else "The Theatre is now on Normal mode.")
+        }
+        onModeSwitch?.invoke(entry)
         val room = byOwner[player.username] ?: return
         travel?.invoke(player, room.id, null)
     }
 
-    fun toggleEntry(player: Player): Boolean = if (!entryMode.add(player.username)) { entryMode.remove(player.username); false } else true
+    fun setEntry(player: Player, entry: Boolean) {
+        if (entry) entryMode += player.username else entryMode -= player.username
+    }
+
+    /** Set by the lobby's parties: the online members of [Player]'s party, leader first (null when they're on their own). */
+    var partyOf: ((Player) -> List<Player>?)? = null
+
+    /** Set by the lobby: someone has switched mode (true: to Entry), for the bosses round the hall to show it. */
+    var onModeSwitch: ((Boolean) -> Unit)? = null
 
     /** Set by [SoloRaidScript]: take a player to a room (closing the one they're in); pass the script's access from inside one. */
     var travel: ((Player, TobRoom, ProtectedAccess?) -> Unit)? = null

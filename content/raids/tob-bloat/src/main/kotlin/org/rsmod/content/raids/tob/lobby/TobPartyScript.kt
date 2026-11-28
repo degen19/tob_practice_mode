@@ -32,6 +32,7 @@ constructor(private val parties: TobParties, private val players: PlayerList, pr
             cheat { party() }
         }
         onOpNpc1(TobLobby.TEACHER) { buildTeam() }
+        raids.partyOf = { player -> parties[player.username]?.takeIf { it.members.size > 1 }?.let { party -> party.members.mapNotNull(::online).sortedBy { it.username != party.leader } } }
         onPlayerLogout { leave(player) }
     }
 
@@ -65,6 +66,7 @@ constructor(private val parties: TobParties, private val players: PlayerList, pr
         val party = parties.partyLedBy(leader.username)?.takeIf { player.username in it.invited } ?: return player.mes("${leader.displayName} hasn't invited you.")
         if (!parties.join(party, player.username)) return player.mes("That party is full.")
         tell(party, "${player.displayName} has joined the party.")
+        followMode(party, player)
         regear(party)
     }
 
@@ -81,6 +83,7 @@ constructor(private val parties: TobParties, private val players: PlayerList, pr
         val target = online(name)?.takeIf { it.username in party.asked } ?: return leader.mes("$name hasn't asked to join.")
         if (!parties.join(party, target.username)) return leader.mes("Your party is full.")
         tell(party, "${target.displayName} has joined the party.")
+        followMode(party, target)
         regear(party)
     }
 
@@ -88,6 +91,15 @@ constructor(private val parties: TobParties, private val players: PlayerList, pr
         val party = parties[player.username] ?: return player.mes("You're not in a party: ::party invite <name> or ::party request <name>.")
         player.mes("Party led by ${party.leader}: ${party.members.joinToString()}.")
         for (line in describe(party.group)) player.mes(line)
+    }
+
+    /** A party plays its leader's mode: [joined] takes it up. */
+    private fun followMode(party: TobParty, joined: Player) {
+        val leader = online(party.leader) ?: return
+        val entry = raids.isEntry(leader)
+        if (raids.isEntry(joined) == entry) return
+        raids.setEntry(joined, entry)
+        joined.mes("You're on ${leader.displayName}'s mode: ${if (entry) "Entry" else "Normal"}.")
     }
 
     /** Takes [player] out of their party, sending their followers home if they led it; false if they weren't in one. */

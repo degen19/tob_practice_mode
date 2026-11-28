@@ -50,6 +50,8 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
     private var base: CoordGrid? = null
     private val wanderers = ArrayList<Player>()
     private val trails = HashMap<String, ArrayDeque<CoordGrid>>()
+    private val bosses = ArrayList<Npc>()
+    private val settles = HashMap<Npc, Int>()
 
     override fun ScriptContext.startup() {
         onEvent<GameLifecycle.LateCycle> { if (base != null) follow() }
@@ -119,7 +121,9 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         base = at
         raids.lobby = { arrival(at) }
         lay(at)
-        for ((npc, spot) in BOSS_SPOTS) place(npc, at, spot)
+        bosses.clear()
+        for ((npc, spot) in BOSS_SPOTS) bosses += place(npc, at, spot, facingIn(spot))
+        raids.onModeSwitch = { entry -> showMode(entry) }
         for ((light, spot) in LIGHTS.zip(BOSS_SPOTS.map { it.second })) loc(light, at, spot, LocAngle.West)
         loc(SYMBOL, at, CENTRE, LocAngle.West)
         place(TEACHER, at, TEACHER_SPOT, Direction.North)
@@ -195,6 +199,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
     private fun tick(at: CoordGrid) {
         if (at == NO_LOBBY) return
         val cycle = d.mapClock.cycle
+        settle(cycle)
         if (cycle % POTATO_CHECK == 0) {
             val tile = at.translate(POTATO_SPOT.first, POTATO_SPOT.second)
             if (d.objRepo.findAll(tile).none { it.type == POTATO.asRSCM(RSCMType.OBJ) }) d.objRepo.add(POTATO, tile, Int.MAX_VALUE)
@@ -210,6 +215,45 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
             val bot = wanderers[d.random.of(wanderers.size)]
             if (bot.isSlotAssigned) bot.say(PUNS[d.random.of(PUNS.size)])
         }
+    }
+
+    /**
+     * Someone switched mode, so the bosses round the hall show it (everyone in the hall sees the same bosses). To Entry:
+     * each plays out its attack and settles into its idle. Back to Normal: each climbs from its idle to its pose, and once
+     * that animation is done its frozen model (with its swirl, ring or flies) takes over again.
+     */
+    private fun showMode(entry: Boolean) {
+        for ((i, boss) in bosses.withIndex()) {
+            settles.remove(boss)
+            val calm = CALM[i]
+            val rising = RISING[i]
+            when {
+                entry -> boss.transmog(npcType(calm), Int.MAX_VALUE)
+                rising == null -> boss.resetTransmog()
+                else -> {
+                    val type = npcType(rising)
+                    boss.transmog(type, Int.MAX_VALUE)
+                    settles[boss] = d.mapClock.cycle + (TobLobbyEnums.tob_lobby_rising_ticks.getOrNull(type) ?: 0)
+                }
+            }
+        }
+    }
+
+    private fun settle(cycle: Int) {
+        val done = settles.filterValues { it <= cycle }.keys
+        for (boss in done) {
+            settles.remove(boss)
+            boss.resetTransmog()
+        }
+    }
+
+    private fun npcType(name: String) = checkNotNull(ServerCacheManager.getNpc(name.asRSCM(RSCMType.NPC))) { "no npc $name" }
+
+    /** The compass direction from [spot] to the middle: each boss stands on one of the eight, so it faces straight in. */
+    private fun facingIn(spot: Pair<Int, Int>): Direction {
+        val dx = Integer.signum(CENTRE.first - spot.first)
+        val dz = Integer.signum(CENTRE.second - spot.second)
+        return Direction.entries.first { it.xOff == dx && it.zOff == dz }
     }
 
     /** Where someone arriving in the lobby lands: a random open tile of the 5x5 round the spawn. */
@@ -362,6 +406,26 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
                 "npc.tob_lobby_sotetseg" to TobRoom.SOTETSEG,
                 "npc.tob_lobby_xarpus" to TobRoom.XARPUS,
                 "npc.tob_lobby_verzik" to TobRoom.VERZIK,
+            )
+
+        /** Each boss on the move for a mode switch, in ENTRANCES' order: to Entry (calm), and back to Normal (rising). */
+        val CALM =
+            listOf(
+                "npc.tob_lobby_maiden_calm",
+                "npc.tob_lobby_bloat_calm",
+                "npc.tob_lobby_nylocas_calm",
+                "npc.tob_lobby_sotetseg_calm",
+                "npc.tob_lobby_xarpus_calm",
+                "npc.tob_lobby_verzik_calm",
+            )
+        val RISING =
+            listOf(
+                "npc.tob_lobby_maiden_rising",
+                "npc.tob_lobby_bloat_rising",
+                "npc.tob_lobby_nylocas_rising",
+                "npc.tob_lobby_sotetseg_rising",
+                null,
+                "npc.tob_lobby_verzik_rising",
             )
 
         /** Clockwise from the trapdoor: Maiden north-east round to Verzik north-west, the spawn's gap at south. */

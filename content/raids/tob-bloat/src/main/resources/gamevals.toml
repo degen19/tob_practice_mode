@@ -14,6 +14,7 @@ tob_supplies_tabs = 45606
 combo_rune_aether = 65408
 tob_lobby_tiles = 64200
 tob_lobby_void_stars = 64201
+tob_lobby_rising_ticks = 64202
 
 [gamevals.dbtable]
 tob_xarpus_scales = 63000
@@ -37,6 +38,17 @@ tob_lobby_tm19 = 64607
 tob_lobby_vyrewatch = 64608
 tob_lobby_board = 64609
 tob_lobby_gear = 64610
+tob_lobby_maiden_calm = 64611
+tob_lobby_maiden_rising = 64612
+tob_lobby_bloat_calm = 64613
+tob_lobby_bloat_rising = 64614
+tob_lobby_nylocas_calm = 64615
+tob_lobby_nylocas_rising = 64616
+tob_lobby_sotetseg_calm = 64617
+tob_lobby_sotetseg_rising = 64618
+tob_lobby_xarpus_calm = 64619
+tob_lobby_verzik_calm = 64620
+tob_lobby_verzik_rising = 64621
 
 # The lobby's models: written by tools/lobby-models/gen.py, everything below this line.
 [gamevals.models]
@@ -1444,6 +1456,12 @@ tob_lobby_pillar_crumble_2 = 64400
 tob_lobby_pillar_crumble_3 = 64401
 tob_lobby_notice_board = 64402
 tob_lobby_display_case = 64403
+tob_lobby_maiden_live = 35385
+tob_lobby_bloat_live = 35404
+tob_lobby_nylocas_live = 35183
+tob_lobby_sotetseg_live = 35403
+tob_lobby_xarpus_live = 35383
+tob_lobby_verzik_live = 35381
 
 [gamevals.loc]
 tob_lobby_tile_0 = 63500
@@ -2843,3 +2861,16 @@ tob_lobby_pillar_crumble_1 = 64893
 tob_lobby_pillar_crumble_2 = 64894
 tob_lobby_pillar_crumble_3 = 64895
 tob_lobby_trapdoor = 64896
+
+[gamevals.seq]
+tob_lobby_maiden_calm = 15400
+tob_lobby_maiden_rising = 15401
+tob_lobby_bloat_calm = 15402
+tob_lobby_bloat_rising = 15403
+tob_lobby_nylocas_calm = 15404
+tob_lobby_nylocas_rising = 15405
+tob_lobby_sotetseg_calm = 15406
+tob_lobby_sotetseg_rising = 15407
+tob_lobby_xarpus_calm = 15408
+tob_lobby_verzik_calm = 15409
+tob_lobby_verzik_rising = 15410
