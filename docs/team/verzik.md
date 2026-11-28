@@ -155,3 +155,9 @@ chart, thresholds), fails that carry on to the kill.
 **Next:** the owner's remaining bugs; a real-game capture for her projectiles and effects; the sim's raids at every
 scale in the server with the same looks; P2 crab popping (Boak and its early ends) from Blert; the PPO learner for the
 bots' play, kept close to Blert.
+
+**Solo room: the Dawnbringer on entry (the owner):** entering from the lobby, a restart, or anywhere but Xarpus's
+exit, the Dawnbringer lies on the tile the party hits her from in P1 (the middle of her south side, 3168,4322).
+Told apart by who carries it: if no one in the party has one (Xarpus's skeleton gives it), it's put down when the room
+is built. A restart now takes the old floor one away before putting it down (two used to stack up). It goes when P1
+dies as before.
