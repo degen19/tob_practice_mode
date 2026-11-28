@@ -321,12 +321,14 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         // Blert: the spit leaves 2 ticks after his attack and flies a tick per tile less one (from his centre)
         val lands = projTiles("spotanim.tob_xarpus_acidspit", CoordGrid(X + 2, Y + 2, 1), tile, delay = 30, speed = 30, startHeight = 90, endHeight = 0, start = 60)
         val from = t + SPIT_LEAVES
-        later(lands) { splat(tile, bounceTo(tile, next, bounces), from) }
+        later(lands) { splat(tile, bounceTo(next, bounces), from) }
     }
 
-    /** Blert: the next players' tiles in turn (none for one stood on the spit's own tile), then random tiles. */
-    private fun bounceTo(from: CoordGrid, next: List<CoordGrid>, n: Int): List<CoordGrid?> =
-        (0 until n).map { i -> if (i < next.size) next[i].takeIf { it != from } else null }
+    /**
+     * The next players' tiles in turn, then random tiles. One stood on the spit's own tile still takes its bounce, back
+     * onto that tile: a duo stacked together gets one random splat at most.
+     */
+    private fun bounceTo(next: List<CoordGrid>, n: Int): List<CoordGrid?> = (0 until n).map { next.getOrNull(it) }
 
     /** The acid lands on [tile], hurting whoever stands there, and bounces on ([to]: a tile, or null for a random one). */
     private fun splat(tile: CoordGrid, to: List<CoordGrid?> = emptyList(), from: Int = t, bounced: CoordGrid? = null) {
