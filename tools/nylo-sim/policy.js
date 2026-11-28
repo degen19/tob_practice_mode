@@ -128,6 +128,7 @@ class LinearPolicy {
     }
     if (!wanted.length) return best;
     const ctx = context(room, all);
+    const full = (1 << room.players.length) - 1;
     for (const w of p.kit) {
       const W = WEAPONS[w];
       if (W.spec && p.spec < W.spec) continue;
@@ -137,6 +138,7 @@ class LinearPolicy {
         if (W.range <= 1 && !room.meleeReach(n)) continue;
         const vic = room.victims(w, n, p, wanted);
         const wrong = room.wrongs(w, n, p, all);
+        if (wrong.some((o) => (o.nulled | (1 << p.i)) === full)) continue;
         const f = features(room, p, w, n, vic, wrong, ctx);
         let s = 0; for (let i = 0; i < NF; i++) s += wv[i] * f[i];
         if (s > bs) { bs = s; best = { w, n }; }

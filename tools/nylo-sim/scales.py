@@ -16,7 +16,7 @@ STYLE = {31113: 'G', 21006: 'G', 27275: 'G', 22323: 'G', 12904: 'G',
 ROLES = {1: ['S'], 2: ['G', 'R'], 3: ['G', 'R', 'M'], 4: ['G', 'R', 'M', 'F'], 5: ['GE', 'GW', 'R', 'ME', 'MW']}
 STYLE_OF = {'S': 'S', 'G': 'G', 'R': 'R', 'M': 'M', 'F': 'G', 'GE': 'G', 'GW': 'G', 'ME': 'M', 'MW': 'M'}
 KITS = {
-    'S': ['crossbows', 'ayak', 'tbow', 'chins', 'smash', 'scythe', 'claws', 'blades'],
+    'S': ['crossbows', 'ayak', 'tbow', 'smash', 'scythe', 'claws', 'blades'],
     'G': ['barrage', 'tome', 'crossbows', 'tbow', 'scythe', 'claws', 'tomespec'],
     'R': ['tbow', 'chins', 'crossbows', 'ayak', 'scythe', 'claws'],
     'M': ['scythe', 'smash', 'thrust', 'dinh', 'crossbows', 'ayak', 'tbow', 'blades'],
