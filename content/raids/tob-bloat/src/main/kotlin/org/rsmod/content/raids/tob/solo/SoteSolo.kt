@@ -255,7 +255,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         under = false
         crossed = -1
         transmog(sote, IDLE)
-        sote.facePlayer(owner)
+        sote.resetFaceEntity()
         maze = roll()
         paintFloor(DARK)
         // everyone is held where they stand until the teleport
