@@ -20,7 +20,8 @@ import org.rsmod.plugin.scripts.ScriptContext
 
 /**
  * Grouping in the lobby, a mock until the interfaces exist: `::party` invites and join requests, and Mr. Mordaut's Build
- * Team, which sets the party's [TobGroup] (size, who sits where, each freezer's spellbook), gears up its bots to follow the
+ * Team, which sets the party's [TobGroup] (size, who sits where, each freezer's spellbook) and its mode (the
+ * leader's, for the whole party), gears up its bots to follow the
  * leader round the hall in single file (the same bots go in on Start) and starts it at Maiden.
  */
 class TobPartyScript
@@ -145,6 +146,7 @@ constructor(private val parties: TobParties, private val players: PlayerList, pr
                 add("Show the team")
                 add("Choose my seat")
                 if (leads) add("Team size: ${party.group.size}")
+                if (leads) add(if (raids.isEntry(player)) "Mode: Entry (switch to Normal)" else "Mode: Normal (switch to Entry)")
                 if (leads) add("Freezers' spellbook")
                 if (leads) add("Gear up the team")
                 if (leads) add("Start at Maiden")
@@ -155,6 +157,7 @@ constructor(private val parties: TobParties, private val players: PlayerList, pr
                 picked == "Show the team" -> describe(party.group).forEach { mes(it) }
                 picked == "Choose my seat" -> chooseSeat(party)
                 picked.startsWith("Team size") -> chooseSize(party)
+                picked.startsWith("Mode:") -> raids.switchMode(player)
                 picked == "Freezers' spellbook" -> chooseBook(party)
                 picked == "Gear up the team" -> return gearUp(party, player)?.let { mes(it) } ?: mes("Your team falls in behind you.")
                 picked == "Start at Maiden" -> return start(party, TobRoom.MAIDEN)

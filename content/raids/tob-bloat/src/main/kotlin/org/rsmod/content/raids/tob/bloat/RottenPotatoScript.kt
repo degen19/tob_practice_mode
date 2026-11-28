@@ -17,7 +17,8 @@ import org.rsmod.plugin.scripts.ScriptContext
  * The rotten potato: the practice switches ([PracticeSettings]) on its right-click. Settings lists them all (deaths,
  * NPC hitpoints, supplies, infinite prayer, always max hit, infinite special attack, Nylo wave numbers and death
  * indicators) and stays open while you flip
- * them; Toggle deaths flips that straight away (any time, mid-fight too). Gear opens the supplies (the lobby's gear rack).
+ * them; Toggle deaths flips that straight away (any time, mid-fight too). Gear opens the supplies, mode switch included
+ * (the lobby's gear stand has them without it: the mode is Mr. Mordaut's).
  * Restart room puts you back outside the barrier with the room as it was (Verzik: in the middle before P1, the
  * Dawnbringer on the floor). Return to lobby leaves the room (or the bot team you're watching).
  */

@@ -48,6 +48,7 @@ class SupplyChest @Inject constructor(private val spellbooks: MagicSpellbookMana
 
     override fun ScriptContext.startup() {
         solo.supplies = { it.open() }
+        solo.gearStand = { it.open(modes = false) }
         onOpLoc1(CHEST) { open() }
         for (tab in Tab.entries) onIfModalButton("component.tob_supplies:tab${tab.ordinal}") { showTab(tab) }
         onIfModalButton("component.tob_supplies:grid") { take(it.comsub, it.op) }
@@ -66,8 +67,10 @@ class SupplyChest @Inject constructor(private val spellbooks: MagicSpellbookMana
         }
     }
 
-    private suspend fun ProtectedAccess.open() {
-        val choice = menu("Supplies", *OPTIONS.toTypedArray())
+    /** The supplies list; [modes] false leaves out the mode switch (the lobby's gear stand: that's Mr. Mordaut's). */
+    private suspend fun ProtectedAccess.open(modes: Boolean = true) {
+        val options = if (modes) OPTIONS else OPTIONS.dropLast(1)
+        val choice = menu("Supplies", *options.toTypedArray())
         // close the list first: the item search below must not be tied to it (its closing would end the search)
         ifClose()
         when (choice) {

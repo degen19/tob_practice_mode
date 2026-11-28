@@ -144,6 +144,9 @@ class SoloRaids {
     /** Set by [org.rsmod.content.raids.tob.bloat.SupplyChest]: its supplies list (the potato's Gear opens it). */
     var supplies: (suspend (ProtectedAccess) -> Unit)? = null
 
+    /** Set by [org.rsmod.content.raids.tob.bloat.SupplyChest]: the same list without the mode switch (the lobby's gear stand). */
+    var gearStand: (suspend (ProtectedAccess) -> Unit)? = null
+
     fun isLive(room: SoloRoom): Boolean = byOwner[room.owner.username] === room
 
     /** The map clock on the tick each player last stood on a room's exit line, by username (see [TobRoom.lineX]). */
