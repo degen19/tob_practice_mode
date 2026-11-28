@@ -65,6 +65,18 @@ constructor(
             invalidArgs = "Usage: ::verzik [2-5] [median | top10 | slow | fail | time m:ss.t | seed vN] | blert <2-5> [rank] | stats | stop"
             cheat { verzik() }
         }
+        for (scale in 2..5) {
+            onCommand("verzik$scale") {
+                desc = "ToB Verzik, ${scale}s: ::verzik$scale bots [median | top10 | slow | fail | time m:ss.t | seed vN] | blert [rank]"
+                cheat {
+                    when (args.getOrNull(0)?.lowercase()) {
+                        "bots" -> copy(args = listOf("$scale") + args.drop(1)).verzik()
+                        "blert" -> copy(args = listOf("blert", "$scale") + args.drop(1)).verzik()
+                        else -> player.mes("::verzik$scale bots [median | top10 | slow | fail] | blert [rank]")
+                    }
+                }
+            }
+        }
         System.getenv("VERZIK_SELFTEST")?.let { spec ->
             val queue = ArrayDeque(selfTests(spec))
             onEvent<GameLifecycle.StartCycle> {

@@ -5,7 +5,7 @@ and goes in with bots filling the empty seats.
 
 ## What exists now (build on it, don't fork it)
 
-- **`solo/SoloRaidScript.kt`:** `::tob <room> | stop | where | mode | start | watch | auto` and `::watch`.
+- **`solo/SoloRaidScript.kt`:** `::tob <room> | stop | where | mode | start | auto` and `::<room><size> bots` (watch a bot team).
   - Each run is a `SoloRoom` with an owner plus `helpers` (bots or people).
   - `startTrio(...)` spawns a bot crew: `spawnCrewBot`, `refit`, `kit`, `potUp`, `walkIn`.
   - `teamRoles[room]` holds the seat roles.

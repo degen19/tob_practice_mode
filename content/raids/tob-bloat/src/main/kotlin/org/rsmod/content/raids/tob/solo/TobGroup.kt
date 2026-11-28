@@ -31,7 +31,7 @@ data class TobGroup(
         const val MIN_SIZE = 1
         const val MAX_SIZE = 5
 
-        /** All bots, one per role in [roles]: what `::watch`, `::maiden3/4` and the bot batches play. */
+        /** All bots, one per role in [roles]: what `::<room><size> bots` and the bot batches play. */
         fun botTeam(leader: String, roles: List<NyloRole>): TobGroup = TobGroup(leader, roles.map { TobSeat(it) })
 
         /** The roles a standard team of [size] plays, Player 1 first (sizes without a crew yet still seat these). */

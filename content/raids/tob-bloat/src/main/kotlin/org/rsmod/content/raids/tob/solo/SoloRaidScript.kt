@@ -109,22 +109,11 @@ constructor(
             }
         }
         onCommand("tob") {
-            desc = "Theatre of Blood, solo: ::tob maiden | bloat | nylo | sote | xarpus | verzik | stop | watch [maiden] (a bot trio plays the Nylocas or Maiden)"
+            desc = "Theatre of Blood, solo: ::tob maiden | bloat | nylo | sote | xarpus | verzik | stop"
             invalidArgs = "Usage: ::tob <room> | stop"
             cheat { tob() }
         }
-        onCommand("watch") {
-            desc = "Watch a bot trio play a Theatre room live: ::watch [maiden | nylo] (Nylocas by default)"
-            cheat { watch(player, watched(args.getOrNull(0))) }
-        }
-        onCommand("maiden3") {
-            desc = "Watch a bot trio play Maiden from outside the barrier"
-            cheat { watch(player, TobRoom.MAIDEN, NyloRole.TRIO) }
-        }
-        onCommand("maiden4") {
-            desc = "Watch a bot four play Maiden from outside the barrier"
-            cheat { watch(player, TobRoom.MAIDEN, NyloRole.QUAD) }
-        }
+        for ((name, where) in WATCH_ROOMS) for (size in WATCH_SIZES.getValue(where)) watchCommand(name, where, size)
         for (type in QUEUE_WATCHED) {
             onEvent<org.rsmod.api.npc.events.NpcHitEvents.Modify>(type.asRSCM(RSCMType.NPC).toLong()) { raids.forNpc(npc)?.queued(npc, hit) }
         }
@@ -155,7 +144,6 @@ constructor(
             "map" -> raids.byOwner[player.username]?.let { dumpMap(it) }
             "mode" -> raids.switchMode(player)
             "start" -> raids.byOwner[player.username]?.start()
-            "watch" -> watch(player, watched(args.getOrNull(1)))
             "auto" -> if (!auto.remove(player)) { auto += player; player.mes("Autopilot on.") } else player.mes("Autopilot off.")
             "hp" -> raids.byOwner[player.username]?.autoTarget()?.let { it.hitpoints = args.getOrNull(1)?.toIntOrNull() ?: it.hitpoints }
             else -> {
@@ -477,24 +465,49 @@ constructor(
     private val spectators = HashMap<SoloRoom, MutableList<Player>>()
     private var watchRuns = 0
 
-    private fun watched(arg: String?): TobRoom = arg?.let { TobRoom.parse(it) }?.takeIf { it == TobRoom.MAIDEN } ?: TobRoom.NYLOCAS
 
     /** Trios whose run is over, kept up while someone is still watching in the room. */
     private val finished = HashSet<SoloRoom>()
 
-    /** Watching from your own room (or another trio) leaves it first, as ::tob stop does. */
-    private fun watch(player: Player, where: TobRoom, roles: List<NyloRole> = NyloRole.TRIO) {
+    /** `::<room><size> bots`: a bot team of that size plays the room and you watch it from outside the barrier. */
+    private fun ScriptContext.watchCommand(name: String, where: TobRoom, size: Int) {
+        onCommand("$name$size") {
+            desc = "Watch a bot team of $size play ${where.label}: ::$name$size bots"
+            cheat {
+                when (args.getOrNull(0)?.lowercase()) {
+                    "bots" -> watch(player, where, size)
+                    "blert" -> player.mes("No Blert replays for ${where.label} yet: ::$name$size bots")
+                    else -> player.mes("::$name$size bots")
+                }
+            }
+        }
+    }
+
+    /** Watching from your own room (or another team) leaves it first, as ::tob stop does. */
+    private fun watch(player: Player, where: TobRoom, size: Int) {
         watching(player)?.let { endTrio(it) }
         raids.byOwner[player.username]?.let { close(it) }
-        val room = startBotTeam("w${++watchRuns}", where, "", TobGroup.botTeam(player.username, roles)) ?: return player.mes("No room for a bot team right now.")
+        val tag = "w${++watchRuns}"
+        val room =
+            when (where) {
+                TobRoom.BLOAT -> startBloat(tag, size)
+                else -> startBotTeam(tag, where, "", TobGroup.botTeam(player.username, watchRoles(where, size)))
+            } ?: return player.mes("No room for a bot team right now.")
         spectators.getOrPut(room) { ArrayList() } += player
         room.watchers += player
         player.npcViewDistance = VIEW_DISTANCE
         player.playerViewDistance = VIEW_DISTANCE
         room.jump(player, room.at(room.entry))
         TobHud.open(player, d.eventBus)
-        player.mes("A bot ${if (roles.size == 4) "four" else "trio"} takes on ${where.label}; you watch from outside the barrier with them (nothing targets you).")
+        player.mes("A bot team of $size takes on ${where.label}; you watch from outside the barrier with them (nothing targets you).")
     }
+
+    private fun watchRoles(where: TobRoom, size: Int): List<NyloRole> =
+        when (where) {
+            TobRoom.MAIDEN -> if (size == 4) NyloRole.QUAD else NyloRole.TRIO
+            TobRoom.NYLOCAS -> NyloScales.roles(size).map(NyloScales::seatRole)
+            else -> List(size) { NyloRole.Melee }
+        }
 
     private fun watching(player: Player): SoloRoom? = spectators.entries.firstOrNull { player in it.value }?.key
 
@@ -790,6 +803,8 @@ constructor(
         const val VIEW_DISTANCE = 45
         const val SELF_TEST_AT = 30
         const val XARPUS_MAX = 5
+        val WATCH_ROOMS = listOf("maiden" to TobRoom.MAIDEN, "bloat" to TobRoom.BLOAT, "nylo" to TobRoom.NYLOCAS, "xarpus" to TobRoom.XARPUS)
+        val WATCH_SIZES = mapOf(TobRoom.MAIDEN to 3..4, TobRoom.BLOAT to 1..5, TobRoom.NYLOCAS to 1..5, TobRoom.XARPUS to 1..XARPUS_MAX)
 
         /** NPCs whose hits are judged when thrown (Vasilias's colour, Xarpus's gaze, a nylocas' damage on its way). */
         val QUEUE_WATCHED =

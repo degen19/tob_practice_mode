@@ -75,6 +75,18 @@ constructor(
             invalidArgs = "Usage: ::sote [1-5] [pneck | shark | noneck | redemption | run] [median | top10 | top50 | slow | time m:ss.t | seed s | stats | stop]"
             cheat { xarpus() }
         }
+        for (size in 1..5) {
+            onCommand("sote$size") {
+                desc = "ToB Sotetseg, ${size}s: the sim's plan run live with bots - ::sote$size bots [way] [median | top10 | top50 | slow | time m:ss.t | seed s]"
+                cheat {
+                    when (args.getOrNull(0)?.lowercase()) {
+                        "bots" -> copy(args = listOf("$size") + args.drop(1)).xarpus()
+                        "blert" -> player.mes("No Blert replays for Sotetseg yet: ::sote$size bots")
+                        else -> player.mes("::sote$size bots [way] [median | top10 | top50 | slow | time m:ss.t | seed s]")
+                    }
+                }
+            }
+        }
         System.getenv("SOTE_SELFTEST")?.let {
             val seeds = ArrayDeque(it.ifBlank { "s1" }.split(','))
             onEvent<GameLifecycle.StartCycle> {
