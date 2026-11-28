@@ -79,5 +79,6 @@ to a position goes in both.
 2. **Saved setups, like RuneLite's Inventory Setups:** a player saves their gear, inventory and spellbook (and a
    procedure) under a name, and loads it in from the lobby (Gear) or the potato. Stored per account on the server, so it
    works the same in the launcher and the browser.
-3. **The sim from the lobby (Mr. Mordaut):** see `verzik.md`; you own the in-game side (where it opens, how a
-   procedure is picked and saved).
+3. **The ToB sim from the lobby:** Mr. Mordaut for any room or a full raid, and a right-click "Build procedure" on
+   each boss for that room alone. See `verzik.md`; you own the in-game side (the ops, where it opens, how a procedure is
+   picked, saved and loaded).

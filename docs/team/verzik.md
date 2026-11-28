@@ -180,10 +180,13 @@ ranged/magic 4 (628 of 1,311), P3 melee 2.
    landing). Taken off. Still to find: the pale-blue dome round her as she summons (and a smaller one at her feet
    on every P2 attack) - not identified in the cache.
 
-## Next (the owner, 28 Nov): the sim from the lobby
+## Next (the owner, 28 Nov): the ToB sim from the lobby
 
-Players run verzikSim from the lobby (Mr. Mordaut), in the launcher or the browser, and get its charts and numbers
-there, so they don't need a second site. The sim's UI keeps improving alongside the server. You own the sim side: a
-build of it that can run inside the game's clients (a page the launcher and the browser client open, or an in-game
-interface fed by the server), and saving a procedure the room can then load. Settle the shape with the lobby agent and
-the Admin before building.
+verzikSim is the whole ToB sim (every room but Bloat so far, and the Bloat agent's tools/bloat-sim for that one).
+Players run it from the lobby, in the launcher or the browser, with its charts and numbers, so they don't need a second
+site; its UI keeps improving alongside the server.
+- **Mr. Mordaut's desk:** any room, or a full raid / sequence of rooms.
+- **Each boss, right-click "Build procedure":** the sim for that one room.
+- A procedure built there can be saved and loaded into the room (see `lobby.md`, saved setups).
+You own the sim side (a build that runs inside the game's clients: a page the launcher and the browser client open);
+the lobby agent owns the in-game side. Settle the shape with the lobby agent and the Admin first.
