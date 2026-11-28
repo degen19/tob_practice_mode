@@ -130,6 +130,15 @@ default. Plugin Hub ones keep browser defaults until their keys are checked. The
 the site with the client, since the settings are kept in the client's origin.
 `node --test web/client/test/import.test.mjs`.
 
+### Requirements from the owner
+
+- **Game size, as in RuneLite.** Window settings with a game size (width x height) and a resize type,
+  like RuneLite's "Game size" and "Resize type: Keep game size". With "Keep game size", resizing or
+  maximising the browser window leaves the game area exactly the size the player set; the extra space
+  is just background. The setting is kept per player, and the RuneLite profile import carries it over
+  (RuneLite's own config keys; check them against RuneLite's source, as the other imports were). TSPS
+  has a stretched mode but nothing like this, so it's new work.
+
 ### Next
 
 Lay the network layer into TSPS: players and NPCs, then interfaces, combat effects and the ToB
