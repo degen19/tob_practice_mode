@@ -40,3 +40,8 @@ before claiming a gain: the server's mean moves by about ±0.5 ticks between 60-
 `nylo_policy.tsv` as of 05aa401 (snapE, no specs), plus the lobby's one-line seat check on its member loop (`|| bot !in bots.all`, deploy76). Compare against that, not main. Admin's interleaved A/B, 48 trio
 rooms a side, same machine: live mean 296.00, median 296, 17 at 2:55.2 or better, 34 at 2:57.6 or better; 515271e
 (main's spec crew + the new weights) 297.33, 296, 9, 28. The spec build has to beat 05aa401 before it goes live.
+
+**From the Admin (2036c38's weights on the live crew, held):** not reproduced here. Interleaved, 96 trio rooms a side,
+same machine, the live crew (05aa401 + seat check) with each tsv: live weights mean 295.33, median 296, 33 at 2:55.2
+or better, 3 slower than 3:00.0; new weights 295.92, 296, 33, 7. Together with your 120 a side it's a wash, and the
+slow tail got longer here. Bring the median down (the target is 2:55.2) rather than the mean by a tick.
