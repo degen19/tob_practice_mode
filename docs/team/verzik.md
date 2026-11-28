@@ -180,6 +180,18 @@ ranged/magic 4 (628 of 1,311), P3 melee 2.
    landing). Taken off. Still to find: the pale-blue dome round her as she summons (and a smaller one at her feet
    on every P2 attack) - not identified in the cache.
 
+**Solo room, the owner's P3 notes:**
+1. Tornadoes (20%): her cooldown goes to 5 from the proc tick, whether her attack was due sooner or later (verzikSim's
+   on_proc); an attack due on the proc tick itself still goes, and mid-special (webs, yellows) it's left alone.
+   Test (P2/P3 hitpoints cut for the bot): proc t661 with her attack due t661 -> it went; the rule moved a later one.
+2. Standing under her: she steps out a random way (N/E/S/W, the first open) each tick you're under her, unless your
+   last click was on her (attacking her - the red X - keeps her still; a walk-here doesn't; someone else's click
+   doesn't count, it's whoever she's on). Her steps never hold up her attacks.
+3. After webs: she's free to move from 35 ticks after the spin starts (her last web thrown and its animation done;
+   Blert's solos and duos: first step at +35/+36, her next attack +41 to +44). Was: still till the spin's end (+44).
+4. Her "Is your party ready to fight?" is a chatbox menu now (number keys pick: 1 is yes), as the other rooms' barrier
+   prompt; was a popup.
+
 ## Next (the owner, 28 Nov): the ToB sim from the lobby
 
 verzikSim is the whole ToB sim (every room but Bloat so far, and the Bloat agent's tools/bloat-sim for that one).

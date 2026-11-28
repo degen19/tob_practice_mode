@@ -10,6 +10,7 @@ import org.rsmod.api.player.stat.hitpoints
 import org.rsmod.api.player.stat.baseHitpointsLvl
 import org.rsmod.api.player.vars.boolVarBit
 import org.rsmod.game.entity.Npc
+import org.rsmod.game.interact.InteractionNpc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.util.PathingEntityCommon
 import org.rsmod.game.hit.Hit
@@ -161,7 +162,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     /** She starts when you speak to her on her throne. */
     suspend fun begin(access: ProtectedAccess) {
         if (t >= 0) return
-        val choice = access.menu("Is your party ready to fight?", "Yes, let's go.", "No, don't start yet.")
+        val choice = access.chatMenu("Is your party ready to fight?", "Yes, let's go.", "No, don't start yet.")
         access.ifClose()
         if (choice != 0) return
         SoloRespawn.save(owner)
@@ -681,18 +682,21 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             enraged = true
             v.say("I'm not done with you just yet!")
             tornadoAt = t + 1
+            // her next attack 5 ticks from the proc, sooner or later than it was due (verzikSim); not mid-special
+            if (specialUntil < 0 && nextAttack > t) nextAttack = t + P3_EVERY_ENRAGED
         }
         val p = inside() ?: return
         tornadoTick(v, p)
         if (specialUntil >= 0) {
             specialTick(v, p)
+            // her last web thrown and its spin done, she's free to move again (Blert: first step 35 ticks after webs)
+            if (specialUntil >= 0 && yellow == null && specialUntil - t <= WEB_MOVE_LEFT) {
+                unblockWebs()
+                move(v, p)
+            }
             return
         }
-        val here = real(p.coords)
-        val vr = real(v.coords)
-        val dist = boxDist(here.x, here.z, vr.x, vr.z, vr.x + v.size - 1, vr.z + v.size - 1)
-        // Blert: she steps toward you from her south-west tile, not her middle (173 of 190 chase steps; the rest blocked)
-        if (dist > 1 && v.vars["varn.freeze_end_clock"] <= d.mapClock.cycle) stepToward(v, here.x, here.z)
+        val dist = move(v, p)
         if (t < nextAttack) return
         nextAttack = t + if (enraged) P3_EVERY_ENRAGED else P3_EVERY
         attacks++
@@ -801,6 +805,24 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             }
         }
         if (left == 0) endSpecial(1)
+    }
+
+    /**
+     * Her step this tick, which never holds up her attack: toward you when you're out of reach - Blert: from her
+     * south-west tile, not her middle (173 of 190 chase steps; the rest blocked) - and, with you under her, a step
+     * out a random way unless you've clicked her since (attacking her keeps her still; a walk-here doesn't).
+     * Returns how far you are from her.
+     */
+    private fun move(v: Npc, p: Player): Int {
+        val here = real(p.coords)
+        val vr = real(v.coords)
+        val dist = boxDist(here.x, here.z, vr.x, vr.z, vr.x + v.size - 1, vr.z + v.size - 1)
+        if (v.vars["varn.freeze_end_clock"] > d.mapClock.cycle) return dist
+        if (dist > 1) stepToward(v, here.x, here.z)
+        if (dist == 0 && (p.interaction as? InteractionNpc)?.target !== v) {
+            for ((x, z) in OUT_STEPS.shuffled()) if (stepToward(v, vr.x + x, vr.z + z)) break
+        }
+        return dist
     }
 
     private fun endSpecial(next: Int) {
@@ -1172,6 +1194,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val ENRAGE_PCT = 20
         const val WEB_TICKS = 44
         const val WEB_AFTER = 14
+        const val WEB_MOVE_LEFT = 9
+        private val OUT_STEPS = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
         const val WEB_HP = 10
         const val WEB_LIFE = 30
         const val WEB_SNAP = 6
