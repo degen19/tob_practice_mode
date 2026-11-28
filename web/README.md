@@ -8,7 +8,8 @@ game server, revision 242.
 | --- | --- | --- |
 | `site/` | The landing page with the two choices, and `server.json` | Ready; needs the host and key filled in |
 | `launcher/` | The open-source launcher | Works: logs in to this server from RuneLite 1.13.7 |
-| `client/` | The browser client (TSPS fork, revision 242 network layer, OpenScim's plugins) | Not started: see "Browser client" |
+| `client/` | The browser client (TSPS fork, revision 242 network layer, OpenScim's plugins) | Network layer, cache over JS5 and settings import done; the TSPS base is next |
+| `relay/` | WebSocket to game-port relay for the browser client | Works locally |
 
 ## server.json
 
@@ -75,15 +76,61 @@ Static files in `site/`. Deploy: Settings → Pages → Source: GitHub Actions, 
 
 ## Browser client
 
-Not started yet. The plan:
+The base is still to come: the TSPS client (BSD-2, `RSPSApp/tsps`, revision 241), pinned to a commit
+and fetched at build time, with `client/` holding only our own files, laid over it. Its 79
+RuneLite-style plugins come along, and OpenScim's default plugins (MIT/Apache) are added on top.
 
-- Base: the TSPS client (BSD-2, `RSPSApp/tsps`, revision 241), pinned to a commit and fetched at
-  build time; `client/` holds only our own files, laid over it. Its 79 RuneLite-style plugins
-  come along, and OpenScim's default plugins (MIT/Apache) are added on top.
-- Network: TSPS speaks its own WebSocket protocol. We replace that layer with the real revision 242
-  game protocol, so the browser and launcher players are on the same protocol and server. The
-  milestones are: login and the server's cache; players and NPCs; interfaces; combat effects; the ToB
-  instances.
-- What the server side needs (the Admin, once a host is chosen): a secure WebSocket endpoint that
-  passes bytes through to port 43594 (for example `websockify`, behind Cloudflare), and the
-  server's cache files served over HTTPS for the client's cache loader.
+### Network layer (done: `client/src/net`, `client/src/crypto`, `client/src/cache`)
+
+The real revision 242 protocol, in plain ES modules that run in the browser and in Node. It replaces
+TSPS's own WebSocket protocol, so the browser and launcher players share one protocol and one server.
+
+- **JS5:** the cache comes from the game server's own JS5 service, as RuneLite's does, so the cache
+  needs no separate HTTPS hosting. The master index and all 25 reference tables (122,841 groups) load
+  in about 0.5 s on a local server.
+- **Login:** the 242 login block (RSA with the server's key, XTEA, the 23 archive CRCs in the desktop
+  client's order and byte orders), the SHA-256 proof of work, and the OK response (its size byte says
+  37; 34 bytes follow).
+- **Game stream:** ISAAC both ways, 1- and 2-byte opcodes, the 152 server packets' sizes (from
+  rsprot's osrs-242), and a `NO_TIMEOUT` keepalive (without it the server drops the session after
+  about 20 s).
+
+Tested on a local server through the relay: a 60 s session decoded 3,704 packets with no error,
+including 101 player updates (one a tick). A launcher player (RuneLite 1.13.7) saw the browser
+player standing beside him in the lobby and could right-click "Trade with browserpal3".
+
+```
+node web/client/test/live/js5-live.mjs ws://127.0.0.1:43595 242
+node web/client/test/live/login-live.mjs ws://127.0.0.1:43595 242 <modulus> <user> <password> 60
+```
+
+### The relay (`relay/WsRelay.java`)
+
+A browser can't open a TCP socket, so `WsRelay` takes a WebSocket and passes its bytes to port 43594
+unchanged. One Java file, JDK only:
+
+```
+java web/relay/WsRelay.java listen=127.0.0.1:43595 game=127.0.0.1:43594 origins=https://<site>
+```
+
+For the Admin, once a host is chosen: run it beside the game server behind the site's TLS (a reverse
+proxy path such as `/ws`, or Cloudflare), and put its `wss://` address in `server.json`'s
+`browser.websocket`. Every browser player then reaches the server from 127.0.0.1, so per-IP login
+limits and logs see one address for all of them; if that matters, the relay needs to pass the PROXY
+protocol on (rsprot has a `haproxy` module).
+
+### Settings import (`client/src/plugins`)
+
+`import.js` reads a RuneLite profile export (`.properties`) and maps it onto the browser's plugins in
+`registry.js`: enabled state and each setting by RuneLite's own config key, plus Ground Marker regions
+and Inventory Tags. The 13 core RuneLite plugins there (Tile Indicators, Ground Markers, NPC
+Indicators, Entity Hider, Camera, Anti Drag, Status Bars, Prayer, XP Drop, Skybox, Stretched Mode,
+Interface Styles, Inventory Tags) are checked against RuneLite's source: group, key, type and
+default. Plugin Hub ones keep browser defaults until their keys are checked. The upload page goes on
+the site with the client, since the settings are kept in the client's origin.
+`node --test web/client/test/import.test.mjs`.
+
+### Next
+
+Lay the network layer into TSPS: players and NPCs, then interfaces, combat effects and the ToB
+instances.
