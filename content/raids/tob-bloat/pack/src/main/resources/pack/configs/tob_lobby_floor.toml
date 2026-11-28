@@ -10938,6 +10938,167 @@ blockWalk = 0
 blockRange = false
 
 [[object]]
+id = "loc.tob_lobby_void_stars_0_0"
+objectModels = ["models.tob_lobby_void_stars_0_0"]
+interactive = 0
+blockWalk = 0
+blockRange = false
+
+[[object]]
+id = "loc.tob_lobby_void_stars_0_1"
+objectModels = ["models.tob_lobby_void_stars_0_1"]
+interactive = 0
+blockWalk = 0
+blockRange = false
+
+[[object]]
+id = "loc.tob_lobby_void_stars_0_2"
+objectModels = ["models.tob_lobby_void_stars_0_2"]
+interactive = 0
+blockWalk = 0
+blockRange = false
+
+[[object]]
+id = "loc.tob_lobby_void_stars_0_3"
+objectModels = ["models.tob_lobby_void_stars_0_3"]
+interactive = 0
+blockWalk = 0
+blockRange = false
+
+[[object]]
+id = "loc.tob_lobby_void_stars_0_4"
+objectModels = ["models.tob_lobby_void_stars_0_4"]
+interactive = 0
+blockWalk = 0
+blockRange = false
+
+[[object]]
+id = "loc.tob_lobby_void_stars_0_5"
+objectModels = ["models.tob_lobby_void_stars_0_5"]
+interactive = 0
+blockWalk = 0
+blockRange = false
+
+[[object]]
+id = "loc.tob_lobby_void_stars_1_0"
+objectModels = ["models.tob_lobby_void_stars_1_0"]
+interactive = 0
+blockWalk = 0
+blockRange = false
+
+[[object]]
+id = "loc.tob_lobby_void_stars_1_1"
+objectModels = ["models.tob_lobby_void_stars_1_1"]
+interactive = 0
+blockWalk = 0
+blockRange = false
+
+[[object]]
+id = "loc.tob_lobby_void_stars_1_4"
+objectModels = ["models.tob_lobby_void_stars_1_4"]
+interactive = 0
+blockWalk = 0
+blockRange = false
+
+[[object]]
+id = "loc.tob_lobby_void_stars_1_5"
+objectModels = ["models.tob_lobby_void_stars_1_5"]
+interactive = 0
+blockWalk = 0
+blockRange = false
+
+[[object]]
+id = "loc.tob_lobby_void_stars_2_0"
+objectModels = ["models.tob_lobby_void_stars_2_0"]
+interactive = 0
+blockWalk = 0
+blockRange = false
+
+[[object]]
+id = "loc.tob_lobby_void_stars_2_5"
+objectModels = ["models.tob_lobby_void_stars_2_5"]
+interactive = 0
+blockWalk = 0
+blockRange = false
+
+[[object]]
+id = "loc.tob_lobby_void_stars_3_0"
+objectModels = ["models.tob_lobby_void_stars_3_0"]
+interactive = 0
+blockWalk = 0
+blockRange = false
+
+[[object]]
+id = "loc.tob_lobby_void_stars_3_5"
+objectModels = ["models.tob_lobby_void_stars_3_5"]
+interactive = 0
+blockWalk = 0
+blockRange = false
+
+[[object]]
+id = "loc.tob_lobby_void_stars_4_0"
+objectModels = ["models.tob_lobby_void_stars_4_0"]
+interactive = 0
+blockWalk = 0
+blockRange = false
+
+[[object]]
+id = "loc.tob_lobby_void_stars_4_4"
+objectModels = ["models.tob_lobby_void_stars_4_4"]
+interactive = 0
+blockWalk = 0
+blockRange = false
+
+[[object]]
+id = "loc.tob_lobby_void_stars_4_5"
+objectModels = ["models.tob_lobby_void_stars_4_5"]
+interactive = 0
+blockWalk = 0
+blockRange = false
+
+[[object]]
+id = "loc.tob_lobby_void_stars_5_0"
+objectModels = ["models.tob_lobby_void_stars_5_0"]
+interactive = 0
+blockWalk = 0
+blockRange = false
+
+[[object]]
+id = "loc.tob_lobby_void_stars_5_1"
+objectModels = ["models.tob_lobby_void_stars_5_1"]
+interactive = 0
+blockWalk = 0
+blockRange = false
+
+[[object]]
+id = "loc.tob_lobby_void_stars_5_2"
+objectModels = ["models.tob_lobby_void_stars_5_2"]
+interactive = 0
+blockWalk = 0
+blockRange = false
+
+[[object]]
+id = "loc.tob_lobby_void_stars_5_3"
+objectModels = ["models.tob_lobby_void_stars_5_3"]
+interactive = 0
+blockWalk = 0
+blockRange = false
+
+[[object]]
+id = "loc.tob_lobby_void_stars_5_4"
+objectModels = ["models.tob_lobby_void_stars_5_4"]
+interactive = 0
+blockWalk = 0
+blockRange = false
+
+[[object]]
+id = "loc.tob_lobby_void_stars_5_5"
+objectModels = ["models.tob_lobby_void_stars_5_5"]
+interactive = 0
+blockWalk = 0
+blockRange = false
+
+[[object]]
 id = "loc.tob_lobby_pillar_crumble_1"
 inherit = "loc.tob_dungeon_verzik_pillar"
 objectModels = ["models.tob_lobby_pillar_crumble_1"]
@@ -12312,3 +12473,34 @@ valueType = "LOC"
 2843 = "loc.tob_lobby_tile_1344"
 2844 = "loc.tob_lobby_tile_1345"
 2845 = "loc.tob_lobby_tile_0"
+
+[[enum]]
+isServerOnly = true
+id = "enum.tob_lobby_void_stars"
+keyType = "INT"
+valueType = "LOC"
+
+[enum.values]
+0 = "loc.tob_lobby_void_stars_0_0"
+1 = "loc.tob_lobby_void_stars_0_1"
+2 = "loc.tob_lobby_void_stars_0_2"
+3 = "loc.tob_lobby_void_stars_0_3"
+4 = "loc.tob_lobby_void_stars_0_4"
+5 = "loc.tob_lobby_void_stars_0_5"
+6 = "loc.tob_lobby_void_stars_1_0"
+7 = "loc.tob_lobby_void_stars_1_1"
+10 = "loc.tob_lobby_void_stars_1_4"
+11 = "loc.tob_lobby_void_stars_1_5"
+12 = "loc.tob_lobby_void_stars_2_0"
+17 = "loc.tob_lobby_void_stars_2_5"
+18 = "loc.tob_lobby_void_stars_3_0"
+23 = "loc.tob_lobby_void_stars_3_5"
+24 = "loc.tob_lobby_void_stars_4_0"
+28 = "loc.tob_lobby_void_stars_4_4"
+29 = "loc.tob_lobby_void_stars_4_5"
+30 = "loc.tob_lobby_void_stars_5_0"
+31 = "loc.tob_lobby_void_stars_5_1"
+32 = "loc.tob_lobby_void_stars_5_2"
+33 = "loc.tob_lobby_void_stars_5_3"
+34 = "loc.tob_lobby_void_stars_5_4"
+35 = "loc.tob_lobby_void_stars_5_5"

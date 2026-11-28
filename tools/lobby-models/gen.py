@@ -1,8 +1,9 @@
 """Builds the ToB lobby's models: its floor, the symbol round Mr. Mordaut, the bosses, the pillars and the stations.
 
 Run from the repo root: python3 tools/lobby-models/gen.py
-Writes the models (pack/models/tob_lobby_*.dat), their locs (pack/configs/tob_lobby_floor.toml), the enum of floor
-tiles (enum.tob_lobby_tiles: lobby tile x * 64 + z -> its loc) and their ids at the end of the module's gamevals.toml.
+Writes the models (pack/models/tob_lobby_*.dat), their locs (pack/configs/tob_lobby_floor.toml), the enums of floor
+tiles (enum.tob_lobby_tiles: lobby tile x * 64 + z -> its loc) and of the starlight round the disc
+(enum.tob_lobby_void_stars: zone x * 6 + z -> its loc), and their ids at the end of the module's gamevals.toml.
 The bosses, crumbling pillars, notice board and display case come from tools/lobby-models/poses.json.gz (poses/poses.py).
 Units: 128 to a tile; +x east, +z north, -y up. A tile's model is centred on it. The layout here mirrors TobLobby.kt.
 """
@@ -433,6 +434,27 @@ def void_tile():
     return m
 
 
+VOID_STARS = 0.35
+
+
+def void_stars(zx, zz):
+    """Starlight scattered at random over the black round the disc, one 8x8 zone a model (a pattern a tile repeated
+    in lines). Placed on the zone's middle tile; None where the zone is all disc."""
+    rnd = random.Random(31337 + zx * 101 + zz * 7)
+    ox, oz = zx * 8 + 4.5, zz * 8 + 4.5
+    m = Model()
+    for _ in range(int(64 * VOID_STARS * 3)):
+        x, z = zx * 8 + rnd.random() * 8, zz * 8 + rnd.random() * 8
+        if math.hypot(x - CENTRE, z - CENTRE) < RADIUS + 0.6 or rnd.random() > 1 / 3:
+            continue
+        size = rnd.uniform(3, 8) * (2 if rnd.random() < 0.04 else 1)
+        light = rnd.choice([55, 70, 85, 100, 115])
+        colour = hsl(42, 1, light) if rnd.random() < 0.7 else hsl(48, 3, light - 10)
+        cx, cz = (x - ox) * TILE, (z - oz) * TILE
+        m.poly([(cx - size, cz), (cx, cz - size), (cx + size, cz), (cx, cz + size)], -LIFT - 1, colour, 0, 3)
+    return m if m.faces else None
+
+
 def star(m, x, y, z, size, facing, rnd):
     """A speck of starlight: a small upright diamond turned to face [facing]."""
     light = rnd.choice([70, 85, 100, 115, 125])
@@ -605,6 +627,14 @@ def main():
                 models[seen[data]] = data
             tiles[(tx, tz)] = seen[data]
     models["tob_lobby_void"] = void_tile().encode()
+    starry = {}
+    for zx in range(SIZE // 8):
+        for zz in range(SIZE // 8):
+            m = void_stars(zx, zz)
+            if m is not None:
+                name = f"tob_lobby_void_stars_{zx}_{zz}"
+                models[name] = m.encode()
+                starry[zx * (SIZE // 8) + zz] = name
     skies = []
     for k in range(SKY_SEGMENTS):
         models[f"tob_lobby_sky_{k}"] = sky(k).encode()
@@ -626,7 +656,7 @@ def main():
         with open(os.path.join(OUT, name + ".dat"), "wb") as f:
             f.write(data)
     floors = sorted({n for n in tiles.values() if n.startswith("tob_lobby_tile_")}, key=lambda n: int(n.rsplit("_", 1)[1])) + ["tob_lobby_void"]
-    scenery = ["tob_lobby_symbol"] + lights + skies
+    scenery = ["tob_lobby_symbol"] + lights + skies + list(starry.values())
     pillars = [f"tob_lobby_pillar_{n}" for n in ("crumble_1", "crumble_2", "crumble_3")]
     with open(CONFIGS, "w") as f:
         f.write("# The lobby's floor, symbol, boss lights and crumbling pillars: written by tools/lobby-models/gen.py.\n")
@@ -639,6 +669,9 @@ def main():
         f.write('\n[[enum]]\nisServerOnly = true\nid = "enum.tob_lobby_tiles"\nkeyType = "INT"\nvalueType = "LOC"\n\n[enum.values]\n')
         for (x, z), name in sorted(tiles.items()):
             f.write(f'{x * TILE_KEY + z} = "loc.{name}"\n')
+        f.write('\n[[enum]]\nisServerOnly = true\nid = "enum.tob_lobby_void_stars"\nkeyType = "INT"\nvalueType = "LOC"\n\n[enum.values]\n')
+        for key, name in sorted(starry.items()):
+            f.write(f'{key} = "loc.{name}"\n')
     names = list(models)
     locs = floors + scenery + pillars + EXTRA_LOCS
     with open(GAMEVALS) as f:

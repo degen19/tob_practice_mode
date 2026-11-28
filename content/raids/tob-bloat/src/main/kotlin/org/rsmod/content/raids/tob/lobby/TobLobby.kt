@@ -5,7 +5,7 @@ import dev.openrune.ServerCacheManager
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import jakarta.inject.Inject
-import org.rsmod.api.enums.NamedEnums
+import org.rsmod.api.enums.TobLobbyEnums
 import org.rsmod.api.game.process.GameLifecycle
 import org.rsmod.api.instances.DEFAULT_INSTANCE_GRACE_TICKS
 import org.rsmod.api.instances.InstanceAccess
@@ -39,8 +39,8 @@ import org.rsmod.routefinder.flag.CollisionFlag
  * spawn at south and Verzik's pillars, some crumbling, on the ring between them. Mr. Mordaut and his desk (the bot table)
  * sit on the circle in the middle with bots wandering round it; the party board and the gear stand behind him. The disc
  * is floor decoration over Verzik's arena floor (tiled, so the client has tiles to walk on): tob_lobby_tiles gives every
- * tile its own piece, lit by the bosses and strewn with rubble, all made by tools/lobby-models/gen.py to this same
- * layout.
+ * tile its own piece, lit by the bosses and strewn with rubble, and tob_lobby_void_stars scatters starlight on the
+ * black round it, all made by tools/lobby-models/gen.py to this same layout.
  */
 class TobLobby
 @Inject
@@ -129,6 +129,9 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         }
         loc(TRAPDOOR, at, TRAPDOOR_SPOT, LocAngle.West)
         for ((i, sky) in SKY.withIndex()) loc(sky, at, ring(360.0 / SKY.size * (i + 0.5), SKY_RING), LocAngle.West)
+        for ((zone, stars) in TobLobbyEnums.tob_lobby_void_stars) {
+            loc(stars?.internalName ?: continue, at, (zone / SIZE_ZONES) * 8 + 4 to (zone % SIZE_ZONES) * 8 + 4, LocAngle.West)
+        }
         for ((i, name) in BOT_NAMES.withIndex()) {
             val spot = ring(i * 360 / BOT_NAMES.size, BOT_RING)
             bots.spawn(name, at.translate(spot.first, spot.second), emptyList(), emptyList())?.let { wanderers += it }
@@ -139,7 +142,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
 
     /** The disc tile by tile, each its own piece of floor, black off it (and no walking there). */
     private fun lay(at: CoordGrid) {
-        val tiles = NamedEnums.tob_lobby_tiles
+        val tiles = TobLobbyEnums.tob_lobby_tiles
         for (x in 0 until SIZE) {
             for (z in 0 until SIZE) {
                 val out = Math.hypot(x + 0.5 - DISC_CENTRE, z + 0.5 - DISC_CENTRE)
