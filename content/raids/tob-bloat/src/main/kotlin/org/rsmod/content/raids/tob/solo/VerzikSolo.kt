@@ -145,6 +145,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             p.npc = spawn(PILLAR_NPC, CoordGrid(p.x, p.y, 0), PILLAR_HP)
             p.loc = loc("loc.tob_dungeon_verzik_pillar", CoordGrid(p.x, p.y, 0), shape = LocShape.CentrepieceStraight)
         }
+        if ((listOf(owner) + helpers).none { holdsDawnbringer(it) }) dropDawnbringer()
     }
 
     /** Her throne turns into the way to the treasure room once she's gone. */
@@ -1023,7 +1024,18 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     override fun restart(access: ProtectedAccess) {
         for (p in d.players) if (p.isSlotAssigned && contains(p.coords)) takeDawnbringer(p)
         restartAt(access, CENTRE)
-        dawnOnFloor = d.objRepo.add(DAWNBRINGER, at(CENTRE), Int.MAX_VALUE)
+        dropDawnbringer()
+    }
+
+    /** The Dawnbringer on the tile the party hits her from in P1 (in the middle of her south side). */
+    private fun dropDawnbringer() {
+        dawnOnFloor?.let { d.objRepo.del(it) }
+        dawnOnFloor = d.objRepo.add(DAWNBRINGER, at(DAWN_TILE), Int.MAX_VALUE)
+    }
+
+    private fun holdsDawnbringer(p: Player): Boolean {
+        val id = DAWNBRINGER.asRSCM(dev.openrune.rscm.RSCMType.OBJ)
+        return p.isSlotAssigned && (p.inv.indices.any { p.inv[it]?.id == id } || p.worn.indices.any { p.worn[it]?.id == id })
     }
 
     private fun takeDawnbringer(p: Player) {
@@ -1042,7 +1054,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     override fun barBoss(): Npc? = verzik
 
-    override fun debug(): String = "verzik ${verzik?.hitpoints} phase $phase attacks $attacks special $special/${specialUntil} reds $reds enraged $enraged crawlers ${crawlers.size} webs ${webs.size} pillars ${pillars.count { it.up }}"
+    override fun debug(): String = "verzik ${verzik?.hitpoints} phase $phase attacks $attacks special $special/${specialUntil} reds $reds enraged $enraged crawlers ${crawlers.size} webs ${webs.size} pillars ${pillars.count { it.up }} dawn on floor ${dawnOnFloor?.let { real(it.coords) }}"
 
     private companion object {
         const val INITIAL = "npc.verzik_initial"
@@ -1069,6 +1081,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val CENTRE = CoordGrid(3167, 4315, 0)
         const val P1_X = 3166
         const val P1_Y = 4323
+        const val P1_SIZE = 5
+        val DAWN_TILE = CoordGrid(P1_X + P1_SIZE / 2, P1_Y - 1, 0)
         const val P2_X = 3167
         const val P2_Y = 4313
         const val P3_X = 3165
