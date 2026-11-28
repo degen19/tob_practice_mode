@@ -1,212 +1,131 @@
 <!DOCTYPE html>
 <html lang="en">
+<!-- Fonts: "RuneScape Chat '07" by WolfieMario (CC BY-NC-SA 3.0) and "RuneScape Bold" by Bucket (CC BY-SA 3.0),
+     fan-made recreations as shipped with RuneLite. See fonts/CREDITS.txt. -->
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ToB Practice</title>
-<meta name="description" content="A Theatre of Blood practice server that plays like OSRS. Raid with friends from RuneLite or your browser.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;800&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
 <style>
+  @font-face { font-family: "RuneScape"; src: url("fonts/runescape.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "RuneScape"; src: url("fonts/runescape_bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
   :root {
-    --oxblood: #2b0d10;
-    --wine: #4a1418;
-    --clot: #1d0709;
-    --bone: #eadfc8;
-    --bone-dim: #b9a98f;
+    --void: #0e0b08;
+    --panel: #3e3529;
+    --panel-dark: #2e2820;
+    --edge-light: #5c5143;
+    --edge-dark: #1b1712;
     --orange: #ff981f;
-    --measure: 36rem;
+    --yellow: #ffff00;
+    --white: #ffffff;
+    --grey: #c8c0b0;
   }
   * { box-sizing: border-box; }
-  html { background: var(--clot); }
   body {
-    margin: 0;
-    color: var(--bone);
-    font: 400 1.125rem/1.6 "Alegreya Sans", system-ui, sans-serif;
-    background:
-      radial-gradient(120% 70% at 50% 0%, var(--wine) 0%, var(--oxblood) 55%, var(--clot) 100%) no-repeat;
-    min-height: 100vh;
+    margin: 0; background: var(--void); color: var(--white);
+    font: 400 20px/1.45 "RuneScape", system-ui, sans-serif;
+    text-shadow: 1px 1px 0 #000;
+    -webkit-font-smoothing: none;
   }
-  a { color: var(--orange); text-underline-offset: 0.18em; }
-  a:hover { color: var(--bone); }
-  :focus-visible { outline: 2px solid var(--orange); outline-offset: 3px; }
+  a { color: var(--yellow); }
+  a:hover { color: var(--white); }
+  :focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
 
-  .bill {
-    max-width: 52rem;
-    margin: 0 auto;
-    padding: 4.5rem 1.5rem 3rem;
-    text-align: center;
+  .frame {
+    max-width: 900px; margin: 40px auto;
+    background: var(--panel);
+    border: 3px solid var(--edge-dark);
+    box-shadow: inset 2px 2px 0 var(--edge-light), inset -2px -2px 0 var(--edge-dark), 0 0 0 1px #6d6352;
   }
-  .presents {
-    margin: 0;
-    font: 500 1.05rem/1 "Alegreya SC", serif;
-    letter-spacing: 0.08em;
-    color: var(--bone-dim);
+  .title-bar {
+    display: flex; justify-content: space-between; align-items: baseline;
+    padding: 10px 18px; border-bottom: 2px solid var(--edge-dark);
+    box-shadow: 0 1px 0 var(--edge-light);
   }
-  h1 {
-    margin: 0.6rem 0 0;
-    font: 800 clamp(3rem, 11vw, 6.5rem)/0.92 "Alegreya SC", serif;
-    letter-spacing: -0.01em;
-    color: var(--bone);
-    text-shadow: 0 2px 0 var(--clot);
-  }
-  h1 small {
-    display: block;
-    margin-top: 0.5rem;
-    font-size: 0.32em;
-    font-weight: 500;
-    letter-spacing: 0.12em;
-    color: var(--orange);
-  }
-  .lede {
-    max-width: var(--measure);
-    margin: 1.6rem auto 0;
-    color: var(--bone-dim);
-  }
+  h1 { margin: 0; font: 700 24px/1.2 "RuneScape", system-ui, sans-serif; color: var(--orange); }
+  .title-bar a { font-size: 18px; }
+  .title-left { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+  .wip { font-size: 16px; color: var(--grey); }
+  .body { padding: 18px 22px 8px; }
+  .lede { margin: 0 0 6px; }
+  .rooms { margin: 0 0 18px; color: var(--grey); }
 
-  .acts {
-    list-style: none;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.4rem 0;
-    margin: 2.6rem auto 0;
-    padding: 1.1rem 0;
-    border-top: 1px solid rgba(234, 223, 200, 0.25);
-    border-bottom: 1px solid rgba(234, 223, 200, 0.25);
-    font: 500 1.15rem/1.3 "Alegreya SC", serif;
+  .ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; align-items: start; margin-bottom: 14px; }
+  .well {
+    background: var(--panel-dark); padding: 16px 18px;
+    border: 1px solid var(--edge-dark); box-shadow: inset 1px 1px 0 #000, 1px 1px 0 var(--edge-light);
   }
-  .acts li { padding: 0 1rem; }
-  .acts li + li { border-left: 1px solid rgba(234, 223, 200, 0.18); }
-  .acts b { display: block; font-size: 0.8rem; font-weight: 500; color: var(--orange); }
+  .well h2 { margin: 0 0 6px; font: 700 22px/1.2 "RuneScape", system-ui, sans-serif; color: var(--orange); }
+  .well p { margin: 0 0 12px; }
+  .small { font-size: 18px; color: var(--grey); margin: 8px 0 0 !important; }
 
-  main {
-    max-width: 52rem;
-    margin: 0 auto;
-    padding: 0 1.5rem 4rem;
+  .stone {
+    display: inline-block; padding: 6px 16px 7px; text-decoration: none;
+    font: 700 20px/1 "RuneScape", system-ui, sans-serif; color: var(--orange);
+    background: #4b4033; border: 2px solid var(--edge-dark);
+    box-shadow: inset 2px 2px 0 #6b5d4b, inset -2px -2px 0 #2a231b;
   }
-  .ways {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0;
-    border: 1px solid rgba(234, 223, 200, 0.3);
-    background: rgba(29, 7, 9, 0.55);
-  }
-  .way { padding: 2rem 2rem 2.2rem; }
-  .way + .way { border-left: 1px dashed rgba(234, 223, 200, 0.35); }
-  .way h2 {
-    margin: 0;
-    font: 800 1.9rem/1.1 "Alegreya SC", serif;
-  }
-  .way .note { margin: 0.8rem 0 1.4rem; }
-  .way ul { margin: 1.4rem 0 0; padding-left: 1.1rem; color: var(--bone-dim); font-size: 1rem; }
-  .way li + li { margin-top: 0.3rem; }
-  .button {
-    display: inline-block;
-    padding: 0.7rem 1.3rem;
-    font: 700 1.05rem/1 "Alegreya Sans", sans-serif;
-    color: var(--clot);
-    background: var(--orange);
-    text-decoration: none;
-    border-radius: 2px;
-    box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.25);
-  }
-  .button:hover { background: var(--bone); color: var(--clot); }
-  .button.soon, .button.soon:hover { background: transparent; color: var(--bone-dim); box-shadow: inset 0 0 0 1px var(--bone-dim); cursor: default; }
-  .platforms { display: block; margin-top: 0.7rem; font-size: 0.95rem; color: var(--bone-dim); }
+  .stone:hover { color: var(--yellow); }
+  .stone.off { color: #8a8070; cursor: default; }
+  .stone.off:hover { color: #8a8070; }
 
-  .together {
-    max-width: var(--measure);
-    margin: 3rem 0 0;
-  }
-  .together h2 {
-    margin: 0 0 0.4rem;
-    font: 800 1.35rem/1.2 "Alegreya SC", serif;
-    color: var(--orange);
-  }
-  .together p { margin: 0; }
+  .notes { margin: 14px 0 6px; padding-left: 20px; }
+  .notes li { margin-bottom: 8px; }
+  .notes span { color: var(--orange); }
 
-  footer {
-    max-width: 52rem;
-    margin: 0 auto;
-    padding: 1.5rem 1.5rem 3rem;
-    font-size: 0.95rem;
-    color: var(--bone-dim);
-    border-top: 1px solid rgba(234, 223, 200, 0.15);
-  }
-  footer p { margin: 0.3rem 0; }
+  .foot { padding: 10px 22px 14px; border-top: 2px solid var(--edge-dark); box-shadow: inset 0 1px 0 var(--edge-light); font-size: 18px; color: var(--grey); }
+  .foot p { margin: 0 0 4px; }
+  .credit { font-size: 16px; opacity: .8; }
 
-  @media (max-width: 44rem) {
-    .ways { grid-template-columns: 1fr; }
-    .way + .way { border-left: 0; border-top: 1px dashed rgba(234, 223, 200, 0.35); }
-    .acts li { padding: 0 0.7rem; }
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .acts li { animation: curtain 700ms cubic-bezier(.2,.7,.2,1) both; }
-    .acts li:nth-child(2) { animation-delay: 90ms; }
-    .acts li:nth-child(3) { animation-delay: 180ms; }
-    .acts li:nth-child(4) { animation-delay: 270ms; }
-    .acts li:nth-child(5) { animation-delay: 360ms; }
-    .acts li:nth-child(6) { animation-delay: 450ms; }
-    @keyframes curtain { from { opacity: 0; transform: translateY(-0.5rem); } }
-  }
+  @media (max-width: 940px) { .frame { margin: 0; border-left: 0; border-right: 0; } }
 </style>
 </head>
 <body>
-  <header class="bill">
-    <p class="presents">Ver Sinhaza presents</p>
-    <h1>Theatre of Blood<small>Practice server</small></h1>
-    <p class="lede">The raid as it plays in Old School RuneScape, tick for tick, on a server where every
-      attempt is free. Bring your team, and practise until it's muscle memory.</p>
-    <ol class="acts" aria-label="The rooms, in order">
-      <li><b>Act I</b>The Maiden</li>
-      <li><b>Act II</b>Bloat</li>
-      <li><b>Act III</b>Nylocas</li>
-      <li><b>Act IV</b>Sotetseg</li>
-      <li><b>Act V</b>Xarpus</li>
-      <li><b>Act VI</b>Verzik</li>
-    </ol>
-  </header>
+<div class="frame">
+  <div class="title-bar">
+    <div class="title-left">
+      <h1>Theater Of Blood Practice Server</h1>
+      <span class="wip">Bot behavior and animation parity with the main game is a WIP.</span>
+    </div>
+    <a href="https://github.com/degen19/tob_practice_mode">GitHub</a>
+  </div>
 
-  <main>
-    <section class="ways" aria-label="Ways to play">
-      <div class="way" id="launcher">
-        <h2>Play with Launcher</h2>
-        <p class="note">Play with your native RuneLite plugin settings through an open-source launcher.</p>
-        <a class="button" id="launcher-download" href="https://github.com/degen19/tob_practice_mode/releases/latest">Download the launcher</a>
-        <span class="platforms">Windows, macOS and Linux.
-          <a href="https://github.com/degen19/tob_practice_mode/tree/main/web/launcher">Read the launcher's source</a>.</span>
-        <ul>
-          <li>Opens your own RuneLite with your profile, plugins and settings as they are.</li>
-          <li>Installs once and keeps itself up to date.</li>
-          <li>Your RuneLite install isn't changed: the launcher starts its own copy with your profile.</li>
-        </ul>
+  <div class="body">
+    <p class="lede">Build and play with bots or other players (or a mix) to practice any room. Or run simulations
+      for data and watch the bots perform live.</p>
+    <p class="rooms">Maiden, Bloat, Nylo, Sote, Xarpus, Verzik - and phase specific practice modes for some rooms.</p>
+
+    <div class="ways">
+      <div class="well">
+        <h2>Browser</h2>
+        <p>Nothing to install, it loads straight into the game. Uses its own plugins, which may not match RuneLite
+          1:1.</p>
+        <span class="stone off">Coming soon</span>
       </div>
-      <div class="way" id="browser">
-        <h2>Play in your browser</h2>
-        <p class="note">Uses plugins only available in the browser, which may not mimic RuneLite 1:1.</p>
-        <span class="button soon" aria-disabled="true">Coming soon</span>
-        <span class="platforms">Nothing to install. Works in a recent Chrome, Edge or Firefox.</span>
-        <ul>
-          <li>Ground markers, tick counters, NPC indicators, inventory setups and more, built in.</li>
-          <li>The first visit downloads the game data once; after that it starts quickly.</li>
-        </ul>
+      <div class="well">
+        <h2>Launcher</h2>
+        <p>If you want access to all your RuneLite plugins and plugin settings, there's not really any feasible way
+          to do this outside of a launcher. It does not use, track, or manage any of your account settings and is
+          open source (<a href="https://github.com/degen19/tob_practice_mode/tree/main/web/launcher">here</a>) if you
+          want to check it out.</p>
+        <a class="stone" href="https://github.com/degen19/tob_practice_mode/releases/latest">Download launcher</a>
+        <p class="small">Windows, Mac and Linux. Your normal RuneLite install isn't changed.</p>
       </div>
-    </section>
+    </div>
 
-    <section class="together">
-      <h2>Raid together, whichever you pick</h2>
-      <p>Launcher and browser players are on the same game server, so you can party up and raid with
-        anyone, whichever way they play.</p>
-    </section>
+    <ul class="notes">
+      <li>It doesn't use your OSRS account. Log in with any username and password you want, it literally doesn't
+        matter. Your first login makes the account. <span>Just don't be stupid and reuse your real OSRS
+        password.</span></li>
+      <li>The launcher isn't signed, so Windows asks once on first launch: "More info", then "Run anyway".
+        On a Mac: System Settings, Privacy &amp; Security, "Open Anyway".</li>
+    </ul>
+  </div>
 
-  </main>
-
-  <footer>
-    <p>A fan-made practice server. Not affiliated with or endorsed by Jagex Ltd. Old School RuneScape
-      and its assets belong to Jagex Ltd.</p>
-    <p><a href="https://github.com/degen19/tob_practice_mode">Source on GitHub</a></p>
-  </footer>
+  <div class="foot">
+    <p>Reach out to Capslock 13 or Horselord on Discord for reporting bugs.</p>
+    <p class="credit">All game assets are property of Jagex Ltd.</p>
+  </div>
+</div>
 </body>
 </html>

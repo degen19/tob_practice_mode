@@ -1,0 +1,9 @@
+runescape.ttf       "RuneScape Chat '07" by WolfieMario, based on "RuneScape Chat" by WolfieMario
+                    (http://fontstruct.com/fontstructors/wolfiemario). Licence: Creative Commons
+                    Attribution-NonCommercial-ShareAlike 3.0.
+runescape_bold.ttf  "RuneScape Bold Font" by Bucket, based on "RuneScape Chat Bold 2" by WolfieMario.
+                    Licence: Creative Commons Attribution-ShareAlike 3.0
+                    (http://creativecommons.org/licenses/by-sa/3.0/).
+
+Both are fan-made recreations of the game's lettering, taken from RuneLite
+(runelite-client/src/main/resources/net/runelite/client/ui/). They are not Jagex's font files.
