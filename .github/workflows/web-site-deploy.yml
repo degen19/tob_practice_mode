@@ -1,0 +1,41 @@
+name: Web - deploy site
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Refuse an unfilled server.json
+        run: |
+          python3 - <<'EOF'
+          import json, sys
+          c = json.load(open("web/site/server.json"))
+          missing = [k for k, v in {"game.host": c["game"]["host"], "game.modulus": c["game"]["modulus"]}.items() if not v]
+          if missing:
+              sys.exit("server.json is missing " + ", ".join(missing))
+          EOF
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

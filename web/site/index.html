@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ToB Practice</title>
+<meta name="description" content="A Theatre of Blood practice server that plays like OSRS. Raid with friends from RuneLite or your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;800&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --oxblood: #2b0d10;
+    --wine: #4a1418;
+    --clot: #1d0709;
+    --bone: #eadfc8;
+    --bone-dim: #b9a98f;
+    --orange: #ff981f;
+    --measure: 36rem;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--clot); }
+  body {
+    margin: 0;
+    color: var(--bone);
+    font: 400 1.125rem/1.6 "Alegreya Sans", system-ui, sans-serif;
+    background:
+      radial-gradient(120% 70% at 50% 0%, var(--wine) 0%, var(--oxblood) 55%, var(--clot) 100%) no-repeat;
+    min-height: 100vh;
+  }
+  a { color: var(--orange); text-underline-offset: 0.18em; }
+  a:hover { color: var(--bone); }
+  :focus-visible { outline: 2px solid var(--orange); outline-offset: 3px; }
+
+  .bill {
+    max-width: 52rem;
+    margin: 0 auto;
+    padding: 4.5rem 1.5rem 3rem;
+    text-align: center;
+  }
+  .presents {
+    margin: 0;
+    font: 500 1.05rem/1 "Alegreya SC", serif;
+    letter-spacing: 0.08em;
+    color: var(--bone-dim);
+  }
+  h1 {
+    margin: 0.6rem 0 0;
+    font: 800 clamp(3rem, 11vw, 6.5rem)/0.92 "Alegreya SC", serif;
+    letter-spacing: -0.01em;
+    color: var(--bone);
+    text-shadow: 0 2px 0 var(--clot);
+  }
+  h1 small {
+    display: block;
+    margin-top: 0.5rem;
+    font-size: 0.32em;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    color: var(--orange);
+  }
+  .lede {
+    max-width: var(--measure);
+    margin: 1.6rem auto 0;
+    color: var(--bone-dim);
+  }
+
+  .acts {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.4rem 0;
+    margin: 2.6rem auto 0;
+    padding: 1.1rem 0;
+    border-top: 1px solid rgba(234, 223, 200, 0.25);
+    border-bottom: 1px solid rgba(234, 223, 200, 0.25);
+    font: 500 1.15rem/1.3 "Alegreya SC", serif;
+  }
+  .acts li { padding: 0 1rem; }
+  .acts li + li { border-left: 1px solid rgba(234, 223, 200, 0.18); }
+  .acts b { display: block; font-size: 0.8rem; font-weight: 500; color: var(--orange); }
+
+  main {
+    max-width: 52rem;
+    margin: 0 auto;
+    padding: 0 1.5rem 4rem;
+  }
+  .ways {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    border: 1px solid rgba(234, 223, 200, 0.3);
+    background: rgba(29, 7, 9, 0.55);
+  }
+  .way { padding: 2rem 2rem 2.2rem; }
+  .way + .way { border-left: 1px dashed rgba(234, 223, 200, 0.35); }
+  .way h2 {
+    margin: 0;
+    font: 800 1.9rem/1.1 "Alegreya SC", serif;
+  }
+  .way .note { margin: 0.8rem 0 1.4rem; }
+  .way ul { margin: 1.4rem 0 0; padding-left: 1.1rem; color: var(--bone-dim); font-size: 1rem; }
+  .way li + li { margin-top: 0.3rem; }
+  .button {
+    display: inline-block;
+    padding: 0.7rem 1.3rem;
+    font: 700 1.05rem/1 "Alegreya Sans", sans-serif;
+    color: var(--clot);
+    background: var(--orange);
+    text-decoration: none;
+    border-radius: 2px;
+    box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.25);
+  }
+  .button:hover { background: var(--bone); color: var(--clot); }
+  .button.soon, .button.soon:hover { background: transparent; color: var(--bone-dim); box-shadow: inset 0 0 0 1px var(--bone-dim); cursor: default; }
+  .platforms { display: block; margin-top: 0.7rem; font-size: 0.95rem; color: var(--bone-dim); }
+
+  .together {
+    max-width: var(--measure);
+    margin: 3rem 0 0;
+  }
+  .together h2 {
+    margin: 0 0 0.4rem;
+    font: 800 1.35rem/1.2 "Alegreya SC", serif;
+    color: var(--orange);
+  }
+  .together p { margin: 0; }
+
+  footer {
+    max-width: 52rem;
+    margin: 0 auto;
+    padding: 1.5rem 1.5rem 3rem;
+    font-size: 0.95rem;
+    color: var(--bone-dim);
+    border-top: 1px solid rgba(234, 223, 200, 0.15);
+  }
+  footer p { margin: 0.3rem 0; }
+
+  @media (max-width: 44rem) {
+    .ways { grid-template-columns: 1fr; }
+    .way + .way { border-left: 0; border-top: 1px dashed rgba(234, 223, 200, 0.35); }
+    .acts li { padding: 0 0.7rem; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .acts li { animation: curtain 700ms cubic-bezier(.2,.7,.2,1) both; }
+    .acts li:nth-child(2) { animation-delay: 90ms; }
+    .acts li:nth-child(3) { animation-delay: 180ms; }
+    .acts li:nth-child(4) { animation-delay: 270ms; }
+    .acts li:nth-child(5) { animation-delay: 360ms; }
+    .acts li:nth-child(6) { animation-delay: 450ms; }
+    @keyframes curtain { from { opacity: 0; transform: translateY(-0.5rem); } }
+  }
+</style>
+</head>
+<body>
+  <header class="bill">
+    <p class="presents">Ver Sinhaza presents</p>
+    <h1>Theatre of Blood<small>Practice server</small></h1>
+    <p class="lede">The raid as it plays in Old School RuneScape, tick for tick, on a server where every
+      attempt is free. Bring your team, and practise until it's muscle memory.</p>
+    <ol class="acts" aria-label="The rooms, in order">
+      <li><b>Act I</b>The Maiden</li>
+      <li><b>Act II</b>Bloat</li>
+      <li><b>Act III</b>Nylocas</li>
+      <li><b>Act IV</b>Sotetseg</li>
+      <li><b>Act V</b>Xarpus</li>
+      <li><b>Act VI</b>Verzik</li>
+    </ol>
+  </header>
+
+  <main>
+    <section class="ways" aria-label="Ways to play">
+      <div class="way" id="launcher">
+        <h2>Play with Launcher</h2>
+        <p class="note">Play with your native RuneLite plugin settings through an open-source launcher.</p>
+        <a class="button" id="launcher-download" href="https://github.com/degen19/tob_practice_mode/releases/latest">Download the launcher</a>
+        <span class="platforms">Windows, macOS and Linux.
+          <a href="https://github.com/degen19/tob_practice_mode/tree/main/web/launcher">Read the launcher's source</a>.</span>
+        <ul>
+          <li>Opens your own RuneLite with your profile, plugins and settings as they are.</li>
+          <li>Installs once and keeps itself up to date.</li>
+          <li>Your RuneLite install isn't changed: the launcher starts its own copy with your profile.</li>
+        </ul>
+      </div>
+      <div class="way" id="browser">
+        <h2>Play in your browser</h2>
+        <p class="note">Uses plugins only available in the browser, which may not mimic RuneLite 1:1.</p>
+        <span class="button soon" aria-disabled="true">Coming soon</span>
+        <span class="platforms">Nothing to install. Works in a recent Chrome, Edge or Firefox.</span>
+        <ul>
+          <li>Ground markers, tick counters, NPC indicators, inventory setups and more, built in.</li>
+          <li>The first visit downloads the game data once; after that it starts quickly.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="together">
+      <h2>Raid together, whichever you pick</h2>
+      <p>Launcher and browser players are on the same game server, so you can party up and raid with
+        anyone, whichever way they play.</p>
+    </section>
+
+  </main>
+
+  <footer>
+    <p>A fan-made practice server. Not affiliated with or endorsed by Jagex Ltd. Old School RuneScape
+      and its assets belong to Jagex Ltd.</p>
+    <p><a href="https://github.com/degen19/tob_practice_mode">Source on GitHub</a></p>
+  </footer>
+</body>
+</html>
