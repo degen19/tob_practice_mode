@@ -3,6 +3,7 @@ package org.rsmod.content.raids.tob.solo
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import dev.openrune.util.Wearpos
+import org.rsmod.api.obj.charges.ObjChargeManager
 import org.rsmod.api.player.stat.hitpoints
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.content.raids.tob.bloat.RaidBots
@@ -35,16 +36,31 @@ class NyloCrew(
 
     override fun doneAt(): Int = room.bossTick
 
+    /** Each member's role for the party's size, seat by seat (people's seats too: the bots plan around them). */
+    private val seats: Map<Player, NyloScales.Role> =
+        NyloScales.roles(members.size).let { roles -> members.mapIndexed { i, (player, _) -> player to roles[i] }.toMap() }
+
     /** The ranger and melee walk in with an upgraded Death Charge up; the mage with her Lightbearer on. */
     override fun prepare(bot: Player) {
-        val role = members.firstOrNull { it.first === bot }?.second ?: return
-        if (role.freezes) {
+        val seat = seats[bot] ?: return
+        chargeAyak(bot)
+        if (seat.style == 'G') {
             bots.equip(bot, Wearpos.Ring.slot, NyloLoadout.LIGHTBEARER.asRSCM(RSCMType.OBJ))
             return
         }
         VarPlayerIntMapSetter.set(bot, "varbit.death_charge_scroll_used", 1)
         VarPlayerIntMapSetter.set(bot, "varbit.death_charge_charges", DEATH_CHARGES)
         VarPlayerIntMapSetter.set(bot, DC_ACTIVE, 1)
+    }
+
+    /** An Eye of Ayak walks in charged: one with no charges turns uncharged on its first cast and only bashes. */
+    private fun chargeAyak(bot: Player) {
+        val ayak = NyloLoadout.EYE_OF_AYAK.asRSCM(RSCMType.OBJ)
+        for (inv in listOf(bot.worn, bot.inv)) {
+            for (slot in 0 until inv.size) {
+                if (inv[slot]?.id == ayak) CHARGES.setValue(inv, slot, AYAK_CHARGES, AYAK_CHARGE_COUNT)
+            }
+        }
     }
 
     override fun summary(): String =
@@ -82,24 +98,25 @@ class NyloCrew(
         if (TRACING && room.wavesSpawned >= TRACE_FROM && room.bossTick < 0 && room.t % 2 == 0) {
             println("nylo ${members[0].first.username} t${room.t} alive " + everyone.joinToString(" ") { "w${it.wave}${if (it.big) "B" else ""}${it.style}:${it.npc.hitpoints}/${room.lifeLeft(it)}${if (it.nulledBy.isNotEmpty()) "n" + it.nulledBy.joinToString("") { p -> p.username.take(2) } else ""}${if (it.doomed) "d" else ""}${if (it.onPillar) "p" + room.real(it.npc.coords).let { c -> "@${c.x},${c.z}" } + if (meleeReach(it)) "+" else "-" else ""}" })
         }
-        for ((bot, role) in members) {
+        for ((bot, _) in members) {
             if (!bot.isSlotAssigned || bot.hitpoints <= 0 || bot !in bots.all) continue
+            val seat = seats.getValue(bot)
             if (bot.actionDelay > now + 1) {
-                if (!role.freezes && bot.vars[DC_COOLDOWN] == 0) bots.spell(bot, DEATH_CHARGE)
+                if (seat.style != 'G' && bot.vars[DC_COOLDOWN] == 0) bots.spell(bot, DEATH_CHARGE)
                 continue
             }
             guard(bot)
-            val plan = choose(bot, role)
+            val plan = choose(bot, seat)
             if (TRACING && room.wavesSpawned >= TRACE_FROM && room.bossTick < 0) {
-                println("nylo ${members[0].first.username} t${room.t} $role " + (plan?.let { "${it.weapon} w${it.target.wave}${if (it.target.big) "B" else ""}${it.target.style}:${it.target.npc.hitpoints} x${it.victims.size}" } ?: "prefire"))
+                println("nylo ${members[0].first.username} t${room.t} ${seat.key} " + (plan?.let { "${it.weapon} w${it.target.wave}${if (it.target.big) "B" else ""}${it.target.style}:${it.target.npc.hitpoints} x${it.victims.size}" } ?: "prefire"))
             }
-            if (plan != null) act(bot, role, plan) else if (bot !in covering) prefire(bot, role)
+            if (plan != null) act(bot, seat, plan) else if (bot !in covering) prefire(bot, seat)
         }
     }
 
     /* ---- the choice */
 
-    private val policy: NyloPolicy = NyloPolicy.LOADED
+    private val policy: NyloPolicy = NyloPolicy.forSize(members.size)
 
     /** Every nylocas someone can still hurt, lanes included: an area hit nulls any of the wrong colour it catches. */
     private var everyone: List<NyloSolo.Target> = emptyList()
@@ -117,10 +134,10 @@ class NyloCrew(
      * Every weapon and target the bot could take, and each lane mouth of the next wave to cover, scored on
      * [NyloPolicy]'s weights; the best one over 0 goes, else a prefire.
      */
-    private fun choose(bot: Player, role: NyloRole): Plan? {
+    private fun choose(bot: Player, seat: NyloScales.Role): Plan? {
         covering -= bot
         val here = room.real(bot.coords)
-        val weights = policy.weights(role.style, room.wavesSpawned)
+        val weights = policy.weights(seat.key, room.wavesSpawned)
         var post: Pair<String, CoordGrid>? = null
         var postScore = 0.0
         if (room.wavesSpawned < room.wavesTotal) {
@@ -130,10 +147,10 @@ class NyloCrew(
             for (lane in LANES) {
                 val spawns = next.filter { it.lane == lane }
                 if (spawns.isEmpty()) continue
-                val tile = postTile(role, lane)
+                val tile = postTile(seat, lane)
                 p[0] = 1.0
                 p[1] = untilWave / 4.0
-                p[2] = spawns.count { it.style == role.style }.toDouble()
+                p[2] = spawns.count { it.style == seat.style }.toDouble()
                 p[3] = spawns.size.toDouble()
                 p[4] = spawns.count { it.big }.toDouble()
                 p[5] = chebyshev(here, tile) / 5.0
@@ -149,7 +166,7 @@ class NyloCrew(
                 }
             }
         }
-        val attack = attack(bot, role, here, weights)
+        val attack = attack(bot, seat, here, weights)
         if (attack != null && attack.score > postScore) {
             posts -= bot
             return attack
@@ -162,13 +179,13 @@ class NyloCrew(
     }
 
     /** The tile a role covers a lane's mouth from: Blert's for the next wave if it's by that mouth, else the mouth. */
-    private fun postTile(role: NyloRole, lane: String): CoordGrid {
+    private fun postTile(seat: NyloScales.Role, lane: String): CoordGrid {
         val mouth = MOUTHS.getValue(lane)
-        val blert = PREFIRES.getOrNull(room.wavesSpawned)?.get(role.ordinal)
+        val blert = seat.prefires.getOrNull(room.wavesSpawned)
         return if (blert != null && chebyshev(blert, mouth) <= PREFIRE_SLACK) blert else mouth
     }
 
-    private fun attack(bot: Player, role: NyloRole, here: CoordGrid, weights: DoubleArray): Plan? {
+    private fun attack(bot: Player, seat: NyloScales.Role, here: CoordGrid, weights: DoubleArray): Plan? {
         val wanted = everyone.filter { bot !in it.nulledBy && !it.doomed }
         if (wanted.isEmpty()) return null
         val cleanup = room.wavesSpawned >= room.wavesTotal
@@ -183,7 +200,7 @@ class NyloCrew(
         val late = room.wavesSpawned >= LATE_FROM
         val f = DoubleArray(NyloPolicy.FEATURES.size)
         var best: Plan? = null
-        for (weapon in KITS.getValue(role)) {
+        for (weapon in seat.kit) {
             if (weapon == Weapon.Dinh && bot.vars["varp.sa_energy"] < DINH_ENERGY) continue
             if (weapon == Weapon.Claws && bot.vars["varp.sa_energy"] < CLAW_ENERGY) continue
             if (weapon == Weapon.TomeSpec && bot.vars["varp.sa_energy"] < TOME_ENERGY) continue
@@ -197,7 +214,7 @@ class NyloCrew(
                 val gone = life + if (target.big) LIFE else 0
                 f.fill(0.0)
                 f[0] = 1.0
-                f[1] = if (target.style == role.style) 1.0 else 0.0
+                f[1] = if (target.style == seat.style) 1.0 else 0.0
                 f[2] = victims.size.toDouble()
                 f[3] = victims.count { it.big }.toDouble()
                 f[4] = nulls.size.toDouble()
@@ -206,7 +223,7 @@ class NyloCrew(
                 f[7] = if (target.onPillar) 1.0 else 0.0
                 f[8] = (life / LIFE.toDouble()).coerceIn(0.0, 1.0)
                 f[9] = (dist(here, room.real(target.npc.coords), size(target)) - weapon.range).coerceAtLeast(0) / 2.0
-                f[10] = if (wearing(bot, weapon.set)) 0.0 else 1.0
+                f[10] = if (wearing(bot, seat.gear(weapon))) 0.0 else 1.0
                 f[11] = if (current(bot) == target.npc) 1.0 else 0.0
                 f[12] = pressure
                 f[13] = if (pressure > 0 && life > untilCheck) 1.0 else 0.0
@@ -229,7 +246,7 @@ class NyloCrew(
                 f[30] = if (late) 1.0 else 0.0
                 f[31] = if (cleanup && target.big) 1.0 else 0.0
                 f[32] = if (target.aggro && late) 1.0 else 0.0
-                f[33] = target.nulledBy.count { it != bot } / 2.0
+                f[33] = target.nulledBy.count { it != bot } / (members.size - 1).coerceAtLeast(1).toDouble()
                 f[34] = ((room.wavesSpawned - target.wave) / OLD_WAVES).coerceIn(0.0, 2.0)
                 f[35] = if (room.wavesSpawned >= END_FROM) f[34] else 0.0
                 f[36] = if (weapon == Weapon.Tome && bot.vars[FLOW_STACKS] > 0) 1.0 else 0.0
@@ -288,17 +305,17 @@ class NyloCrew(
      * Nothing to hit: get to the lane the next wave brings this bot the most to do at (its own colour above all), on the
      * tile Blert's fastest trios stand on for that wave when it's at that lane's mouth.
      */
-    private fun prefire(bot: Player, role: NyloRole) {
-        val lane = nextLane(role) ?: return
-        val tile = postTile(role, lane)
+    private fun prefire(bot: Player, seat: NyloScales.Role) {
+        val lane = nextLane(seat) ?: return
+        val tile = postTile(seat, lane)
         if (room.real(bot.coords) != tile && bot.routeDestination.isEmpty()) bots.walk(bot, room.at(tile))
     }
 
-    /** The lane whose part of the next wave is worth most to [role] (null: no waves left). */
-    private fun nextLane(role: NyloRole): String? {
+    /** The lane whose part of the next wave is worth most to [seat] (null: no waves left). */
+    private fun nextLane(seat: NyloScales.Role): String? {
         val next = room.incoming(1)
         if (next.isEmpty()) return null
-        return next.groupBy { it.lane }.maxByOrNull { (_, spawns) -> spawns.sumOf { (if (it.style == role.style) OWN_LANE_WORTH else 1.0) * if (it.big) BIG_LANE_WORTH else 1.0 } }?.key
+        return next.groupBy { it.lane }.maxByOrNull { (_, spawns) -> spawns.sumOf { (if (it.style == seat.style) OWN_LANE_WORTH else 1.0) * if (it.big) BIG_LANE_WORTH else 1.0 } }?.key
     }
 
     private fun chebyshev(a: CoordGrid, b: CoordGrid): Int = max(kotlin.math.abs(a.x - b.x), kotlin.math.abs(a.z - b.z))
@@ -324,12 +341,13 @@ class NyloCrew(
 
     /* ---- doing it */
 
-    private fun act(bot: Player, role: NyloRole, plan: Plan) {
-        for ((slot, obj) in plan.weapon.set.worn) {
+    private fun act(bot: Player, seat: NyloScales.Role, plan: Plan) {
+        val gear = seat.gear(plan.weapon)
+        for ((slot, obj) in gear.worn) {
             val id = obj.asRSCM(RSCMType.OBJ)
             if (bot.worn[slot.slot]?.id != id) bots.equip(bot, slot.slot, id)
         }
-        if (role.freezes && plan.weapon.set.worn.none { it.first == Wearpos.Ring }) {
+        if (seat.style == 'G' && gear.worn.none { it.first == Wearpos.Ring }) {
             val ring = NyloLoadout.LIGHTBEARER.asRSCM(RSCMType.OBJ)
             if (bot.worn[Wearpos.Ring.slot]?.id != ring) bots.equip(bot, Wearpos.Ring.slot, ring)
         }
@@ -366,13 +384,6 @@ class NyloCrew(
         const val BIG_LANE_WORTH = 1.706
         val LANES = listOf("W", "S", "E")
 
-        /** What each role swings: its kit's weapons, the mage and ranger's scythe and claws too. */
-        val KITS =
-            mapOf(
-                NyloRole.Melee to listOf(Weapon.Scythe, Weapon.Smash, Weapon.Thrust, Weapon.Dinh, Weapon.Crossbows, Weapon.Ayak, Weapon.Tbow),
-                NyloRole.Ranger to listOf(Weapon.Tbow, Weapon.Chins, Weapon.Crossbows, Weapon.Ayak, Weapon.Scythe, Weapon.Claws),
-                NyloRole.Mage to listOf(Weapon.Barrage, Weapon.Tome, Weapon.Crossbows, Weapon.Tbow, Weapon.Scythe, Weapon.Claws, Weapon.TomeSpec),
-            )
         val PROTECT = mapOf('M' to "varbit.prayer_protectfrommelee", 'R' to "varbit.prayer_protectfrommissiles", 'G' to "varbit.prayer_protectfrommagic")
         const val LINE_TILES = 3
         const val LIFE = 52
@@ -391,43 +402,10 @@ class NyloCrew(
         const val DC_ACTIVE = "varbit.arceuus_death_charge_active"
         const val DC_COOLDOWN = "varbit.arceuus_death_charge_cooldown"
         const val FLOW_STACKS = "varp.zoryas_tome_stacks"
+        const val AYAK_CHARGES = "varobj.charges_65535"
+        const val AYAK_CHARGE_COUNT = 20_000
+        private val CHARGES = ObjChargeManager()
         val STAND_X = 3290..3301
         val STAND_Z = 4243..4254
-
-        /** Per wave (1-31), per role (mage, ranger, melee): the tile Blert's 50 fastest regular trios stood on most. */
-        val PREFIRES: List<List<CoordGrid>> =
-            listOf(
-                listOf(CoordGrid(3296, 4248, 0), CoordGrid(3291, 4249, 0), CoordGrid(3296, 4248, 0)),
-                listOf(CoordGrid(3297, 4244, 0), CoordGrid(3297, 4249, 0), CoordGrid(3298, 4245, 0)),
-                listOf(CoordGrid(3301, 4248, 0), CoordGrid(3297, 4245, 0), CoordGrid(3301, 4249, 0)),
-                listOf(CoordGrid(3296, 4243, 0), CoordGrid(3294, 4245, 0), CoordGrid(3296, 4243, 0)),
-                listOf(CoordGrid(3301, 4248, 0), CoordGrid(3290, 4248, 0), CoordGrid(3290, 4248, 0)),
-                listOf(CoordGrid(3290, 4249, 0), CoordGrid(3295, 4243, 0), CoordGrid(3295, 4247, 0)),
-                listOf(CoordGrid(3295, 4243, 0), CoordGrid(3295, 4243, 0), CoordGrid(3301, 4248, 0)),
-                listOf(CoordGrid(3290, 4248, 0), CoordGrid(3290, 4248, 0), CoordGrid(3300, 4248, 0)),
-                listOf(CoordGrid(3290, 4248, 0), CoordGrid(3291, 4248, 0), CoordGrid(3296, 4244, 0)),
-                listOf(CoordGrid(3301, 4248, 0), CoordGrid(3291, 4248, 0), CoordGrid(3293, 4250, 0)),
-                listOf(CoordGrid(3301, 4248, 0), CoordGrid(3290, 4249, 0), CoordGrid(3290, 4249, 0)),
-                listOf(CoordGrid(3296, 4245, 0), CoordGrid(3296, 4249, 0), CoordGrid(3297, 4249, 0)),
-                listOf(CoordGrid(3296, 4245, 0), CoordGrid(3290, 4249, 0), CoordGrid(3301, 4249, 0)),
-                listOf(CoordGrid(3290, 4248, 0), CoordGrid(3294, 4245, 0), CoordGrid(3295, 4243, 0)),
-                listOf(CoordGrid(3296, 4243, 0), CoordGrid(3296, 4243, 0), CoordGrid(3290, 4248, 0)),
-                listOf(CoordGrid(3301, 4248, 0), CoordGrid(3297, 4248, 0), CoordGrid(3290, 4249, 0)),
-                listOf(CoordGrid(3301, 4248, 0), CoordGrid(3293, 4248, 0), CoordGrid(3290, 4251, 0)),
-                listOf(CoordGrid(3297, 4248, 0), CoordGrid(3290, 4248, 0), CoordGrid(3295, 4249, 0)),
-                listOf(CoordGrid(3300, 4248, 0), CoordGrid(3295, 4248, 0), CoordGrid(3297, 4248, 0)),
-                listOf(CoordGrid(3296, 4243, 0), CoordGrid(3295, 4248, 0), CoordGrid(3297, 4248, 0)),
-                listOf(CoordGrid(3292, 4249, 0), CoordGrid(3301, 4248, 0), CoordGrid(3295, 4246, 0)),
-                listOf(CoordGrid(3301, 4248, 0), CoordGrid(3297, 4248, 0), CoordGrid(3296, 4243, 0)),
-                listOf(CoordGrid(3301, 4248, 0), CoordGrid(3295, 4243, 0), CoordGrid(3301, 4248, 0)),
-                listOf(CoordGrid(3296, 4243, 0), CoordGrid(3290, 4248, 0), CoordGrid(3296, 4250, 0)),
-                listOf(CoordGrid(3301, 4248, 0), CoordGrid(3295, 4243, 0), CoordGrid(3299, 4248, 0)),
-                listOf(CoordGrid(3291, 4248, 0), CoordGrid(3296, 4247, 0), CoordGrid(3291, 4248, 0)),
-                listOf(CoordGrid(3291, 4248, 0), CoordGrid(3297, 4248, 0), CoordGrid(3291, 4251, 0)),
-                listOf(CoordGrid(3296, 4248, 0), CoordGrid(3295, 4247, 0), CoordGrid(3294, 4245, 0)),
-                listOf(CoordGrid(3300, 4248, 0), CoordGrid(3295, 4247, 0), CoordGrid(3290, 4249, 0)),
-                listOf(CoordGrid(3301, 4248, 0), CoordGrid(3293, 4248, 0), CoordGrid(3296, 4245, 0)),
-                listOf(CoordGrid(3301, 4248, 0), CoordGrid(3291, 4248, 0), CoordGrid(3296, 4245, 0))
-            )
     }
 }

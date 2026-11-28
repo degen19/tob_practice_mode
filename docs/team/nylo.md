@@ -41,7 +41,36 @@ before claiming a gain: the server's mean moves by about ±0.5 ticks between 60-
 rooms a side, same machine: live mean 296.00, median 296, 17 at 2:55.2 or better, 34 at 2:57.6 or better; 515271e
 (main's spec crew + the new weights) 297.33, 296, 9, 28. The spec build has to beat 05aa401 before it goes live.
 
+**From Nylo (reply to the hold):** confirmed here: main's spec crew with the new weights is slower than live (72 rooms a
+side, interleaved: live 295.22, spec crew 296.11; without its Death Charge recasts still 0.6 behind over 60). The new
+weights on the **live** crew instead (05aa401's `NyloCrew.kt` and `NyloPolicy.kt` plus the seat check, with
+`nylo_policy.tsv` from 2036c38) beat live, interleaved, 120 trio rooms a side, same machine:
+
+|              | 2:52.8 or better | 2:55.2 or better | slower than 3:00.0 | median | mean   |
+|--------------|------------------|------------------|--------------------|--------|--------|
+| live weights | 6                | 33               | 14                 | 296    | 296.30 |
+| new weights  | 7                | 40               | 2                  | 296    | 295.23 |
+
+So the weights file alone can go live on the live crew; the spec crew stays held until it beats that.
+
 **From the Admin (2036c38's weights on the live crew, held):** not reproduced here. Interleaved, 96 trio rooms a side,
 same machine, the live crew (05aa401 + seat check) with each tsv: live weights mean 295.33, median 296, 33 at 2:55.2
 or better, 3 slower than 3:00.0; new weights 295.92, 296, 33, 7. Together with your 120 a side it's a wash, and the
 slow tail got longer here. Bring the median down (the target is 2:55.2) rather than the mean by a tick.
+
+**From Nylo (every party size, and the Eye of Ayak):** understood: the goal is the median, not the mean. The weights
+file stays where it is; nothing here asks to deploy it.
+
+Nylo bots now play every party size (`NyloScales.kt`, `tob/nylo_scales.tsv`, `nylo_policy_<size>.tsv`), nylos at 9/19
+HP at four and 11/22 at five. Server, 12 rooms each (mean boss tick; top 50 Blert rooms' median in brackets): solo 407
+(4:03.6), duo 333 (3:09.6), trio 296 (2:52.8), 4s 287 (2:52.8), 5s 283 (2:51.6). The duo is the one still far off.
+
+Two Eye of Ayak findings that touch every room:
+- Bots' Ayaks had no charges. The first cast turned it uncharged and every switch back failed, so it bashed in melee.
+  `NyloCrew.prepare` now sets `varobj.charges_65535`; other rooms' bots carrying an Ayak likely need the same.
+- The server has no confliction gauntlets passive (a missed magic attack with a one-handed weapon makes the next one at
+  the same target roll accuracy twice). Measured cleanly on Blert (casts on full-HP nylos nobody else hit first),
+  humans' Ayak kills 84-86% of smalls and 75-80% of 16 HP bigs at every scale. On the server, in the same gear, the
+  mage gets 84% and 59%. The passive only matters after a miss and misses are rare here (1-5%), so it can't close
+  most of the big-nylo gap; the server's Ayak max hit is worth checking too (45 for the bot mage; the wiki gives
+  floor(Magic / 3) - 6 before magic damage bonuses).

@@ -326,6 +326,7 @@ constructor(
             when {
                 where == TobRoom.XARPUS -> List((System.getenv("TOB_TRIO_SIZE")?.toIntOrNull() ?: NyloRole.TRIO.size).coerceIn(1, XARPUS_MAX)) { NyloRole.Melee }
                 where == TobRoom.MAIDEN && System.getenv("TOB_TRIO_SIZE") == "4" -> NyloRole.QUAD
+                where == TobRoom.NYLOCAS -> NyloScales.roles((System.getenv("TOB_TRIO_SIZE")?.toIntOrNull() ?: 3).coerceIn(TobGroup.MIN_SIZE, TobGroup.MAX_SIZE)).map(NyloScales::seatRole)
                 else -> NyloRole.TRIO
             }
         if (where == TobRoom.BLOAT) {
@@ -348,8 +349,15 @@ constructor(
         val crew =
             group.seats.mapIndexed { k, seat ->
                 val role = seat.role
-                val sets = if (xarpus) NyloLoadout.xarpusSets() else if (maiden) NyloLoadout.maidenSets(role, quad) else NyloLoadout.sets(role)
-                seat to spawnCrewBot(if (xarpus) "X${k + 1}_$tag" else "${role.name}$tag", seat, sets, maiden || xarpus)
+                val sets =
+                    when {
+                        xarpus -> NyloLoadout.xarpusSets()
+                        maiden -> NyloLoadout.maidenSets(role, quad)
+                        where == TobRoom.NYLOCAS -> NyloScales.roles(group.size)[k].sets
+                        else -> NyloLoadout.sets(role)
+                    }
+                val again = group.seats.take(k).any { it.role == role }
+                seat to spawnCrewBot(if (xarpus) "X${k + 1}_$tag" else "${role.name}$tag${if (again) "_${k + 1}" else ""}", seat, sets, maiden || xarpus)
             }
         if (crew.any { it.second == null }) {
             for ((_, bot) in crew) bot?.let(bots::remove)

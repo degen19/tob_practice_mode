@@ -1,13 +1,14 @@
 package org.rsmod.content.raids.tob.solo
 
 /**
- * The Nylocas bots' learned target choice (`tob/nylo_policy.tsv`): per role, a weight for each of [FEATURES] and each
+ * The Nylocas bots' learned target choice (`tob/nylo_policy.tsv` for a trio, `tob/nylo_policy_<size>.tsv` for the
+ * other party sizes): per role (its key in [NyloScales]), a weight for each of [FEATURES] and each
  * weapon, trained in the stand-alone Nylocas sim; and each weapon's chance to kill a nylocas with so many hitpoints
  * left in one hit, from the damage the server's bots deal.
  */
 class NyloPolicy(private val weights: Map<String, DoubleArray>, private val kills: Map<String, DoubleArray>) {
     /** A role's weights for where the room is: waves 1-19, 20-27, 28 to the end each have their own. */
-    fun weights(role: Char, waves: Int): DoubleArray = weights.getValue("$role${PHASE_FROM.indexOfLast { waves >= it }}")
+    fun weights(role: String, waves: Int): DoubleArray = weights.getValue("$role${PHASE_FROM.indexOfLast { waves >= it }}")
 
     fun killP(weapon: NyloCrew.Weapon, big: Boolean, hp: Int): Double {
         if (hp <= 0) return 1.0
@@ -30,14 +31,16 @@ class NyloPolicy(private val weights: Map<String, DoubleArray>, private val kill
 
         val PHASE_FROM = listOf(0, 20, 28)
 
-        const val FILE = "/tob/nylo_policy.tsv"
+        private val BY_SIZE = java.util.concurrent.ConcurrentHashMap<Int, NyloPolicy>()
 
-        /** `TOB_NYLO_POLICY` (tests): a weights file to play instead of the one shipped. */
-        val LOADED: NyloPolicy by lazy {
-            val text = System.getenv("TOB_NYLO_POLICY")?.let { java.io.File(it).readText() }
-                ?: checkNotNull(NyloPolicy::class.java.getResourceAsStream(FILE)) { "missing $FILE" }.bufferedReader().readText()
-            parse(text)
-        }
+        /** A party of [size]'s weights; `TOB_NYLO_POLICY` (tests) plays a weights file instead of the one shipped. */
+        fun forSize(size: Int): NyloPolicy =
+            BY_SIZE.getOrPut(size) {
+                val file = if (size == 3) "/tob/nylo_policy.tsv" else "/tob/nylo_policy_$size.tsv"
+                val text = System.getenv("TOB_NYLO_POLICY")?.let { java.io.File(it).readText() }
+                    ?: checkNotNull(NyloPolicy::class.java.getResourceAsStream(file)) { "missing $file" }.bufferedReader().readText()
+                parse(text)
+            }
 
         fun parse(text: String): NyloPolicy {
             val size = FEATURES.size + NyloCrew.Weapon.entries.size + POST_FEATURES.size

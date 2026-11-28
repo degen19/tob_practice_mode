@@ -273,9 +273,11 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     /** The tick each dead nylocas stops counting (Int.MAX_VALUE: a big one waiting to split). */
     private val dying = ArrayList<Int>()
 
+    private fun partyIndex(): Int = (party().size - 1).coerceIn(0, SMALL_HP.size - 1)
+
     private fun spawnNylo(s: Spawn) {
         val first = s.rot[0]
-        val npc = spawn(typeOf(s.big, false, first), CoordGrid(OX + s.x, OY + s.y, 0), if (s.big) hp(BIG_HP, ENTRY_BIG_HP) else hp(SMALL_HP, ENTRY_SMALL_HP))
+        val npc = spawn(typeOf(s.big, false, first), CoordGrid(OX + s.x, OY + s.y, 0), if (s.big) hp(BIG_HP[partyIndex()], ENTRY_BIG_HP) else hp(SMALL_HP[partyIndex()], ENTRY_SMALL_HP))
         npc.moveRestrict = dev.openrune.types.MoveRestrict.BlockedNormal
         val pillar = if (s.target == "A") null else pillars.first { it.name == s.target }
         nylos += Nylo(npc, t, s.big, s.lane, s.rot, s.target == "A", pillar, wave, "w$wave:${s.x}:${s.y}:${if (s.big) "B" else "s"}", CoordGrid(OX + s.x, OY + s.y, 0))
@@ -285,7 +287,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         for (i in 0 until 2) {
             val style = "MRG"[rand(3)]
             val c = CoordGrid(at.x + i, at.z + i, 0)
-            val npc = spawn(typeOf(false, false, style), c, hp(SMALL_HP, ENTRY_SMALL_HP))
+            val npc = spawn(typeOf(false, false, style), c, hp(SMALL_HP[partyIndex()], ENTRY_SMALL_HP))
             npc.moveRestrict = dev.openrune.types.MoveRestrict.BlockedNormal
             val n = Nylo(npc, t, false, null, style.toString(), false, nearestPillar(c), wave, "$parent:$i")
             n.style = style
@@ -714,10 +716,11 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val CAP_WAVE = 20
         const val CAP_EARLY = 12
         const val CAP_LATE = 24
-        const val SMALL_HP = 8
+        /** A normal-mode nylocas's hitpoints by party size, one to five (Blert's base hitpoints). */
+        val SMALL_HP = intArrayOf(8, 8, 8, 9, 11)
         const val ENTRY_SMALL_HP = 2
         const val ENTRY_BIG_HP = 3
-        const val BIG_HP = 16
+        val BIG_HP = intArrayOf(16, 16, 16, 19, 22)
         const val SMALL_LIFE = 52
 
         /** The longest a hit takes to land (a barrage from across the room): one queued longer ago never will. */
