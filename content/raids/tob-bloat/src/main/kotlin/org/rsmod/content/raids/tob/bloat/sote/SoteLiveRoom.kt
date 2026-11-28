@@ -167,6 +167,7 @@ class SoteLiveRoom(
      * under to the shadow realm, the rest south of the maze (a solo under first).
      */
     private fun teleport(t: Int, under: SoteEngine.P?, crossers: List<SoteEngine.P>) {
+        if (sote.isSlotAssigned) sote.resetFaceEntity()
         for (p in engine.ps) if (!p.dead) botOf(p)?.anim(TELEPORT_SEQ)
         (under ?: crossers.singleOrNull()?.takeIf { team == 1 })?.let { botOf(it)?.say(SoteRules.CHOSEN) }
         paintFloor(DARK)
