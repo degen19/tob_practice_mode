@@ -119,9 +119,18 @@ object SoteMaze {
         return Maze(seed, bestRoute(tiles(seed), seed))
     }
 
-    /** The player under (teleported to column 6, two south of row A): ticks to the first tile, by its column. */
-    fun underToStart(col: Int) = if (col in 4..8) 1 else if (col <= 3 || col <= 11) 2 else 3
+    /** The player under (teleported to column 6, two south of row A): ticks to the first tile by its column, running. */
+    fun underToStart(col: Int) = (max(abs(col - 6), 2) + 1) / 2
 
-    /** The runners (south of 3A, then 5A): ticks from beside 5A to the first tile, by its column. */
-    fun runnersToStart(col: Int) = if (col in 3..7) 1 else if (col <= 2 || col <= 9) 2 else if (col <= 11) 3 else 4
+    /**
+     * The players above (owner): from south of its west end (column 1, 3 south of row A) they head for the middle of the
+     * maze (column 6, just south of row A) in case it's a far-right maze - where they are after k moves.
+     */
+    val ABOVE_PATH = listOf(1 to -3, 3 to -1, 5 to -1, 6 to -1)
+
+    /** The players above [k] moves in click the first tile (column [col], row A) as it lights and run to it from the next tick: ticks until they're on it. */
+    fun aboveToStart(col: Int, k: Int): Int {
+        val (x, y) = ABOVE_PATH[min(k, ABOVE_PATH.size - 1)]
+        return max(1, (max(abs(col - x), -y) + 1) / 2)
+    }
 }

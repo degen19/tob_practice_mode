@@ -459,16 +459,16 @@ class SoteLiveRoom(
             maze = Visual(run.maze, runners, t + SoteRules.TELEPORT_AFTER, under, trail = true)
             val route = run.maze.route.map { mazeTile(it.x, it.y) }
             fun all(f: (Player) -> Unit) = runners.forEach { p -> botOf(p)?.let(f) }
-            at(t + 5) { all { clicks.walk(it, at(SoteRules.MAZE_X + 3, SoteRules.MAZE_A - 1)) } }
-            at(t + 6) { all { clicks.walk(it, at(SoteRules.MAZE_X + 5, SoteRules.MAZE_A - 1)) } }
-            at(run.onFirst - SoteMaze.runnersToStart(run.maze.start)) { all { clicks.walk(it, route[0]) } }
+            val (midX, midY) = SoteMaze.ABOVE_PATH.last()
+            at(t + 4) { all { clicks.walk(it, at(SoteRules.MAZE_X + midX, SoteRules.MAZE_A + midY)) } }
+            at(run.light) { all { clicks.walk(it, route[0]) } }
             for (k in 1..run.maze.toN) at(run.onFirst + k - 1) { all { clicks.walk(it, route[k]) } }
-            // the player under lights the route below for them, a tile a tick from its first tile, then out by the portal
+            // the player under lights the route below for them: on its first tile, waiting there for the others, then a tile a tick; out by the portal
             under?.let { u ->
                 val below = run.maze.route.map { shadowTile(it.x, it.y) }
                 at(t + SoteRules.TELEPORT_AFTER + 1) { botOf(u)?.let { clicks.walk(it, below[0]) } }
-                for (k in 1 until below.size) at(run.light + k - 1) { botOf(u)?.let { clicks.walk(it, below[k]) } }
-                val end = run.light + below.size - 1
+                for (k in 1 until below.size) at(run.go + k - 2) { botOf(u)?.let { clicks.walk(it, below[k]) } }
+                val end = run.go + below.size - 2
                 at(end) { botOf(u)?.let { clicks.walk(it, shadow(SoteRules.SHADOW_X + run.maze.route.last().x, SoteRules.PORTAL_Y)) } }
                 outFromUnder(u, end + 2)
             }
