@@ -77,6 +77,7 @@ constructor(
         raids.travel = { p, r, a -> travel(p, r, a) }
         raids.rewatch = { p -> rewatch(p) }
         raids.startGroup = { leader, group, room -> startGroup(leader, group, room) }
+        raids.gearUp = { group, at -> gearUp(group, at) }
         SoloBarrier.onStarted = { room -> followIn(room) }
         if (System.getenv("TOB_NODEATH") != null) org.rsmod.api.player.PracticeSettings.noDeaths = true
         onEvent<GameLifecycle.StartCycle> { tickRooms() }
@@ -167,7 +168,7 @@ constructor(
 
     /** Leaves the room you're in (or stops watching a bot team) for the lobby; from inside a script ([access]) the jump is made there. */
     private fun returnToLobby(player: Player, access: ProtectedAccess? = null) {
-        val dest = raids.lobby ?: EXIT
+        val dest = raids.lobby?.invoke() ?: EXIT
         val watched = watching(player) ?: roomOf(player)?.takeIf { it in trios }
         if (watched != null) {
             endTrio(watched, player)
@@ -432,9 +433,15 @@ constructor(
         val maiden = where == TobRoom.MAIDEN
         val quad = group.size == 4
         val tag = "g${++groupRuns}"
+        val geared = ArrayDeque(raids.followers.remove(leader.username)?.filter { it.isSlotAssigned && it in bots.all } ?: emptyList())
+        if (geared.size != group.bots.size) {
+            for (bot in geared) bots.remove(bot)
+            geared.clear()
+        }
         val members =
             group.seats.map { seat ->
                 seat.person?.let { name -> people.first { it.username == name } }
+                    ?: geared.removeFirstOrNull()?.also { refit(it, seat, maiden, quad) }
                     ?: spawnCrewBot("${seat.role.name}$tag", seat, if (maiden) NyloLoadout.maidenSets(seat.role, quad) else NyloLoadout.sets(seat.role), maiden)
             }
         if (members.any { it == null }) {
@@ -526,7 +533,7 @@ constructor(
             TobHud.close(p, d.eventBus)
             p.npcViewDistance = null
             p.playerViewDistance = null
-            val dest = raids.lobby ?: EXIT
+            val dest = raids.lobby?.invoke() ?: EXIT
             protectedAccess.launch(p) { telejump(dest, TeleportType.Exempt) }
             p.mes("Your team returns to the lobby.")
         }
@@ -548,6 +555,23 @@ constructor(
             p.npcViewDistance = null
             p.playerViewDistance = null
         }
+    }
+
+    /** The lobby's Gear up: [group]'s bot seats in their Maiden kit at [at], in seat order (none if any can't spawn). */
+    private fun gearUp(group: TobGroup, at: CoordGrid): List<Player>? {
+        val quad = group.size == 4
+        val tag = "g${++groupRuns}"
+        val spawned = ArrayList<Player>()
+        for (seat in group.seats.filter { it.person == null }) {
+            val bot = spawnCrewBot("${seat.role.name}$tag", seat, NyloLoadout.maidenSets(seat.role, quad), true)
+            if (bot == null) {
+                for (b in spawned) bots.remove(b)
+                return null
+            }
+            org.rsmod.game.entity.util.PathingEntityCommon.telejump(bot, d.collision, at)
+            spawned += bot
+        }
+        return spawned
     }
 
     private fun spawnCrewBot(name: String, seat: TobSeat, sets: List<GearSet>, maiden: Boolean): Player? {

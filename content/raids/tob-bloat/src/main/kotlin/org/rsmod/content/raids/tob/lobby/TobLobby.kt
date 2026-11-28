@@ -49,8 +49,10 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
     private val logger = InlineLogger()
     private var base: CoordGrid? = null
     private val wanderers = ArrayList<Player>()
+    private val trails = HashMap<String, ArrayDeque<CoordGrid>>()
 
     override fun ScriptContext.startup() {
+        onEvent<GameLifecycle.LateCycle> { if (base != null) follow() }
         onEvent<GameLifecycle.StartCycle> {
             val at = base
             if (at == null) {
@@ -62,7 +64,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         onPlayerLogin {
             val at = base ?: return@onPlayerLogin
             if (player.accountId < 0) return@onPlayerLogin
-            PathingEntityCommon.telejump(player, d.collision, at.translate(SPAWN.first, SPAWN.second))
+            PathingEntityCommon.telejump(player, d.collision, arrival(at))
         }
         for ((npc, room) in ENTRANCES) onOpNpc1(npc) { enter(room) }
         onOpNpc1(TM19) { mes("TM 19: Behind that door, a random room, role and scale. I'll brief you once it's open.") }
@@ -115,7 +117,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         }
         val at = CoordGrid(region.southWest.x, region.southWest.z, 0)
         base = at
-        raids.lobby = at.translate(SPAWN.first, SPAWN.second)
+        raids.lobby = { arrival(at) }
         lay(at)
         for ((npc, spot) in BOSS_SPOTS) place(npc, at, spot)
         for ((light, spot) in LIGHTS.zip(BOSS_SPOTS.map { it.second })) loc(light, at, spot, LocAngle.West)
@@ -193,7 +195,6 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
     private fun tick(at: CoordGrid) {
         if (at == NO_LOBBY) return
         val cycle = d.mapClock.cycle
-        for (player in d.players) widenView(player)
         if (cycle % POTATO_CHECK == 0) {
             val tile = at.translate(POTATO_SPOT.first, POTATO_SPOT.second)
             if (d.objRepo.findAll(tile).none { it.type == POTATO.asRSCM(RSCMType.OBJ) }) d.objRepo.add(POTATO, tile, Int.MAX_VALUE)
@@ -211,17 +212,44 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         }
     }
 
+    /** Where someone arriving in the lobby lands: a random open tile of the 5x5 round the spawn. */
+    private fun arrival(at: CoordGrid): CoordGrid {
+        val open =
+            (-ARRIVAL_SPREAD..ARRIVAL_SPREAD).flatMap { dx ->
+                (-ARRIVAL_SPREAD..ARRIVAL_SPREAD).map { dz -> at.translate(SPAWN.first + dx, SPAWN.second + dz) }
+            }.filter { d.collision[it.x, it.z, it.level] == 0 }
+        return open.getOrNull(d.random.of(open.size.coerceAtLeast(1))) ?: at.translate(SPAWN.first, SPAWN.second)
+    }
+
     /**
-     * The hall is wider than the 15 tiles npcs and players are sent from, so anyone in it is sent everyone in it (the
-     * client's own draw distance still decides the scenery). Leaving puts the defaults back.
+     * Each geared-up team walks behind its leader in single file, run after the tick's movement: the leader's footsteps
+     * are kept tile by tile and the nth bot heads for the nth step back. A bot's walk lands next tick, so while the
+     * leader has further to go each aims one step nearer (that tile is clear by then). A leader who's gone, or out of the
+     * lobby, takes the bots with them.
      */
-    private fun widenView(player: Player) {
-        if (inLobby(player)) {
-            if (player.npcViewDistance != VIEW_DISTANCE) player.npcViewDistance = VIEW_DISTANCE
-            if (player.playerViewDistance != VIEW_DISTANCE) player.playerViewDistance = VIEW_DISTANCE
-        } else {
-            if (player.npcViewDistance == VIEW_DISTANCE) player.npcViewDistance = null
-            if (player.playerViewDistance == VIEW_DISTANCE) player.playerViewDistance = null
+    private fun follow() {
+        for ((name, line) in raids.followers.entries.toList()) {
+            val leader = d.players.firstOrNull { it.username == name }
+            if (leader == null || !inLobby(leader) || line.none { it.isSlotAssigned }) {
+                raids.followers.remove(name)
+                trails.remove(name)
+                for (bot in line) bots.remove(bot)
+                continue
+            }
+            val trail = trails.getOrPut(name) { ArrayDeque(listOf(leader.coords)) }
+            val last = trail.first()
+            val moving = leader.coords != last
+            if (moving) {
+                val dx = leader.coords.x - last.x
+                val dz = leader.coords.z - last.z
+                if (Math.abs(dx) > 1 || Math.abs(dz) > 1) trail.addFirst(last.translate(Integer.signum(dx), Integer.signum(dz)))
+                trail.addFirst(leader.coords)
+                while (trail.size > line.size + 1) trail.removeLast()
+            }
+            for ((i, bot) in line.withIndex()) {
+                val spot = trail.getOrNull(if (moving && leader.routeDestination.isNotEmpty()) i else i + 1) ?: trail.last()
+                if (bot.isSlotAssigned && bot.coords != spot) bots.walk(bot, spot)
+            }
         }
     }
 
@@ -250,7 +278,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         const val DISC_CENTRE = SIZE / 2 + 0.5
         const val DISC_RADIUS = 20.0
         const val WALK_MARGIN = 0.4
-        const val VIEW_DISTANCE = SIZE
+        const val ARRIVAL_SPREAD = 2
         const val TILE_KEY = 64
         const val BOSS_RING = 15
         const val PILLAR_RING = 18.2
@@ -341,7 +369,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         val PILLAR_DEGREES = listOf(22.5, 67.5, 112.5, 157.5, 202.5, 247.5, 292.5, 337.5)
         val TRAPDOOR_SPOT = ring(0, 17.5)
         val TM19_SPOT = ring(10, 16)
-        val SPAWN = ring(180, 14)
+        val SPAWN = ring(180, 7)
         val TEACHER_SPOT = CENTRE.first to CENTRE.second + 1
         val BOARD_SPOT = ring(-STATION_DEGREES, STATION_RING)
         val GEAR_SPOT = ring(STATION_DEGREES, STATION_RING)

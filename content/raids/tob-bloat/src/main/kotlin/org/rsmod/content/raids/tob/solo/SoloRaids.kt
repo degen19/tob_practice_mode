@@ -113,8 +113,14 @@ class SoloRaids {
     /** Set by [SoloRaidScript]: the lobby's Start, a team's [TobGroup] taken to a room; null once done, else why not. */
     var startGroup: ((Player, TobGroup, TobRoom) -> String?)? = null
 
-    /** Set by the lobby once it's built: its spawn tile, where leaving the Theatre takes you. */
-    var lobby: CoordGrid? = null
+    /** Set by the lobby once it's built: a tile to arrive on (a random one round its spawn), where leaving the Theatre takes you. */
+    var lobby: (() -> CoordGrid)? = null
+
+    /** Set by [SoloRaidScript]: a team's bot seats spawned in their kit at a tile (the lobby's Gear up), null if there's no room. */
+    var gearUp: ((TobGroup, CoordGrid) -> List<Player>?)? = null
+
+    /** Bots geared up in the lobby, following their leader (by username); the leader's Start takes them in as the bot seats. */
+    val followers = HashMap<String, List<Player>>()
 
     /** Set by [org.rsmod.content.raids.tob.bloat.SupplyChest]: its supplies list (the potato's Gear opens it). */
     var supplies: (suspend (ProtectedAccess) -> Unit)? = null

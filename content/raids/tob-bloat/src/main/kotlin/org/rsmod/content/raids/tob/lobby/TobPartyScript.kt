@@ -6,6 +6,7 @@ import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.script.onCommand
 import org.rsmod.api.script.onOpNpc1
 import org.rsmod.api.script.onPlayerLogout
+import org.rsmod.content.raids.tob.bloat.RaidBots
 import org.rsmod.content.raids.tob.solo.SeatBook
 import org.rsmod.content.raids.tob.solo.SoloRaids
 import org.rsmod.content.raids.tob.solo.TobGroup
@@ -19,18 +20,19 @@ import org.rsmod.plugin.scripts.ScriptContext
 
 /**
  * Grouping in the lobby, a mock until the interfaces exist: `::party` invites and join requests, and Mr. Mordaut's Build
- * Team, which sets the party's [TobGroup] (size, who sits where, each freezer's spellbook) and starts it at Maiden.
+ * Team, which sets the party's [TobGroup] (size, who sits where, each freezer's spellbook), gears up its bots to follow the
+ * leader round the hall in single file (the same bots go in on Start) and starts it at Maiden.
  */
 class TobPartyScript
 @Inject
-constructor(private val parties: TobParties, private val players: PlayerList, private val raids: SoloRaids) : PluginScript() {
+constructor(private val parties: TobParties, private val players: PlayerList, private val raids: SoloRaids, private val bots: RaidBots) : PluginScript() {
     override fun ScriptContext.startup() {
         onCommand("party") {
             desc = "Lobby party: ::party | invite <name> | accept <name> | request <name> | approve <name> | leave"
             cheat { party() }
         }
         onOpNpc1(TobLobby.TEACHER) { buildTeam() }
-        onPlayerLogout { parties.leave(player.username)?.let { tell(it, "${player.displayName} has left the party.") } }
+        onPlayerLogout { leave(player) }
     }
 
     private fun Cheat.party() {
@@ -41,7 +43,7 @@ constructor(private val parties: TobParties, private val players: PlayerList, pr
             "accept" -> accept(player, name ?: return player.mes("::party accept <name>"))
             "request" -> request(player, name ?: return player.mes("::party request <name>"))
             "approve" -> approve(player, name ?: return player.mes("::party approve <name>"))
-            "leave" -> parties.leave(player.username)?.let { tell(it, "${player.displayName} has left the party."); player.mes("You leave the party.") } ?: player.mes("You're not in a party.")
+            "leave" -> if (leave(player)) player.mes("You leave the party.") else player.mes("You're not in a party.")
             else -> player.mes("::party | invite <name> | accept <name> | request <name> | approve <name> | leave")
         }
     }
@@ -63,6 +65,7 @@ constructor(private val parties: TobParties, private val players: PlayerList, pr
         val party = parties.partyLedBy(leader.username)?.takeIf { player.username in it.invited } ?: return player.mes("${leader.displayName} hasn't invited you.")
         if (!parties.join(party, player.username)) return player.mes("That party is full.")
         tell(party, "${player.displayName} has joined the party.")
+        regear(party)
     }
 
     private fun request(player: Player, name: String) {
@@ -78,12 +81,43 @@ constructor(private val parties: TobParties, private val players: PlayerList, pr
         val target = online(name)?.takeIf { it.username in party.asked } ?: return leader.mes("$name hasn't asked to join.")
         if (!parties.join(party, target.username)) return leader.mes("Your party is full.")
         tell(party, "${target.displayName} has joined the party.")
+        regear(party)
     }
 
     private fun show(player: Player) {
         val party = parties[player.username] ?: return player.mes("You're not in a party: ::party invite <name> or ::party request <name>.")
         player.mes("Party led by ${party.leader}: ${party.members.joinToString()}.")
         for (line in describe(party.group)) player.mes(line)
+    }
+
+    /** Takes [player] out of their party, sending their followers home if they led it; false if they weren't in one. */
+    private fun leave(player: Player): Boolean {
+        dismiss(player.username)
+        val party = parties.leave(player.username) ?: return false
+        tell(party, "${player.displayName} has left the party.")
+        regear(party)
+        return true
+    }
+
+    /** Gear up: the team's bot seats spawn by the leader in their kit and fall in behind them (replacing any already out). */
+    private fun gearUp(party: TobParty, leader: Player): String? {
+        val spawn = raids.gearUp ?: return "The Theatre isn't ready."
+        dismiss(party.leader)
+        if (party.group.bots.isEmpty()) return "Everyone's a person: there are no bots to gear up."
+        val line = spawn(party.group, leader.coords) ?: return "There's no room for the bots right now."
+        raids.followers[party.leader] = line
+        return null
+    }
+
+    /** After the team changes, the bots following its leader are swapped for the new team's. */
+    private fun regear(party: TobParty) {
+        if (party.leader !in raids.followers) return
+        val leader = online(party.leader) ?: return dismiss(party.leader)
+        gearUp(party, leader)?.let { leader.mes(it) }
+    }
+
+    private fun dismiss(leader: String) {
+        for (bot in raids.followers.remove(leader) ?: return) bots.remove(bot)
     }
 
     private fun tell(party: TobParty, text: String) {
@@ -100,6 +134,7 @@ constructor(private val parties: TobParties, private val players: PlayerList, pr
                 add("Choose my seat")
                 if (leads) add("Team size: ${party.group.size}")
                 if (leads) add("Freezers' spellbook")
+                if (leads) add("Gear up the team")
                 if (leads) add("Start at Maiden")
                 add("Done")
             }
@@ -109,6 +144,7 @@ constructor(private val parties: TobParties, private val players: PlayerList, pr
                 picked == "Choose my seat" -> chooseSeat(party)
                 picked.startsWith("Team size") -> chooseSize(party)
                 picked == "Freezers' spellbook" -> chooseBook(party)
+                picked == "Gear up the team" -> return gearUp(party, player)?.let { mes(it) } ?: mes("Your team falls in behind you.")
                 picked == "Start at Maiden" -> return start(party, TobRoom.MAIDEN)
                 else -> return
             }
@@ -122,6 +158,7 @@ constructor(private val parties: TobParties, private val players: PlayerList, pr
         val old = party.group.seats
         party.group = party.group.copy(seats = TobGroup.standardRoles(size).mapIndexed { i, role -> TobSeat(role, old.getOrNull(i)?.person) })
         party.reseat()
+        regear(party)
         mes("The team is a ${SIZE_NAMES.getValue(size)}.")
     }
 
@@ -135,6 +172,7 @@ constructor(private val parties: TobParties, private val players: PlayerList, pr
         if (mine >= 0) updated[mine] = updated[mine].copy(person = null)
         updated[choice] = target.copy(person = player.username)
         party.group = party.group.copy(seats = updated)
+        regear(party)
         mes("You'll play Player ${choice + 1}, the ${target.role}.")
     }
 
@@ -142,6 +180,7 @@ constructor(private val parties: TobParties, private val players: PlayerList, pr
         val choice = menu("Freezers' spellbook", "Ancients (no Death Charge)", "Lunars with Spellbook Swap (Death Charge too)")
         val book = if (choice == 0) SeatBook.Standard else SeatBook.LunarSwap
         party.group = party.group.copy(seats = party.group.seats.map { if (it.role.freezes) it.copy(book = book) else it })
+        regear(party)
         mes("Freezers on ${if (book == SeatBook.Standard) "the Ancients" else "the Lunars, swapping for barrages"}.")
     }
 

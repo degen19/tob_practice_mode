@@ -41,7 +41,7 @@ FROZEN = 255
 NPC_SCALES = {"bloat": (132, 132), "nylocas": (170, 170), "xarpus": (64, 64)}
 STATION_RING = 7.6
 TRAPDOOR = (0, 17.5)
-SPAWN = (180, 14)
+SPAWN = (180, 7)
 
 
 def hsl(h, s, l):
@@ -303,7 +303,8 @@ def rubble():
     pillars = [loc_centre(ring_spot(22.5 + 45 * k, PILLAR_RING), 3) for k in range(8)]
     stations = [ring_spot(d, STATION_RING) for d in (-STATION_DEGREES, STATION_DEGREES)]
     keep_clear = [(CENTRE, CENTRE + 1, 2.5), (CENTRE, CENTRE, 6.4)]
-    keep_clear += [(x + 0.5, z + 0.5, 2.2) for x, z in stations + [ring_spot(*TRAPDOOR), ring_spot(*SPAWN)]]
+    keep_clear += [(x + 0.5, z + 0.5, 2.2) for x, z in stations + [ring_spot(*TRAPDOOR)]]
+    keep_clear += [(x + 0.5, z + 0.5, 3.2) for x, z in [ring_spot(*SPAWN)]]
     keep_clear += [(x, z, size / 2 + 1.6) for (x, z), size in bosses]
 
     def clear(x, z, pad=0.0):
