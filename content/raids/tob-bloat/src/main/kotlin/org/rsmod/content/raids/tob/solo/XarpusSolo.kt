@@ -46,6 +46,8 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private var exhumeds = 0
     private var firstExhumed = -1
     var screechAt = -1
+
+    private var rearedAt = -1
         private set
     var heals = 0
         private set
@@ -122,6 +124,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         exhumeds = 0
         firstExhumed = -1
         screechAt = -1
+        rearedAt = -1
         heals = 0
         gaze = -1
         dead = -1
@@ -310,6 +313,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         for (p in party) poison(p)
         poolTicks.keys.retainAll(party.toSet())
         for (p in party) trample(p)
+        if (phase == 2 && party.isNotEmpty() && t == nextSpit - 1) rear()
         if (phase == 2 && party.isNotEmpty() && t >= nextSpit) spit()
         if (phase == 3 && t - gazeAt >= GAZE_TICKS) turn()
     }
@@ -320,6 +324,16 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      * His spit at the next player in turn. Under him on the tick, they're trampled instead: he still rears to spit
      * (Blert logs the attack) but throws nothing. Where the others in turn stand now is where it bounces to.
      */
+    /**
+     * He rears the tick before he spits: the throw's sound is in the rear's animation, so it comes as players click to
+     * step back, and the spit takes the tile they stood on the tick after.
+     */
+    private fun rear() {
+        xarpus.facePlayer(nextSpitAt() ?: return)
+        xarpus.anim("seq.tob_xarpus_attack_ranged")
+        rearedAt = t
+    }
+
     private fun spit() {
         nextSpit = t + SPIT_EVERY
         val order = order()
@@ -330,7 +344,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         lastSpitAt = t
         lastSpitTarget = p
         xarpus.facePlayer(p)
-        xarpus.anim("seq.tob_xarpus_attack_ranged")
+        if (rearedAt != t - 1) xarpus.anim("seq.tob_xarpus_attack_ranged")
         recordAttack(xarpus, 10)
         if (under(tile)) return
         val next = (1 until order.size).map { real(order[(k + it) % order.size].coords) }
