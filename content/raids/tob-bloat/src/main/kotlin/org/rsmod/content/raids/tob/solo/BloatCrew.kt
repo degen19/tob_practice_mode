@@ -209,7 +209,8 @@ class BloatCrew(
         val moving = track != null || hiding || !seat.stall || inDown || t < seat.firstSwing || t >= b.nextAttack
         val swinging = weapon != null && inReach(pos, bx, by) || weapon != null && moving && inReach(step(pos, target, landing[t + 1].orEmpty(), bx, by), bx, by)
         if (swinging) {
-            swing(b, weapon!!, t, inDown, copy?.castsAt(t + 1) ?: (team.size >= ON_COOLDOWN || seat.walkStalls == null || t in seat.walkStalls))
+            val handInLock = landing.any { (at, tiles) -> at in t + 1..t + 1 + STALL_LOCK && pos in tiles }
+            swing(b, weapon!!, t, inDown, !handInLock && (copy?.castsAt(t + 1) ?: (team.size >= ON_COOLDOWN || seat.walkStalls == null || t in seat.walkStalls)))
         } else {
             if (track != null) walk(b, target)
             else if (moving && target != pos) walk(b, step(pos, target, landing[t + 1].orEmpty(), bx, by))
@@ -217,6 +218,7 @@ class BloatCrew(
             if (pnecks(p) > 0 && !worn(p, PNECK)) equip(p, PNECK)
         }
         if (b.castAt >= 0 && t >= b.castAt + STALL_LOCK && p.inv.any { it?.id == VIAL_WATER.asRSCM(dev.openrune.rscm.RSCMType.OBJ) }) bots.useItem(p, VIAL_WATER.asRSCM(dev.openrune.rscm.RSCMType.OBJ), EMPTY_OP)
+        if (t == b.stallCast && landing.any { (at, tiles) -> at in t..t + STALL_LOCK && pos in tiles }) b.stallCast = -1
         if (t == b.stallCast) {
             bots.spell(p, HUMIDIFY)
             walk(b, pos)

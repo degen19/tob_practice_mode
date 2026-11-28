@@ -248,7 +248,8 @@ def run(proc, seed, record=False, weapons=None, policy=None):
         for i in room.tick(positions):
             p = ps[i]
             p.stunned_until = t + 4
-            hit(p, rng.randint(30, 50))
+            p.held.append(rng.randint(30, 50))
+            p.locked_until = max(p.locked_until, t + 4)
             stuns += 1
         bx, by = room.sw
         acts, spells = [], []
@@ -399,10 +400,13 @@ def run(proc, seed, record=False, weapons=None, policy=None):
                 p.next_attack = t + SPEED[wpn]
                 p.last_swing = t
                 acts.append([p.i, wpn])
-                if p.stall and down is None and (p.walk_stalls is None or t in p.walk_stalls if team < 3 else True) and (policy is None or policy.stall(p, ps, room, t)):
+                hand_in_lock = any(p.pos in v for when, v in hands_by.items() if t < when <= t + 1 + STALL_LOCK)
+                if p.stall and down is None and not hand_in_lock and (p.walk_stalls is None or t in p.walk_stalls if team < 3 else True) and (policy is None or policy.stall(p, ps, room, t)):
                     p.stall_cast = t + 1
             elif p.necks > 0 and p.neck != "pneck":
                 p.neck = "pneck"
+            if t == p.stall_cast and any(p.pos in v for when, v in hands_by.items() if t <= when <= t + STALL_LOCK):
+                p.stall_cast = -1
             if t == p.stall_cast:
                 spells.append([p.i, "HUMIDIFY"])
                 p.locked_until = t + STALL_LOCK
