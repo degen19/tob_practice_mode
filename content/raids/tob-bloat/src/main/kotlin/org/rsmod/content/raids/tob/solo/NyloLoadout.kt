@@ -64,7 +64,24 @@ object NyloLoadout {
     val OBLIGATOR = GearSet(MELEE_ARMOUR + (Wearpos.RightHand to "obj.obligator"))
     val CLAWS = GearSet(MELEE_ARMOUR + (Wearpos.RightHand to "obj.dragon_claws"))
     val DINH = GearSet(MELEE_ARMOUR + (Wearpos.RightHand to "obj.dinhs_bulwark"))
-    val AYAK = GearSet(MELEE_ARMOUR + listOf(Wearpos.RightHand to "obj.eye_of_ayak", Wearpos.LeftHand to "obj.book_of_the_dead"))
+    const val EYE_OF_AYAK = "obj.eye_of_ayak"
+    val AYAK = GearSet(MELEE_ARMOUR + listOf(Wearpos.RightHand to EYE_OF_AYAK, Wearpos.LeftHand to "obj.book_of_the_dead"))
+    val AYAK_RANGED = GearSet(RANGED_ARMOUR + listOf(Wearpos.RightHand to EYE_OF_AYAK, Wearpos.LeftHand to "obj.book_of_the_dead"))
+
+    /** The mage casts the Ayak as the top teams do (Blert): its magic pieces over the ranged gear, with the ward. */
+    val AYAK_MAGE =
+        GearSet(
+            RANGED_ARMOUR.filter { (slot, _) -> MAGE_ARMOUR.none { it.first == slot } } + MAGE_ARMOUR +
+                listOf(Wearpos.RightHand to EYE_OF_AYAK, Wearpos.LeftHand to "obj.elidinis_ward_fortified"),
+        )
+
+    /** The set a [style] of player casts the Ayak in. */
+    fun ayak(style: Char): GearSet =
+        when (style) {
+            'G' -> AYAK_MAGE
+            'R' -> AYAK_RANGED
+            else -> AYAK
+        }
 
     /** Barrage in the ranged gear with the magic pieces over it: the highest magic accuracy the team has (as the sim). */
     val BARRAGE = GearSet(RANGED_ARMOUR.filter { (slot, _) -> MAGE_ARMOUR.none { it.first == slot } } + MAGE_ARMOUR + (Wearpos.RightHand to "obj.ancient_sceptre_ice"))
@@ -109,7 +126,7 @@ object NyloLoadout {
     fun sets(role: NyloRole): List<GearSet> =
         when (role) {
             NyloRole.Melee -> listOf(SCYTHE, OBLIGATOR, DINH, CROSSBOWS, AYAK, TBOW)
-            NyloRole.Ranger -> listOf(TBOW, CHINS, CROSSBOWS, AYAK, SCYTHE, CLAWS)
+            NyloRole.Ranger -> listOf(TBOW, CHINS, CROSSBOWS, AYAK_RANGED, SCYTHE, CLAWS)
             NyloRole.Mage, NyloRole.Freezer -> listOf(BARRAGE, TOME, CROSSBOWS, TBOW, SCYTHE, CLAWS)
         }
 
