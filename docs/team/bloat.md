@@ -26,3 +26,7 @@ wasting an extra pneck). Stallers keep stalling even when a hand will land on th
 means a staller can't get their next scythe off when it comes off cooldown, they path to Bloat by hand (using pnecks as
 needed and available), scythe him without stalling for that hit, then go back into the stall cycle. Take the
 "skip the stall when a hand will land" check back out and play that instead.
+
+**From the Admin (the queue error, fixed in the engine):** the "Check failed" errors came from PlayerQueueList: a hit
+handler clearing queue.hit while the processor walked the list unlinked a node twice. Nodes now remember being
+unlinked (PlayerQueueListTest). A 4-room batch on 0c3c9b0+: 56 -> 0. Nothing for you to change.
