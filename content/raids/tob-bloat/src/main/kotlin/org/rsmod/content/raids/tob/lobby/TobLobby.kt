@@ -68,7 +68,10 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
             if (player.accountId < 0) return@onPlayerLogin
             PathingEntityCommon.telejump(player, d.collision, arrival(at))
         }
-        for ((npc, room) in ENTRANCES) onOpNpc1(npc) { enter(room) }
+        for ((i, entrance) in ENTRANCES.withIndex()) {
+            val (npc, room) = entrance
+            for (form in listOfNotNull(npc, CALM[i], RISING[i], RESTING[i])) onOpNpc1(form) { enter(room) }
+        }
         onOpNpc1(TM19) { mes("TM 19: Behind that door, a random room, role and scale. I'll brief you once it's open.") }
         onOpLoc1(TRAPDOOR) { if (inLobby(player)) mes("The trapdoor's bolted for now: the random raid isn't ready yet.") }
         onOpNpc1(BOARD) { mes("The party board isn't up yet: ::party invite / request for now.") }
@@ -126,10 +129,10 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         raids.onModeSwitch = { entry -> showMode(entry) }
         for ((light, spot) in LIGHTS.zip(BOSS_SPOTS.map { it.second })) loc(light, at, spot, LocAngle.West)
         loc(SYMBOL, at, CENTRE, LocAngle.West)
-        place(TEACHER, at, TEACHER_SPOT, Direction.North)
+        solid(place(TEACHER, at, TEACHER_SPOT, Direction.North))
         place(TM19, at, TM19_SPOT)
-        place(BOARD, at, BOARD_SPOT)
-        place(GEAR, at, GEAR_SPOT)
+        solid(place(BOARD, at, BOARD_SPOT))
+        solid(place(GEAR, at, GEAR_SPOT))
         for ((pillar, deg) in PILLARS.zip(PILLAR_DEGREES)) {
             val spot = ring(deg, PILLAR_RING)
             loc(pillar, at, spot, facingMiddle(spot))
@@ -241,6 +244,12 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
             val next = due.second
             if (next != null) boss.transmog(npcType(next), Int.MAX_VALUE) else boss.resetTransmog()
         }
+    }
+
+    /** Mr. Mordaut's desk and the stations are furniture: nobody walks through them (npcs don't block players). */
+    private fun solid(npc: Npc) {
+        val size = npc.type.size
+        for (dx in 0 until size) for (dz in 0 until size) d.collision.add(npc.coords.x + dx, npc.coords.z + dz, npc.coords.level, CollisionFlag.BLOCK_WALK)
     }
 
     private fun npcType(name: String) = checkNotNull(ServerCacheManager.getNpc(name.asRSCM(RSCMType.NPC))) { "no npc $name" }
