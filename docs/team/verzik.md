@@ -161,3 +161,21 @@ exit, the Dawnbringer lies on the tile the party hits her from in P1 (the middle
 Told apart by who carries it: if no one in the party has one (Xarpus's skeleton gives it), it's put down when the room
 is built. A restart now takes the old floor one away before putting it down (two used to stack up). It goes when P1
 dies as before.
+
+**Solo room: the owner's look at a solo vs the 34:22 solo WR (Blert's 40 fastest solos, `tools/blert` scale 1):**
+Blert's solos: her climb-down form 4 ticks after P1's hitpoints hit 0 (23 of 40; 5 in 15), P2 13 ticks after it
+(40/40), her first P2 attack 3 after that, P3 4 after her P2-to-P3 form, her first P3 attack 6 after that; reds come
+on the tick of the summon, her next attack 12 later. Player hits after her attack: zap 2 ticks (122 of 236), P3
+ranged/magic 4 (628 of 1,311), P3 melee 2.
+1. P1 to P2: the climb-down came a tick early (3 -> 4 after P1 dies) and walked to 4313 (-> 4312, Blert's tile),
+   and P2 came in replaying the 14-tick rise over her first attacks. The rise is the climb-down form's own walk; P2
+   now comes in on the tick it ends (13 after the climb-down) without replaying it.
+2. P2 ranged (urn): flew 5 ticks; the WR frame by frame: it leaves half a tick into her cast and bursts on its tile
+   2 ticks after. Now launched at 15 client cycles, lands at 60.
+3. P2 zap: crossed at 17 cycles a tile (~4 ticks); now arrives and hits 2 ticks after her attack (Blert).
+4. P3 ranged/magic: the bolt left a tick in and hit about 2 ticks after. The WR: her cast at 7:38.4, the bolt
+   leaves at 7:39.6, reaches the player at 7:40.2, the hit shows at 7:40.8 - 4 ticks, as Blert. Now leaves at 2,
+   arrives at 3, hit on 4. (verzikSim's P3 AUTO_DELAY is 2, marked "assumed"; the WR and Blert say 4.)
+5. Reds: a green spawning swirl played on each red's tile; in the WR the red just rises (that swirl is the purple's
+   landing). Taken off. Still to find: the pale-blue dome round her as she summons (and a smaller one at her feet
+   on every P2 attack) - not identified in the cache.
