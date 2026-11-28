@@ -168,6 +168,7 @@ class SoteLiveRoom(
      */
     private fun teleport(t: Int, under: SoteEngine.P?, crossers: List<SoteEngine.P>) {
         for (p in engine.ps) if (!p.dead) botOf(p)?.anim(TELEPORT_SEQ)
+        (under ?: crossers.singleOrNull()?.takeIf { team == 1 })?.let { botOf(it)?.say(SoteRules.CHOSEN) }
         paintFloor(DARK)
         at(t + SoteRules.TELEPORT_AFTER) {
             under?.let { u -> botOf(u)?.let { go(it, shadow(SoteRules.UNDER_X, SoteRules.UNDER_Y)) } }

@@ -6,6 +6,7 @@ import org.rsmod.api.player.lockOverheads
 import org.rsmod.api.player.output.soundSynth
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.stat.hitpoints
+import org.rsmod.content.raids.tob.bloat.sote.SoteRules
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.hit.Hit
@@ -263,7 +264,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             it.frozen = true
             it.routeDestination.clear()
         }
-        mes("Sotetseg chooses you as her target!")
+        mes(SoteRules.CHOSEN)
     }
 
     /** A maze as the game rolls them: 8 columns, each within 5 of the last; odd rows run sideways between them. */
