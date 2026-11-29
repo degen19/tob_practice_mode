@@ -1,9 +1,10 @@
-# The Pestilent Bloat is undead: a salve amulet's bonus applies to him.
+# The Pestilent Bloat is undead: a salve amulet's bonus applies to him. Nothing a player casts freezes him.
 [[npc]]
 id = "npc.tob_bloat"
 inherit = "npc.tob_bloat"
 [npc.params]
 "param.undead" = 1
+"param.freeze_resistance" = 100
 "param.defend_sound" = "synth.tob_bloat_hit"
 
 # Sotetseg's Defence can't be taken below 100.
