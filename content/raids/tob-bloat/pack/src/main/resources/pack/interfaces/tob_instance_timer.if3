@@ -1,0 +1,20 @@
+[[interface]]
+name = "interface.tob_instance_timer"
+width = 512
+height = 334
+on_load = ["clientscript.tob_instance_timer_init", "component.tob_instance_timer:area", "component.tob_instance_timer:box"]
+
+[[component]]
+name = "area"
+type = "layer"
+width = 512
+height = 334
+
+[[component]]
+name = "box"
+type = "layer"
+parent = "area"
+x = 8
+y = 80
+width = 20
+height = 14
