@@ -243,9 +243,10 @@ visit downloads the cache (about 240 MB) and the browser keeps it after that.
 
 ### View distance
 
-The browser draws 70 tiles by default (TSPS's default was 25; its range is 25 to 160): the client's
-own render distance, and the GPU plugin's Draw distance default when that plugin is on. Players can
-still lower it in the GPU plugin. Checked: a fresh profile reports 70 after login.
+The browser's view distance defaults to the most TSPS allows, 160 tiles (TSPS's default was 25):
+the client's own render distance, and the GPU plugin's Draw distance default when that plugin is
+on. TSPS's plain renderer draws at most 90 of them; the 117 HD plugin draws the full 160. Players
+can lower it in the GPU plugin. Checked: a fresh profile reports 160 after login.
 
 ### Building for the live site
 

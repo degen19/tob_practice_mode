@@ -27,7 +27,7 @@ index 39301b69..b547177e 100644
                  <div className="game-canvas-shell">
                      <div className="game-canvas-stage">
 diff --git a/client/game/OsrsClient.ts b/client/game/OsrsClient.ts
-index 3aa02711..515bc570 100644
+index 3aa02711..9e5c8bc7 100644
 --- a/client/game/OsrsClient.ts
 +++ b/client/game/OsrsClient.ts
 @@ -1,3 +1,4 @@
@@ -40,7 +40,7 @@ index 3aa02711..515bc570 100644
  const MIN_RENDER_DISTANCE = 25;
  const MAX_RENDER_DISTANCE = 160;
 -const DEFAULT_RENDER_DISTANCE = MIN_RENDER_DISTANCE;
-+const DEFAULT_RENDER_DISTANCE = 70;
++const DEFAULT_RENDER_DISTANCE = 160;
  const DEFAULT_FPS_LIMIT = 240;
  const MOBILE_MAX_RESIDENT_MAPS = 48;
  const MAP_SQUARE_SIZE_TILES = 64;
@@ -117,7 +117,7 @@ index 8c04a027..fd3b02e8 100644
              REMEMBERED_TITLE_Y,
              0xffff00,
 diff --git a/client/game/plugins/gpu/GpuConfig.ts b/client/game/plugins/gpu/GpuConfig.ts
-index f8742d37..15877018 100644
+index f8742d37..e2860e8e 100644
 --- a/client/game/plugins/gpu/GpuConfig.ts
 +++ b/client/game/plugins/gpu/GpuConfig.ts
 @@ -46,7 +46,7 @@ export const GpuConfig = ConfigGroup("gpu", {
@@ -125,7 +125,7 @@ index f8742d37..15877018 100644
          units: " tiles",
          range: { min: MIN_DRAW_DISTANCE, max: MAX_DRAW_DISTANCE },
 -        default: MIN_DRAW_DISTANCE,
-+        default: 70,
++        default: 160,
      }),
      fpsLimit: ConfigItem({
          name: "FPS limit",
