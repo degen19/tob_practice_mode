@@ -178,3 +178,9 @@ server time and on agreement with Blert per seat.
 - Replays (fe13fb86): g6 trio median 2:57.6 and its fastest of 12 (2:52.8), next to live.
 - The sim overstates the schedule's cost (13 ticks for the 60% list vs 4 on the server), so iterate on the server; ES
   around the schedule gains ~0.5 a chunk.
+- Round 2 on g6 (wip/g6x; trio, interleaved, 36 a side, mean / 2:55.2 or better / stalls): g6 296.89 / 28% / 2.78;
+  + the ranger's wave 26-31 end sequence as targets without tiles (60%) 297.56 / 17% / 3.11; + 10 chins 298.22 / 11%
+  / 2.86. Then g6 296.22 / 19% / 2.75 vs 10 chins only in Blert's chin waves (trio 6, 7, 9-11, 17, 21, 22, 31; every
+  size in `chinwaves` lines) 297.33 / 22% / 3.00. Blert's trios throw 9.2 chins a room, 2.6 of them in wave 31; the
+  bots throw theirs over waves 19-29 and none in 6 or 9. The 10-chin budget still costs ~1 tick until the filling is
+  trained under it; the env TOB_NYLO_CRITICAL points the crew at another critical-attacks file for A/Bs.
