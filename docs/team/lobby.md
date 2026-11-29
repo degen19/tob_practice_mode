@@ -129,3 +129,28 @@ to a position goes in both.
 - Shared files you'll touch (`SoloRaids.kt`, `TobPartyScript.kt`): say so in the commit. Bring the stored-setup shape
   to the Admin before building (varps/dbrows vs account storage).
 
+
+## From the owner (29 Nov, 02:51): individual and team setups - the lobby's storage proposal, for the Admin
+
+What the owner wants:
+- **Individual setups:** a player saves their worn gear, inventory and spellbook at the gear rack and loads them back.
+- **Team setups:** a party leader saves the whole team's (every seat, people and bots) as one setup.
+- **Joining a party with a team setup:** at the gear rack the player sees the team setup's seats and either uses
+  **Load Set** to take any seat's gear, or goes to the Gear/Supplies window to gear from scratch.
+- **No team setup:** everyone gears individually, with no Load Set. The leader gears the bots one by one at the bot
+  table (Mr. Mordaut's desk: the bot-setup builder still waiting on the owner's interface).
+- **To-do, later:** a window for the leader showing every member's inventory and worn equipment live while the team
+  gears, to check it's all right.
+
+Storage proposal (the lobby's; the Admin asked to approve the shape before building): **Perm inventories**, which
+`CharacterInventoryPipeline` already saves per character (every `InvScope.Perm` inv in the player's map). No new
+tables and no attrs.
+- Individual: 5 slots, `inv.tob_setup_<n>_worn` (14) + `inv.tob_setup_<n>_pack` (28), and the spellbook in a
+  Perm varbit per slot (2 bits each). Slots are named by their weapon ("Setup 2: Scythe of vitur"), since varps can't
+  hold strings.
+- Team: on the leader's account, 3 slots × 5 seats, `inv.tob_team_<t>_<seat>_worn` / `_pack`, plus a Perm varbit
+  per seat for the spellbook. The seat's role comes from the party's TobGroup when saved, and is stored in a varbit
+  too. Saving captures everyone's current worn gear and inventory: the people in the party and the bots following the
+  leader. While the leader's party has a team setup loaded, members see it at the rack (it's read from the leader's
+  online inventories, so it's there only while the leader is online).
+- Invs only exist once used (`invMap.getOrPut`), so accounts that never save store nothing.
