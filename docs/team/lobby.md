@@ -17,6 +17,12 @@ and goes in with bots filling the empty seats.
 - **`api/player/.../PracticeSettings.kt`:** practice toggles (no deaths, infinite supplies, Nylo labels...). These are
   global today.
 - **Supplies:** `bloat/SupplyChest.kt`, `bloat/SupplyCatalog.kt`, and the `tob_supplies` interfaces in the pack.
+  - Items not yet available go in `SupplyCatalog.NOT_YET_AVAILABLE`: sent with a count of 2, drawn greyed with the
+    `stop` sprite, refused on take.
+  - Fun Items tab: `lobby/FunItems.kt` and `pack/configs/tob_fun_items.toml` (smelling salts, super surge, undying
+    phoenix necklace, Charged ballista). The ballista's per-style range goes through `StyleAttackRanges` in
+    combat-commons; its style names are written over the combat tab's (`FunItems.relabel`).
+- **Gear rack:** Gear opens the supplies window; Spellbook and Pre-pot are in `lobby/GearRack.kt`.
 
 ## What to build
 
@@ -110,6 +116,13 @@ to a position goes in both.
      `web/README.md` "Found while testing"). Until the board is in, rename the command (e.g. `::team`).
    - Browser and launcher players use the same board (one server, one protocol); the web agent wires the browser
      side once yours is in.
+   - **Done (lobby, 29 Nov):** `TobPartyScript.board()`. "Read" on the board opens `tob_partylist`; lines, Refresh,
+     Make/My party and Friends/Clan come back as pause buttons (`tob_partylist:list` sub = line,
+     `tob_partylist:contents` subs 0-2). A party's `tob_partydetails` answers on `tob_partydetails:universe`: back 0,
+     refresh 1, unblock 2, size 3, level 4, action 5 (Disband/Leave/Withdraw/Apply), mode 6, kick 7+slot,
+     accept 12+i, reject 22+i. Lines and rows are sent with the game's own `tob_partylist_addline`,
+     `tob_partydetails_addmember` / `_addapplicant` and `script2323` (finalise). `varp.tob_mycontroller` is -1 out of
+     a party. `::party` is gone.
 2. **The gear rack** (the Gear stand): saved setups, "Next" 2 above - a player saves gear, inventory and spellbook
    under a name and loads it from the stand or the potato, stored per account on the server. The stand's menu and the
    Supplies window already work in the browser client.

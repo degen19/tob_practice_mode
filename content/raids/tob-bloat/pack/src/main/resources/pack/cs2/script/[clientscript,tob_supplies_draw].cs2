@@ -13,11 +13,21 @@ while ($slot < 200) {
         cc_setgraphicshadow(0x333333);
         cc_setoutline(1);
         cc_setobject_nonum($obj, 1);
-        cc_setop(1, "Take-1");
-        cc_setop(2, "Take-5");
-        cc_setop(3, "Take-10");
-        cc_setop(4, "Take-X");
-        cc_setopbase(append(append("<col=ff9040>", oc_name($obj)), "</col>"));
+        if (inv_getnum(tob_supplies, $slot) = 2) {
+            cc_settrans(160);
+            cc_setop(1, "Not yet available");
+            cc_setopbase(append(append("<col=9f9f9f>", oc_name($obj)), "</col>"));
+            cc_create($grid, ^iftype_graphic, calc($slot + 200));
+            cc_setposition(calc(6 + $slot % 10 * 46), calc(4 + $slot / 10 * 40), ^setpos_abs_left, ^setpos_abs_top);
+            cc_setsize(32, 32, ^setsize_abs, ^setsize_abs);
+            cc_setgraphic("stop");
+        } else {
+            cc_setop(1, "Take-1");
+            cc_setop(2, "Take-5");
+            cc_setop(3, "Take-10");
+            cc_setop(4, "Take-X");
+            cc_setopbase(append(append("<col=ff9040>", oc_name($obj)), "</col>"));
+        }
     }
     $slot = calc($slot + 1);
 }

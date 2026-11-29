@@ -187,7 +187,7 @@ class BloatCrew(
         if (weapon != null && weapon != SCYTHE && !carries(p, weapon)) weapon = SCYTHE
         if (weapon != null && weapon != SCYTHE && energy(p) < SPEC_COST.getValue(weapon)) weapon = if (inDown || t >= seat.firstSwing) SCYTHE else null
 
-        val stomp = inDown && k in BloatRules.STOMP_AT - STOMP_LEAD..BloatRules.STOMP_AT &&
+        val stomp = inDown && k in BloatRules.STOMP_HIT - 1 - STOMP_LEAD until BloatRules.STOMP_HIT &&
             bloat.npc.hitpoints > STOMP_FINISH * team.count { inside(it) && it.player.hitpoints > 0 }
         if (stomp) weapon = null
         var hiding = (t < seat.firstSwing && !inDown) || (rewalk && !seat.rewalkAttack) || (next != null && next - t > 4 && t >= b.nextAttack - 1)

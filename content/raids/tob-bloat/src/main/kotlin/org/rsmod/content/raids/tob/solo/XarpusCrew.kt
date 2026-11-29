@@ -485,19 +485,26 @@ class XarpusCrew(
 
     /**
      * The screech is due: no more spits, so no step-backs. Wait on a tile beside a side's middle, where his first stare
-     * can be got out of in a run tick whichever quarter it is.
+     * can be got out of in a run tick whichever quarter it is. A swing before his first stare that can't get there in
+     * time goes from the nearest clean tile beside him instead (Blert: a third of those swings are from a side's end).
      */
     private fun brace(b: Bot, here: CoordGrid, due: Int): Boolean {
         if (due == t) return false
         val spots = SAFESPOTS.map { tile(it) }
+        val reach = maxOf(1, due - t)
         if (b.home !in spots || b.home in room.pooled) {
             val homes = crew.filter { it !== b }.map { it.home }.toSet()
-            val reach = maxOf(1, due - t)
             spots.minWithOrNull(compareBy<CoordGrid> { runTicks(here, it) > reach }.thenBy { it in room.pooled }.thenBy { it in homes }.thenBy { abs(it.x - here.x) + abs(it.z - here.z) })
                 ?.let { b.home = it }
         }
-        if (here == b.home) return false
-        walk(b, b.home)
+        val to =
+            if (runTicks(here, b.home) > reach && due < room.firstTurnDue()) {
+                RING.map { tile(it) }.filter { runTicks(here, it) <= reach && !fouled(it) }.minByOrNull { cheb(it, b.home) } ?: b.home
+            } else {
+                b.home
+            }
+        if (here == to) return false
+        walk(b, to)
         return true
     }
 
@@ -509,7 +516,8 @@ class XarpusCrew(
      * for its next swing, is acid or isn't beside a side's middle - to a safe tile beside him it can reach in time:
      * beside a side's middle if it can (a corner or a middle is slower to cross from), then clean - so a turn never
      * costs a swing. Till his first turn, 8 ticks after the screech, he stares at nobody, and a swing the tick after it
-     * can't see where he turned, so it goes anyway. A crew tick's swing is judged on the stare after the room's step
+     * can't see where he turned, so it goes anyway, walking straight in if it's a tile out (a screech the crew's tick
+     * didn't see coming: the hits that take him to 33% land after it). A crew tick's swing is judged on the stare after the room's step
      * before it: it lands after the turn when it's past the turn's tick.
      */
     private fun stare(b: Bot, here: CoordGrid, due: Int): Boolean {
@@ -535,6 +543,7 @@ class XarpusCrew(
         }
         if (here == b.home) return false
         if (due == t && (safe(here) || blind) && besideHim(here)) return false
+        if (due == t && blind && RING.any { r -> tile(r).let { cheb(it, here) == 1 && (it.x == here.x || it.z == here.z) && !fouled(it) } }) return false
         walk(b, b.home)
         return true
     }
@@ -548,7 +557,9 @@ class XarpusCrew(
      * Where it steps back to on the spit before its next swing (Blert: the line three out from him, along its side and
      * round the corners), picked once it knows: without acid or acid on its way, not another's, reachable by the spit
      * and close enough to its swing tile after. A swing the tick after the spit walks straight in from the step-back,
-     * so then it's straight out from a clean tile beside him it can swing from.
+     * so then it's straight out from a clean tile beside him it can swing from. Near the screech, a later swing prefers a
+     * dump with a P3 safespot in reach before it, round the corners if its own line has none: he can screech the tick
+     * after any spit.
      */
     private fun stepBack(b: Bot, here: CoordGrid, spit: Int, due: Int): CoordGrid {
         if (b.backFor == spit && !fouled(b.dumped)) return b.dumped
@@ -563,8 +574,16 @@ class XarpusCrew(
                     .firstOrNull { besideHim(it) && it != home && !fouled(it) && reach(out(it, 2)) }
                     ?.also { b.clean = it }?.let { out(it, 2) }
             } else {
-                BACK_SHIFTS.map { l -> CoordGrid(home.x + 2 * n[0] + l * lat[0], home.z + 2 * n[1] + l * lat[1], home.level) }
-                    .firstOrNull { reach(it) && runTicks(it, home) <= due - spit }
+                val line = BACK_SHIFTS.map { l -> CoordGrid(home.x + 2 * n[0] + l * lat[0], home.z + 2 * n[1] + l * lat[1], home.level) }
+                val near = room.xarpus.hitpoints * 100 <= room.xarpus.baseHitpointsLvl * NEAR_SCREECH_PCT
+                if (!near) {
+                    line.firstOrNull { reach(it) && runTicks(it, home) <= due - spit }
+                } else {
+                    val spots = SAFESPOTS.map { tile(it) }
+                    (line + BAND.map { tile(it) }.filter { it !in line }.sortedBy { cheb(it, home) })
+                        .filter { reach(it) && runTicks(it, home) <= due - spit }
+                        .minByOrNull { c -> if (spots.any { runTicks(c, it) < due - spit }) 0 else 1 }
+                }
             }
         b.backFor = spit
         b.dumped = pick ?: if (due == spit + 1) out(clean(b, home), 2) else out(home, 2)
@@ -867,6 +886,13 @@ class XarpusCrew(
          * clean for the P3 safespots.
          */
         val PAIR_RAGS: List<IntArray> = CLOCKWISE.filter { (x, y) -> !((y == -1 || y == 5) && (x == 1 || x == 3)) && !((x == -1 || x == 5) && (y == 1 || y == 3)) }
+
+        /** At or under this much of his hitpoints the screech can come the tick after the next spit (33% and 4 ticks). */
+        const val NEAR_SCREECH_PCT = 43
+
+        /** The step-back band: every tile three out from his 5x5, round the corners. */
+        val BAND: List<IntArray> =
+            (-3..7).flatMap { x -> (-3..7).map { y -> intArrayOf(x, y) } }.filter { (x, y) -> x == -3 || x == 7 || y == -3 || y == 7 }
 
         /** Every tile touching his 5x5. */
         val RING: List<IntArray> =

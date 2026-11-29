@@ -48,10 +48,11 @@ class SupplyChest @Inject constructor(private val spellbooks: MagicSpellbookMana
 
     override fun ScriptContext.startup() {
         solo.supplies = { it.open() }
-        solo.gearStand = { it.open(modes = false) }
+        solo.gearStand = { it.openSupplies(Tab.Gear) }
         onOpLoc1(CHEST) { open() }
         for (tab in Tab.entries) onIfModalButton("component.tob_supplies:tab${tab.ordinal}") { showTab(tab) }
         onIfModalButton("component.tob_supplies:grid") { take(it.comsub, it.op) }
+        onIfModalButton("component.tob_supplies:clear") { clearInventory() }
         onIfModalButton(SIDE_ITEMS) {
             if (it.op == IfButtonOp.Op1) giveBack(it.comsub) else if (it.op == IfButtonOp.Op10 && player.inv[it.comsub] != null) objExamine(player.inv, it.comsub)
         }
@@ -67,15 +68,13 @@ class SupplyChest @Inject constructor(private val spellbooks: MagicSpellbookMana
         }
     }
 
-    /** The supplies list; [modes] false leaves out the mode switch (the lobby's gear stand: that's Mr. Mordaut's). */
-    private suspend fun ProtectedAccess.open(modes: Boolean = true) {
-        val options = if (modes) OPTIONS else OPTIONS.dropLast(1)
-        val choice = menu("Supplies", *options.toTypedArray())
+    private suspend fun ProtectedAccess.open() {
+        val choice = menu("Supplies", *OPTIONS.toTypedArray())
         // close the list first: the item search below must not be tied to it (its closing would end the search)
         ifClose()
         when (choice) {
-            13 -> goToRoom()
-            14 -> solo.switchMode(player)
+            12 -> goToRoom()
+            13 -> solo.switchMode(player)
             0 -> openSupplies(Tab.Runes)
             1 -> openSupplies(Tab.Gear)
             2 -> openSupplies(Tab.Ammo)
@@ -88,7 +87,6 @@ class SupplyChest @Inject constructor(private val spellbooks: MagicSpellbookMana
             9 -> book(Spellbook.Arceuus)
             10 -> restore()
             11 -> maxStats()
-            12 -> clearInventory()
         }
     }
 
@@ -109,13 +107,17 @@ class SupplyChest @Inject constructor(private val spellbooks: MagicSpellbookMana
         tabs[player] = tab
         val inv = player.supplyInv
         inv.fillNulls()
-        for ((slot, item) in SupplyCatalog.items(tab).take(SUPPLY_SLOTS).withIndex()) inv[slot] = InvObj(item)
+        for ((slot, item) in SupplyCatalog.items(tab).take(SUPPLY_SLOTS).withIndex()) {
+            // a count of 2 tells the draw script to grey the item out
+            inv[slot] = InvObj(item, if (SupplyCatalog.available(item)) 1 else NOT_YET_AVAILABLE)
+        }
         player.runClientScript("clientscript.tob_supplies_tabs".asRSCM(RSCMType.CLIENTSCRIPT), tab.ordinal)
     }
 
     private suspend fun ProtectedAccess.take(slot: Int, op: IfButtonOp) {
         val tab = tabs[player] ?: return
         val item = SupplyCatalog.items(tab).getOrNull(slot) ?: return
+        if (!SupplyCatalog.available(item)) return mes("${item.name} isn't available yet.")
         val count =
             when (op) {
                 IfButtonOp.Op1 -> 1
@@ -202,6 +204,7 @@ class SupplyChest @Inject constructor(private val spellbooks: MagicSpellbookMana
         const val DRAG_SWAP = 1
         const val SUPPLY_INV = "inv.tob_supplies"
         const val SUPPLY_SLOTS = 200
+        const val NOT_YET_AVAILABLE = 2
         val OPTIONS =
             listOf(
                 "Runes",
@@ -216,7 +219,6 @@ class SupplyChest @Inject constructor(private val spellbooks: MagicSpellbookMana
                 "Arceuus spellbook",
                 "Restore stats, prayer, special and run",
                 "Set all stats to 99",
-                "Clear inventory",
                 "Go to another room",
                 "Switch Entry / Normal mode",
             )
