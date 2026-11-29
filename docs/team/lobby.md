@@ -154,3 +154,15 @@ tables and no attrs.
   leader. While the leader's party has a team setup loaded, members see it at the rack (it's read from the leader's
   online inventories, so it's there only while the leader is online).
 - Invs only exist once used (`invMap.getOrPut`), so accounts that never save store nothing.
+
+## From the owner (29 Nov, 03:32): trading with bots, and setups per boss (ideas, not yet asked for)
+- **"Manage setup" on a bot:** right-click a bot when no boss fight is on (between rooms, or in the lobby) to open
+  a trade-like window with your worn gear, inventory and rune pouch beside the bot's. Move things between you as
+  players trade in real runs, so supplies carry over room to room when a team walks Maiden, Bloat, Nylo in a row.
+  Players trade each other as normal. In the lobby, each bot's things can be adjusted the same way.
+  - Needs the crews (crew files, not the lobby's) to stop re-kitting bots on entering each room and to play from the
+    gear and supplies each bot actually has. Bring that to the Admin and the room agents before building.
+- **Setups per boss:** right-click a boss in the lobby ring to build that room's team setup and procedure, then load
+  straight into that boss with what the team would have there. Every reset gives the bots their room gear again.
+  - Fits team setups (TeamSetups.kt) with a room key, and the crews' room kits (NyloLoadout.maidenSets and the like)
+    as the default.
