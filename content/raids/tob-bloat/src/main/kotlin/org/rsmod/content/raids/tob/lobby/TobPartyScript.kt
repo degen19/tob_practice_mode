@@ -5,6 +5,7 @@ import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.script.onCommand
 import org.rsmod.api.script.onOpNpc1
+import org.rsmod.api.script.onOpNpc2
 import org.rsmod.api.script.onPlayerLogout
 import org.rsmod.content.raids.tob.bloat.RaidBots
 import org.rsmod.content.raids.tob.solo.SeatBook
@@ -32,7 +33,10 @@ constructor(private val parties: TobParties, private val players: PlayerList, pr
             desc = "Lobby party: ::party | invite <name> | accept <name> | request <name> | approve <name> | leave"
             cheat { party() }
         }
-        onOpNpc1(TobLobby.TEACHER) { buildTeam() }
+        for (form in TobLobby.TEACHER_FORMS) {
+            onOpNpc1(form) { buildTeam() }
+            onOpNpc2(form) { raids.switchMode(player) }
+        }
         raids.partyOf = { player -> parties[player.username]?.takeIf { it.members.size > 1 }?.let { party -> party.members.mapNotNull(::online).sortedBy { it.username != party.leader } } }
         onPlayerLogout { leave(player) }
     }
