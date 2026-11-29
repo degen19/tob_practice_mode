@@ -1,9 +1,9 @@
 // Builds the browser client for the live site: TSPS with our patch and overlay, pointed at the
 // server in server.json, as static files.
-// node web/client/scripts/build.mjs --cache=<cache host URL> [--config=web/site/server.json] [--public-url=/play]
-// Output: web/client/upstream/client/build
+// node web/client/scripts/build.mjs [--cache=<cache host URL>] [--config=web/site/server.json] [--public-url=/play] [--out=<dir>]
+// Output: web/client/upstream/client/build, copied to --out when given
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { cpSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,11 +20,11 @@ const configPath = resolve(args.config ?? join(clientDir, "..", "site", "server.
 const config = JSON.parse(readFileSync(configPath, "utf8"));
 const websocket = config.browser?.websocket ?? "";
 const modulus = config.game?.modulus ?? "";
-const cache = args.cache ?? "";
+const cache = args.cache ?? config.browser?.cache ?? "";
 const missing = [
     !websocket && "browser.websocket in server.json",
     !/^[0-9a-fA-F]{64,}$/.test(modulus) && "game.modulus in server.json",
-    !cache && "--cache=<URL of the cache host>",
+    !cache && "browser.cache in server.json (or --cache=<URL>)",
 ].filter(Boolean);
 if (missing.length > 0) {
     console.error(`build: missing ${missing.join(", ")}`);
@@ -51,4 +51,9 @@ run(process.execPath, ["../scripts/run-with-env.mjs", "production", "./node_modu
     REACT_APP_GAME_MODULUS: modulus,
     REACT_APP_CACHE_BASE_URL: cache.endsWith("/") ? cache : `${cache}/`,
 });
-console.log(`built: ${join(app, "build")}`);
+if (args.out) {
+    const out = resolve(args.out);
+    rmSync(out, { recursive: true, force: true });
+    cpSync(join(app, "build"), out, { recursive: true });
+}
+console.log(`built: ${args.out ? resolve(args.out) : join(app, "build")}`);

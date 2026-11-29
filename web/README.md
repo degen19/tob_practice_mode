@@ -274,6 +274,28 @@ through the relay with `proxy=v1` to a server with HAProxy AUTO, walked: 2,810 p
 The cache (about 240 MB per new player, once) is served by `scripts/cache-host.mjs` from the
 server's `.data/cache/LIVE`; where it's hosted for the public is the owner's call.
 
+### The site's Play page
+
+The "Web - deploy site" workflow builds the browser client into the site's `play/` folder when
+`server.json` has both `browser.websocket` (the relay's `wss://` address) and `browser.cache`
+(the cache host's address), using the Pages base path (`/tob_practice_mode/play` on github.io,
+`/play` on a custom domain). The Browser panel's button checks for `play/` on load: there, it
+reads "Play in browser" and links to it; missing, it stays "Coming soon". Empty browser fields
+mean the site deploys as before, without `play/`.
+
+For the Admin, once the owner's domain and tunnel are up:
+
+1. `server.json`: `browser.websocket` = `wss://<relay hostname>`, `browser.cache` =
+   `https://<cache hostname>` (plus `game.host` and `game.modulus` as before).
+2. Relay: `origins=` is the site's origin (`https://degen19.github.io`, or the custom domain),
+   and behind Cloudflare `client-ip-header=CF-Connecting-IP`, so the server sees each player's
+   address and its limit of 10 applies per player.
+3. Run "Web - deploy site".
+
+Tested: built with `--out` into a copy of the site, served it: without `play/` the button reads
+"Coming soon" with no link; with it, "Play in browser", which opened the client, logged in and
+walked the lobby (3,177 packets, 0 errors).
+
 ### Found while testing (for the Admin and the lobby)
 
 - **`::party` is the Party emote in the real client.** RuneLite's (and Jagex's) chat script runs

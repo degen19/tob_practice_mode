@@ -26,7 +26,24 @@ jobs:
           if missing:
               sys.exit("server.json is missing " + ", ".join(missing))
           EOF
-      - uses: actions/configure-pages@v5
+      - id: pages
+        uses: actions/configure-pages@v5
+      - name: Browser client into play/ when server.json names the relay and cache
+        id: browser
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json
+          b = json.load(open("web/site/server.json")).get("browser", {})
+          print("build=" + ("true" if b.get("websocket") and b.get("cache") else "false"))
+          EOF
+      - if: steps.browser.outputs.build == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - if: steps.browser.outputs.build == 'true'
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: node web/client/scripts/build.mjs --public-url="${{ steps.pages.outputs.base_path }}/play" --out=web/site/play
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/site
