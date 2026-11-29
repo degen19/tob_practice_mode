@@ -121,8 +121,11 @@ If OpenRS2 is unreachable from your workspace, tell the owner. The Admin has a w
     tick) -> Yes -> 231 "Verzik Vitur: Oh I'm going to enjoy this..." on the next tick, the same tick she transforms
     (npc 8369->8370, 10830->10831 in entry) and the fight starts; that chathead closes itself 0-1 ticks later, no
     Continue. The server has neither chathead now (`VerzikSolo.begin` and the live room go straight to the menu).
-    Barriers: 219 only, open one tick (the click on Yes, then "Please wait..."), the run carries straight through
-    at 2 tiles a tick, and the room's varbits 6447-6449 flip on the tick it closes.
+    Barriers: 219 only (the click on Yes, then "Please wait..."), and the room's varbits 6447-6449 flip on the tick
+    it closes. The crossing, from ~1,200 recorded (your own tile each tick): you stand at the barrier when the menu
+    opens; after Yes you move 2 tiles through the barrier in one tick, then don't move on the next tick (90% of
+    790, even with a walk click already queued); both ticks show pose 819. Then the run goes on at 2 tiles a tick.
+    So a click made on the crossing tick takes effect a tick later, never on the crossing tick itself.
   - Any change to the entry tick moves every crew's walk-in (Maiden's `walkIn` on the instance tick, Nylo's waves,
     Xarpus's answer timing): rerun each room's batch.
 
