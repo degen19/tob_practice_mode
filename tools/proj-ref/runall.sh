@@ -1,7 +1,7 @@
 #!/bin/bash
 # runall.sh [rooms...]: run each room once with PROJLOG in the scratch tree, logs to proj/server/<room>.log
+OUT=$(cd "$(dirname "$0")" && pwd)/server; mkdir -p "$OUT"
 cd "${SCRATCH:?set SCRATCH to a server checkout with projlog.patch applied}" || exit 1
-OUT=$(dirname "$0")/server
 ROOMS=${*:-maiden nylo bloat xarpus sote verzik}
 printf '\n\n' > /tmp/params2
 run() {
