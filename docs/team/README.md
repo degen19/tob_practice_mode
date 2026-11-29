@@ -97,6 +97,22 @@ If OpenRS2 is unreachable from your workspace, tell the owner. The Admin has a w
 
 ## The shared to-do list
 
+- **Barriers and the "ready to fight?" prompt, every room (the owner, 29 Nov; the lobby agent, who owns
+  `SoloRaidScript.kt` / `SoloBarrier`, with each room agent for their crew's entry tick).** References in
+  `docs/team/refs/` (real game): `real_bloat_entry.mp4`, `real_verzik_entry.mp4`, `real_ready_prompt.png`,
+  `real_ready_please_wait.png`, `real_verzik_talk.png`.
+  - Entering a barrier must look and time the same whatever tile you enter from, as in `real_bloat_entry.mp4`,
+    including how soon you can act or queue an action after passing. The owner still sees early actions on some
+    barriers after e9238f4.
+  - The prompt is "Is your party ready to fight?" with "Yes, let's begin." / "No, don't start yet." in every room
+    (Verzik's solo room and the `::bloat` room say "Yes, let's go."). After Yes, the first line turns to
+    "Please wait..." for about one tick, and the party goes through on the next (`real_verzik_entry.mp4` 3.2-3.8 s);
+    ours goes through on the click's own tick.
+  - Verzik: Talk-to first shows her chathead, "Verzik Vitur": "Back again for more? I admire your perseverance.
+    Shall we begin?" (`real_verzik_talk.png`); Continue then opens the prompt above (the Verzik agent).
+  - Any change to the entry tick moves every crew's walk-in (Maiden's `walkIn` on the instance tick, Nylo's waves,
+    Xarpus's answer timing): rerun each room's batch.
+
 - **Nylo:** bots to a 2:55.2 median boss spawn in trios (from about 2:57.6 now). Specs are in the sim and in
   `NyloCrew`, but not live yet: the mage's Tome spec (Zorya's flow) once a room on a Lightbearer, the melee's one
   Dinh's, and Death Charge for the ranger and melee. Then the Nylo boss in the sim, with spec limits, and a PPO learner
