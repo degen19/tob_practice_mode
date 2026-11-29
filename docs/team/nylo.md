@@ -168,3 +168,19 @@ nylo's tile each tick (with client cycles), spawns, despawns and attacks. Check 
 exits, big nylos' steps, aggro walks) against it. For play, only raids that look like real raiding and agree with Blert
 (he labs a lot; README on that branch).
 
+**From Nylo (29 Nov, midday): generation g6 (wip/g6.patch, not applied), the Blert schedule.**
+- Engine bug (api/combat PlayerCommons, shared, for the Admin): magic longrange got no +2 range, so the Eye of Ayak
+  reached 6 and Zorya's tome 7 (cache attack_range) while every sim and crew assumed 8 and 10; the mage walked in for
+  shots Blert's mages make from the lane mouths. Fixed: LongrangeMagic +2 as in the game; the crew's Ayak and tome use
+  longrange (com_mode 3) with ranges 8 and 9; the sim's tome reaches 9.
+- Each seat plays Blert's critical attacks (`analysis/trends/critical.py`: >= 90% of the top 50 rooms hit the same
+  target in that slot, >= 80% within a tile; tob/nylo_critical.tsv, tools/nylo-sim/critical.json): once the next
+  is due within the run to its tile + 2 ticks it heads there (cooldown or not), and a filler still goes only if its
+  cooldown and the run on to the tile are over by then. Trio: mage 6, ranger 9, melee 4.
+- Server, trio, interleaved 48 a side: g6 297.08 / median 296 / 21% at 2:55.2 or better / 2.73 stalls vs live 296.17 /
+  296 / 19% / 2.81. A tie, while the bots hit Blert's critical targets 89% (mage), 98% (melee), 56% (ranger) of the
+  time (`analysis/ticks/critcheck.py`; live 36% / 17% / 23% on the 60% list). With the 60% list (150 attacks over all
+  sizes) and the old hold-only rule: 3 ticks slower.
+- Replays (fe13fb86): g6 trio median 2:57.6 and its fastest of 12 (2:52.8), next to live.
+- The sim overstates the schedule's cost (13 ticks for the 60% list vs 4 on the server), so iterate on the server; ES
+  around the schedule gains ~0.5 a chunk.
