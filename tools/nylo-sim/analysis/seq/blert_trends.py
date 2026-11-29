@@ -84,7 +84,7 @@ for f in sorted(os.listdir(D)):
                 else:
                     age = w - tg['wave']
                     what = f"w{tg['wave']}{tg['lane']}{tg.get('slot', '')}{'B' if tg['big'] else 's'}{tg['col']}" if age <= 0 else f"old{tg['lane']}{'B' if tg['big'] else 's'}{tg['col']}(-{age})"
-                row.append(f"{what}:{wname((e['attack'].get('weapon') or {}).get('id'))}@{e['tick'] - t0:+d}")
+                row.append(f"{what}:{wname((e['attack'].get('weapon') or {}).get('id'))}@{e['tick'] - t0:+d}#{e['xCoord'] - 3264},{e['yCoord'] - 4224}")
             seq[(r, w)][len(seq[(r, w)])].append((boss, row))
 
 if os.environ.get('SEQ_JSON'):
