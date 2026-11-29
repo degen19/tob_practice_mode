@@ -225,6 +225,8 @@ REACT_APP_CACHE_BASE_URL=http://localhost:8090/
 REACT_APP_DEFAULT_WS_URL=ws://127.0.0.1:43595
 REACT_APP_DEFAULT_SERVER_ADDRESS=127.0.0.1:43595
 REACT_APP_GAME_MODULUS=<modulus>
+REACT_APP_BRAND_NAME=ToB Practice
+REACT_APP_DEFAULT_SERVER_NAME=ToB Practice
 ```
 
 ```
@@ -236,6 +238,25 @@ cd web/client/upstream/client && node ../scripts/run-with-env.mjs development ./
 
 The dev server needs about 1.8 GB of memory without source maps (3.2 GB with them). The first
 visit downloads the cache (about 240 MB) and the browser keeps it after that.
+
+### Building for the live site
+
+```
+node web/client/scripts/build.mjs --cache=<URL of the cache host> [--config=web/site/server.json] [--public-url=/play]
+```
+
+It fetches TSPS, applies the patch and overlay, installs, and builds static files into
+`web/client/upstream/client/build` (23 MB), pointed at the server in `server.json`: the relay's
+`browser.websocket`, `game.modulus`, and `name` as the client's name (page title, login screen,
+client settings). It refuses to build while `browser.websocket` or `game.modulus` is empty or no
+cache URL is given. TSPS's own branding ("RSPS.app") is replaced by that name (`overlay/client/config/brand.ts`).
+The build needs about 4 GB of memory (`NODE_OPTIONS=--max-old-space-size=4096`).
+
+Tested: built against a local `server.json`, served from a plain static server, logged in
+through the relay with `proxy=v1` to a server with HAProxy AUTO, walked: 2,810 packets, 0 errors.
+
+The cache (about 240 MB per new player, once) is served by `scripts/cache-host.mjs` from the
+server's `.data/cache/LIVE`; where it's hosted for the public is the owner's call.
 
 ### Found while testing (for the Admin and the lobby)
 
