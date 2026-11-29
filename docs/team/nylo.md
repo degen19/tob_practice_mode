@@ -132,7 +132,8 @@ their own amounts later). Server, interleaved, trio unless marked (mean / median
 **From Nylo (29 Nov, later):** owner: 10 chins a party (Blert +1-2), better gear is fine; aim for Blert-ish times.
 - Prefires measured properly (hits on nylos still in their lane, `analysis/trends/seats.py`): Blert trio 95 a room
   (Ayak 44%, blowpipe 22%, tbow 13%, chins 7%); live bots 78 (crossbows 38%, Tome 36%, Ayak 13%, chins 11%, tbow 1%).
-  By seat the gap is the mage (38 vs 29, Ayak vs Tome) and the ranger's tbow (8.5 vs 0.8 a room).
+  By seat the gap is the mage's volume (38 vs 29 lane hits; Tome and Ayak are the same 3-tick magic attack, so the
+  weapon isn't a difference) and the ranger's tbow (8.5 vs 0.8 a room).
 - Sim bug fixed in wip/g3.patch: the tbow used the crossbows' damage (17 a hit at speed 5), so it was never worth a
   pick. Server tbow (1,253 traced hits): 42 a hit, one-shots 77% of 16-HP bigs; now in dmg.json. Even so the sim
   prefers the crossbows (forcing tbow use slows it), as our crossbows out-damage Blert's blowpipe.
@@ -141,3 +142,17 @@ their own amounts later). Server, interleaved, trio unless marked (mean / median
   295.17 / 296. Every 9-10-chin build so far loses 2-3 ticks on the server and only ~0.5 in the sim, while g1 at 15
   chins without the trim tied live: find what the trimmed build does differently on the server before more training
   (trace a trimmed and an untrimmed run side by side: chins thrown by wave, ranger idle ticks, stalls by wave).
+
+**From Nylo (29 Nov, morning): the owner's direction is Blert's procedure first.** Bots must play each seat the way
+Blert's teams do (same targets, tiles, timings) so a person can play alongside them; the critical sequences anchor
+the 4-tick cycle and the learner only fills the ticks between them, including the moves that put each player on the
+next sequence's tile. If we're slower doing that, our filling or positioning falls short. Score every generation on
+server time and on agreement with Blert per seat.
+- First targeted test (wip/g4: g1 + trends played only for the trio mage's wave 9-12 prefires and the ranger's wave
+  26-31 end sequence, 15 chins): 296.00 / median 296, 31% at 2:55.2 or better, vs live 296.67 / 296 / 17% and g1
+  297.00 / 296 / 25% (36 a side, interleaved). The first Blert-procedure change that costs nothing.
+- Blert trio mage prefire tiles (`blert_trends.py` rows now carry the player's tile): w9 west big from 26,24, w10/w11
+  east from 37,24, w12 south from 32,19, 84-100% within a tile. Ranger end-sequence tiles around 31-33,22-24 (46-83%
+  within a tile), w31 west big from 27,24.
+- Next: extend the played sequences to every seat and size where Blert agrees (>= 60%), add moving to each
+  sequence's tile in the ticks before it, and measure per-seat agreement with Blert alongside time.
