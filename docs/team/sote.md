@@ -52,8 +52,14 @@ What the Admin found (not yet reproduced in the room):
 - Outside the room it's fine: in the Admin's harness, an Attack clicked on the stall's first free tick swings the
   next tick, with or without NPC Contact.
 
-To do: reproduce it in the room (a bot red-clicks the shark, stalls, clicks her on the tick off the maze), find which
-of the above it is, and check against Blert when she becomes attackable after the maze and when the first swing
-lands. The engine handler is shared (say so in the commit).
+Found (Sote room, 29 Nov): the first lead. In `server_sote_skip_click_lost.mp4` the Spellbook Swap goes off on server
+tick C (instance tick 2), she turns attackable on C+3 (instance tick 1, as she should) and the owner clicks her that tick;
+the server reads that click at the start of C+4, the cycle his stall's delay ends, while `isDelayed` still counted him
+delayed, so `OpNpcHandler` dropped it and the shark's Take went on. Blert agrees with the room otherwise: she turns
+attackable 1 tick after the crossers are off the top (team scales: 35 of 37 mazes) and the first swing is the tick after
+that (82 of 93); after an NPC Contact at C she is attackable on C+7 and the caster swings on C+8 (171 of 201), so a click on
+the stall's last locked tick is taken in the game. Fixed in the engine: on the cycle a player's delay ends, their input is
+read after the delayed script resumes (`PlayerInputProcess` / `PlayerMainProcess`), not dropped
+(`api/net` integration test `PlayerHeldInputTest`).
 
 **From the Admin (deploy122):** your instance timer box and the Nylo agent's were the same feature (same ids and files); main has Sotetseg's side (it also shows to watchers and sits in pvp_icons). Rebase on main before your next push.
