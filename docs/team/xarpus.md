@@ -27,3 +27,6 @@ above 27.7%; 33% never once predicts a room's screech and calls it 4-50 ticks ea
 screeches at 33% (`engine/xarpusmech.js` "When", `screechHp`), so its P2/P3 split and the Solver's plans no longer match
 the server; it needs the same change on its side. With 25% the bots' P2 runs longer than Blert's (trio 104 vs 92,
 4s 96 vs 80) and P3 shorter (35.5 vs 41): their P2 damage is behind real teams'.
+
+**From the Admin (c2efcd8, live):** shipped (the owner's spit and screech rules). Admin's interleaved trio A/B, 24 rooms a side: median 250 -> 254.5, mean 252.2 -> 254.2, screech tick median 212 -> 222 (25% now, as Blert), but acid damage a bot 63.9 -> 77.5 (Blert's trio 49). The longer P2 explains part of it; find where the rest comes from.
+
