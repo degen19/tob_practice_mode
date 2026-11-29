@@ -99,3 +99,20 @@ to a position goes in both.
 - This ties "Build procedure" (Next 3) and saved setups (Next 2) to watching. Settle the interface and the stored
   procedure's shape with the Admin before building; the interface follows AGENTS.md "Interface design".
 
+## From the Admin (29 Nov, for the owner and the web agent): the party board and the gear rack, next
+
+1. **The party board** (`npc.tob_lobby_board`, today "isn't up yet"): the game's own Theatre of Blood party board.
+   Any player creates a party at it, others apply there, the leader accepts or declines; the list shows each party's
+   leader, size and mode. Copy Jagex's ToB party interfaces from osrs-dumps (the party list and party details
+   windows) rather than building new ones (AGENTS.md "Interface design"). It replaces `::party`.
+   - Why it's urgent: `::party ...` never reaches the server from RuneLite. The client runs the Party emote for any
+     `::` line starting with an emote's name, so launcher players can't group at all today (web agent's finding,
+     `web/README.md` "Found while testing"). Until the board is in, rename the command (e.g. `::team`).
+   - Browser and launcher players use the same board (one server, one protocol); the web agent wires the browser
+     side once yours is in.
+2. **The gear rack** (the Gear stand): saved setups, "Next" 2 above - a player saves gear, inventory and spellbook
+   under a name and loads it from the stand or the potato, stored per account on the server. The stand's menu and the
+   Supplies window already work in the browser client.
+- Shared files you'll touch (`SoloRaids.kt`, `TobPartyScript.kt`): say so in the commit. Bring the stored-setup shape
+  to the Admin before building (varps/dbrows vs account storage).
+
