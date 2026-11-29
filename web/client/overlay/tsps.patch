@@ -1,0 +1,57 @@
+diff --git a/client/game/OsrsClient.ts b/client/game/OsrsClient.ts
+index 3aa0271..f3bfd91 100644
+--- a/client/game/OsrsClient.ts
++++ b/client/game/OsrsClient.ts
+@@ -8148,7 +8148,7 @@ export class OsrsClient {
+             level: decodeBase.level | 0,
+         };
+ 
+-        const decoded = this.npcUpdateDecoder.decode(payload.packet, {
++        const decoded = (payload as any).frame ?? this.npcUpdateDecoder.decode(payload.packet, {
+             large: payload.large === true,
+             crossFloor: payload.crossFloor === true,
+             loopCycle: payload.loopCycle | 0,
+diff --git a/client/network/serverConnection/connection/init.ts b/client/network/serverConnection/connection/init.ts
+index dc4f0e0..ef8519d 100644
+--- a/client/network/serverConnection/connection/init.ts
++++ b/client/network/serverConnection/connection/init.ts
+@@ -20,6 +20,7 @@ import { initSocketCloseHandler } from "./closeHandler";
+ import type { GameSocket } from "./GameSocket";
+ import { send } from "./send";
+ import { WebRtcGameSocket } from "./WebRtcGameSocket";
++import { Osrs242Session } from "../../osrs242/Osrs242Session";
+ import { CustomItemRegistry } from "../../../custom/items/CustomItemRegistry";
+ import { CustomModelRegistry } from "../../../custom/items/CustomModelRegistry";
+ import { replaceDefinitionArchives } from "../../../custom/archives/ArchivedDefinitionStore";
+@@ -71,7 +72,7 @@ export function initServerConnection(url: string = DEFAULT_URL): void {
+         state.playerUpdateDecoder = new PlayerUpdateDecoder();
+         state.socket = state.webRtcConfig
+             ? new WebRtcGameSocket(state.webRtcConfig)
+-            : new WebSocket(url);
++            : new Osrs242Session(url);
+         const ws = state.socket;
+         state.lastWelcome = undefined;
+         resetProtocolCompatibility();
+diff --git a/client/network/serverConnection/connection/send.ts b/client/network/serverConnection/connection/send.ts
+index 3083cf2..3db89fe 100644
+--- a/client/network/serverConnection/connection/send.ts
++++ b/client/network/serverConnection/connection/send.ts
+@@ -2,6 +2,7 @@ import { isProtocolRejected } from "../protocolCompatibility";
+ import { encodeClientMessage } from "../../packet/ClientBinaryEncoder";
+ import type { ClientToServer } from "../types/clientMessages";
+ import { state } from "../state";
++import { Osrs242Session } from "../../osrs242/Osrs242Session";
+ 
+ export function send(msg: ClientToServer): void {
+     if (isProtocolRejected()) return;
+@@ -16,6 +17,10 @@ export function send(msg: ClientToServer): void {
+         state.sessionLoginFlags = flags;
+         msg = { ...msg, payload: { ...msg.payload, flags } };
+     }
++    if (state.socket instanceof Osrs242Session) {
++        state.socket.sendMessage(msg);
++        return;
++    }
+     const binary = encodeClientMessage(msg as { type: string; payload: any });
+     state.socket.send(binary as Uint8Array<ArrayBuffer>);
+ }

@@ -8,7 +8,7 @@ game server, revision 242.
 | --- | --- | --- |
 | `site/` | The landing page with the two choices, and `server.json` | Ready; needs the host and key filled in |
 | `launcher/` | The open-source launcher | Works: logs in to this server from RuneLite 1.13.7 |
-| `client/` | The browser client (TSPS fork, revision 242 network layer, OpenScim's plugins) | TSPS base runs on the server's cache up to the login screen; logging in over 242 is next |
+| `client/` | The browser client (TSPS fork, revision 242 network layer, OpenScim's plugins) | Milestone 1: logs in over 242, walks the lobby, sees launcher players, bots and NPCs, chats, sends `::` commands |
 | `relay/` | WebSocket to game-port relay for the browser client | Works locally |
 
 ## server.json
@@ -76,9 +76,10 @@ Static files in `site/`. Deploy: Settings → Pages → Source: GitHub Actions, 
 
 ## Browser client
 
-The base is still to come: the TSPS client (BSD-2, `RSPSApp/tsps`, revision 241), pinned to a commit
-and fetched at build time, with `client/` holding only our own files, laid over it. Its 79
-RuneLite-style plugins come along, and OpenScim's default plugins (MIT/Apache) are added on top.
+The base is the TSPS client (BSD-2, `RSPSApp/tsps`, revision 241), pinned to a commit in
+`client/upstream.json` and fetched at build time, with `client/` holding only our own files, laid
+over it. Its 79 RuneLite-style plugins come along, and OpenScim's default plugins (MIT/Apache) are
+added on top.
 
 ### Network layer (done: `client/src/net`, `client/src/crypto`, `client/src/cache`)
 
@@ -130,21 +131,96 @@ default. Plugin Hub ones keep browser defaults until their keys are checked. The
 the site with the client, since the settings are kept in the client's origin.
 `node --test web/client/test/import.test.mjs`.
 
-### Running the client (TSPS base)
+### TSPS on the 242 protocol (`client/overlay`)
+
+TSPS's scene, widgets, CS2 and plugins run unchanged; only its connection is replaced. Our files:
+
+- `overlay/client/network/osrs242/`, laid over TSPS at `client/network/osrs242/`:
+  - `Osrs242Session.ts`: TSPS's game socket. It opens the relay WebSocket, logs in with
+    `src/net/login.js` (JS5 for the 23 archive CRCs first), answers TSPS's `hello` / `handshake`
+    itself, reads the game stream and hands TSPS the messages its handlers already take.
+  - `PlayerInfo242.ts` / `NpcInfo242.ts`: PLAYER_INFO and NPC_INFO_SMALL/LARGE_V6 decoded straight
+    into TSPS's `PlayerSyncFrame` and `NpcInfoFrame` (bit codes and block order from RSProx's
+    osrs-242 `PlayerInfoClient` / `NpcInfoClient`); `appearance.ts` rewrites the 242 appearance
+    block in the layout TSPS's `AppearanceDecoder` reads.
+  - `inbound.ts`: the other server packets in TSPS's message shapes: rebuilds (normal and
+    instance), zone locs, interfaces (open top/sub, close, text, events, hide, position, colour,
+    anim, heads, objects, models, angle, resync), clientscripts, varps, game messages,
+    inventory 93, stats, run energy and weight, player ops, map flag, chat filters, hidden ops,
+    interaction mode, server ticks.
+  - `outbound.ts`: TSPS's own packets (its PacketWriter) read back and sent as 242 packets: walk,
+    op player 1-8, op npc 1-5 and examine, op loc 1-5 and examine, op obj 1-5, if buttons (with
+    CS2-created components sent as their parent, as the real client does), dialogue continue,
+    close modal. Chat goes out as MESSAGE_PUBLIC (Huffman), `::` lines as CLIENT_CHEAT.
+  - `Buf.ts`: byte and bit access with rsprot's Alt1-3 transforms.
+- `overlay/tsps.patch`: the three seams in TSPS itself (8 lines): `init.ts` creates the session
+  instead of a WebSocket, `send.ts` hands message objects to it, and `OsrsClient.applyNpcInfo`
+  takes an already-decoded NPC frame.
+
+`scripts/fetch-upstream.mjs` checks TSPS out at the pinned commit, applies `overlay/*.patch`, lays
+the overlay over it and copies `src/` to `client/network/osrs242/lib`.
+
+Tested on a local server built from main, through the relay:
+- `capture242.mjs` + `replay242.ts`: a 60 s session, 3,307 packets, all decoded with no failure
+  and no bytes left over (101 player infos, 101 NPC infos, 1,962 lobby locs).
+- In headless Chrome: log in, walk (MOVE_GAMECLICK), public chat, the emote tab, a dialogue,
+  `::party invite`; a scripted second player accepted and both got "has joined the party".
+- With RuneLite 1.13.7 through the launcher: each client sees the other player standing beside
+  it, and RuneLite gets the browser player's party invite.
+
+Not translated yet (logged once each in the console as "not translated yet"): friends and ignore
+lists, `HIDELOCOPS`, `VARP_RESET`, `WORLDENTITY_INFO_V7`, camera packets, `RESET_ANIMS`,
+`MINIMAP_TOGGLE`, ground items, sounds and music, other inventories than 93 (worn items show
+through the appearance block). These come with interfaces and combat effects.
+
+### Running the client
+
+Needs Node 22 and the game server, the relay and the cache host running (below).
 
 ```
-node web/client/scripts/fetch-upstream.mjs        # TSPS at the commit in upstream.json, plus overlay/
+node web/client/scripts/fetch-upstream.mjs        # TSPS at the pinned commit + patch + overlay
 (cd web/client/upstream/client && corepack enable && yarn install)
-node web/client/scripts/cache-host.mjs .data/cache/LIVE 8090
-cd web/client/upstream/client && BROWSER=none PORT=3100 REACT_APP_CACHE_BASE_URL=http://localhost:8090/ \
-  node ../scripts/run-with-env.mjs development ./node_modules/@craco/craco/dist/bin/craco.js start
-# open http://localhost:3100/play
 ```
 
-`cache-host.mjs` serves the game server's own cache (the `.dat2`/`.idx` files in `.data/cache/LIVE`) in
-the layout the TSPS loader reads, with HTTP ranges, so the client always runs on exactly the server's
-cache. Status: the client loads it (about 240 MB on a first visit, kept by the browser after that) and
-reaches the login screen. Login and play over the revision 242 protocol are next (`overlay/`).
+Put this in `web/client/upstream/client/.env.development.local` (not committed; the modulus is
+the hex after `Modulus:` in the server's `.data/client.key`):
+
+```
+BROWSER=none
+PORT=3100
+GENERATE_SOURCEMAP=false
+DISABLE_ESLINT_PLUGIN=true
+REACT_APP_CACHE_BASE_URL=http://localhost:8090/
+REACT_APP_DEFAULT_WS_URL=ws://127.0.0.1:43595
+REACT_APP_DEFAULT_SERVER_ADDRESS=127.0.0.1:43595
+REACT_APP_GAME_MODULUS=<modulus>
+```
+
+```
+node web/client/scripts/cache-host.mjs .data/cache/LIVE 8090
+java web/relay/WsRelay.java listen=127.0.0.1:43595 game=127.0.0.1:43594
+cd web/client/upstream/client && node ../scripts/run-with-env.mjs development ./node_modules/@craco/craco/dist/bin/craco.js start
+# open http://localhost:3100/ , Existing User, then the username and password
+```
+
+The dev server needs about 1.8 GB of memory without source maps (3.2 GB with them). The first
+visit downloads the cache (about 240 MB) and the browser keeps it after that.
+
+### Found while testing (for the Admin and the lobby)
+
+- **`::party` is the Party emote in the real client.** RuneLite's (and Jagex's) chat script runs
+  an emote for any `::` line that starts with an emote's name, so `::party invite ...`,
+  `::party accept ...` and the rest never reach the server from RuneLite: the player does the
+  Party emote and sees "This emote can be unlocked by doing a birthday event." The browser client
+  only claims the exact emote word, so its `::party ...` lines get through. Launcher players
+  can't form a party until the command has another name (for example `::team`) or the party
+  board is up. That's lobby code (`TobPartyScript.kt`), so I've left it.
+- **Names with `_`:** the server refuses them with "That name is not usable. Remove odd symbols
+  or try a simpler spelling." (login response 29, which carries those lines). The browser client
+  now shows that message; the rule itself is the server's.
+- **The OK login response's size byte** is a fixed 37 that the client ignores (rsprot's
+  `GameLoginResponseHandler`); its fields are 34 bytes (`OkLoginResponseEncoder`), which
+  `login.js` now spells out.
 
 ### Requirements from the owner
 
@@ -157,21 +233,9 @@ reaches the login screen. Login and play over the revision 242 protocol are next
 
 ### Next
 
-Lay the network layer into TSPS (`overlay/`). The seam, from reading TSPS at the pinned commit:
+1. The owner's game size setting (above).
+2. Interfaces: the packets listed under "Not translated yet", the other inventories, ground items.
+3. Combat effects, then the ToB rooms.
 
-- Inbound: TSPS decodes its own packets (`network/packet/ServerBinaryDecoder.ts`) into plain message
-  objects and hands each to `processServerMessage` (`network/serverConnection/handlers/dispatch.ts`).
-  An `Osrs242Session` in the overlay decodes the real 242 packets (`client/src/net`) and calls
-  `processServerMessage` with the same shapes, so TSPS's handlers, scene and widgets stay as they are.
-  Player and NPC info are the exception: decode 242 PLAYER_INFO / NPC_INFO straight into TSPS's
-  `PlayerSyncFrame` (`game/sync/PlayerSyncTypes.ts`) and its NPC equivalent, not into TSPS's own
-  bit format. RSProx's `protocol` module (osrs-242 decoders, MIT) is the reference for every payload.
-- Outbound: TSPS sends through `network/serverConnection/connection/send.ts`; the overlay routes those
-  calls to 242 client packets (walk, op npc/loc/player, if button, chat, ...).
-- Connection: `connection/init.ts` opens the relay WebSocket and runs the 242 login from
-  `client/src/net/login.js` instead of TSPS's handshake.
-
-Milestone 1 (the owner tries it on his PC): log in, walk the lobby, see launcher players and NPCs,
-form a party. Then interfaces, combat effects, the ToB instances, and the owner's game size setting.
-Before it goes public: the per-IP cap (PROXY protocol through the relay), relay hardening, the login
-response length and the underscore rejection.
+Before it goes public: the per-IP cap (PROXY protocol through the relay; the server side through the
+Admin) and relay hardening (a handshake timeout; refuse to start without `origins=`).

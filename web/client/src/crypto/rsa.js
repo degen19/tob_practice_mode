@@ -1,3 +1,4 @@
+/* eslint-env es2020 */
 // Textbook RSA as the game client does it: the block as a positive big-endian integer, m^e mod n,
 // written back as Java's BigInteger.toByteArray() (a leading zero byte when the top bit is set).
 export function rsaEncrypt(block, modulusHex, exponent = 0x10001n) {
