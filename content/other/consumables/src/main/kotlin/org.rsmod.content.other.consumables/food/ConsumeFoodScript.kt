@@ -317,7 +317,7 @@ constructor(
         inventory: Inventory,
     ): Boolean {
         // practice: infinite supplies - eaten, but not used up
-        if (PracticeSettings.infiniteSupplies) return true
+        if (PracticeSettings.infiniteSuppliesFor(player)) return true
         val nextStage =
             food.items.getOrNull(stage + 1)
 

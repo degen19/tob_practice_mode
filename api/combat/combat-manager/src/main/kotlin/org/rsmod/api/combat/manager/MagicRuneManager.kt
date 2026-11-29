@@ -154,7 +154,7 @@ constructor(
         // anything, so we can return `true` early.
         val allUnlimitedSources = sourced.isEmpty()
         // practice: infinite supplies - nothing is taken
-        if (allUnlimitedSources || PracticeSettings.infiniteSupplies) {
+        if (allUnlimitedSources || PracticeSettings.infiniteSuppliesFor(player)) {
             return CastResult.Success.AllUnlimited
         }
 

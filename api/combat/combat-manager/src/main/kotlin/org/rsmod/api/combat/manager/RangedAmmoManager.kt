@@ -124,7 +124,7 @@ constructor(
         dropDuration: Int,
     ) {
         // practice: infinite supplies - no ammo used
-        if (PracticeSettings.infiniteSupplies) return
+        if (PracticeSettings.infiniteSuppliesFor(player)) return
         val roll = random.of(maxExclusive = 100)
         val recovery = RangedAmmunition.ammoRecoveryRate(player)
         if (roll < recovery) {

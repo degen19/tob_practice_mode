@@ -129,7 +129,7 @@ constructor(private val areaTargets: AreaTargets, private val eventBus: EventBus
         }
 
         private fun ProtectedAccess.useChinchompa(type: ItemServerType) {
-            if (PracticeSettings.infiniteSupplies) {
+            if (PracticeSettings.infiniteSuppliesFor(player)) {
                 return
             }
             RangedAmmunition.detractAmmo(player, Wearpos.RightHand, type, 1, eventBus)

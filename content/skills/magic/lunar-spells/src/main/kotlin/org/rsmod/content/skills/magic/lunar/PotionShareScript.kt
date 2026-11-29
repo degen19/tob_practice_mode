@@ -94,7 +94,7 @@ constructor(
             }
         }
         val doses = if (targets.isEmpty()) 1 else used
-        if (doses > 0 && !PracticeSettings.infiniteSupplies) {
+        if (doses > 0 && !PracticeSettings.infiniteSuppliesFor(player)) {
             val replacement = potion.items.getOrNull(dose + doses) ?: potion.empty
             invReplaceSlot(inv, slot, 1, replacement)
         }

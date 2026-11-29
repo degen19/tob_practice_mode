@@ -19,7 +19,7 @@ public var Player.adminGodMode: Boolean
     }
 
 public var Player.adminMaxHit: Boolean
-    get() = PracticeSettings.alwaysMaxHit || attr[ADMIN_MAX_HIT_ATTR] == true
+    get() = PracticeSettings.alwaysMaxHitFor(this) || attr[ADMIN_MAX_HIT_ATTR] == true
     set(value) {
         if (value) {
             attr[ADMIN_MAX_HIT_ATTR] = true

@@ -35,7 +35,7 @@ class SurgePotionScript : PluginScript() {
         val wait = SurgeCooldown.remaining(player)
         if (wait > 0) return mes("You are still full of adrenaline. You'll be able to drink in ${time(wait)}.")
         if (player.specialEnergy >= MAX_ENERGY) return mes("Drinking this would have no effect.")
-        if (!PracticeSettings.infiniteSupplies && invReplaceSlot(inventory, slot, 1, dev.openrune.ServerCacheManager.getItem(next.asRSCM(dev.openrune.rscm.RSCMType.OBJ))!!).failure) return
+        if (!PracticeSettings.infiniteSuppliesFor(player) && invReplaceSlot(inventory, slot, 1, dev.openrune.ServerCacheManager.getItem(next.asRSCM(dev.openrune.rscm.RSCMType.OBJ))!!).failure) return
         anim(DRINK_ANIMATION)
         soundSynth(DRINK_SOUND)
         player.specialEnergy = (player.specialEnergy + RESTORE).coerceAtMost(MAX_ENERGY)

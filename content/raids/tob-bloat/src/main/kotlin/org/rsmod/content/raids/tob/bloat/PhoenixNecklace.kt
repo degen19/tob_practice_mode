@@ -30,7 +30,7 @@ class PhoenixNecklace : PluginScript() {
         val neck = Wearpos.Front.slot
         if (!player.worn[neck].isType(NECKLACE)) return
         // infinite supplies: it procs, but stays on
-        if (!PracticeSettings.infiniteSupplies) {
+        if (!PracticeSettings.infiniteSuppliesFor(player)) {
             player.worn[neck] = null
             player.rebuildAppearance()
         }

@@ -38,7 +38,7 @@ public class SpecialAttackEnergy @Inject constructor(private val eventBus: Event
                 "Use `hasSpecialEnergy` first for validation."
         }
 
-        if (PracticeSettings.infiniteSpec) return
+        if (PracticeSettings.infiniteSpecFor(player)) return
         player.specialEnergy -= cost
     }
 

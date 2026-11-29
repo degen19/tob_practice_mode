@@ -239,7 +239,7 @@ constructor(
                 ?: potion.empty
 
         // practice: infinite supplies - drunk, but the dose stays
-        if (!PracticeSettings.infiniteSupplies) {
+        if (!PracticeSettings.infiniteSuppliesFor(player)) {
             val transaction =
                 invReplaceSlot(
                     inv = inventory,
