@@ -7,8 +7,11 @@ Nylocas 49, Sotetseg 24 (maze 9), Xarpus 14, Verzik 14.
 ## His terms (the owner relayed them)
 - **Mechanics only.** Use it to validate the game's own behaviour: NPC movement and pathing (Nylocas first),
   projectiles, NPC attacks, animation/spot-anim/sound timings.
-- **Not a model for play.** Don't copy, fit or train the bots on his gameplay - some of his raids have unusual
-  play in them. Bot behaviour keeps coming from Blert's top teams.
+- **Play: only where it matches.** He does a lot of "labbing" (trying things out in game), so many raids aren't
+  normal play. A raid can inform the bots' behaviour only when it looks like real raiding and agrees with Blert's
+  top teams (the owner, 29 Nov): check it against Blert before using it, never use it on its own, and drop
+  anything that looks like an experiment (repeated attempts, odd gear or positions, unfinished rooms). Blert stays
+  the source for bot behaviour.
 - It holds other players' names and chat: keep it on this branch, out of main and out of anything public.
 
 ## Format (format 1)
