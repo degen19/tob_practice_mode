@@ -116,6 +116,28 @@ index 8c04a027..fd3b02e8 100644
              centerX,
              REMEMBERED_TITLE_Y,
              0xffff00,
+diff --git a/client/game/performance/PerformancePolicy.ts b/client/game/performance/PerformancePolicy.ts
+index d04738d4..7f1ad553 100644
+--- a/client/game/performance/PerformancePolicy.ts
++++ b/client/game/performance/PerformancePolicy.ts
+@@ -308,7 +308,7 @@ function presetValues(preset: PerformancePreset, facts: PerformanceFacts) {
+         case "low":
+             return {
+                 sceneResolution: 0.5,
+-                drawDistanceCap: 12,
++                drawDistanceCap: 160,
+                 lodThresholdCap: 6,
+                 fpsLimit: 30,
+                 sceneMsaaSamples: 0,
+@@ -332,7 +332,7 @@ function presetValues(preset: PerformancePreset, facts: PerformanceFacts) {
+         case "medium":
+             return {
+                 sceneResolution: 1,
+-                drawDistanceCap: 20,
++                drawDistanceCap: 160,
+                 lodThresholdCap: 20,
+                 fpsLimit: 60,
+                 sceneMsaaSamples: 0,
 diff --git a/client/game/plugins/gpu/GpuConfig.ts b/client/game/plugins/gpu/GpuConfig.ts
 index f8742d37..e2860e8e 100644
 --- a/client/game/plugins/gpu/GpuConfig.ts
@@ -382,3 +404,38 @@ index 64f3932f..537cc668 100644
  
  type View = { kind: "list" } | { kind: "client" } | { kind: "plugin"; pluginClass: PluginClass };
  
+diff --git a/client/tests/low-end-device.test.ts b/client/tests/low-end-device.test.ts
+index d8c28ee6..fbe96db7 100644
+--- a/client/tests/low-end-device.test.ts
++++ b/client/tests/low-end-device.test.ts
+@@ -40,7 +40,7 @@ const low = getPerformancePolicy();
+ assert.equal(low.mode, PerformanceMode.LOW);
+ assert.equal(low.preset, "low");
+ assert.equal(low.sceneResolution, 0.5);
+-assert.equal(low.drawDistanceCap, 12);
++assert.equal(low.drawDistanceCap, 160);
+ assert.equal(low.lodThresholdCap, 6);
+ assert.equal(low.fpsLimit, 30);
+ assert.equal(low.sceneMsaaSamples, 0);
+diff --git a/client/tests/performance-policy.test.ts b/client/tests/performance-policy.test.ts
+index 0b27a462..ccf16b36 100644
+--- a/client/tests/performance-policy.test.ts
++++ b/client/tests/performance-policy.test.ts
+@@ -35,7 +35,7 @@ assert.deepEqual({
+     maxPlayers: low.maxPlayersPerMap, reducedOverlays: low.reducedOverlayWork,
+     banding: low.colorBanding, fog: low.autoFogDepthFactor,
+ }, {
+-    preset: "low", scene: 0.5, draw: 12, lod: 6, fps: 30, msaa: 0, workers: 1,
++    preset: "low", scene: 0.5, draw: 160, lod: 6, fps: 30, msaa: 0, workers: 1,
+     map: 64, chunkSquares: 1, chunkBytes: 24 << 20, fullDat2: false, restore: false,
+     prefetch: false, nearby: true, oneSquare: true, hudHz: 25, hudCache: 500,
+     unanimated: 25, maxPlayers: 32, reducedOverlays: true, banding: 55, fog: 0.7,
+@@ -44,7 +44,7 @@ assert.deepEqual({
+ const medium = policyFor(PerformanceMode.MEDIUM);
+ assert.equal(medium.preset, "medium");
+ assert.equal(medium.sceneResolution, 1);
+-assert.equal(medium.drawDistanceCap, 20);
++assert.equal(medium.drawDistanceCap, 160);
+ assert.equal(medium.lodThresholdCap, 20);
+ assert.equal(medium.fpsLimit, 60);
+ assert.equal(medium.sceneMsaaSamples, 0);
