@@ -40,7 +40,7 @@ object BloatRules {
     const val STOMP_MAX = 80
     const val HAND_MIN = 30
     const val HAND_MAX = 50
-    const val BASE_DEFENCE = 100
+    const val DEFENCE_REGEN_TICKS = 5
 
     /** The loop his south-west tile walks: anticlockwise from (8, 8). */
     val LOOP: List<Pair<Int, Int>> =

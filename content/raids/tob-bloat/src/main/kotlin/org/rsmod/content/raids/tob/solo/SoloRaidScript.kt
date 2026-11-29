@@ -75,8 +75,9 @@ constructor(
     private val logger = InlineLogger()
 
     override fun ScriptContext.startup() {
-        // Hide/Show on the nylocas counter is the client's own (tob_nylo_count_toggle); nothing to do here
+        // Hide/Show on the nylocas counter and the instance timer is the client's own (tob_nylo_count_toggle); nothing to do here
         onIfOverlayButton("component.tob_nylo_count:box") {}
+        onIfOverlayButton(InstanceTimer.BOX) {}
         raids.travel = { p, r, a -> travel(p, r, a) }
         raids.rewatch = { p -> rewatch(p) }
         raids.returnToLobby = { a -> returnToLobby(a.player, a) }
@@ -930,6 +931,15 @@ object SoloBarrier {
 
     suspend fun pass(access: ProtectedAccess, room: SoloRoom, barrier: Bounds) {
         with(access) {
+            val xs = barrier.x until barrier.x + barrier.width
+            val zs = barrier.z until barrier.z + barrier.length
+            val start = player.coords
+            if (start.x !in xs && start.z !in zs) {
+                val front = frontOf(start, xs, zs) ?: return
+                cross(player, front, 1)
+                delay(1)
+                if (player.coords != front) return
+            }
             val here = room.real(player.coords)
             val inside = room.inArena(here)
             val watching = player in room.watchers
@@ -947,8 +957,6 @@ object SoloBarrier {
                 return mes("You can't leave while the fight goes on.")
             }
             val p = player.coords
-            val xs = barrier.x until barrier.x + barrier.width
-            val zs = barrier.z until barrier.z + barrier.length
             val dest =
                 when {
                     p.x in xs -> CoordGrid(p.x, if (p.z < zs.first) zs.last + 1 else zs.first - 1, p.level)
@@ -973,6 +981,16 @@ object SoloBarrier {
             exactMove(p, dest, delay1 = 0, delay2 = PASS_CYCLES, dir = dir, teleportType = TeleportType.Exempt)
             delay(PASS_TICKS)
         }
+    }
+
+    /**
+     * The tile in front of a barrier for someone standing diagonally off its corner (the room's barriers are rows of
+     * one-tile locs, and Pass on the next one along reaches from there): the free one of the two tiles beside them.
+     */
+    private fun frontOf(p: CoordGrid, xs: IntRange, zs: IntRange): CoordGrid? {
+        val flags = collision ?: return null
+        return listOf(CoordGrid(p.x.coerceIn(xs), p.z, p.level), CoordGrid(p.x, p.z.coerceIn(zs), p.level))
+            .firstOrNull { flags[it.x, it.z, it.level] == 0 }
     }
 
     /** Players walking through a barrier, and the tile they're walking to. */

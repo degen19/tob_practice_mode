@@ -492,6 +492,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         knock(v, p, BOUNCE_TILES, slide = true)
         p.spotanim("spotanim.stunned_thieving")
         p.delay = p.currentMapClock + STUN
+        later(BOUNCE_LANDED + 1) { inside()?.takeIf { it === p }?.anim("seq.human_stunned") }
     }
 
     /** Pushes [p] away from [v] by up to [tiles] free tiles. */
@@ -511,7 +512,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             PathingEntityCommon.telejump(p, d.collision, at(to))
             return
         }
-        // thrown back: the player slides over the tiles (a forced move, no animation of their own)
+        // thrown back: the player flies over the tiles (a forced move), then shows the stun once landed
+        p.anim("seq.human_troll_flyback")
         val face = when {
             dx > 0 -> 1536
             dx < 0 -> 512
@@ -1219,6 +1221,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val STOMP_MAX = 82
         const val BOUNCE_TILES = 3
         const val STUN = 5
+        const val BOUNCE_LANDED = 2
         const val MIN_PURPLE = 16
         const val ATHANATOS_HP = 50
         const val ATHANATOS_FLIGHT = 6

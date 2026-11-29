@@ -99,3 +99,17 @@ unkillable-nylo rule, the chat lines and the counter (buildCache needed). Agains
 machine, 12 rooms each: trio median 2:57.6 for both (296.3 vs 298.0 mean); duo 3:12.0-3:26.4 with 2-10 nulls a room
 vs 3:55.2-4:26.4 with 45-62. Live's solo, duo, 4s and 5s are trio bots in other seats, and that is the gap the
 owner saw.
+
+**From Nylo (aad40fc, fixes from the owner's videos, for the Admin to ship; buildCache needed):**
+- Diagonal barrier entry (Pass on the east Nylocas barrier tile from in front of the west one did nothing), players'
+  facing on nylos hidden by death indicators, wave numbers (never refreshed: Int.MIN_VALUE overflow), big nylos
+  bouncing back into their lane at the mouth (east bigs' back-steps 0.98 -> 0.21 a walk, Blert 0.18; sim and server),
+  and the instance timer as a counter box (`tob_instance_timer`, new interface + clientscript) instead of overhead
+  text that flooded the chat. 36 bot rooms clean; none of it seen in a real client yet.
+
+**From Nylo (g1's three rules, one at a time):** interleaved, 48 trio rooms a side, same machine (mean / 2:55.2 or
+better): pushed 297.17 / 21%, g1 296.33 / 33%, chin cap alone on the pushed weights 298.17 / 10%, lone-scythe rule
+alone 297.50 / 25%, g1 weights with seq only 296.50 / 27%, g1 without seq 297.00 / 17%. The sim ranks them the same way
+(chin cap -2.0, seq +1.0, lone-scythe ~0), so the earlier "server loses" A/B was mostly noise: the 15-chin cap costs
+about a tick on old weights, g1's weights recover it, and the seq feature is worth about a tick on both. Not shipped
+yet: g1 gets retrained on the lane fix first.
