@@ -1,0 +1,24 @@
+package org.rsmod.content.raids.tob.bloat
+
+import org.rsmod.api.player.clearInteractionRoute
+import org.rsmod.api.script.onOpHeld1
+import org.rsmod.plugin.scripts.PluginScript
+import org.rsmod.plugin.scripts.ScriptContext
+
+/**
+ * Commorb v2, from the supply chest: clicking it is a 2-tick stall that drops your target and your path (a Hunter kit
+ * keeps the target).
+ */
+class CommorbScript : PluginScript() {
+    override fun ScriptContext.startup() {
+        onOpHeld1(COMMORB) {
+            player.clearInteractionRoute()
+            delay(STALL_TICKS)
+        }
+    }
+
+    private companion object {
+        const val COMMORB = "obj.slug2_crystal_ball"
+        const val STALL_TICKS = 2
+    }
+}
