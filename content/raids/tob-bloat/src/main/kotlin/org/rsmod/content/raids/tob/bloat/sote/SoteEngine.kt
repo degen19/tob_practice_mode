@@ -1362,7 +1362,7 @@ class SoteEngine(
         /** The death ball's damage by players alive (the table) and players sharing it. */
         val BALL = mapOf(5 to mapOf(5 to 14, 4 to 21, 3 to 38, 2 to 87, 1 to 350), 4 to mapOf(4 to 17, 3 to 31, 2 to 70, 1 to 280), 3 to mapOf(3 to 23, 2 to 52, 1 to 210), 2 to mapOf(2 to 35, 1 to 140), 1 to mapOf(1 to 70))
         const val BALL_EVERY = 10
-        const val BALL_LANDS = 15
+        const val BALL_LANDS = 16
         const val BACKUP_DEF = 100
         const val CLAW_BELOW = 450
         const val HORN_COST = 25
