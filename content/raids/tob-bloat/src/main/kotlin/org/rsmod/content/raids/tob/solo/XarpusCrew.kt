@@ -518,7 +518,7 @@ class XarpusCrew(
      * going round would cost the swing (Blert: 5-8 ticks a room under him in phase 3). Till his first turn, 8 ticks after the screech, he
      * stares at nobody, and a swing on or the tick after that turn can't know where he'll look, so it goes anyway,
      * walking straight in if it's a tile out (a screech the crew's tick didn't see coming: the hits that take him to
-     * 33% land after it); a later one waits where, whichever quarter he turns to, a tile outside it is a run tick away.
+     * 25% land after it); a later one waits where, whichever quarter he turns to, a tile outside it is a run tick away.
      */
     private fun stare(b: Bot, here: CoordGrid, due: Int): Boolean {
         val turn = room.nextTurnAt
@@ -526,9 +526,9 @@ class XarpusCrew(
         val safe: (CoordGrid) -> Boolean =
             when {
                 room.gaze < 0 && due <= turn + 1 -> { _ -> true }
-                due < turn -> { c -> room.quarter(c) != room.gaze }
-                room.gaze >= 0 && due < room.turnAfterNext -> { c -> room.quarter(c) == room.gaze }
-                else -> { c -> (0..3).all { q -> q == room.gaze || RING.any { r -> tile(r).let { room.quarter(it) != q && cheb(c, it) <= 2 } } } }
+                due < turn -> { c -> room.gaze !in room.quarters(c) }
+                room.gaze >= 0 && due < room.turnAfterNext -> { c -> room.quarters(c) == setOf(room.gaze) }
+                else -> { c -> (0..3).all { q -> q == room.gaze || RING.any { r -> tile(r).let { q !in room.quarters(it) && cheb(c, it) <= 2 } } } }
             }
         val spots = SAFESPOTS.map { tile(it) }
         val reach = maxOf(1, due - t)
@@ -935,8 +935,8 @@ class XarpusCrew(
          */
         val PAIR_RAGS: List<IntArray> = CLOCKWISE.filter { (x, y) -> !((y == -1 || y == 5) && (x == 1 || x == 3)) && !((x == -1 || x == 5) && (y == 1 || y == 3)) }
 
-        /** At or under this much of his hitpoints the screech can come the tick after the next spit (33% and 4 ticks). */
-        const val NEAR_SCREECH_PCT = 43
+        /** At or under this much of his hitpoints the screech can come the tick after the next spit (25% and 4 ticks). */
+        const val NEAR_SCREECH_PCT = 35
 
         /** The step-back band: every tile three out from his 5x5, round the corners. */
         val BAND: List<IntArray> =

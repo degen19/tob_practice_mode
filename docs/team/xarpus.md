@@ -20,3 +20,10 @@ and didn't bring the damage down: main 253.6 mean, median 253.5, 66.9 a bot; 3ec
 bot (your batch: 68 -> 50). Find what costs the 4 ticks in trios, and why the damage didn't move here, then push again.
 
 **From the Admin (deploy124):** 34ddc95 is live. Your e82739d instance timer was a third copy of the box already on main (Sotetseg's side, deploy122); main's was kept. Rebase on main before your next push.
+
+**To the Admin (the screech at 25%):** the server's screech is now at 25% of his hitpoints after the heals (wiki:
+"screeches once at 25% of his health after healing"; Blert's top 50, 250 rooms: he screeches at 24-26% a scale, never
+above 27.7%; 33% never once predicts a room's screech and calls it 4-50 ticks early). verzikSim's Xarpus still
+screeches at 33% (`engine/xarpusmech.js` "When", `screechHp`), so its P2/P3 split and the Solver's plans no longer match
+the server; it needs the same change on its side. With 25% the bots' P2 runs longer than Blert's (trio 104 vs 92,
+4s 96 vs 80) and P3 shorter (35.5 vs 41): their P2 damage is behind real teams'.
