@@ -82,7 +82,7 @@ Keep the shared to-do list in `README.md` current: what's live, what each branch
 - Staged, waiting on the owner's restart (cache rebuild): deploy127 (main 6c3ae3d: lobby 07ae43e saved setups,
   sote a82b922 clicks on the cycle a delay ends are read, nylo ea52748 g3 patch (tools only)). Tests: ToB unit 17/17,
   PlayerHeldInputTest 2/2, Sote selftest 4/4 on index, Maiden trio smoke 12 rooms 123.75 mean / 3.0 leaks, no
-  exceptions. Also staged: deploy128 (9f505fe Verzik solo throne and P1 orb; nylo b9c9407 tools only) and deploy129 (xarpus 30dce91 P3 swings from the stared quarter; trio 48 a side median 250 -> 250, mean 250.9 -> 252.0, damage a bot 57.4 -> 52.7) and deploy130 (xarpus 1bba2c2 no trample on corners or in the screech; trio 24 a side median 254 -> 250, mean 251.2 -> 250.5). Next is deploy131.
+  exceptions. Also staged: deploy128 (9f505fe Verzik solo throne and P1 orb; nylo b9c9407 tools only) and deploy129 (xarpus 30dce91 P3 swings from the stared quarter; trio 48 a side median 250 -> 250, mean 250.9 -> 252.0, damage a bot 57.4 -> 52.7) and deploy130 (xarpus 1bba2c2 no trample on corners or in the screech; trio 24 a side median 254 -> 250, mean 251.2 -> 250.5) and deploy131 (verzik 3ac20ca throne hidden till climb-down, restart clears stuns; nylo g4 tools only). Next is deploy132.
 - Custom objs that can be worn: ids <= 63487 (rsprot appearance range). Set weaponCategory on custom weapons.
 - A/B with a pack change: main needs its own checkout and cache (`/home/claude/scratchA`, ab3.sh). Build it with
   `:or-cache:freshCache` then buildCache: buildCache only adds, so a copied .data keeps the other side's items.
