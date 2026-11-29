@@ -76,6 +76,10 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private val redHome = HashMap<Npc, CoordGrid>()
     private val redGoal = HashMap<Npc, CoordGrid>()
     private val redHeals = ArrayList<Pair<Int, Npc>>()
+
+    private class Urn(val lands: Int, val tile: CoordGrid, val roll: Int)
+
+    private val urns = ArrayList<Urn>()
     private var p2Killed = false
 
     /** P2: damage thrown at her that hasn't landed yet (a hit counts against the hitpoints she had when it was thrown). */
@@ -90,6 +94,10 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     /** The tick her last yellows started (-1 until then). */
     private var yellowAt = -1
     private var webStart = -1
+    private var webSpinAt = -1
+    private var webBlockAt: CoordGrid? = null
+    private var underSince = -1
+    private var clickedHer = false
     private var enragedAt = -1
     private var enraged = false
     private var tornado: Npc? = null
@@ -123,6 +131,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         specialUntil = -1
         yellowAt = -1
         webStart = -1
+        webSpinAt = -1
+        underSince = -1
+        clickedHer = false
         enragedAt = -1
         enraged = false
         tornado = null
@@ -132,6 +143,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         crawlers.clear()
         redCrabs.clear()
         redHeals.clear()
+        urns.clear()
         p2Killed = false
         redBorn.clear()
         redHome.clear()
@@ -232,7 +244,10 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      * 15th and lands on the 16th); hits already on their way still land (the sim's P3 rules). Players act after the
      * room's step, by when [t] has moved on to the next tick.
      */
-    override fun attackable(npc: Npc): Boolean = !(npc === verzik && yellowAt >= 0 && t - 1 in yellowAt + 1..yellowAt + YELLOW_TICKS)
+    override fun attackable(npc: Npc): Boolean =
+        !(npc === verzik && (yellowAt >= 0 && t - 1 in yellowAt + 1..yellowAt + YELLOW_TICKS || walkingToWebs()))
+
+    private fun walkingToWebs(): Boolean = specialUntil >= 0 && webStart >= 0 && webSpinAt < webStart
 
     override fun healedByHits(npc: Npc, hit: Hit): Boolean = npc === verzik && phase == 2 && shielded()
 
@@ -299,23 +314,23 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val target = real(p.coords)
         val pillar = pillars.firstOrNull { it.up && blocks(it, center(v), target) }
         if (pillar != null) {
-            val lands = projTiles("spotanim.verzik_phase1_projectile", center(v), CoordGrid(pillar.x + 1, pillar.y + 1, 0), delay = P1_FLIGHT * 30, speed = 0, startHeight = 120, endHeight = 60, start = 30)
+            projTiles("spotanim.verzik_phase1_projectile", center(v), CoordGrid(pillar.x + 1, pillar.y + 1, 0), delay = P1_LAND_CYCLES, speed = 0, startHeight = P1_START_HEIGHT, endHeight = 60, start = P1_LAUNCH)
             val dmg = rand(0, P1_MAX)
-            later(lands) {
-                gfx("spotanim.verzik_phase1_impactpillar", CoordGrid(pillar.x + 1, pillar.y + 1, 0), height = 60)
-                sound(PILLAR_HIT_SOUND, CoordGrid(pillar.x + 1, pillar.y + 1, 0), SOUND_RADIUS)
+            later(P1_HIT + 1) {
+                gfx("spotanim.verzik_phase1_impactpillar", CoordGrid(pillar.x + 1, pillar.y + 1, 0), height = 60, delay = P1_LAND_CYCLES - P1_HIT * 30)
+                sound(PILLAR_HIT_SOUND, CoordGrid(pillar.x + 1, pillar.y + 1, 0), SOUND_RADIUS, delay = P1_LAND_CYCLES - P1_HIT * 30)
                 pillar.hp -= dmg
                 pillar.npc?.let { showDamage(it, dmg, pillar.hp, PILLAR_HP) }
                 if (pillar.hp <= 0) collapse(pillar)
             }
             return
         }
-        val lands = proj("spotanim.verzik_phase1_projectile", v, p, delay = 30, speed = 0, offset = (P1_FLIGHT - 1) * 30, startHeight = 120)
+        proj("spotanim.verzik_phase1_projectile", v, p, delay = P1_LAUNCH, speed = 0, offset = P1_LAND_CYCLES - P1_LAUNCH, startHeight = P1_START_HEIGHT)
         val roll = rand(0, P1_MAX)
-        later(lands) {
+        later(P1_HIT) {
             val q = inside() ?: return@later
-            q.spotanim("spotanim.verzik_phase1_impact")
-            sound(P1_IMPACT_SOUND, real(q.coords), SOUND_RADIUS)
+            q.spotanim("spotanim.verzik_phase1_impact", delay = P1_LAND_CYCLES - (P1_HIT - 1) * 30)
+            sound(P1_IMPACT_SOUND, real(q.coords), SOUND_RADIUS, delay = P1_LAND_CYCLES - (P1_HIT - 1) * 30)
             hurt(q, if (prays(q, "magic")) roll / 2 else roll, source = v)
         }
     }
@@ -436,12 +451,22 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         v.anim("seq.verzik_phase2_attack_magic")
         val tile = real(p.coords)
         // a real solo, frame by frame: it leaves her half a tick into her cast and bursts on the tile 2 ticks after it
-        val lands = projTiles("spotanim.verzik_phase2_ranged", center(v), tile, delay = URN_TICKS * 30, speed = 0, startHeight = 100, endHeight = 0, angle = 40, start = URN_LAUNCH)
-        val roll = rand(0, URN_MAX)
-        later(lands) {
-            gfx("spotanim.verzik_ranged_impact", tile)
-            val q = inside() ?: return@later
-            if (real(q.coords) == tile) hurt(q, if (prays(q, "missiles")) roll / 2 else roll, source = v)
+        projTiles("spotanim.verzik_phase2_ranged", center(v), tile, delay = URN_TICKS * 30, speed = 0, startHeight = 100, endHeight = 0, angle = 40, start = URN_LAUNCH)
+        urns += Urn(t + URN_TICKS, tile, rand(0, URN_MAX))
+    }
+
+    /**
+     * An urn bursts as it lands and hurts only whoever stands on its tile then: judged after the tick's movement (in
+     * [late]), so stepping off before it lands dodges it; the burst and the hitsplat show as it lands.
+     */
+    private fun urnsLand() {
+        val landing = urns.filter { it.lands <= t }
+        if (landing.isEmpty()) return
+        urns.removeAll(landing)
+        for (u in landing) {
+            gfx("spotanim.verzik_ranged_impact", u.tile, delay = 30)
+            val q = inside() ?: continue
+            if (real(q.coords) == u.tile) hurt(q, if (prays(q, "missiles")) u.roll / 2 else u.roll, source = verzik)
         }
     }
 
@@ -486,8 +511,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             PathingEntityCommon.telejump(p, d.collision, at(to))
             return
         }
-        // thrown back: the player slides over the tiles (a forced move) rather than appearing there
-        p.anim("seq.human_stunned")
+        // thrown back: the player slides over the tiles (a forced move, no animation of their own)
         val face = when {
             dx > 0 -> 1536
             dx < 0 -> 512
@@ -560,6 +584,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      * dies (the sim's reds rules). [late] runs after the tick's npc and player processing, which is that order.
      */
     override fun late() {
+        urnsLand()
         val now = t - 2
         if (redHeals.none { it.first <= now }) return
         val v = verzik ?: return redHeals.clear()
@@ -689,8 +714,11 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             if (specialUntil < 0 && nextAttack > t) nextAttack = t + P3_EVERY_ENRAGED
         }
         val p = inside() ?: return
+        val clicked = (p.interaction as? InteractionNpc)?.target
+        if (clicked === v) clickedHer = true else if (clicked != null || p.routeDestination.isNotEmpty()) clickedHer = false
         tornadoTick(v, p)
         if (specialUntil >= 0) {
+            underSince = -1
             specialTick(v, p)
             return
         }
@@ -746,16 +774,12 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             }
             1 -> {
                 webStart = t
+                webSpinAt = -1
                 specialUntil = t + WEB_LAST
                 v.routeDestination.clear()
-                v.walk(at(P3_X, P3_Y))
-                v.anim("seq.verzik_phase3_attack_webspin")
-                webBlock = v.size
-                blockPlayers(CoordGrid(P3_X, P3_Y, 0), v.size, true)
+                v.walk(at(WEB_X, WEB_Y))
                 recordAttack(v, 22)
-                val here = real(p.coords)
-                val vr = real(v.coords)
-                if (boxDist(here.x, here.z, vr.x, vr.z, vr.x + v.size - 1, vr.z + v.size - 1) <= 1) knock(v, p, 3)
+                spinWhenThere(v, p)
             }
             2 -> {
                 yellowAt = t
@@ -792,8 +816,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             }
             return
         }
+        if (webSpinAt < 0) spinWhenThere(v, p)
         // webs: three at a time every other tick, one on your tile
-        if (t - webStart < WEB_THROWS && (t - webStart) % 2 == 0) {
+        if (webSpinAt >= 0 && t - webStart < WEB_THROWS && (t - webSpinAt) % 2 == 0) {
             val here = real(p.coords)
             for (i in 0 until 3) {
                 val tile = if (i == 0) here else CoordGrid(here.x + rand(-3, 3), here.z + rand(-3, 3), 0)
@@ -809,19 +834,50 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     /**
      * Her step this tick, which never holds up her attack: toward you when you're out of reach - Blert: from her
      * south-west tile, not her middle (173 of 190 chase steps; the rest blocked) - and, with you under her, a step
-     * out a random way unless you've clicked her since (attacking her keeps her still; a walk-here doesn't).
-     * Returns how far you are from her.
+     * out a random way unless your last click was on her (attacking her keeps her still; a walk-here doesn't).
+     * Clicks are read after this step, so she waits a tick from seeing you under her: a click on her on the tick you
+     * arrive still counts. Returns how far you are from her.
      */
     private fun move(v: Npc, p: Player): Int {
         val here = real(p.coords)
         val vr = real(v.coords)
         val dist = boxDist(here.x, here.z, vr.x, vr.z, vr.x + v.size - 1, vr.z + v.size - 1)
+        if (dist != 0) underSince = -1 else if (underSince < 0) underSince = t
         if (v.vars["varn.freeze_end_clock"] > d.mapClock.cycle) return dist
         if (dist > 1) stepToward(v, here.x, here.z)
-        if (dist == 0 && (p.interaction as? InteractionNpc)?.target !== v) {
+        if (dist == 0 && t > underSince && !clickedHer) {
             for ((x, z) in OUT_STEPS.shuffled()) if (stepToward(v, vr.x + x, vr.z + z)) break
         }
         return dist
+    }
+
+    /**
+     * Webs: she walks to the middle first (Blert: always to 3165,4309, 0-4 steps from the attack tick; no player hits
+     * her on the way) and can't be attacked until she's there. Then she spins and her tiles block players: whoever is
+     * under her is pushed out, no one beside her. Her last web tick stays 35 from the attack, however long the walk.
+     */
+    private fun spinWhenThere(v: Npc, p: Player) {
+        val vr = real(v.coords)
+        if (vr != CoordGrid(WEB_X, WEB_Y, 0) && t - webStart < WEB_WALK_MAX) return
+        webSpinAt = t
+        v.routeDestination.clear()
+        v.anim("seq.verzik_phase3_attack_webspin")
+        webBlock = v.size
+        webBlockAt = vr
+        blockPlayers(vr, v.size, true)
+        val here = real(p.coords)
+        if (boxDist(here.x, here.z, vr.x, vr.z, vr.x + v.size - 1, vr.z + v.size - 1) == 0) pushOut(v, p)
+    }
+
+    /** Puts [p] on the nearest open tile just outside [v]. */
+    private fun pushOut(v: Npc, p: Player) {
+        val vr = real(v.coords)
+        val here = real(p.coords)
+        val out = (vr.x - 1..vr.x + v.size).flatMap { x -> (vr.z - 1..vr.z + v.size).map { z -> CoordGrid(x, z, 0) } }
+            .filter { boxDist(it.x, it.z, vr.x, vr.z, vr.x + v.size - 1, vr.z + v.size - 1) == 1 && inArena(it) && !blocked(it) }
+            .minByOrNull { max(abs(it.x - here.x), abs(it.z - here.z)) } ?: return
+        p.routeDestination.clear()
+        PathingEntityCommon.telejump(p, d.collision, at(out))
     }
 
     private fun endSpecial(next: Int) {
@@ -832,8 +888,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     /** While she spins webs in the middle no one can stand under her. */
     private fun unblockWebs() {
-        if (webBlock > 0) blockPlayers(CoordGrid(P3_X, P3_Y, 0), webBlock, false)
+        webBlockAt?.let { if (webBlock > 0) blockPlayers(it, webBlock, false) }
         webBlock = 0
+        webBlockAt = null
     }
 
     override fun onCleanup() {
@@ -1139,8 +1196,13 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val P3_BOLT_LANDS = 3
         const val T12_END_Y = 4312
 
-        /** Her P1 blast's flight, in ticks: a slow, heavy orb (an estimate - Blert has no hits on it to time). */
-        const val P1_FLIGHT = 5
+        /** A real raid frame by frame: the orb leaves her lap ~1.5 ticks into her attack and lands ~2.3 ticks in. */
+        const val P1_LAUNCH = 45
+        const val P1_LAND_CYCLES = 70
+        const val P1_START_HEIGHT = 70
+
+        /** Blert: her P1 blast hurts 2 ticks after her attack (537 of 566); [later] n runs n - 1 ticks on, its hit lands n on. */
+        const val P1_HIT = 2
         const val PILLAR_HIT_SOUND = "synth.tob_pillar_hit"
         const val P1_IMPACT_SOUND = "synth.tob_verzik_spark_2"
         const val P3_DEATH_SOUND = "synth.tob_verzik_spider_death_1"
@@ -1190,6 +1252,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val P3_MAX_ENRAGED = 34
         const val P3_MELEE_MAX = 63
         const val ENRAGE_PCT = 20
+        const val WEB_X = 3165
+        const val WEB_Y = 4309
+        const val WEB_WALK_MAX = 6
         const val WEB_LAST = 35
         const val WEB_THROWS = 30
         const val POST_WEBS_GAP = 8
