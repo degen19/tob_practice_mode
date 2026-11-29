@@ -29,6 +29,7 @@ examine = "A phoenix necklace that never breaks."
 id = "obj.tob_fun_charged_ballista"
 inherit = "obj.zaryte_xbow"
 name = "Charged ballista"
+weaponCategory = "Crossbow"
 inventoryModel = 31523
 maleModel0 = 31236
 femaleModel0 = 31236
@@ -71,3 +72,4 @@ inherit = "obj.tob_fun_undying_phoenix"
 [[item]]
 id = "obj.tob_fun_charged_ballista_v1"
 inherit = "obj.tob_fun_charged_ballista"
+weaponCategory = "Crossbow"

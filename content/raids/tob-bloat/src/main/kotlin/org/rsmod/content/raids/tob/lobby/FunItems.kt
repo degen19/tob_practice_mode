@@ -37,6 +37,7 @@ import org.rsmod.api.weapons.WeaponRepository
 import org.rsmod.content.other.consumables.potion.PotionEffectService
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.PathingEntity
+import org.rsmod.api.player.ui.PlayerInterfaceUpdates
 import org.rsmod.game.entity.Player
 import org.rsmod.game.hit.HitType
 import org.rsmod.game.inv.InvObj
@@ -86,7 +87,9 @@ class FunItems @Inject constructor(private val potions: PotionEffectService, pri
                 changed = true
             }
         }
-        if (changed) player.rebuildAppearance()
+        if (!changed) return
+        player.rebuildAppearance()
+        PlayerInterfaceUpdates.updateCombatTab(player)
     }
 
     /**
