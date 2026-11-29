@@ -188,3 +188,9 @@ server time and on agreement with Blert per seat.
   sim fresh 298.1 vs 298.0 for g1 at 15 chins, so the sim says the budget is trained away) is still behind on the
   server: 297.22 / 22% / 3.11 stalls vs g6 at 15 chins 294.89 / 33% / 2.64 (36 a side). Every 10-chin build so far is
   1-2 ticks behind 15 on the server.
+- Server noise: one 36-48 room run moves a build's mean by +-1 (g6 alone ran 294.9 to 298.0 over five runs), so judge
+  on pooled rooms. Pooled trio (mean +- standard error / median / 2:55.2 or better): live 295.94 +- 0.35 / 296 / 26%
+  (132 rooms); g6 at 15 chins 296.55 +- 0.26 / 296 / 25% (240); 10 chins with Blert's chin waves plus waves 25-30
+  (wip/g6x/NyloCrew.chins10late.kt, g1 weights) 297.48 +- 0.52 / 296 / 25% (84). Under the 10-chin budget the extra
+  stalls are at waves 12-17, 28 and 31; the 15-chin bots spend ~3 chins a room in waves 19-29, where Blert's teams
+  throw almost none (they throw 2.6 of their 9.2 in wave 31).
