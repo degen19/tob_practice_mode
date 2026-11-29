@@ -1,5 +1,33 @@
+diff --git a/client/game/GameContainer.tsx b/client/game/GameContainer.tsx
+index 39301b69..b547177e 100644
+--- a/client/game/GameContainer.tsx
++++ b/client/game/GameContainer.tsx
+@@ -15,6 +15,7 @@ import { useSidebarVisible } from "./useSubscribedGameState";
+ import { useResponsiveGameframe } from "./useResponsiveGameframe";
+ import { OsrsClient } from "./OsrsClient";
+ import { Sidebar } from "./sidebar/Sidebar";
++import { useGameViewportStyle } from "./gamesize/gameSize";
+ import { SidebarToggleArrow } from "./sidebar/SidebarToggleArrow";
+ import { ControlsHelp } from "./controls/ControlsHelp";
+ import "./controls/ControlsHelp.css";
+@@ -107,6 +108,7 @@ function resolvePointerCoordinate(
+ 
+ export function GameContainer({ osrsClient, protocolNotice }: OsrsContainerProps): JSX.Element {
+     const mobileGameframe = useResponsiveGameframe(osrsClient);
++    const gameViewportStyle = useGameViewportStyle(osrsClient.runeLite.configManager, mobileGameframe);
+     const allowPortrait = useSyncExternalStore(subscribePortraitModeEnabled, isPortraitModeEnabled);
+     const leftHanded = useSyncExternalStore(subscribePortraitHandedness, isPortraitLeftHanded);
+     useEffect(() => {
+@@ -395,6 +397,7 @@ export function GameContainer({ osrsClient, protocolNotice }: OsrsContainerProps
+                 ]
+                     .filter(Boolean)
+                     .join(" ")}
++                style={gameViewportStyle}
+             >
+                 <div className="game-canvas-shell">
+                     <div className="game-canvas-stage">
 diff --git a/client/game/OsrsClient.ts b/client/game/OsrsClient.ts
-index 3aa0271..f3bfd91 100644
+index 3aa02711..f3bfd910 100644
 --- a/client/game/OsrsClient.ts
 +++ b/client/game/OsrsClient.ts
 @@ -8148,7 +8148,7 @@ export class OsrsClient {
@@ -12,7 +40,7 @@ index 3aa0271..f3bfd91 100644
              crossFloor: payload.crossFloor === true,
              loopCycle: payload.loopCycle | 0,
 diff --git a/client/network/serverConnection/connection/init.ts b/client/network/serverConnection/connection/init.ts
-index dc4f0e0..ef8519d 100644
+index dc4f0e09..ef8519d7 100644
 --- a/client/network/serverConnection/connection/init.ts
 +++ b/client/network/serverConnection/connection/init.ts
 @@ -20,6 +20,7 @@ import { initSocketCloseHandler } from "./closeHandler";
@@ -33,7 +61,7 @@ index dc4f0e0..ef8519d 100644
          state.lastWelcome = undefined;
          resetProtocolCompatibility();
 diff --git a/client/network/serverConnection/connection/send.ts b/client/network/serverConnection/connection/send.ts
-index 3083cf2..3db89fe 100644
+index 3083cf24..3db89fe7 100644
 --- a/client/network/serverConnection/connection/send.ts
 +++ b/client/network/serverConnection/connection/send.ts
 @@ -2,6 +2,7 @@ import { isProtocolRejected } from "../protocolCompatibility";
@@ -55,3 +83,124 @@ index 3083cf2..3db89fe 100644
      const binary = encodeClientMessage(msg as { type: string; payload: any });
      state.socket.send(binary as Uint8Array<ArrayBuffer>);
  }
+diff --git a/client/runelite/client/config/ConfigItem.ts b/client/runelite/client/config/ConfigItem.ts
+index c2de513b..9af8b8b2 100644
+--- a/client/runelite/client/config/ConfigItem.ts
++++ b/client/runelite/client/config/ConfigItem.ts
+@@ -40,6 +40,8 @@ export interface ConfigItemDef<T = unknown> {
+     keybind?: boolean;
+     /** A FontType (RuneLite's FontType items), edited in its own Font panel. */
+     fontType?: boolean;
++    /** A Dimension (RuneLite's Dimension items), stored as "WIDTHxHEIGHT". */
++    dimension?: boolean;
+     default: T;
+ }
+ 
+diff --git a/client/runelite/client/config/ConfigManager.ts b/client/runelite/client/config/ConfigManager.ts
+index 02a73dde..30321850 100644
+--- a/client/runelite/client/config/ConfigManager.ts
++++ b/client/runelite/client/config/ConfigManager.ts
+@@ -1,4 +1,5 @@
+ import { ConfigChanged } from "../../api/events";
++import { formatDimension, parseDimension, type Dimension } from "../../../game/gamesize/gameSizeTypes";
+ import type { EventBus } from "../eventbus/EventBus";
+ import {
+     type ConfigGroupDescriptor,
+@@ -27,6 +28,7 @@ export function serializeConfigValue(item: ConfigItemDef, value: unknown): strin
+         const fallback = item.default instanceof FontType ? item.default : FontType.REGULAR;
+         return String(value instanceof FontType ? value : FontType.parse(String(value), fallback));
+     }
++    if (item.dimension) return formatDimension(value as Dimension);
+     if (item.color) {
+         // Unsigned: an alpha of 0x80 or more would turn negative with "| 0".
+         const color = Math.max(0, Math.floor(Number(value))) >>> 0;
+@@ -49,6 +51,7 @@ export function parseConfigValue(item: ConfigItemDef, raw: string | null | undef
+     if (raw === "") return typeof item.default === "string" && !item.enum && !item.keybind ? "" : item.default;
+     if (item.keybind) return Keybind.parse(raw, item.default instanceof Keybind ? item.default : Keybind.NOT_SET);
+     if (item.fontType) return FontType.parse(raw, item.default instanceof FontType ? item.default : FontType.REGULAR);
++    if (item.dimension) return parseDimension(raw) ?? item.default;
+     if (item.color) {
+         if (raw.startsWith("#")) {
+             const hex = raw.slice(1);
+diff --git a/client/runelite/client/config/RuneLiteConfig.ts b/client/runelite/client/config/RuneLiteConfig.ts
+index 0c0d3a81..7bd4d8ae 100644
+--- a/client/runelite/client/config/RuneLiteConfig.ts
++++ b/client/runelite/client/config/RuneLiteConfig.ts
+@@ -1,5 +1,6 @@
+ import { ConfigGroup, ConfigItem, ConfigSection } from "./ConfigItem";
+ import { FontType } from "./FontType";
++import { EXPAND_RESIZE_LABELS, ExpandResizeType, GAME_FIXED_SIZE, type Dimension, type ExpandResizeTypeValue } from "../../../game/gamesize/gameSizeTypes";
+ 
+ export const SidebarMode = { Docked: "docked", Overlay: "overlay" } as const;
+ export type SidebarModeValue = (typeof SidebarMode)[keyof typeof SidebarMode];
+@@ -32,6 +33,25 @@ export const RuneLiteConfig = ConfigGroup("runelite", {
+         hidden: true,
+         default: "",
+     }),
++    gameSize: ConfigItem<Dimension>({
++        keyName: "gameSize",
++        name: "Game size",
++        description: "The size of the game area. With Keep game size it stays this size however the window is resized.",
++        dimension: true,
++        default: GAME_FIXED_SIZE,
++        position: 10,
++        section: "windowSettings",
++    }),
++    automaticResizeType: ConfigItem<ExpandResizeTypeValue>({
++        keyName: "automaticResizeType",
++        name: "Resize type",
++        description: "Keep game size: the game area stays at the game size and the rest of the window is background. Keep window size: the game fills the window.",
++        enum: ExpandResizeType,
++        enumLabels: EXPAND_RESIZE_LABELS,
++        default: ExpandResizeType.KEEP_WINDOW_SIZE,
++        position: 11,
++        section: "windowSettings",
++    }),
+     dynamicOverlayFont: ConfigItem<FontType>({
+         keyName: "fontType",
+         name: "Dynamic overlay font",
+@@ -71,6 +91,7 @@ export const RuneLiteConfig = ConfigGroup("runelite", {
+     }),
+ }, {
+     sections: {
++        windowSettings: ConfigSection({ name: "Window settings", position: 1 }),
+         overlaySettings: ConfigSection({ name: "Overlay settings", position: 2 }),
+     },
+ });
+diff --git a/client/runelite/client/ui/config/ConfigPanel.tsx b/client/runelite/client/ui/config/ConfigPanel.tsx
+index c42930f5..f390419e 100644
+--- a/client/runelite/client/ui/config/ConfigPanel.tsx
++++ b/client/runelite/client/ui/config/ConfigPanel.tsx
+@@ -1,4 +1,5 @@
+ import { useEffect, useMemo, useState } from "react";
++import type { Dimension } from "../../../../game/gamesize/gameSizeTypes";
+ 
+ import {
+     type ConfigGroupDescriptor,
+@@ -151,6 +152,26 @@ function ConfigField({
+         );
+     }
+ 
++    if (item.dimension) {
++        const size = value as Dimension;
++        const side = (key: keyof Dimension, raw: string) => {
++            const n = Math.floor(Number(raw));
++            if (Number.isFinite(n) && n > 0) update({ ...size, [key]: n });
++        };
++        return (
++            <label className="rl-sidebar-field">
++                {label}
++                <span className="rl-config-dimension">
++                    <input type="number" min={1} style={{ width: "5em" }} aria-label={`${item.name} width`} value={size.width}
++                        onChange={(event) => side("width", event.target.value)} />
++                    <span className="rl-config-units">x</span>
++                    <input type="number" min={1} style={{ width: "5em" }} aria-label={`${item.name} height`} value={size.height}
++                        onChange={(event) => side("height", event.target.value)} />
++                </span>
++            </label>
++        );
++    }
++
+     if (typeof item.default === "boolean") {
+         return (
+             <label className="rl-sidebar-check">

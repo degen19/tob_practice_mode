@@ -222,18 +222,29 @@ visit downloads the cache (about 240 MB) and the browser keeps it after that.
   `GameLoginResponseHandler`); its fields are 34 bytes (`OkLoginResponseEncoder`), which
   `login.js` now spells out.
 
-### Requirements from the owner
+### Game size (the owner's requirement)
 
-- **Game size, as in RuneLite.** Window settings with a game size (width x height) and a resize type,
-  like RuneLite's "Game size" and "Resize type: Keep game size". With "Keep game size", resizing or
-  maximising the browser window leaves the game area exactly the size the player set; the extra space
-  is just background. The setting is kept per player, and the RuneLite profile import carries it over
-  (RuneLite's own config keys; check them against RuneLite's source, as the other imports were). TSPS
-  has a stretched mode but nothing like this, so it's new work.
+The client's settings (the client row at the top of the plugin list) have RuneLite's **Window
+settings**: **Game size** (width x height) and **Resize type**. With **Keep game size** the game area
+stays exactly at the game size however the browser window is resized or maximised, centred, with
+the rest of the window as background (a window smaller than that shows as much as fits); with
+**Keep window size** the game fills the window as before. They're stored per player under
+RuneLite's own keys (`runelite.gameSize` as `WIDTHxHEIGHT`, `runelite.automaticResizeType` as
+`KEEP_GAME_SIZE` / `KEEP_WINDOW_SIZE`, checked against RuneLite 1.13.7's `RuneLiteConfig` and
+`ConfigManager`), so a RuneLite profile import (`CORE_SETTINGS` in `src/plugins/registry.js`)
+carries them over as they are; a profile that has a game size but no resize type gets RuneLite's
+default, Keep game size. The browser's own default is Keep window size, so nothing changes for a
+player who never sets it. Code: `overlay/client/game/gamesize/`, plus the `dimension` config type,
+the two settings and the viewport style in `tsps.patch`.
+
+Tested in headless Chrome: 1000x650 with Keep game size gave a 1000x650 game area in a 1280x800
+window and still 1000x650 after resizing it to 1600x1000; switching to Keep window size while
+logged in made it 1574x1000 (the window less the sidebar strip) at once.
 
 ### Next
 
-1. The owner's game size setting (above).
+1. The party board in the browser, once the lobby's board is in (the owner, 28 Nov: any player
+   creates a party at the board, others apply there, the leader accepts).
 2. Interfaces: the packets listed under "Not translated yet", the other inventories, ground items.
 3. Combat effects, then the ToB rooms.
 
