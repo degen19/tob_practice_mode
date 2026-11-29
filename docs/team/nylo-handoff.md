@@ -61,6 +61,16 @@ the fastest real teams. Pick up exactly where the previous nylo agent stopped; d
 6. Then train 4s, 5s; solo needs deeper work (sim 4:12, aggressive nylos median 36 ticks vs Blert 5, many rooms hit
    the 600-tick cap) and doesn't ship until fixed.
 
+## Where it stands (29 Nov)
+- Shipped on room/nylo: the owner's video fixes (aad40fc). Not shipped: generation g3 = `tools/nylo-sim/wip/g3.patch`
+  (g1's rules, Blert-counted sequence slots, opt-in trend following, 10-chin budget per party via nylo_scales.tsv
+  `chins` lines + `chinsLeft` feature, ppo.js, export_seq.js) with weights in wip/g3/ (trio_d4 = 4 ES chunks under the
+  budget; duo_latest = partial). It's 2.2 ticks slower than live at trio on the server; see docs/team/nylo.md.
+- First job: make the sim's chins match the server (trace server chin hits: victims, damage, kills per throw vs sim),
+  then retrain each size under the 10-chin budget and A/B; ship as a generation (owner approved all sizes at once).
+- Each generation replaces what `::nylo1`-`::nylo5 bots` play (same crew + nylo_policy*.tsv); record rooms from that
+  build into the replay page.
+
 ## Next (owner's direction)
 - Late-wave sequences are what Blert teaches; the learner fills the decisions between them (e.g. reacting to splits).
   Owner's example, trio ranger: w23 south prefire, w23 west flickers, fill ticks (range first, then mage) to hit w25
