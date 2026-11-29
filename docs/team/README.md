@@ -15,8 +15,9 @@ Ground truth, in this order:
 
 **Raid recordings (29 Nov, a friend of the owner's):** branch `data/tob-recorder` (read its README). 303 whole raids from
 a recorder plugin: every tick's NPC and player tiles, projectiles, animations, spot anims, sounds and his own clicks,
-with client cycles. **For checking mechanics only** (NPC pathing and movement, projectiles, attack timings): never
-copy or train the bots on his gameplay, and never merge it into main (it holds other players' names and chat).
+with client cycles. **Mainly for checking mechanics** (NPC pathing and movement, projectiles, attack timings). He labs
+a lot in game, so a raid informs bot play only where it looks like real raiding and agrees with Blert; drop the
+experiments. Never merge it into main (it holds other players' names and chat).
 
 ## Repos
 

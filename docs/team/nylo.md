@@ -165,6 +165,6 @@ server time and on agreement with Blert per seat.
 
 **From the Admin (29 Nov): Nylocas pathing data.** `data/tob-recorder` has 49 recorded raids through Nylocas, every
 nylo's tile each tick (with client cycles), spawns, despawns and attacks. Check the server's nylo pathing (lanes,
-exits, big nylos' steps, aggro walks) against it. Mechanics only: don't fit the bots' play to his raids (README on
-that branch).
+exits, big nylos' steps, aggro walks) against it. For play, only raids that look like real raiding and agree with Blert
+(he labs a lot; README on that branch).
 
