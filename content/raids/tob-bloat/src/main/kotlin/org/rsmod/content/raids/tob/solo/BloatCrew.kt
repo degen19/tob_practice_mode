@@ -164,7 +164,6 @@ class BloatCrew(
         if (inDown && k == 0) {
             val n = bloat.walks
             b.downSpecs = seat.downSpecs.filter { it.down == null || it.down == n }.associate { it.at to it.weapon }
-            b.nextAttack = maxOf(b.nextAttack, t + seat.downStart[minOf(n, seat.downStart.size) - 1])
         }
         val rewalk = !inDown && bloat.walks > 1
         val next =
@@ -590,7 +589,7 @@ class BloatCrew(
         private const val SAFE_SALVE_HP = 35
         private const val SOUTH_NORTH_MAX = 19
         private const val MID = 14
-        private const val STOMP_LEAD = 3
+        private const val STOMP_LEAD = 2
         private const val STOMP_FINISH = 60
         private const val ON_COOLDOWN = 3
         private const val PROTECT_MISSILES = "varbit.prayer_protectfrommissiles"
