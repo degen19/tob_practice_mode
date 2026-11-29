@@ -18,7 +18,9 @@ import org.rsmod.api.player.events.interact.HeldEquipEvents
 import org.rsmod.api.player.righthand
 import org.rsmod.api.player.ui.ifSetText
 import org.rsmod.api.script.onPlayerLogin
+import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.game.MapClock
+import org.rsmod.game.entity.PlayerList
 import org.rsmod.api.player.hit.modifier.NoopPlayerHitModifier
 import org.rsmod.api.player.hit.queueHit
 import org.rsmod.api.player.output.mes
@@ -48,13 +50,14 @@ import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
 /** The supply chest's Fun Items: smelling salts, the super surge potion and the undying phoenix necklace. */
-class FunItems @Inject constructor(private val potions: PotionEffectService, private val clock: MapClock) : PluginScript() {
+class FunItems @Inject constructor(private val potions: PotionEffectService, private val clock: MapClock, private val players: PlayerList) : PluginScript() {
     private var Player.specialEnergy by intVarp("varp.sa_energy")
 
     private val labelsDue = java.util.WeakHashMap<Player, Int>()
 
     private val firstById: Map<Int, String> by lazy { FIRST_IDS.mapKeys { it.key.asRSCM(RSCMType.OBJ) } }
     private val relabelled = java.util.Collections.newSetFromMap(java.util.WeakHashMap<Player, Boolean>())
+    private val sackCarriers = java.util.Collections.newSetFromMap(java.util.WeakHashMap<Player, Boolean>())
 
     private val salts: PotionRow by lazy {
         val id = REAL_SALTS.asRSCM(RSCMType.OBJ)
@@ -70,7 +73,23 @@ class FunItems @Inject constructor(private val potions: PotionEffectService, pri
             renumberSaved(player)
             labelsDue[player] = clock.cycle + 2
         }
-        onEvent<GameLifecycle.StartCycle> { relabel() }
+        onEvent<GameLifecycle.StartCycle> {
+            relabel()
+            runeSack()
+        }
+    }
+
+    /**
+     * Santa's rune sack: carrying it is standing at the Fountain of Rune (every rune unlimited, none used), so the
+     * fountain's varbit is on while it's in your inventory. Only the sack's own setting is cleared when it goes.
+     */
+    private fun runeSack() {
+        for (player in players) {
+            val carrying = player.inv.any { it.isType(RUNE_SACK) }
+            if (carrying == (player in sackCarriers)) continue
+            VarPlayerIntMapSetter.set(player, FOUNTAIN_OF_RUNE, if (carrying) 1 else 0)
+            if (carrying) sackCarriers += player else sackCarriers -= player
+        }
     }
 
     /**
@@ -157,6 +176,8 @@ class FunItems @Inject constructor(private val potions: PotionEffectService, pri
         const val REAL_SALTS = "obj.toa_supply_stats_2"
         const val SUPER_SURGE = "obj.tob_fun_super_surge"
         const val UNDYING_PHOENIX = "obj.tob_fun_undying_phoenix"
+        const val RUNE_SACK = "obj.tob_fun_santas_rune_sack"
+        const val FOUNTAIN_OF_RUNE = "varbit.fountain_of_rune_active"
         const val USE_ANIM = "seq.human_eat"
         const val DRINK_SOUND = "synth.liquid"
         const val SURGE_RESTORE = 250
