@@ -351,13 +351,15 @@ class MaidenCrew(
         val party = room.party().map { room.real(it.coords) }
         val far = party.maxByOrNull { room.gapToHer(it) }
         val struck = { c: CoordGrid -> c in party || (far != null && far != here && maxOf(abs(c.x - far.x), abs(c.z - far.z)) <= 1) }
+        val left = pending30s(b)
         val to =
             (-FLINCH..FLINCH).flatMap { dx -> (-FLINCH..FLINCH).map { dz -> CoordGrid(here.x + dx, here.z + dz, here.level) } }
                 .filter { maxOf(abs(it.x - here.x), abs(it.z - here.z)) == FLINCH }
                 .filter { room.inArena(it) && !room.under(it) && !room.bloody(it) && !struck(it) && if (beside) room.besideHer(it) else room.gapToHer(it) in gap - 1..gap }
                 .minWithOrNull(
                     compareBy(
-                        { if (awaits30s(b) && !covers(it)) 1 else 0 },
+                        { if ((awaits30s(b) || waits30s(b)) && !covers(it)) 1 else 0 },
+                        { if (reaches(it, left)) 0 else 1 },
                         { if (b.dps != null) room.gapToHer(it) else abs(room.gapToHer(it) - gap) },
                         { if (b.dps != null) fromPost(b, it) else 0 },
                         { if (b.dps != null) fromSpawns(it) else 0 },
@@ -401,6 +403,23 @@ class MaidenCrew(
         room.inArena(c) && !room.under(c) && !room.blocked(c) && !room.bloody(c) &&
             FIRST_SPAWNS.all { spot -> room.spawnAt(spot).let { s -> SoloRoom.boxDist(c.x, c.z, s.x, s.z, s.x + 1, s.z + 1) in 1..CAST_RANGE && bots.sees(room.at(c), room.at(s), 2) } }
 
+    /** The 30s crabs still on a four's freezer's list, not frozen yet. */
+    private fun pending30s(b: Bot): List<Crab> {
+        val w = latestWave()
+        if (!quad || !b.role.freezes || w != WAVES.last()) return emptyList()
+        val list = qPlans[w]?.lists?.get(b.role) ?: return emptyList()
+        val spent = b.qI[w] ?: emptySet<Int>()
+        val ids = list.withIndex().filter { it.index !in spent }.flatMap { (_, s) -> if (s == "3s") THREES else if (s == "4s") FOURS else listOf(s.substringAfter(':')) }
+        return crabs.filter { it.wave == w && it.base in ids && it.frozenTo <= t }
+    }
+
+    /** Every crab in [left] in its barrage's range and sight from [c]: walking never makes a freeze late (the owner). */
+    private fun reaches(c: CoordGrid, left: List<Crab>): Boolean =
+        left.all { q -> castDist(c, q.npc) in 1..CAST_RANGE && bots.sees(room.at(c), q.npc.coords, q.npc.size) }
+
+    /** A four's freezer with its 50s freezes spent: from here its tiles keep the 30s spawns in reach. */
+    private fun waits30s(b: Bot): Boolean = quad && b.role.freezes && room.phase == WAVES.size - 1 && qfzSpent(b)
+
     private fun awaits30s(b: Bot): Boolean = quad && b.role.freezes && room.phase == WAVES.size - 1 && upcoming(b) == "qfz" && !gapBow(b)
 
     private fun dodge(b: Bot): Boolean {
@@ -412,10 +431,12 @@ class MaidenCrew(
         val beside = room.besideHer(here)
         val dinh = quad && dinhNext(b, upcoming(b))
         val spot = b.dinNext?.pos?.takeIf { dinh }
+        val left = pending30s(b)
+        val cover = waits30s(b)
         val to =
             (-DODGE..DODGE).flatMap { dx -> (-DODGE..DODGE).map { dz -> CoordGrid(here.x + dx, here.z + dz, here.level) } }
                 .filter { it != here && room.inArena(it) && !room.under(it) && !room.bloody(it) && (!beside || room.besideHer(it)) && (!dinh || notSouth(it)) }
-                .minWithOrNull(compareBy({ c: CoordGrid -> spot?.let { maxOf(abs(it[0] - (c.x - ROOM_X)), abs(it[1] - (ROOM_Y - c.z))) } ?: 0 }, { if (room.gapToHer(it) - 1 <= RUN) 0 else 1 }, { if (b.dps != null && !room.besideHer(it)) 1 else 0 }, { if (b.dps != null) fromPost(b, it) else 0 }, { maxOf(abs(it.x - here.x), abs(it.z - here.z)) })) ?: return false
+                .minWithOrNull(compareBy({ c: CoordGrid -> spot?.let { maxOf(abs(it[0] - (c.x - ROOM_X)), abs(it[1] - (ROOM_Y - c.z))) } ?: 0 }, { if (reaches(it, left)) 0 else 1 }, { if (cover && !covers(it)) 1 else 0 }, { if (room.gapToHer(it) - 1 <= RUN) 0 else 1 }, { if (b.dps != null && !room.besideHer(it)) 1 else 0 }, { if (b.dps != null) fromPost(b, it) else 0 }, { maxOf(abs(it.x - here.x), abs(it.z - here.z)) })) ?: return false
         trace { "t$t ${b.role} steps off blood to ${to.x - ROOM_X},${ROOM_Y - to.z}" }
         val o = b.order
         if (o != null) {
@@ -682,7 +703,7 @@ class MaidenCrew(
         val inBand = { c: CoordGrid ->
             room.gapToHer(c) in far - 1..far && c.x - ROOM_X > MX1 && abs(ROOM_Y - c.z - MAGE_ROW) <= MAGE_ROWS && room.inArena(c) && !room.bloody(c) && !underCrab(c, b.next)
         }
-        val reach = !quad && phase != 0 && far == tbowGap(b)
+        val reach = (!quad && phase != 0 || waits30s(b)) && far == tbowGap(b)
         val fits = { c: CoordGrid -> inBand(c) && (!reach || covers(c)) }
         if (fits(here)) return true
         val near = compareBy<CoordGrid>({ maxOf(abs(it.x - here.x), abs(it.z - here.z)) }, { abs(ROOM_Y - it.z - MAGE_ROW) })
