@@ -21,7 +21,7 @@ private var Player.swapBook by intVarBit("varbit.spellbook_swap_book")
  * Spellbook Swap (Lunar, level 96): changes to the Standard, Ancient or Arceuus spellbook for one
  * cast; the cast (see `MagicRuneManager.attemptCast`) or two minutes puts you back on the Lunars.
  * Left-click asks which book; the right-click options pick one straight away. The cast stalls the
- * caster (see [stall]).
+ * caster (see [stall]); the new book shows only once the stall is over.
  */
 class SpellbookSwapScript
 @Inject
@@ -61,8 +61,6 @@ constructor(
         }
         anim(CAST_ANIM)
         spotanim(CAST_SPOTANIM, height = 92)
-        books.setSpellbook(player, book)
-        player.swapBook = 1
         val stamp = clock.cycle
         swappedAt[player] = stamp
         val caster = player
@@ -70,6 +68,9 @@ constructor(
             if (swappedAt[caster] == stamp && caster.swapBook != 0) revert(caster)
         }
         player.stall(SHORT_STALL)
+        delay(SHORT_STALL)
+        books.setSpellbook(player, book)
+        player.swapBook = 1
     }
 
     private fun revert(player: Player) {
