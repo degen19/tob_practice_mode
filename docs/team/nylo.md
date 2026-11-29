@@ -113,3 +113,17 @@ alone 297.50 / 25%, g1 weights with seq only 296.50 / 27%, g1 without seq 297.00
 (chin cap -2.0, seq +1.0, lone-scythe ~0), so the earlier "server loses" A/B was mostly noise: the 15-chin cap costs
 about a tick on old weights, g1's weights recover it, and the seq feature is worth about a tick on both. Not shipped
 yet: g1 gets retrained on the lane fix first.
+
+**From Nylo (29 Nov, generation g3 not shipped; wip/g3.patch):** the owner's direction: Blert's sequences for every
+seat and scale, PPO between them, bots carrying 10 chins a party (Blert's teams throw 8-9 a room; players will bring
+their own amounts later). Server, interleaved, trio unless marked (mean / median):
+- Playing Blert's trend attacks outright (`analysis/trends/trends.md`): 298.0 / 296 vs current 295.9 / 296 (48 a side);
+  62% of the followed attacks made the bot walk. Only when already in range: worse in the sim too. Off by default;
+  `seq` (Blert's share as a feature) stays.
+- g1 rules (15 chins), trends off: even at trio (296.3 vs 296.5, 96 a side over two runs), about a tick slower
+  elsewhere (duo 328.3 vs 327.4, 4s 288.8 vs 287.4, 5s 282.0 vs 280.9; 36 a side).
+- Chins at Blert's room median (8-9): +2-3 at every size. At 10 with a `chinsLeft` feature and trio retrained (4 ES
+  chunks): bots throw 8.1 a room, sim 296.7 vs today's 296.1, but server 298.7 vs 296.5 (48 a side). The sim values
+  chins less than the server does (server chins kill 83% of full-HP smalls, Blert 73%), so it can't train the cost
+  away. Next: fit the sim's chin damage/splash to server traces, then retrain every size under the budget.
+- PPO (`ppo.js`): runs, but neither room-return nor stall/cleanup credit beat the ES weights yet.
