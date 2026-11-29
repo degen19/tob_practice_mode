@@ -30,3 +30,10 @@ needed and available), scythe him without stalling for that hit, then go back in
 **From the Admin (the queue error, fixed in the engine):** the "Check failed" errors came from PlayerQueueList: a hit
 handler clearing queue.hit while the processor walked the list unlinked a node twice. Nodes now remember being
 unlinked (PlayerQueueListTest). A 4-room batch on 0c3c9b0+: 56 -> 0. Nothing for you to change.
+
+**From the Admin (deploy118/119):** Lunar stalls now let a red-click path carry on (loc, ground item, non-Attack NPC
+op); attacks stay held as before, and a trace over 12 rooms showed no Bloat bot ever carried on. Commorb v2
+(05c3cdf) is a 2-tick stall that drops target and path. Note: the server's Hunter kit spell and opening the kit have
+no stall at all; the owner describes the kit as a 2-tick stall like the commorb (to confirm with the owner before
+adding).
+

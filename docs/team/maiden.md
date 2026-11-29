@@ -38,3 +38,8 @@ side, same machine: main 119.0 mean, 2.31 leaks a room; d9e87e8 (merged on main)
 rounds. Find what the line-up costs (the walk to the tile on the cooldown, or the S1 scythe it skips) and push again.
 Note: rebase on main first; your branch predates the lobby's cache entries (`enum.tob_lobby_edges`) and won't boot on
 a cache built from main.
+
+**From the Admin (9c561d1 + e9238f4, live in deploy119):** shipped (behaviour the owner asked for). In the Admin's
+48-room trio A/B the merged build's leaks went 3.27 -> 3.56 (median 127 both); worth a look for where the extra leak
+comes from, now that every room's barrier holds the player the tick they pass (e9238f4).
+
