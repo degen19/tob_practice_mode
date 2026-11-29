@@ -403,21 +403,26 @@ class MaidenCrew(
         room.inArena(c) && !room.under(c) && !room.blocked(c) && !room.bloody(c) &&
             FIRST_SPAWNS.all { spot -> room.spawnAt(spot).let { s -> SoloRoom.boxDist(c.x, c.z, s.x, s.z, s.x + 1, s.z + 1) in 1..CAST_RANGE && bots.sees(room.at(c), room.at(s), 2) } }
 
-    /** The 30s crabs still on a four's freezer's list, not frozen yet. */
+    /** The 30s crabs of the next freeze on a four's freezer's list (a crab, or the 3s or 4s), not frozen yet. */
     private fun pending30s(b: Bot): List<Crab> {
         val w = latestWave()
         if (!quad || !b.role.freezes || w != WAVES.last()) return emptyList()
         val list = qPlans[w]?.lists?.get(b.role) ?: return emptyList()
         val spent = b.qI[w] ?: emptySet<Int>()
-        val ids = list.withIndex().filter { it.index !in spent }.flatMap { (_, s) -> if (s == "3s") THREES else if (s == "4s") FOURS else listOf(s.substringAfter(':')) }
-        return crabs.filter { it.wave == w && it.base in ids && it.frozenTo <= t }
+        for ((k, s) in list.withIndex()) {
+            if (k in spent || s == "fill" || s == "bow" || s == "zbow" || s == "zcbs") continue
+            val ids = if (s == "3s") THREES else if (s == "4s") FOURS else listOf(s.substringAfter(':'))
+            val left = crabs.filter { it.wave == w && it.base in ids && it.frozenTo <= t }
+            if (left.isNotEmpty()) return left
+        }
+        return emptyList()
     }
 
     /** Every crab in [left] in its barrage's range and sight from [c]: walking never makes a freeze late (the owner). */
     private fun reaches(c: CoordGrid, left: List<Crab>): Boolean =
         left.all { q -> castDist(c, q.npc) in 1..CAST_RANGE && bots.sees(room.at(c), q.npc.coords, q.npc.size) }
 
-    /** A four's freezer with its 50s freezes spent: from here its tiles keep the 30s spawns in reach. */
+    /** A four's freezer with its 50s freezes spent: it tbows from its spot and steps in to cover the 30s spawns between (the owner). */
     private fun waits30s(b: Bot): Boolean = quad && b.role.freezes && room.phase == WAVES.size - 1 && qfzSpent(b)
 
     private fun awaits30s(b: Bot): Boolean = quad && b.role.freezes && room.phase == WAVES.size - 1 && upcoming(b) == "qfz" && !gapBow(b)
@@ -1071,7 +1076,7 @@ class MaidenCrew(
             return
         }
         perform(b, a, tt)
-        if (a == "wait" && awaits30s(b)) coverSpawns(b)
+        if (a == "wait" && (awaits30s(b) || waits30s(b))) coverSpawns(b)
     }
 
     /**
