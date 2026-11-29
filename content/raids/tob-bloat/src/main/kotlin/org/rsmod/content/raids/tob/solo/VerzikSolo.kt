@@ -2,6 +2,7 @@ package org.rsmod.content.raids.tob.solo
 
 import dev.openrune.ServerCacheManager
 import dev.openrune.rscm.RSCM.asRSCM
+import dev.openrune.rscm.RSCMType
 import org.rsmod.api.instances.InstanceSession
 import org.rsmod.api.invtx.invAdd
 import org.rsmod.api.player.hook.TeleportType
@@ -18,6 +19,7 @@ import org.rsmod.game.hit.HitType
 import org.rsmod.game.loc.LocAngle
 import org.rsmod.game.loc.LocInfo
 import org.rsmod.game.loc.LocShape
+import org.rsmod.game.proj.ProjAnim
 import org.rsmod.map.CoordGrid
 import kotlin.math.abs
 import kotlin.math.max
@@ -167,10 +169,13 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private fun openThrone() {
         val throne = findLocs(THRONE).firstOrNull()?.second ?: return logger.warn { "verzik: no throne in the room" }
         owner.throneVisible = false
-        val at = throne.coords.translate(1, 0)
-        val turning = d.locRepo.add(at, THRONE_TRANSFORMING, Int.MAX_VALUE, throne.angle, throne.shape)
+        val at = real(throne.coords).translate(1, 0)
+        val turning = loc(THRONE_TRANSFORMING, at, throne.angle, throne.shape)
         d.worldRepo.locAnim(turning, "seq.verzik_throne_transform")
-        later(THRONE_TRANSFORM_TICKS) { d.locRepo.add(at, THRONE_DOOR, Int.MAX_VALUE, throne.angle, throne.shape) }
+        later(THRONE_TRANSFORM_TICKS) {
+            delLoc(turning)
+            loc(THRONE_DOOR, at, throne.angle, throne.shape)
+        }
     }
 
     /** She starts when you speak to her on her throne. */
@@ -314,7 +319,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val target = real(p.coords)
         val pillar = pillars.firstOrNull { it.up && blocks(it, center(v), target) }
         if (pillar != null) {
-            projTiles("spotanim.verzik_phase1_projectile", center(v), CoordGrid(pillar.x + 1, pillar.y + 1, 0), delay = P1_LAND_CYCLES, speed = 0, startHeight = P1_START_HEIGHT, endHeight = 60, start = P1_LAUNCH)
+            orb(v, null, CoordGrid(pillar.x + 1, pillar.y + 1, 0))
             val dmg = rand(0, P1_MAX)
             later(P1_HIT + 1) {
                 gfx("spotanim.verzik_phase1_impactpillar", CoordGrid(pillar.x + 1, pillar.y + 1, 0), height = 60, delay = P1_LAND_CYCLES - P1_HIT * 30)
@@ -325,7 +330,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             }
             return
         }
-        proj("spotanim.verzik_phase1_projectile", v, p, delay = P1_LAUNCH, speed = 0, offset = P1_LAND_CYCLES - P1_LAUNCH, startHeight = P1_START_HEIGHT)
+        orb(v, p, null)
         val roll = rand(0, P1_MAX)
         later(P1_HIT) {
             val q = inside() ?: return@later
@@ -493,6 +498,25 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         p.spotanim("spotanim.stunned_thieving")
         p.delay = p.currentMapClock + STUN
         later(BOUNCE_LANDED + 1) { inside()?.takeIf { it === p }?.anim("seq.human_stunned") }
+    }
+
+    /** Her P1 orb, from her midsection ([P1_ORB_OUT] in front of her middle) to a player or a pillar's tile. */
+    private fun orb(v: Npc, to: Player?, tile: CoordGrid?) {
+        d.worldRepo.projAnim(
+            ProjAnim(
+                spotanim = "spotanim.verzik_phase1_projectile".asRSCM(RSCMType.SPOTANIM),
+                startHeight = P1_START_HEIGHT,
+                endHeight = if (to != null) 31 else 60,
+                startTime = P1_LAUNCH,
+                endTime = P1_LAND_CYCLES,
+                angle = 16,
+                progress = P1_ORB_OUT,
+                sourceIndex = v.slotId + 1,
+                targetIndex = to?.let { -(it.slotId + 1) } ?: 0,
+                startCoord = v.coords.translate(v.size / 2, v.size / 2),
+                endCoord = to?.coords ?: at(tile!!),
+            ),
+        )
     }
 
     /** Pushes [p] away from [v] by up to [tiles] free tiles. */
@@ -1198,10 +1222,11 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val P3_BOLT_LANDS = 3
         const val T12_END_Y = 4312
 
-        /** A real raid frame by frame: the orb leaves her lap ~1.5 ticks into her attack and lands ~2.3 ticks in. */
+        /** A real raid frame by frame: the orb leaves her midsection ~1.5 ticks into her attack and lands ~2.3 ticks in. */
         const val P1_LAUNCH = 45
         const val P1_LAND_CYCLES = 70
-        const val P1_START_HEIGHT = 70
+        const val P1_START_HEIGHT = 110
+        const val P1_ORB_OUT = 128
 
         /** Blert: her P1 blast hurts 2 ticks after her attack (537 of 566); [later] n runs n - 1 ticks on, its hit lands n on. */
         const val P1_HIT = 2
