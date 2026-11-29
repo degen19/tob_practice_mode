@@ -112,6 +112,11 @@ If OpenRS2 is unreachable from your workspace, tell the owner. The Admin has a w
   - 5-man teams;
   - mage on Lunars with spellbook swap as a config option for the grouping and play-along modes.
 - **Release plan (the owner):** grouping with people first; bots later, once they're ready.
+- **Live server, no room commands (the owner):** players can't teleport between rooms or watch with `::` commands;
+  they watch from the lobby (right-click a boss, Watch, pick a scale, with a warning when no procedure is built). See
+  `lobby.md`.
+- **Practice toggles:** always max hit, infinite supplies and infinite spec apply to people only, never to raid bots
+  (`PracticeSettings.*For(player)`, e56ed17). Use those accessors in any new check.
 - **How players connect (the owner), two choices on the site:**
   - **Play with Launcher:** an open-source launcher (code linked on the site) that opens the player's own RuneLite
     pointed at this server, with their own plugin settings. Nothing runs on our machines per player.

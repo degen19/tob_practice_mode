@@ -63,6 +63,8 @@ Keep the shared to-do list in `README.md` current: what's live, what each branch
   22:00 by md5 over every `content/raids/tob-bloat` file and every file main changed in its last 150 commits: all
   server files match main; only `tools/nylo-sim` (not part of the server) and docs/tools/web differ or are absent.
   Next deploy is deploy116.
+- deploy116 (e56ed17 bots unaffected by max hit / supplies / spec, 031d4ab ::bloat barriers): files copied onto the PC
+  and md5-checked 28 Nov 22:45; the restart waits on the owner (no cache rebuild). Next is deploy117.
 - Scratch baseline on main 0a3a495 (this container, 2 cores): Maiden trio, 12 rooms, mean 123.7, 12/12 kills,
   2.7 leaks a room, no exceptions.
 - Owner's open items: vyrewatch spots in each room as in the real game (waiting on the owner for a recording or

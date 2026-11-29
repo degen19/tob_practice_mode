@@ -84,3 +84,18 @@ to a position goes in both.
 3. **The ToB sim from the lobby:** Mr. Mordaut for any room or a full raid, and a right-click "Build procedure" on
    each boss for that room alone. See `verzik.md`; you own the in-game side (the ops, where it opens, how a procedure is
    picked, saved and loaded).
+
+## From the owner (28 Nov, 22:33): no room commands on the live server; Watch from the lobby
+
+- **Live:** players can't use `::bloat`, `::maiden3 bots` or any other command that teleports between rooms or
+  watches them. (The owner got into the old `::bloat` practice room this way and walked in and out of it; the potato's
+  Restart there says you're not in the Theatre of Blood. Barriers there are fixed in 031d4ab; the commands themselves go
+  behind the bot switch from "Next" 1.)
+- **Watch:** right-click a boss in the lobby, "Watch". An interface opens with the scales to pick from (solo to 5s).
+  - A scale the player has built a procedure for: the bots play that procedure and gear.
+  - A scale with no procedure: "You have not built a procedure for this room - bots will act in their default
+    behavior/gear. Are you sure you want to continue?" Yes: watch with the defaults. No: they build the procedure /
+    gear for the bots, and the watch uses that.
+- This ties "Build procedure" (Next 3) and saved setups (Next 2) to watching. Settle the interface and the stored
+  procedure's shape with the Admin before building; the interface follows AGENTS.md "Interface design".
+
