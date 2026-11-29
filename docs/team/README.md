@@ -123,6 +123,16 @@ If OpenRS2 is unreachable from your workspace, tell the owner. The Admin has a w
   - **Open:** finish removing every cause of a lost tick, and the mfrz's tick in 4s.
 - **Sounds:** record a real raid with the dev-tools plugin (`get_sound_history`) to fix sound timings. Spec sounds are
   still missing for ZCB, Elder maul, Ralos and Dinh's.
+- **The owner's plans (29 Nov, for later - don't start until the owner says):**
+  - The correct Entry and Hard modes; Hard mode has its own lobby style.
+  - A custom **Hell Mode**:
+    - its own lobby style (lots of fire and reds), the NPCs recoloured, and new mechanics and maybe extra phases;
+    - an example: at Maiden, stepping in blood spawns a tracking tornado per player (as Verzik's). When it lands it
+      takes 50% of their hitpoints, heals Maiden 5x that, and adds +2 to her max hit per tornado (no cap, still
+      reduced by protection prayers);
+    - no bots and no single-room practice: players jump into the rift (the Inferno animation) and play every room
+      in order, 1:1, with no prior knowledge of the added mechanics;
+    - maybe a leaderboard for the first to complete it.
 - **Later:**
   - spectating from a bot's view;
   - 5-man teams;
