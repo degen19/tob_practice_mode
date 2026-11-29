@@ -62,8 +62,8 @@ the stall's last locked tick is taken in the game. Fixed in the engine: on the c
 read after the delayed script resumes (`PlayerInputProcess` / `PlayerMainProcess`), not dropped
 (`api/net` integration test `PlayerHeldInputTest`).
 Checked against the raid recordings (`data/tob-recorder`, 21 with Sotetseg, 29 Nov): after his NPC Contact (anim
-4413 on C) she turns attackable on C+7 and he clicks Attack that tick; the swing is C+8 (or C+9 after eating on C+8),
-4 of 4. The death ball changes his HP 16 ticks after her cast anim (7 of the 9 clean balls), as on Blert and the
+4413 on C) she turns attackable on C+7 and he clicks Attack that tick; the swing is C+8 (2 of 4; in the other 2 he ate
+on C+8 and swung on C+9 - the owner: that is him losing a tick, not the game, so play swings on C+8). The death ball changes his HP 16 ticks after her cast anim (7 of the 9 clean balls), as on Blert and the
 server since 06dcd20.
 
 **From the Admin (deploy122):** your instance timer box and the Nylo agent's were the same feature (same ids and files); main has Sotetseg's side (it also shows to watchers and sits in pvp_icons). Rebase on main before your next push.
