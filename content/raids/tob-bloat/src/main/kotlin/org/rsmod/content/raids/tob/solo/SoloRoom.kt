@@ -250,12 +250,18 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         for (w in watchers) if (w.isSlotAssigned) {
             TobHud.update(w, progress(), members)
             hudFor(w)
+            timer(w)
         }
         val p = player() ?: return
         TobHud.update(p, progress(), members)
         hudFor(p)
-        if (id in TIMED_ROOMS && !cleared) InstanceTimer.show(p, if (instanceTick == 0) INSTANCE_CYCLE else instanceTick, d.eventBus)
-        else InstanceTimer.close(p, d.eventBus)
+        timer(p)
+    }
+
+    /** The instance timer box, in the timed rooms until the boss is dead. */
+    private fun timer(viewer: Player) {
+        if (id !in TIMED_ROOMS || cleared) return InstanceTimer.close(viewer, d.eventBus)
+        InstanceTimer.show(viewer, if (instanceTick == 0) INSTANCE_CYCLE else instanceTick, d.eventBus)
     }
 
     /** Each tick, for each player seeing this room's HUD: anything the room shows on top of it. */

@@ -1,5 +1,5 @@
-// The instance timer (where the room is in its 4-tick cycle): text only over the game, moved by dragging it with Alt held, hidden and shown
-// again from its Alt menu (hidden, a small marker keeps its place).
+// The instance timer (1 to 4) in Nylocas, Sotetseg and Xarpus: text only over the game, moved and hidden the same way
+// as the Nylocas counter (tob_nylo_count_drag / _alt / _toggle).
 [clientscript,tob_instance_timer_init](component $area, component $box)
 if_setsize(0, 0, ^setsize_minus, ^setsize_minus, $area);
 if_setdraggable($area, -1, $box);

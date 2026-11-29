@@ -75,9 +75,9 @@ constructor(
     private val logger = InlineLogger()
 
     override fun ScriptContext.startup() {
-        // Hide/Show on the nylocas counter is the client's own (tob_nylo_count_toggle); nothing to do here
+        // Hide/Show on the nylocas counter and the instance timer is the client's own (tob_nylo_count_toggle); nothing to do here
         onIfOverlayButton("component.tob_nylo_count:box") {}
-        onIfOverlayButton("component.tob_instance_timer:box") {}
+        onIfOverlayButton(InstanceTimer.BOX) {}
         raids.travel = { p, r, a -> travel(p, r, a) }
         raids.rewatch = { p -> rewatch(p) }
         raids.returnToLobby = { a -> returnToLobby(a.player, a) }

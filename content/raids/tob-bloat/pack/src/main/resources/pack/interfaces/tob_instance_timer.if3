@@ -16,5 +16,5 @@ type = "layer"
 parent = "area"
 x = 8
 y = 80
-width = 36
+width = 20
 height = 14

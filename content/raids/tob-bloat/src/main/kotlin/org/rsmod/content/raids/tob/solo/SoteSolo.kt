@@ -467,7 +467,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val MELEE_MAX = 45
         const val PRAYER_OFF = 5
         const val DEATH_BALL_EVERY = 11
-        const val DEATH_BALL_TICKS = 15
+        const val DEATH_BALL_TICKS = 16
         const val DEATH_BALL_SOLO = 70
         const val ORB_SEQ = "seq.tob_sotetseg_attack_ranged"
         const val MELEE_SEQ = "seq.tob_sotetseg_attack_melee"
