@@ -131,7 +131,8 @@ their own amounts later). Server, interleaved, trio unless marked (mean / median
 **From Nylo (29 Nov, later):** owner: 10 chins a party (Blert +1-2), better gear is fine; aim for Blert-ish times.
 - Prefires measured properly (hits on nylos still in their lane, `analysis/trends/seats.py`): Blert trio 95 a room
   (Ayak 44%, blowpipe 22%, tbow 13%, chins 7%); live bots 78 (crossbows 38%, Tome 36%, Ayak 13%, chins 11%, tbow 1%).
-  By seat the gap is the mage (38 vs 29, Ayak vs Tome) and the ranger's tbow (8.5 vs 0.8 a room).
+  By seat the gap is the mage's volume (38 vs 29 lane hits; Tome and Ayak are the same 3-tick magic attack, so the
+  weapon isn't a difference) and the ranger's tbow (8.5 vs 0.8 a room).
 - Sim bug fixed in wip/g3.patch: the tbow used the crossbows' damage (17 a hit at speed 5), so it was never worth a
   pick. Server tbow (1,253 traced hits): 42 a hit, one-shots 77% of 16-HP bigs; now in dmg.json. Even so the sim
   prefers the crossbows (forcing tbow use slows it), as our crossbows out-damage Blert's blowpipe.
