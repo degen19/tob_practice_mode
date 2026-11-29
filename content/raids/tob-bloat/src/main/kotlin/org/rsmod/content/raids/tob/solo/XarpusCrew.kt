@@ -808,7 +808,7 @@ class XarpusCrew(
         bots.walk(b.player, room.at(via))
     }
 
-    /** Whether a run between two tiles can go under him (two hits a tick there from phase 2 on): diagonal first or last. */
+    /** Whether a run between two tiles can cross a tile he tramples on ([XarpusSolo.tramples]): diagonal first or last. */
     private fun crosses(a: CoordGrid, b: CoordGrid): Boolean {
         if (room.under(a) || room.under(b)) return false
         val dx = b.x - a.x
@@ -820,7 +820,7 @@ class XarpusCrew(
                 val d = if (first) min(i, diag) else max(0, i - (n - diag))
                 val x = a.x + dx.sign * (if (abs(dx) >= abs(dz)) i else d)
                 val z = a.z + dz.sign * (if (abs(dz) > abs(dx)) i else d)
-                room.under(CoordGrid(x, z, 1))
+                room.tramples(CoordGrid(x, z, 1))
             }
         }
     }

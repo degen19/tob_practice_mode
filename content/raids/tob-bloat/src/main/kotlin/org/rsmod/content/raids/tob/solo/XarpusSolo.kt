@@ -24,8 +24,9 @@ import org.rsmod.map.CoordGrid
  *   every tick nobody stands on it (20 / 16 / 12 / 9 / 8 hitpoints). 20 ticks after the last one comes up he rises.
  * - Phase 2: every 4 ticks he spits poison at the next player in turn; it leaves 2 ticks later, lands on the tile they
  *   stood on and leaves a pool, then bounces once or twice: to the tiles the next players in turn stood on when he
- *   spat, or random tiles once there's nobody left. Stand under him on the tick he spits and he tramples you (two hits
- *   of up to 8) instead of throwing it. Standing in a pool poisons you harder the longer you stay.
+ *   spat, or random tiles once there's nobody left. Stand under him on the tick he spits and he throws nothing. Under
+ *   him he tramples you every tick (two hits of up to 8; not on his corner tiles, nor while he screeches). Standing in
+ *   a pool poisons you harder the longer you stay.
  * - At 33% (on his next 4-tick cycle) he screeches: no more spitting. 8 ticks later he starts staring at one quarter of
  *   the room and turns to another every 8 ticks (never the same one twice; Blert: none of it before the first turn);
  *   attack him from the quarter he's looking at and he spits back for 50-80.
@@ -414,8 +415,19 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     /** Under him once he's up (spitting or staring): trampled every tick, two hits of up to 8, two ticks later. */
     private fun trample(p: Player) {
-        if (phase < 2 || !under(real(p.coords))) return
+        if (!tramples(real(p.coords))) return
         repeat(2) { harm(p, rand(0, TRAMPLE_MAX), TRAMPLE_DELAY) }
+    }
+
+    /**
+     * Whether standing on a tile gets you trampled this tick (the owner's, and Blert's): anywhere under him from phase 2
+     * on but his four corner tiles, and not while he screeches (his wings-up, seq.tob_xarpus_fly_up, 3 ticks).
+     */
+    fun tramples(c: CoordGrid): Boolean {
+        if (phase < 2 || !under(c) || (screechAt >= 0 && t - screechAt < SCREECH_TICKS)) return false
+        val dx = c.x - X
+        val dz = c.z - Y
+        return !((dx == 0 || dx == 4) && (dz == 0 || dz == 4))
     }
 
     private fun harm(p: Player, damage: Int, delay: Int = 1) {
@@ -550,6 +562,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val POISON_MAX = 8
         const val SCREECH_PCT = 33
         const val GAZE_TICKS = 8
+        const val SCREECH_TICKS = 3
         const val SPIT_BACK_MIN = 50
         const val SPIT_BACK_MAX = 75
         const val SPIT_BACK_GAP = 4
