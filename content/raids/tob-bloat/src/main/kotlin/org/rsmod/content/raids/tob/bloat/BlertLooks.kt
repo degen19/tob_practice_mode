@@ -37,7 +37,7 @@ class BlertLooks(private val worldRepo: WorldRepository) {
             "CHALLY_SPEC" -> halberdSpec(bot, target, CRYSTAL_HALBERD_COLOUR)
             "ZCB_SPEC" -> {
                 play(bot, anim, weapon)
-                worldRepo.projAnim(bot, target, SpotanimType(ZCB_SPEC_PROJ.asRSCM(RSCMType.SPOTANIM)), ZCB_SPEC_PROJANIM)
+                worldRepo.projAnim(bot, target, SpotanimType(ZCB_SPEC_PROJ.asRSCM(RSCMType.SPOTANIM)), BOLT_PROJANIM)
             }
             else -> {
                 val staff = staffs[weaponId]
@@ -129,7 +129,7 @@ class BlertLooks(private val worldRepo: WorldRepository) {
         const val SCYTHE_COLOUR = "red"
         const val CRYSTAL_HALBERD_COLOUR = "white"
         const val STAFF_PROJANIM = "projanim.powered_staff"
-        const val ZCB_SPEC_PROJANIM = "projanim.zaryte_crossbow_spec"
+        const val BOLT_PROJANIM = "projanim.bolt"
         const val DAWN_SPEC_SEQ = "seq.human_castwave_staff"
         const val DAWN_SPEC_CAST = "spotanim.dawnbringer_casting_spec"
         const val DAWN_SPEC_PROJ = "spotanim.dawnbringer_projectile_spec"

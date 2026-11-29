@@ -179,7 +179,7 @@ constructor(
 
     /**
      * Zorya's flow (50%): the tome's attack at +150% accuracy and +60% damage, 3 ticks; a stored buffed attack stacks on
-     * top of it (+300% / +120%), is used up and makes the spec 2 ticks. If it hits, three more buffed attacks are stored.
+     * top of it (+300% / +120%) and is used up. If it hits, three more buffed attacks are stored.
      */
     private class ZoryasFlowSpecial(
         private val manager: SpecialAttackManager,
@@ -193,12 +193,11 @@ constructor(
                 manager.stopCombat(this)
                 return false
             }
-            val buffed = ZoryasFlow.take(player)
-            manager.setNextAttackDelay(this, if (buffed) ZoryasFlow.BUFFED_DELAY else TOME_DELAY)
-            val boosts = 1 + if (buffed) 1 else 0
+            manager.setNextAttackDelay(this, TOME_DELAY)
+            val boosts = 1 + if (ZoryasFlow.take(player)) 1 else 0
             anim("seq.tfa_human_zorya_tome_special_attack")
             spotanim("spotanim.vfx_zorya_tome_spec_spotanim")
-            val proj = manager.spawnProjectile(this, target, "spotanim.vfx_zorya_tome_special_proj", "projanim.zoryas_tome")
+            val proj = manager.spawnProjectile(this, target, "spotanim.vfx_zorya_tome_special_proj", "projanim.powered_staff")
             val (serverDelay, clientDelay) = proj.durations
             val accurate =
                 manager.rollStaffAccuracy(this, target, attack.style, multiplier = 1.0 + ZoryasFlow.ACCURACY_PER_BOOST * boosts)

@@ -89,7 +89,7 @@ constructor(
         override fun ProtectedAccess.fire(target: PathingEntity, attack: CombatAttack.Ranged): Boolean {
             val bolt = loadedAmmo(manager, ammunition, attack) ?: return false
             anim(weaponAnim(attack))
-            val proj = manager.spawnProjectile(this, target, "spotanim.zcb_specialattack", "projanim.zaryte_crossbow_spec")
+            val proj = manager.spawnProjectile(this, target, "spotanim.zcb_specialattack", "projanim.bolt")
             val (serverDelay, clientDelay) = proj.durations
             ammunition.useQuiverAmmo(player, bolt, target.coords, serverDelay)
             val shot =
@@ -344,7 +344,7 @@ constructor(
             val glaives = if (charged) GLAIVES else GLAIVES.take(1)
             var total = 0
             for (travel in glaives) {
-                val proj = manager.spawnProjectile(this, target, travel, "projanim.glaive_special")
+                val proj = manager.spawnProjectile(this, target, travel, "projanim.thrown")
                 val (serverDelay, clientDelay) = proj.durations
                 val damage =
                     manager.rollRangedDamage(

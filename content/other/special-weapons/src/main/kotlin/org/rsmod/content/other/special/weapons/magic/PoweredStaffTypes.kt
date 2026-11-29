@@ -250,7 +250,6 @@ object PoweredStaffTypes {
                         castSpot = "spotanim.vfx_zorya_tome_standard_spotanim",
                         projectile = "spotanim.vfx_zorya_tome_proj",
                         impact = "spotanim.vfx_zorya_tome_impact",
-                        projanim = "projanim.zoryas_tome",
                     ),
                 maxHit = { max(0, it / 3 - 10) },
                 charged = listOf("obj.zoryas_tome"),
