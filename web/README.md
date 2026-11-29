@@ -241,6 +241,12 @@ cd web/client/upstream/client && node ../scripts/run-with-env.mjs development ./
 The dev server needs about 1.8 GB of memory without source maps (3.2 GB with them). The first
 visit downloads the cache (about 240 MB) and the browser keeps it after that.
 
+### View distance
+
+The browser draws 70 tiles by default (TSPS's default was 25; its range is 25 to 160): the client's
+own render distance, and the GPU plugin's Draw distance default when that plugin is on. Players can
+still lower it in the GPU plugin. Checked: a fresh profile reports 70 after login.
+
 ### Building for the live site
 
 ```
