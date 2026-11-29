@@ -1,5 +1,6 @@
-# The lobby's bosses, frozen mid-fight round the hall: models posed by tools/lobby-models (no animation holds them, so
-# their stand animations move nothing; the models allow for the scales they inherit). Enter takes your party to that room.
+# The lobby's bosses, frozen mid-fight round the hall: models posed by tools/lobby-models, held still apart from their
+# effects (the models allow for the scales they inherit). The stand animations move only those: Maiden's blood swirl
+# loops, Bloat's flies buzz, Verzik's ring grows out of her slam and holds. Enter takes your party to that room.
 # Each name ends in a non-breaking space: it shows as nothing, but keeps them from matching the real bosses' names in
 # name-matching client plugins (RuneLite's NPC indicators compares the whole name).
 [[npc]]
@@ -7,6 +8,9 @@ id = "npc.tob_lobby_maiden"
 inherit = "npc.tobquest_maiden"
 name = "The Maiden of Sugadinti\u00A0"
 models = ["models.tob_lobby_maiden"]
+standAnim = "seq.tob_lobby_maiden_loop"
+originalColours = [0]
+modifiedColours = [918]
 defaultMode = "None"
 wanderRange = 0
 actions = { ops = [{ text = "Enter" }] }
@@ -57,6 +61,7 @@ id = "npc.tob_lobby_verzik"
 inherit = "npc.verzik_phase2_to3_transition"
 name = "Verzik Vitur\u00A0"
 models = ["models.tob_lobby_verzik"]
+standAnim = "seq.tob_lobby_verzik_loop"
 defaultMode = "None"
 wanderRange = 0
 actions = { ops = [{ text = "Enter" }] }
@@ -142,7 +147,8 @@ walkAnim = "seq.tob_lobby_xarpus_rising"
 
 # Resting on Entry, where each boss settles once calm: the body held still at the idle's first frame, so nothing
 # replays the calm animation when a boss comes back into someone's view. Parts an idle fades go on fading with it
-# (Bloat's lights and flies flicker, Sotetseg's glow pulses); the others have nothing to animate.
+# or carries go on with it (Bloat's lights and flies, Sotetseg's glow, Xarpus's dripping acid); the others have
+# nothing to animate.
 [[npc]]
 id = "npc.tob_lobby_bloat_resting"
 inherit = "npc.tob_lobby_bloat"
@@ -161,6 +167,8 @@ walkAnim = "seq.tob_sotetseg_idle"
 id = "npc.tob_lobby_maiden_resting"
 inherit = "npc.tob_lobby_maiden"
 models = ["models.tob_lobby_maiden_resting"]
+standAnim = "seq.maiden_idle"
+walkAnim = "seq.maiden_idle"
 
 [[npc]]
 id = "npc.tob_lobby_nylocas_resting"
@@ -171,11 +179,15 @@ models = ["models.tob_lobby_nylocas_resting"]
 id = "npc.tob_lobby_xarpus_resting"
 inherit = "npc.tob_lobby_xarpus"
 models = ["models.tob_lobby_xarpus_resting"]
+standAnim = "seq.tob_xarpus_absorb"
+walkAnim = "seq.tob_xarpus_absorb"
 
 [[npc]]
 id = "npc.tob_lobby_verzik_resting"
 inherit = "npc.tob_lobby_verzik"
 models = ["models.tob_lobby_verzik_resting"]
+standAnim = "seq.verzik_phase3_idle"
+walkAnim = "seq.verzik_phase3_idle"
 
 [[npc]]
 id = "npc.tob_lobby_verzik_calm"

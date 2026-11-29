@@ -71,9 +71,9 @@ class Model:
         self.vskins = []
         self.skin = None
 
-    def vert(self, x, y, z, skin=None):
+    def vert(self, x, y, z, skin=None, shared=True):
         v = (int(round(x)), int(round(y)), int(round(z)))
-        key = v if skin is None else v + (skin,)
+        key = (v if skin is None else v + (skin,)) if shared else len(self.verts)
         if key not in self.index:
             self.index[key] = len(self.verts)
             self.verts.append(v)
@@ -626,33 +626,48 @@ CYCLES_PER_TICK = 30
 
 def transitions(data):
     """The bosses' mode-switch animations from poses.py's runs of frames: calm (to Entry) and rising (back to Normal)
-    each end on a frame that holds (frameStep 1 steps back onto it)."""
+    each end on a frame that holds (frameStep 1 steps back onto it). A loop moves a frozen pose's live faces, from the
+    frame it's frozen at: round and round, or once and holding."""
     seqs = data["sequences"]
     out = {}
     for name, t in data["bosses"].items():
-        for kind in ("calm", "rising"):
+        for kind in ("calm", "rising", "loop"):
+            if kind not in t:
+                continue
             run = []
             for seq, first, last in t[kind]:
                 pairs = list(zip(seqs[str(seq)]["frames"], seqs[str(seq)]["delays"]))
                 first, last = (len(pairs) - 1 if i < 0 else i for i in (first, last))
                 run += pairs[first:last + 1] if first <= last else list(reversed(pairs[last:first + 1]))
-            out[f"tob_lobby_{name}_{kind}"] = ([f for f, _ in run], [d for _, d in run], 1)
+            out[f"tob_lobby_{name}_{kind}"] = ([f for f, _ in run], [d for _, d in run], 1 if kind != "loop" or t.get("hold") else -1)
     return out
 
 
-def rest_model(r, scale):
-    """The idle's first frame held still (FROZEN), with the faces the idle fades keeping their own labels, for the idle
-    to go on fading them (Bloat's lights, Sotetseg's glow)."""
+def live_model(r, scale):
+    """A pose held still (FROZEN) with some faces left live for its stand animation to move: Bloat's flies, Maiden's
+    swirl, Verzik's ring, the lights an idle fades.
+
+    The live faces come from the unposed model with their own labels, and every one of its vertices comes along
+    (labelled, mostly unused): an animation turns a label round the middle of all that label's vertices, so without the
+    rest of them it would swing the live faces round the wrong point. A "shift" moves them all together (Bloat's flies
+    over to where his head is in the stomp).
+    """
     m = Model()
     m.skin = FROZEN
     live = set(r["live"])
-    held = r["held"]
+    held, raw = r["held"], r["raw"]
     sx, sy = 128 / scale[0], 128 / scale[1]
     ids = [m.vert(x * sx, y * sy, z * sx) for x, y, z in held["v"]]
     for j, f in enumerate(held["f"]):
-        if f[4] >= 250 and j not in live:
+        if j in live or f[4] >= 250:
             continue
-        m.tri(ids[f[0]], ids[f[1]], ids[f[2]], f[3], f[4], f[6], f[7], held["fs"][j] if j in live else None)
+        m.tri(ids[f[0]], ids[f[1]], ids[f[2]], f[3], f[4], f[6], f[7])
+    if live:
+        dx, dy, dz = r.get("shift", (0, 0, 0))
+        own = [m.vert((x + dx) * sx, (y + dy) * sy, (z + dz) * sx, raw["vs"][i], shared=False) for i, (x, y, z) in enumerate(raw["v"])]
+        for j in sorted(live):
+            f = raw["f"][j]
+            m.tri(own[f[0]], own[f[1]], own[f[2]], f[3], f[4], f[6], f[7], raw["fs"][j])
     return m
 
 
@@ -699,12 +714,14 @@ def main():
     for name, deg, size, (hue, sat) in BOSSES:
         spot = ring_spot(deg, BOSS_RING)
         centre = npc_centre(spot, size)
-        models[f"tob_lobby_{name}"] = from_pose(poses[name], NPC_SCALES.get(name, (128, 128))).encode()
+        scale = NPC_SCALES.get(name, (128, 128))
+        p = poses[name]
+        models[f"tob_lobby_{name}"] = (live_model(p, scale) if "held" in p else from_pose(p, scale)).encode()
         offset = (centre[0] - spot[0] - 0.5, centre[1] - spot[1] - 0.5)
         models[f"tob_lobby_{name}_light"] = boss_light(size, hue, sat, offset).encode()
         lights.append(f"tob_lobby_{name}_light")
     for name, r in poses["rests"].items():
-        models[f"tob_lobby_{name}_resting"] = rest_model(r, NPC_SCALES.get(name, (128, 128))).encode()
+        models[f"tob_lobby_{name}_resting"] = live_model(r, NPC_SCALES.get(name, (128, 128))).encode()
     for name in ("crumble_1", "crumble_2", "crumble_3"):
         models[f"tob_lobby_pillar_{name}"] = from_pose(poses[name]).encode()
     board, gear = (npc_centre(ring_spot(d, STATION_RING), 3) for d in (-STATION_DEGREES, STATION_DEGREES))

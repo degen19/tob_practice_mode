@@ -34,16 +34,18 @@ def pose(spec):
 # The lobby's mode-switch animations, as runs of frames (sequence, first, last; last -1 is its end, and a run that
 # counts down plays backwards). "calm" (to Entry) runs from the frozen pose into the idle and holds its first frame;
 # "rising" (back to Normal) runs from there to the frozen pose and holds it. "npc" is the boss whose model plays them.
+# "loop" animates the live parts of a frozen pose (from the frame it's frozen at, so the rise hands over seamlessly):
+# looping, or holding its last frame with "hold". Bloat's flies buzz with his idle instead.
 # "rest" is where each boss settles once calm: the held body, still, so nothing replays the calm animation when the
 # boss comes back into someone's view (a client restarts an npc's stand animation then). Parts its idle fades go on
 # fading.
 TRANSITIONS = {
-    "maiden": {"npc": 8360, "calm": [(8092, 16, -1), (8090, 0, 0)], "rising": [(8092, 0, 16)], "rest": {"idle": 8090}},
-    "bloat": {"npc": 8359, "calm": [(8082, 100, -1), (8080, 0, 0)], "rising": [(8082, 82, 100)], "rest": {"idle": 8080}},
+    "maiden": {"npc": 8360, "loop": [(8092, 16, -1), (8092, 0, 15)], "calm": [(8092, 16, -1), (8090, 0, 0)], "rising": [(8092, 0, 16)], "rest": {"idle": 8090}},
+    "bloat": {"npc": 8359, "calm": [(8082, 100, 82), (8080, 0, 0)], "rising": [(8082, 82, 100)], "rest": {"idle": 8080, "moves": 40}},
     "nylocas": {"npc": 8355, "calm": [(8075, 6, -1), (8002, 0, 0)], "rising": [(8075, -1, 6)], "rest": {"idle": 8002}},
     "sotetseg": {"npc": 8388, "calm": [(8138, 10, -1), (8137, 0, 0)], "rising": [(8138, 0, 10)], "rest": {"idle": 8137}},
-    "xarpus": {"npc": 8340, "calm": [(8061, 24, 0), (8060, 0, 0)], "rising": [(8061, 0, 24)], "rest": {"idle": 8060}},
-    "verzik": {"npc": 8374, "calm": [(8123, 12, -1), (8120, 0, 0)], "rising": [(8123, 0, 12)], "rest": {"idle": 8120}},
+    "xarpus": {"npc": 8340, "calm": [(8061, 24, 0), (8060, 0, 0)], "rising": [(8061, 0, 24)], "rest": {"idle": 8060, "moves": 40}},
+    "verzik": {"npc": 8374, "loop": [(8123, 12, 15)], "hold": True, "calm": [(8123, 13, -1), (8120, 0, 0)], "rising": [(8123, 0, 12)], "rest": {"idle": 8120}},
 }
 
 
@@ -58,7 +60,7 @@ def sequences_of(ids):
 
 
 def sequences():
-    ids = sorted({run[0] for t in TRANSITIONS.values() for k in ("calm", "rising") for run in t[k]})
+    ids = sorted({run[0] for t in TRANSITIONS.values() for k in ("calm", "rising", "loop") for run in t.get(k, [])})
     ids = [str(i) for i in ids] + [f"npc:{t['npc']}" for t in TRANSITIONS.values()]
     with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as f:
         path = f.name
@@ -82,43 +84,36 @@ def hidden(m):
     return {f[5] for f in m["f"] if area(m, f) < 4}
 
 
-def merge(base, keep, extra, take, colour=None, scale=(1, 1), alpha=None):
-    v = [list(p) for p in base["v"]]
-    f = [list(x) for x in base["f"] if x[5] in keep]
-    off = len(v)
-    v += [[p[0] * scale[0], p[1] * scale[1], p[2] * scale[0]] for p in extra["v"]]
-    for x in extra["f"]:
-        if x[5] in take:
-            y = list(x)
-            y[0] += off
-            y[1] += off
-            y[2] += off
-            if colour is not None:
-                y[3] = colour
-            if alpha is not None:
-                y[4] = alpha
-            f.append(y)
-    return {"v": v, "f": f}
-
-
 def ids(m):
     return {f[5] for f in m["f"]}
 
 
+def live(held, raw, faces):
+    """A pose held still with [faces] left live: gen.py keeps every vertex of [raw] in the model, labelled as it was,
+    so an animation still swings those faces round the right pivots (it works them out from all a label's vertices,
+    used or not), while the held body carries the label nothing moves."""
+    return {"held": held, "raw": raw, "live": sorted(faces)}
+
+
 def maiden():
-    """Her special attack (risen on her blood column) with the swirl of her idle model, red and squashed to her feet."""
-    body = pose("npc:8360:8092:16")
+    """Her special attack (risen on her blood column), her blood swirl live: it loops with the attack (seq "loop")."""
     raw = pose("npc:8360:-1:0")
-    swirl = {f[5] for f in raw["f"] if f[3] == 0}
-    return merge(body, ids(body) - swirl, raw, swirl, colour=BLOOD, scale=(0.85, 0.45), alpha=90)
+    return live(pose("npc:8360:8092:16"), raw, {f[5] for f in raw["f"] if f[3] == 0})
 
 
 def bloat():
-    """Waking with a stomp (leg kicked up, arm raised), with the flies that burst round him a few frames later."""
+    """Waking with a stomp (leg kicked up, arm raised), the flies of his idle live and buzzing, moved over to where his
+    head is in the stomp."""
     stomp = pose("npc:8359:8082:100")
-    later = pose("npc:8359:8082:110")
-    flies = hidden(stomp) - hidden(later)
-    return merge(stomp, ids(stomp) - flies, later, flies)
+    first, fading, carried = idle_faces(8359, 8080, 40)
+    flies = carried & fading
+    near = {i for j in flies for i in stomp["f"][j][:3]}
+    body = [i for i in range(len(stomp["v"])) if i not in near]
+    top = sorted(body, key=lambda i: stomp["v"][i][1])[: len(body) // 20]
+    high = sorted(body, key=lambda i: first["v"][i][1])[: len(body) // 20]
+    centre = lambda m, vs: [sum(m["v"][i][k] for i in vs) / len(vs) for k in range(3)]
+    shift = [a - b for a, b in zip(centre(stomp, top), centre(first, high))]
+    return {**live(stomp, pose("npc:8359:-1:0"), flies), "shift": shift}
 
 
 def nylocas():
@@ -132,12 +127,11 @@ def nylocas():
 
 
 def verzik():
-    """Her last form at the top of her melee slam, legs raised, with the blue ring the slam throws out a little later."""
-    up = pose("npc:8374:8123:12")
-    slam = pose("npc:8374:8123:15")
+    """Her last form at the top of her melee slam, legs raised, the blue ring the slam throws out live: it grows out
+    over the next frames of the slam and holds (seq "loop")."""
     idle = pose("npc:8374:8120:0")
-    ring = hidden(idle) - hidden(slam)
-    return merge(up, ids(up) - ring, slam, ring)
+    slam = pose("npc:8374:8123:15")
+    return live(pose("npc:8374:8123:12"), pose("npc:8374:-1:0"), hidden(idle) - hidden(slam))
 
 
 def nearest(colour, palette):
@@ -162,15 +156,23 @@ def pillars():
     return out
 
 
-def rest(npc, idle):
-    """The idle's first frame held still (FROZEN in gen.py), with the faces the idle fades keeping their labels, so the
-    idle goes on fading them: Bloat's lights flicker, Sotetseg's glow pulses. (Moving effects can't be kept: the idle
-    swings them round pivots it works out from the whole body, which is held.)"""
+def idle_faces(npc, idle, moves=None):
+    """The idle's first frame, and the faces it fades and those it carries more than [moves] model units."""
     count = len(sequences_of([idle])[str(idle)]["frames"])
     frames = poses_of([f"npc:{npc}:{idle}:{f}" for f in range(count)])
     first = frames[0]
+    moved = [max(math.dist(f["v"][i], first["v"][i]) for f in frames) for i in range(len(first["v"]))]
     faded = [max(f["f"][j][4] for f in frames) - min(f["f"][j][4] for f in frames) for j in range(len(first["f"]))]
-    return {"held": first, "live": [j for j in range(len(first["f"])) if faded[j] > 20]}
+    fading = {j for j in range(len(first["f"])) if faded[j] > 20}
+    carried = set() if moves is None else {j for j, f in enumerate(first["f"]) if min(moved[f[0]], moved[f[1]], moved[f[2]]) > moves}
+    return first, fading, carried
+
+
+def rest(npc, idle, moves=None):
+    """The idle's first frame held still, with the faces the idle fades or carries left live (see [live]): Bloat's
+    lights and flies, Sotetseg's glow, Xarpus's dripping acid."""
+    first, fading, carried = idle_faces(npc, idle, moves)
+    return live(first, pose(f"npc:{npc}:-1:0"), fading | carried)
 
 
 def main():
@@ -186,15 +188,15 @@ def main():
     }
     poses.update(pillars())
     for name, m in poses.items():
-        if name in ("transitions", "rests"):
+        if name in ("transitions", "rests") or "held" in m:
             continue
         keep = [f for f in m["f"] if f[4] < 250 and area(m, f) >= 1]
         m["f"] = keep
     poses["transitions"] = {"bosses": TRANSITIONS, "sequences": sequences()}
-    poses["rests"] = {name: rest(t["npc"], t["rest"]["idle"]) for name, t in TRANSITIONS.items() if "rest" in t}
+    poses["rests"] = {name: rest(t["npc"], t["rest"]["idle"], t["rest"].get("moves")) for name, t in TRANSITIONS.items() if "rest" in t}
     with gzip.open(OUT, "wt") as f:
         json.dump(poses, f, separators=(",", ":"))
-    print({k: (len(m["v"]), len(m["f"])) for k, m in poses.items() if k not in ("transitions", "rests")})
+    print({k: len(m["live"]) if "live" in m else len(m["f"]) for k, m in poses.items() if k not in ("transitions", "rests")})
 
 
 if __name__ == "__main__":
