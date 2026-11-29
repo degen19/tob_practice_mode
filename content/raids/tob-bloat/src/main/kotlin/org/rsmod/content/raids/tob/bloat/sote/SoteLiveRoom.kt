@@ -325,18 +325,18 @@ class SoteLiveRoom(
         paintFloor(PLAIN)
     }
 
-    /** A projectile from [from] (her, or a player an orb split from) to [to], timed to land in [ticks] ticks. */
-    private fun proj(spot: String, from: Any, to: Player, ticks: Int) {
+    /** A projectile from [from] (her, or a player an orb split from) to [to], drawn as [proj]. */
+    private fun proj(spot: String, from: Any, to: Player, proj: SoteRules.Proj) {
         val src = if (from is Npc) from.coords.translate(SoteRules.SIZE / 2, SoteRules.SIZE / 2) else (from as Player).coords
         val pa =
             ProjAnim(
                 spotanim = spot.asRSCM(RSCMType.SPOTANIM),
-                startHeight = if (from is Npc) 110 else 60,
-                endHeight = 31,
-                startTime = PROJ_START,
-                endTime = ticks * CYCLES - 5,
-                angle = 10,
-                progress = if (from is Npc) SoteRules.SIZE * 64 else 0,
+                startHeight = proj.startHeight,
+                endHeight = proj.endHeight,
+                startTime = proj.delay,
+                endTime = proj.end,
+                angle = proj.angle,
+                progress = proj.progress,
                 sourceIndex = if (from is Npc) from.slotId + 1 else -((from as Player).slotId + 1),
                 targetIndex = -(to.slotId + 1),
                 startCoord = src,
@@ -394,13 +394,13 @@ class SoteLiveRoom(
             sote.facePlayer(bot)
             if (kind == "melee") return sote.anim(SoteRules.MELEE)
             sote.anim(SoteRules.ATTACK)
-            if (kind == "ball") proj(SoteRules.BALL, sote, bot, SoteEngine.BALL_LANDS) else proj(SoteRules.ORB, sote, bot, SoteEngine.ORB_DELAY)
+            if (kind == "ball") proj(SoteRules.BALL, sote, bot, SoteRules.BALL_PROJ) else proj(SoteRules.ORB, sote, bot, SoteRules.ORB_PROJ)
         }
 
         override fun orbSplit(t: Int, from: SoteEngine.P, to: SoteEngine.P, style: String, lands: Int) {
             val a = botOf(from) ?: return
             val b = botOf(to) ?: return
-            proj(if (style == "range") SoteRules.ORB_RANGE else SoteRules.ORB, a, b, lands - t)
+            proj(if (style == "range") SoteRules.ORB_RANGE else SoteRules.ORB, a, b, SoteRules.SPLIT_PROJ)
         }
 
         override fun orbLands(t: Int, p: SoteEngine.P, style: String, d: Int, prayed: Boolean) {
@@ -492,10 +492,6 @@ class SoteLiveRoom(
         const val RUN_FROM = 2
         const val ARRIVED = 10
         const val END_HOLD = 8
-
-        /** A tick in client cycles; a projectile leaves 30 cycles in. */
-        const val CYCLES = 30
-        const val PROJ_START = 30
 
         /** Hitsplats a stall shows (the client draws a few a tick; a redemption stall queues many more 1s). */
         const val MAX_SPLATS = 8

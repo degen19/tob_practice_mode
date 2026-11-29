@@ -191,7 +191,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         sound(ORB_SOUND, real(sote.coords), SOUND_RADIUS)
         // her main orb at the player she's attacking is always magic (the ranged orbs go to the rest of a team)
         val magic = true
-        val lands = projLanding(if (magic) "spotanim.tob_sotetseg_maging" else "spotanim.tob_sotetseg_ranging", p, ORB_TICKS)
+        val lands = projLanding(if (magic) "spotanim.tob_sotetseg_maging" else "spotanim.tob_sotetseg_ranging", p, ORB_TICKS, SoteRules.ORB_PROJ)
         val roll = rand(0, ORB_MAX)
         val prayer = if (magic) "magic" else "missiles"
         val e = epoch
@@ -208,20 +208,17 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         }
     }
 
-    /** A projectile at [p] timed to land in [ticks] ticks. */
-    private fun projLanding(spot: String, p: Player, ticks: Int): Int {
+    /** A projectile at [p] drawn as [proj]; it lands in [ticks] ticks. */
+    private fun projLanding(spot: String, p: Player, ticks: Int, proj: SoteRules.Proj): Int {
         val src = sote.coords.translate(SIZE / 2, SIZE / 2)
-        val dist = maxOf(kotlin.math.abs(src.x - p.coords.x), kotlin.math.abs(src.z - p.coords.z)).coerceAtLeast(1)
-        val start = 30
-        val end = ticks * 30 - 5
         val pa = org.rsmod.game.proj.ProjAnim(
             spotanim = spot.asRSCM(dev.openrune.rscm.RSCMType.SPOTANIM),
-            startHeight = 110,
-            endHeight = 31,
-            startTime = start,
-            endTime = end,
-            angle = 10,
-            progress = SIZE * 64,
+            startHeight = proj.startHeight,
+            endHeight = proj.endHeight,
+            startTime = proj.delay,
+            endTime = proj.end,
+            angle = proj.angle,
+            progress = proj.progress,
             sourceIndex = sote.slotId + 1,
             targetIndex = -(p.slotId + 1),
             startCoord = src,
@@ -233,7 +230,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
     private fun deathBall(p: Player) {
         skip = true
-        val lands = projLanding("spotanim.tob_sotetseg_sharedattack", p, DEATH_BALL_TICKS)
+        val lands = projLanding("spotanim.tob_sotetseg_sharedattack", p, DEATH_BALL_TICKS, SoteRules.BALL_PROJ)
         val e = epoch
         later(lands) {
             val q = inside() ?: return@later

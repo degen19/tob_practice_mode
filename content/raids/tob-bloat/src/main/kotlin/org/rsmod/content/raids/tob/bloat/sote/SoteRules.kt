@@ -117,6 +117,16 @@ object SoteRules {
     const val ORB_RANGE = "spotanim.tob_sotetseg_ranging"
     const val BALL = "spotanim.tob_sotetseg_sharedattack"
 
+    /** A projectile's look and flight: heights, client cycles from the tick it's sent, slope and start offset. */
+    class Proj(val startHeight: Int, val endHeight: Int, val delay: Int, val end: Int, val angle: Int, val progress: Int)
+
+    /** Hers as the game sends them (the raid recordings): an orb flies 180 cycles from cycle 23, the ball 457. */
+    val ORB_PROJ = Proj(26, 31, 23, 203, 16, 64)
+    val BALL_PROJ = Proj(26, 31, 23, 480, 40, 64)
+
+    /** A split leaves the hit player on the orb's last tick (15, 201 in the game); sent on the landing, a tick on. */
+    val SPLIT_PROJ = Proj(31, 24, 0, 186, 8, 0)
+
     /** NPC Contact (the stall): its cast animation and graphic, by id. */
     const val CONTACT_SEQ = 4413
     const val CONTACT_GFX = 728
