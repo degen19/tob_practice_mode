@@ -174,7 +174,9 @@ TSPS's scene, widgets, CS2 and plugins run unchanged; only its connection is rep
   - `inbound.ts`: the other server packets in TSPS's message shapes: rebuilds (normal and
     instance), zone locs, interfaces (open top/sub, close, text, events, hide, position, colour,
     anim, heads, objects, models, angle, resync), clientscripts, varps, game messages,
-    inventories (93 as TSPS's own inventory, every other one into its CS2 inventories), stats, run energy and weight, player ops, map flag, chat filters, hidden ops,
+    inventories (93 as TSPS's own inventory, every other one into its CS2 inventories),
+    projectiles (`MAP_PROJANIM_V2`, `PROJANIM_SPECIFIC_V4`), spot anims on tiles (`MAP_ANIM`,
+    `MAP_ANIM_SPECIFIC`), area and plain sounds (`SOUND_AREA`, `SYNTH_SOUND`), stats, run energy and weight, player ops, map flag, chat filters, hidden ops,
     interaction mode, server ticks.
   - `outbound.ts`: TSPS's own packets (its PacketWriter) read back and sent as 242 packets: walk,
     op player 1-8, op npc 1-5 and examine, op loc 1-5 and examine, op obj 1-5, if buttons (with
@@ -198,7 +200,7 @@ Tested on a local server built from main, through the relay:
 
 Not translated yet (logged once each in the console as "not translated yet"): friends and ignore
 lists, `HIDELOCOPS`, `VARP_RESET`, `WORLDENTITY_INFO_V7`, camera packets, `RESET_ANIMS`,
-`MINIMAP_TOGGLE`, ground items, sounds and music, and clientscript array arguments (TSPS's
+`MINIMAP_TOGGLE`, ground items, music, and clientscript array arguments (TSPS's
 run_script takes none). These come with interfaces and combat effects.
 
 The lobby's own interfaces work in the browser: the Gear stand's menu, the Supplies window with

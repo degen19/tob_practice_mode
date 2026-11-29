@@ -73,6 +73,20 @@ export class Buf {
         return (this.g1() << 16) | this.g2();
     }
 
+    g3Alt1(): number {
+        return this.g1() | (this.g1() << 8) | (this.g1() << 16);
+    }
+    g3sAlt1(): number {
+        return (this.g3Alt1() << 8) >> 8;
+    }
+    g3Alt2(): number {
+        const m = this.g3();
+        return ((m & 0xff) << 8) | ((m >> 8) & 0xff) | (((m >> 16) & 0xff) << 16);
+    }
+    g3sAlt2(): number {
+        return (this.g3Alt2() << 8) >> 8;
+    }
+
     g4(): number {
         return ((this.g1() << 24) | (this.g1() << 16) | (this.g1() << 8) | this.g1()) | 0;
     }

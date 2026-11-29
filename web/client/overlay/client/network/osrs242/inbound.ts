@@ -107,7 +107,37 @@ export class Inbound {
             case "LOC_DEL":
             case "LOC_ANIM":
             case "MAP_ANIM":
+            case "SOUND_AREA":
                 return { messages: [this.zonePayload(name, b)].filter(Boolean) };
+            case "PROJANIM_SPECIFIC_V4": {
+                const endTime = b.g2Alt2();
+                const sourceIndex = b.g3sAlt1();
+                const id = b.g2Alt1();
+                const endHeight = b.g2();
+                const targetIndex = b.g3sAlt1();
+                const startTime = b.g2();
+                const startHeight = b.g2Alt1();
+                const end = b.g4();
+                const progress = b.g2();
+                const angle = b.g1Alt3();
+                const start = b.g4();
+                return one(projectile(id, coordTile(start), coordTile(end), sourceIndex, targetIndex, startHeight, endHeight, startTime, endTime, angle, progress));
+            }
+            case "MAP_ANIM_SPECIFIC": {
+                const spotId = b.g2();
+                const height = b.g1Alt3();
+                const delay = b.g2();
+                const packed = b.g3Alt1();
+                const x = (((packed >> 16) & 0xff) & ~7) | ((packed >> 4) & 7);
+                const z = (((packed >> 8) & 0xff) & ~7) | (packed & 7);
+                const tile = { x: this.world.baseX + x, y: this.world.baseY + z, level: this.world.level };
+                return one({ type: "spot", payload: { spotId, delay, height, tile } });
+            }
+            case "SYNTH_SOUND": {
+                const soundId = b.g2();
+                const loops = b.g1();
+                return one({ type: "sound", payload: { soundId, loops, delay: b.g2(), radius: 0, attenuation: 0 } });
+            }
             case "HIDENPCOPS":
                 return one({ type: "hide_npc_ops", payload: { hidden: b.g1() !== 0 } });
             case "HIDEOBJOPS":
@@ -332,10 +362,41 @@ export class Inbound {
                     b.g1();
                     b.gjstr();
                 }
-                const m = b.g3();
-                const locId = ((m & 0xff) << 8) | ((m >> 8) & 0xff) | (((m >> 16) & 0xff) << 16);
+                const locId = b.g3Alt2();
                 const props = b.g1Alt3();
                 return { type: "loc_add_change", payload: { locId, tile: tile(coord), level, shape: props >> 2, rotation: props & 3, opFlags } };
+            }
+            case "MAP_PROJANIM_V2": {
+                const sourceIndex = b.g3sAlt2();
+                const endTime = b.g2Alt3();
+                const startHeight = b.g2Alt1();
+                const endHeight = b.g2();
+                const startTime = b.g2Alt1();
+                const id = b.g2();
+                const coord = b.g1Alt2();
+                const angle = b.g1Alt1();
+                const progress = b.g2Alt1();
+                const end = b.g4();
+                const targetIndex = b.g3sAlt1();
+                const from = { ...tile(coord), level };
+                return projectile(id, from, coordTile(end), sourceIndex, targetIndex, startHeight, endHeight, startTime, endTime, angle, progress);
+            }
+            case "MAP_ANIM": {
+                const height = b.g1Alt2();
+                const spotId = b.g2Alt3();
+                const delay = b.g2Alt3();
+                const coord = b.g1Alt2();
+                return { type: "spot", payload: { spotId, delay, height, tile: { ...tile(coord), level } } };
+            }
+            case "SOUND_AREA": {
+                const radius = b.g1Alt1();
+                const coord = b.g1();
+                const loops = b.g1Alt1();
+                const size = b.g1Alt3();
+                const delay = b.g1Alt3();
+                const soundId = b.g2Alt1();
+                const at = tile(coord);
+                return { type: "sound", payload: { soundId, x: at.x, y: at.y, level, loops, delay, radius, attenuation: size } };
             }
             case "LOC_DEL": {
                 const coord = b.g1Alt3();
@@ -459,6 +520,48 @@ export class Inbound {
             },
         });
     }
+}
+
+function coordTile(packed: number): { x: number; y: number; level: number } {
+    return { x: (packed >>> 14) & 0x3fff, y: packed & 0x3fff, level: (packed >>> 28) & 0x3 };
+}
+
+/** A pathing entity in a 242 projectile: player index + 1 negated, NPC index + 1, or 0 for none. */
+function actorRef(index: number): { kind: "player" | "npc"; serverId: number } | undefined {
+    if (index < 0) return { kind: "player", serverId: -index - 1 };
+    if (index > 0) return { kind: "npc", serverId: index - 1 };
+    return undefined;
+}
+
+function projectile(
+    projectileId: number,
+    from: { x: number; y: number; level: number },
+    to: { x: number; y: number; level: number },
+    sourceIndex: number,
+    targetIndex: number,
+    sourceHeight: number,
+    endHeight: number,
+    startCycleOffset: number,
+    endCycleOffset: number,
+    slope: number,
+    startPos: number,
+): any {
+    return {
+        type: "projectiles",
+        payload: {
+            list: [{
+                projectileId,
+                source: { tileX: from.x, tileY: from.y, plane: from.level, actor: actorRef(sourceIndex) },
+                target: { tileX: to.x, tileY: to.y, plane: to.level, actor: actorRef(targetIndex) },
+                sourceHeight,
+                endHeight,
+                slope,
+                startPos,
+                startCycleOffset,
+                endCycleOffset,
+            }],
+        },
+    };
 }
 
 function one(message: any): Translated {
