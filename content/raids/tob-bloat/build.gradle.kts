@@ -13,6 +13,7 @@ dependencies {
     implementation(projects.api.net)
     implementation(projects.content.other.bots)
     implementation(projects.content.other.specialWeapons)
+    implementation(projects.content.other.consumables)
     implementation(libs.rsprot.api)
 }
 
