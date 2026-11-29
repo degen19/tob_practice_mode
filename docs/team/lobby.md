@@ -166,3 +166,10 @@ tables and no attrs.
   straight into that boss with what the team would have there. Every reset gives the bots their room gear again.
   - Fits team setups (TeamSetups.kt) with a room key, and the crews' room kits (NyloLoadout.maidenSets and the like)
     as the default.
+- **(03:36) The boss's right-click menu:** each boss in the ring is where its room is practised.
+  - **Watch Fight:** pick a scale and that scale's saved setup/procedure, and watch the bots play it (extends the
+    28 Nov "Watch" above).
+  - **Training:** pick from that boss's training modes, e.g. trio freezing or Dinh's practice at Maiden.
+  - **Play with them:** pick a scale and setup/procedure, then either take a bot's seat and play it yourself, or
+    **ghost** a seat: the bot still plays it, and you play alongside with animations and hitsplats, but your actions
+    change nothing.
