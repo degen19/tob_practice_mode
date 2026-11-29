@@ -120,7 +120,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private var webBlock = 0
 
     override fun build() {
-        owner.throneVisible = true
+        showThrone(false)
         phase = 0
         dead = -1
         attacks = 0
@@ -165,10 +165,18 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if ((listOf(owner) + helpers).none { holdsDawnbringer(it) }) dropDawnbringer()
     }
 
-    /** Her throne turns into the way to the treasure room once she's gone. */
+    /** The empty throne shows only from her climb-down till it opens (her seated forms are drawn in their own). */
+    private fun showThrone(visible: Boolean) {
+        for (p in listOf(owner) + helpers) if (p.isSlotAssigned) p.throneVisible = visible
+    }
+
+    /**
+     * Her throne turns into the way to the treasure room once she's gone. The falling stairs loop back to whole once
+     * the fall ends (126 cycles; the loc rests on its first frame), so the door replaces them on the tick before.
+     */
     private fun openThrone() {
         val throne = findLocs(THRONE).firstOrNull()?.second ?: return logger.warn { "verzik: no throne in the room" }
-        owner.throneVisible = false
+        showThrone(false)
         val at = real(throne.coords).translate(1, 0)
         val turning = loc(THRONE_TRANSFORMING, at, throne.angle, throne.shape)
         d.worldRepo.locAnim(turning, "seq.verzik_throne_transform")
@@ -381,6 +389,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (since == T12_AT) {
             despawn(v)
             verzik = spawn(T12, CoordGrid(P1_X, P1_Y, 0), null).also { it.walk(at(P1_X, T12_END_Y)) }
+            showThrone(true)
         }
         if (since == T12_TICKS) {
             verzik?.let { despawn(it) }
@@ -1118,7 +1127,12 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     }
 
     override fun reset() {
-        owner.frozen = false
+        for (p in listOf(owner) + helpers) {
+            if (!p.isSlotAssigned) continue
+            p.frozen = false
+            p.delay = p.currentMapClock
+            p.resetAnim()
+        }
         super.reset()
     }
 
