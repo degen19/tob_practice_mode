@@ -127,3 +127,16 @@ their own amounts later). Server, interleaved, trio unless marked (mean / median
   chins less than the server does (server chins kill 83% of full-HP smalls, Blert 73%), so it can't train the cost
   away. Next: fit the sim's chin damage/splash to server traces, then retrain every size under the budget.
 - PPO (`ppo.js`): runs, but neither room-return nor stall/cleanup credit beat the ES weights yet.
+
+**From Nylo (29 Nov, later):** owner: 10 chins a party (Blert +1-2), better gear is fine; aim for Blert-ish times.
+- Prefires measured properly (hits on nylos still in their lane, `analysis/trends/seats.py`): Blert trio 95 a room
+  (Ayak 44%, blowpipe 22%, tbow 13%, chins 7%); live bots 78 (crossbows 38%, Tome 36%, Ayak 13%, chins 11%, tbow 1%).
+  By seat the gap is the mage (38 vs 29, Ayak vs Tome) and the ranger's tbow (8.5 vs 0.8 a room).
+- Sim bug fixed in wip/g3.patch: the tbow used the crossbows' damage (17 a hit at speed 5), so it was never worth a
+  pick. Server tbow (1,253 traced hits): 42 a hit, one-shots 77% of 16-HP bigs; now in dmg.json. Even so the sim
+  prefers the crossbows (forcing tbow use slows it), as our crossbows out-damage Blert's blowpipe.
+- Chins per throw are not the sim/server gap (sim 2.15 hit / 1.78 killed, server 1.99 / 1.59).
+- Server, trio, 48 a side: retrained under 10 chins with the real tbow (wip/g3/trio_e2) 298.33 / median 298 vs live
+  295.17 / 296. Every 9-10-chin build so far loses 2-3 ticks on the server and only ~0.5 in the sim, while g1 at 15
+  chins without the trim tied live: find what the trimmed build does differently on the server before more training
+  (trace a trimmed and an untrimmed run side by side: chins thrown by wave, ranger idle ticks, stalls by wave).
