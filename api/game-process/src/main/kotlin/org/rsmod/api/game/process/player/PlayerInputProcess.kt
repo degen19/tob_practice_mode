@@ -41,7 +41,15 @@ constructor(
         previousCoords = coords
     }
 
+    /**
+     * A player whose delay ends this cycle has their input read in [PlayerMainProcess] once the delayed script has
+     * resumed, as the game does: a click on the last delayed tick is neither dropped nor able to cancel that script.
+     */
     private fun Player.readClientInput() {
+        if (delay == currentMapClock) {
+            inputHeld = true
+            return
+        }
         client.read(this)
     }
 

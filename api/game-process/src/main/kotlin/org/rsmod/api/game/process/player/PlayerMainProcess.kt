@@ -24,6 +24,7 @@ constructor(
     private val areas: PlayerAreaProcessor,
     private val engineQueues: PlayerEngineQueueProcessor,
     private val interact: PlayerInteractionProcessor,
+    private val movement: PlayerMovementProcessor,
     private val exceptionHandler: GameExceptionHandler,
 ) {
     public fun process() {
@@ -43,6 +44,7 @@ constructor(
             try {
                 player.tryOrDisconnect {
                     resumePausedProcess()
+                    readHeldInput()
                     refreshFaceEntity()
                     processIfCloseQueue()
                     processIfCloseModal()
@@ -68,6 +70,17 @@ constructor(
     private fun Player.resumePausedProcess() {
         if (isNotDelayed) {
             advanceActiveCoroutine()
+        }
+    }
+
+    private fun Player.readHeldInput() {
+        if (!inputHeld) return
+        inputHeld = false
+        client.read(this)
+        val request = routeRequest
+        if (request != null && request.clientRequest) {
+            routeRequest = null
+            movement.consumeRequest(this, request)
         }
     }
 

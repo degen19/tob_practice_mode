@@ -107,6 +107,9 @@ public class Player(
      * red click that isn't an attack (see [isHaltMovementRequired]).
      */
     public var pathHeldUntil: Int = -1
+
+    /** This cycle's client input waits for the delay ending this cycle: read after the delayed script resumes. */
+    public var inputHeld: Boolean = false
     public val queueList: PlayerQueueList = PlayerQueueList()
     public val weakQueueList: PlayerQueueList = PlayerQueueList()
     public val engineQueueList: EngineQueueList = EngineQueueList()
