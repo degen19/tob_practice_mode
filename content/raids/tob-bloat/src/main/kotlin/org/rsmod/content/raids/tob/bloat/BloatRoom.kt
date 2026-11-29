@@ -129,8 +129,7 @@ class BloatRoom(
     private var swarm: Player? = null
     private val inSight = HashMap<Player, Int>()
     private var stompOn = emptyList<Player>()
-    var defence = BloatRules.BASE_DEFENCE
-        private set
+    private var defenceClock = 0
 
     enum class Mode { Walk, Down }
 
@@ -213,8 +212,9 @@ class BloatRoom(
         swarm = null
         inSight.clear()
         stompOn = emptyList()
-        defence = BloatRules.BASE_DEFENCE
+        defenceClock = 0
         if (npc.isSlotAssigned) {
+            npc.defenceLvl = npc.baseDefenceLvl
             npc.hitpoints = max
             npc.resetAnim()
         }
@@ -248,6 +248,7 @@ class BloatRoom(
         val seenFrom = sw
 
         // ---- him
+        if (++defenceClock % BloatRules.DEFENCE_REGEN_TICKS == 0 && npc.defenceLvl < npc.baseDefenceLvl) npc.defenceLvl++
         if (mode == Mode.Down && t - downAt >= DOWN_TICKS) {
             mode = Mode.Walk
             walkT = 0
@@ -303,8 +304,8 @@ class BloatRoom(
         } else if (t - downAt == BloatRules.STOMP_AT) {
             val (bx, by) = sw
             stompOn = inside.filter { p -> local(p.coords).let { (x, y) -> sees(bx, by, x, y) } }
-            defence = BloatRules.BASE_DEFENCE
         } else if (t - downAt == BloatRules.STOMP_HIT) {
+            npc.defenceLvl = npc.baseDefenceLvl
             for (p in inside) shake(p)
             for (p in stompOn) {
                 if (p !in inside) continue
@@ -471,10 +472,6 @@ class BloatRoom(
             flipN++
         }
         return dealt
-    }
-
-    fun drainDefence(amount: Int) {
-        defence = (defence - amount).coerceAtLeast(0)
     }
 
     private companion object {
