@@ -51,7 +51,7 @@ to a position goes in both.
 
   Then run `buildCache`.
 - **Frozen models carry label 255** on every vertex and face, so the bosses' stand animations leave them alone.
-  Effects meant to keep moving (Bloat's flies, Maiden's swirl, Verzik's ring, the resting idles' lights) keep their
+  Effects meant to keep moving (Bloat's flies, Sotetseg's glow, Xarpus's acid while resting) keep their
   own labels and come with every vertex of the unposed model, so the animation turns them round the right points.
 
 ## Rules
