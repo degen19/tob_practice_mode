@@ -316,8 +316,26 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val doomed = PracticeSettings.nyloDeathIndicators && n.pending(t) >= n.npc.hitpoints
         if (doomed == n.hidden) return
         n.hidden = doomed
-        if (doomed) n.npc.infoProtocol.hide() else n.npc.infoProtocol.reveal()
-        if (!doomed) label(n)
+        if (doomed) {
+            keepFacing(n.npc)
+            n.npc.infoProtocol.hide()
+        } else {
+            n.npc.infoProtocol.reveal()
+            for (p in party()) if ((p.interaction as? org.rsmod.game.interact.InteractionNpc)?.target === n.npc) p.faceNpc(n.npc)
+            label(n)
+        }
+    }
+
+    /**
+     * A hidden nylocas is gone from the clients, so anyone facing it would stop turning to it (the game's indicator only
+     * hides it on your own screen): they face its tile instead.
+     */
+    private fun keepFacing(npc: Npc) {
+        for (p in party()) {
+            if (!p.faceEntity.isNpc || p.faceEntity.npcSlot != npc.slotId) continue
+            p.resetFaceEntity()
+            p.faceSquare(npc.coords, npc.size, npc.size)
+        }
     }
 
     /** Nyloer: its wave over it in its colour, `s` and the wave it split out on for a split. */
@@ -376,7 +394,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             }
             return
         }
-        if (t - n.labelAt >= LABEL_TICKS) label(n)
+        if (n.labelAt == Int.MIN_VALUE || t - n.labelAt >= LABEL_TICKS) label(n)
         // flickers: halfway down the lane, 2 ticks later, and once more at 26 ticks old (Blert)
         if (n.rot.length >= 3 && n.lane != null) {
             val s = when (age) {
@@ -393,8 +411,8 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         }
         if (frozen(npc)) return
         // down the lane first
-        val laneEnd = n.lane?.let { laneEnd(it, here) }
-        if (laneEnd != null && here != laneEnd && age < LANE_TICKS) {
+        val laneEnd = n.lane?.takeIf { inLane(it, here) }?.let { laneEnd(it, here) }
+        if (laneEnd != null && age < LANE_TICKS) {
             npc.walk(at(stepToward(here, laneEnd, n.size)))
             return
         }
@@ -455,6 +473,14 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val prayer = prayerFor(n.style)
         later(delay) { if (p in party()) hurt(p, roll, prayer = prayer, source = n.npc).also { if (FATE_TRACE) println("nylobite ${p.username} t$t w${n.wave}${n.style} $it") } }
     }
+
+    /** Still short of its lane's mouth: once out on the floor a nylocas never steps back into the lane (Blert). */
+    private fun inLane(lane: String, here: CoordGrid): Boolean =
+        when (lane) {
+            "W" -> here.x < OX + 26
+            "S" -> here.z < OY + 19
+            else -> here.x > OX + 37
+        }
 
     private fun laneEnd(lane: String, here: CoordGrid): CoordGrid =
         when (lane) {

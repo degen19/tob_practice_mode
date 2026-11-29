@@ -254,7 +254,8 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         val p = player() ?: return
         TobHud.update(p, progress(), members)
         hudFor(p)
-        if (id in TIMED_ROOMS) p.say("${if (instanceTick == 0) INSTANCE_CYCLE else instanceTick}")
+        if (id in TIMED_ROOMS && !cleared) InstanceTimer.show(p, if (instanceTick == 0) INSTANCE_CYCLE else instanceTick, d.eventBus)
+        else InstanceTimer.close(p, d.eventBus)
     }
 
     /** Each tick, for each player seeing this room's HUD: anything the room shows on top of it. */
