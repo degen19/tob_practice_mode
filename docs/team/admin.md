@@ -69,7 +69,17 @@ Keep the shared to-do list in `README.md` current: what's live, what each branch
 - On the PC, md5-checked, waiting on the owner's restart (needs a cache rebuild: lobby and Bloat pack files):
   deploy119 (main 71933d7: lobby 1442e9f Mordaut's mode switch, bloat 13d34dc / e9238f4 / 1657386 / bb03a32,
   maiden 9c561d1, verzik b1a78be), deploy120 (05c3cdf Commorb v2) and deploy121 (36842de Hunter Kit 2-tick stall,
-  de90ffb HAProxyMode.AUTO for the web relay). Next is deploy122.
+  de90ffb HAProxyMode.AUTO for the web relay) and deploy122 (main 3a68b53 + fb8b82e: bloat befdefd Defence regen,
+  maiden eea5de8 4s freezer tiles, nylo aad40fc fixes, sote 06dcd20 death ball +16 and c975184 instance timer box,
+  verzik 704f1ac flyback; 30-minute drops in instances). Next is deploy123.
+- Nylo aad40fc and Sote c975184 both added the instance timer box (same ids and files): merged with Sote's side
+  (a superset: watchers too, pvp_icons slot), Nylo's other changes kept. Tell both agents to rebase on main.
+- Tests for deploy122 (interleaved, main vs merged): Bloat trio 24 a side 79.4 -> 88.0 mean (his Defence now
+  regenerates, as the owner described: slower and right); Maiden 4s 24 a side 118.5 -> 119.2, leaks 2.38 -> 2.17;
+  Nylo trio 36/48 median 296 -> 296, mean 295.89 -> 296.08; Xarpus trio 36 a side median 250 -> 250, acid 53.4 ->
+  56.0; Sote selftest 4/4 on index (t135, t253, t462, t231); no exceptions.
+- Memory: 7 GB. A leftover Gradle/Kotlin daemon plus a batch server got batches OOM-killed (exit 137, "daemon
+  disappeared"). `./gradlew --stop; pkill -f KotlinCompileDaemon` before long A/B runs.
 - Admin's tests for deploy119 (interleaved, same machine; main vs all merged): Maiden trio 48 rooms a side median
   127 -> 127, mean 126.9 -> 128.1, leaks 3.27 -> 3.56; 4s (Maiden's commit alone) 120.0 -> 119.9, leaks 2.96 -> 3.00;
   Bloat trio 24 a side 84.0 -> 80.4, pnecks 6.25 -> 5.54; Nylo trio 48 a side median 296 -> 296, mean 296.75 ->

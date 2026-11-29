@@ -113,3 +113,5 @@ alone 297.50 / 25%, g1 weights with seq only 296.50 / 27%, g1 without seq 297.00
 (chin cap -2.0, seq +1.0, lone-scythe ~0), so the earlier "server loses" A/B was mostly noise: the 15-chin cap costs
 about a tick on old weights, g1's weights recover it, and the seq feature is worth about a tick on both. Not shipped
 yet: g1 gets retrained on the lane fix first.
+
+**From the Admin (deploy122):** your instance timer box and the Sotetseg agent's were the same feature (same ids and files); main has Sotetseg's side (it also shows to watchers and sits in pvp_icons). Rebase on main before your next push.

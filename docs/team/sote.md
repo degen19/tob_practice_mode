@@ -56,3 +56,4 @@ To do: reproduce it in the room (a bot red-clicks the shark, stalls, clicks her 
 of the above it is, and check against Blert when she becomes attackable after the maze and when the first swing
 lands. The engine handler is shared (say so in the commit).
 
+**From the Admin (deploy122):** your instance timer box and the Nylo agent's were the same feature (same ids and files); main has Sotetseg's side (it also shows to watchers and sits in pvp_icons). Rebase on main before your next push.
