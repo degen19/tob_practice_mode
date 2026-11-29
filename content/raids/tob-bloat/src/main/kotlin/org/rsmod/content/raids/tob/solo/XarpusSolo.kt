@@ -104,6 +104,9 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     val firstTurnAt: Int
         get() = if (screechAt < 0) -1 else screechAt + GAZE_TICKS
 
+    /** The tick of his first turn once the screech is due (-1 till then). */
+    fun firstTurnDue(): Int = screechDue().let { if (it < 0) -1 else it + GAZE_TICKS }
+
     /**
      * The tick he'll screech on, once he's at or under 33% in phase 2 (-1 till then): the next instance tick 1. Asked
      * between steps, when [t] is the next one and [instanceTick] still the last one's.
