@@ -169,6 +169,9 @@ class BloatRoom(
             p.coords.level == base.level && BloatRules.inRoom(x, y) && !BloatRules.inTank(x, y) && p.hitpoints > 0
         }
 
+    val fightOn: Boolean
+        get() = t >= 0 && npc.isSlotAssigned && npc.hitpoints > 0
+
     fun contains(c: CoordGrid): Boolean =
         c.level == southWest.level && c.x in southWest.x..northEast.x && c.z in southWest.z..northEast.z
 

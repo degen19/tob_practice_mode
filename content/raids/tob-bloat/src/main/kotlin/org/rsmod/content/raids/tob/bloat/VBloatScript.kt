@@ -273,6 +273,9 @@ constructor(
         solo.around(player)?.let { return org.rsmod.content.raids.tob.solo.SoloBarrier.pass(this, it, loc.bounds()) }
         val barrier = loc.coords
         val room = rooms.forPlayer(player)
+        if (room != null && room.fightOn && room.entrants(listOf(player)).isNotEmpty()) {
+            return player.mes("You can't leave while the fight goes on.")
+        }
         if (room != null && room.t < 0 && room.local(player.coords).first >= 24) {
             val leader = rooms.byOwner[player.username] === room
             if (!leader && !room.log) return player.mes("The party leader has to start the fight first.")
