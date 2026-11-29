@@ -263,7 +263,7 @@ models = ["models.tob_lobby_display_case"]
 size = 3
 defaultMode = "None"
 wanderRange = 0
-actions = { ops = [{ text = "Gear" }, { text = "Spellbook" }, { text = "Pre-pot" }] }
+actions = { ops = [{ text = "Gear" }, { text = "Spellbook" }, { text = "Pre-pot" }, { text = "Setups" }] }
 examine = "Gear, supplies and ammo for the raid, a change of spellbook, and potions for the whole party."
 
 # North, between the pillars: the way down to a random raid.

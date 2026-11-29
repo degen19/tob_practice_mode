@@ -9,19 +9,21 @@ import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.protect.ProtectedAccessLauncher
 import org.rsmod.api.script.onOpNpc2
 import org.rsmod.api.script.onOpNpc3
+import org.rsmod.api.script.onOpNpc4
 import org.rsmod.api.spells.autocast.MagicSpellbookManager
 import org.rsmod.api.table.PotionRow
 import org.rsmod.content.other.consumables.heart.HeartEffectService
 import org.rsmod.content.other.consumables.heart.HeartType
 import org.rsmod.content.other.consumables.potion.PotionEffectService
 import org.rsmod.content.raids.tob.solo.SoloRaids
+import org.rsmod.events.EventBus
 import org.rsmod.game.entity.Player
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
 /**
  * The lobby's gear rack beyond its Gear option (the supplies window, set by the supply chest): Spellbook, a choice of
- * spellbook as at a house's occult altar, and Pre-pot, which readies the whole party at once.
+ * spellbook as at a house's occult altar, Pre-pot, which readies the whole party at once, and Setups, your saved gear.
  */
 class GearRack
 @Inject
@@ -31,6 +33,8 @@ constructor(
     private val potions: PotionEffectService,
     private val hearts: HeartEffectService,
     private val launcher: ProtectedAccessLauncher,
+    private val eventBus: EventBus,
+    private val parties: TobParties,
 ) : PluginScript() {
     private val beforeHeart: List<PotionRow> by lazy { BEFORE_HEART.map(::potion) }
     private val afterHeart: List<PotionRow> by lazy { AFTER_HEART.map(::potion) }
@@ -38,6 +42,62 @@ constructor(
     override fun ScriptContext.startup() {
         onOpNpc2(TobLobby.GEAR) { spellbook() }
         onOpNpc3(TobLobby.GEAR) { prePot() }
+        onOpNpc4(TobLobby.GEAR) { gearUp() }
+    }
+
+    /**
+     * Setups: with a team setup loaded for your party, Load Set from any of its seats, or gear from scratch in the
+     * supplies window; your own saved setups either way.
+     */
+    private suspend fun ProtectedAccess.gearUp() {
+        val team = parties[player.username]?.takeIf { parties.inParty(player.username) }?.teamSetup ?: return setups()
+        val seats = team.seats.withIndex().filter { it.value.gear != null }
+        val lines = seats.map { (i, s) -> "Load Set: Player ${i + 1}, ${s.role} (${s.gear!!.label()})" }
+        val pick = menu("Your team's setups", *(lines + listOf("Gear from scratch", "My own setups", "Done")).toTypedArray())
+        when (pick - seats.size) {
+            0 -> raids.gearStand?.invoke(this)
+            1 -> setups()
+            2 -> Unit
+            else -> {
+                val (i, seat) = seats.getOrNull(pick) ?: return
+                val gear = seat.gear ?: return
+                gear.applyTo(player, eventBus)
+                spellbooks.setSpellbook(player, gear.book)
+                mes("You load Player ${i + 1}'s set, the ${seat.role}.")
+            }
+        }
+    }
+
+    /** Your saved setups: load, save over or delete any of the [PersonalSetups.SLOTS]. */
+    private suspend fun ProtectedAccess.setups() {
+        while (true) {
+            val slots = (0 until PersonalSetups.SLOTS).map { PersonalSetups.get(player, it) }
+            val lines = slots.mapIndexed { i, setup -> "Setup ${i + 1}: ${setup?.let { "${it.label()} (${it.book.label})" } ?: "empty"}" }
+            val pick = menu("Your setups", *(lines + "Done").toTypedArray())
+            val setup = slots.getOrNull(pick) ?: if (pick >= slots.size) return else null
+            val n = pick + 1
+            if (setup == null) {
+                PersonalSetups.save(player, pick, GearSetup.capture(player, spellbooks.activeSpellbook(player)))
+                mes("Saved what you're wearing and carrying, and your spellbook, as setup $n.")
+                continue
+            }
+            when (menu("Setup $n: ${setup.label()}", "Load it", "Save what I have over it", "Delete it", "Back")) {
+                0 -> {
+                    setup.applyTo(player, eventBus)
+                    spellbooks.setSpellbook(player, setup.book)
+                    mes("You load setup $n.")
+                    return
+                }
+                1 -> {
+                    PersonalSetups.save(player, pick, GearSetup.capture(player, spellbooks.activeSpellbook(player)))
+                    mes("Setup $n now holds what you're wearing and carrying, and your spellbook.")
+                }
+                2 -> {
+                    PersonalSetups.delete(player, pick)
+                    mes("Setup $n deleted.")
+                }
+            }
+        }
     }
 
     private suspend fun ProtectedAccess.spellbook() {

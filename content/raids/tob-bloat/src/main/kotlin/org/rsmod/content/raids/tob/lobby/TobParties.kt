@@ -20,6 +20,8 @@ class TobParty(var leader: String) {
     var listedAt = 0
     var preferredSize = 0
     var preferredLevel = 0
+    /** The leader's team setup loaded for this party: members can Load Set from its seats at the gear rack. */
+    var teamSetup: TeamSetup? = null
     var group: TobGroup = defaultGroup(leader, listOf(leader))
 
     /** Re-seats everyone after the party changes: people keep their seat where they can, newcomers take the first bot seats. */

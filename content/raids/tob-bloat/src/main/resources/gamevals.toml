@@ -6,6 +6,23 @@ tob_instance_timer = 1134
 
 [gamevals.inv]
 tob_supplies = 1131
+tob_setup_1 = 64700
+tob_setup_2 = 64701
+tob_setup_3 = 64702
+tob_setup_4 = 64703
+tob_setup_5 = 64704
+tob_team_1 = 64705
+tob_team_2 = 64706
+tob_team_3 = 64707
+tob_team_4 = 64708
+tob_team_5 = 64709
+tob_team_6 = 64710
+tob_team_7 = 64711
+tob_team_8 = 64712
+tob_team_9 = 64713
+tob_team_10 = 64714
+tob_team_11 = 64715
+tob_team_12 = 64716
 
 [gamevals.clientscript]
 tob_supplies_init = 45600
@@ -76,6 +93,33 @@ tob_fun_smelling_salts_v1 = 64640
 tob_fun_super_surge_v1 = 64641
 tob_fun_undying_phoenix_v1 = 64642
 tob_fun_charged_ballista_v1 = 64643
+
+[gamevals.varp]
+tob_setups = 64700
+tob_team_1_config = 64701
+tob_team_1_seats = 64702
+tob_team_2_config = 64703
+tob_team_2_seats = 64704
+tob_team_3_config = 64705
+tob_team_3_seats = 64706
+tob_team_4_config = 64707
+tob_team_4_seats = 64708
+tob_team_5_config = 64709
+tob_team_5_seats = 64710
+tob_team_6_config = 64711
+tob_team_6_seats = 64712
+tob_team_7_config = 64713
+tob_team_7_seats = 64714
+tob_team_8_config = 64715
+tob_team_8_seats = 64716
+tob_team_9_config = 64717
+tob_team_9_seats = 64718
+tob_team_10_config = 64719
+tob_team_10_seats = 64720
+tob_team_11_config = 64721
+tob_team_11_seats = 64722
+tob_team_12_config = 64723
+tob_team_12_seats = 64724
 
 [gamevals.varbit]
 tob_lobby_entry = 64630
