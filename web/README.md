@@ -245,8 +245,13 @@ visit downloads the cache (about 240 MB) and the browser keeps it after that.
 
 The browser's view distance defaults to the most TSPS allows, 160 tiles (TSPS's default was 25):
 the client's own render distance, and the GPU plugin's Draw distance default when that plugin is
-on. TSPS's plain renderer draws at most 90 of them; the 117 HD plugin draws the full 160. Players
-can lower it in the GPU plugin. Checked: a fresh profile reports 160 after login.
+on. TSPS capped its plain renderer at 90 and only let 117 HD reach 160; the patch lifts that cap
+(`render/render/draw2.ts`, `render/webgpu/frameConfig.ts`), so both draw 160. Players can lower
+it in the GPU plugin. TSPS's performance profile still caps weak devices on Auto (12 tiles low,
+20 medium, 160 high), so slow PCs and phones don't pay for it.
+
+Checked in Lumbridge, plain renderer, High profile: 90 before, 160 after, with more countryside
+drawn past the castle; frame rate the same (4.3 vs 4.4 fps on the sandbox's software GPU).
 
 ### Building for the live site
 

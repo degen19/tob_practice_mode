@@ -204,6 +204,45 @@ index cd395bbd..60f50a10 100644
    </head>
    <body>
      <noscript>You need to enable JavaScript to run this app.</noscript>
+diff --git a/client/render/render/draw2.ts b/client/render/render/draw2.ts
+index c3e27879..9eaf35b9 100644
+--- a/client/render/render/draw2.ts
++++ b/client/render/render/draw2.ts
+@@ -451,14 +451,14 @@ export function resolveEffectiveRenderDistanceTiles(host: WebGLOsrsRendererHost,
+         }
+ 
+         const gpu = host.osrsClient.clientPlugins.gpuSettings();
+-        const base = clamp((gpu?.drawDistance ?? host.osrsClient.renderDistance) | 0, 25, host.osrsClient.clientPlugins.hdEnabled() ? 160 : 90);
++        const base = clamp((gpu?.drawDistance ?? host.osrsClient.renderDistance) | 0, 25, 160);
+         if ((host.effectiveRenderDistanceFrame | 0) === (frameId | 0)) {
+             return host.effectiveRenderDistanceTiles | 0;
+         }
+         const profile = host.syncBrowserQualityProfile();
+         const policy = getPerformancePolicy();
+         if (policy.explicitDrawDistance !== null) {
+-            const target = clamp(policy.explicitDrawDistance, 25, host.osrsClient.clientPlugins.hdEnabled() ? 160 : 90);
++            const target = clamp(policy.explicitDrawDistance, 25, 160);
+             host.effectiveRenderDistanceTiles = Math.max(0, target | 0);
+             host.effectiveRenderDistanceFrame = frameId | 0;
+             return host.effectiveRenderDistanceTiles | 0;
+diff --git a/client/render/webgpu/frameConfig.ts b/client/render/webgpu/frameConfig.ts
+index bdc8a518..a19aca00 100644
+--- a/client/render/webgpu/frameConfig.ts
++++ b/client/render/webgpu/frameConfig.ts
+@@ -58,11 +58,11 @@ export function resolveWebGPURenderDistance(renderer: WebGPURenderer): number {
+     if (scenery) return clamp(scenery.drawDistance | 0, 25, 1024);
+     const gpu = renderer.osrsClient.clientPlugins.gpuSettings();
+     const base = clamp((gpu?.drawDistance ?? renderer.osrsClient.renderDistance) | 0, 25,
+-        renderer.osrsClient.clientPlugins.hdEnabled() ? 160 : 90);
++        160);
+     const policy = getPerformancePolicy();
+     if (policy.explicitDrawDistance !== null) {
+         return clamp(policy.explicitDrawDistance, 25,
+-            renderer.osrsClient.clientPlugins.hdEnabled() ? 160 : 90);
++            160);
+     }
+     const capToProfile = gpu ? gpu.overrideDeviceCaps === false : true;
+     const target = capToProfile ? Math.min(base, policy.drawDistanceCap) : base;
 diff --git a/client/runelite/client/config/ConfigItem.ts b/client/runelite/client/config/ConfigItem.ts
 index c2de513b..9af8b8b2 100644
 --- a/client/runelite/client/config/ConfigItem.ts
