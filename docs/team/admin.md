@@ -66,12 +66,12 @@ Keep the shared to-do list in `README.md` current: what's live, what each branch
 - Live (restarted 28 Nov 23:42, cache rebuilt): deploy116 (bots unaffected by max hit / supplies / spec; ::bloat
   barriers), deploy117 (lobby 71d5a4a), deploy118 (stalls: red-click paths carry on; Contact chat / SBS book at the
   stall's end).
-- On the PC, md5-checked, waiting on the owner's restart (needs a cache rebuild: lobby and Bloat pack files):
+- Live since 29 Nov 02:43 (restarted, cache rebuilt; PC = main 624b6d4 on every server file): also
   deploy119 (main 71933d7: lobby 1442e9f Mordaut's mode switch, bloat 13d34dc / e9238f4 / 1657386 / bb03a32,
   maiden 9c561d1, verzik b1a78be), deploy120 (05c3cdf Commorb v2) and deploy121 (36842de Hunter Kit 2-tick stall,
   de90ffb HAProxyMode.AUTO for the web relay) and deploy122 (main 3a68b53 + fb8b82e: bloat befdefd Defence regen,
   maiden eea5de8 4s freezer tiles, nylo aad40fc fixes, sote 06dcd20 death ball +16 and c975184 instance timer box,
-  verzik 704f1ac flyback; 30-minute drops in instances). Next is deploy123.
+  verzik 704f1ac flyback; 30-minute drops in instances) and deploy123 (lobby ecafdf4 purple sweets). Next is deploy124.
 - Nylo aad40fc and Sote c975184 both added the instance timer box (same ids and files): merged with Sote's side
   (a superset: watchers too, pvp_icons slot), Nylo's other changes kept. Tell both agents to rebase on main.
 - Tests for deploy122 (interleaved, main vs merged): Bloat trio 24 a side 79.4 -> 88.0 mean (his Defence now
