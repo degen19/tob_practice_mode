@@ -646,7 +646,7 @@ class MaidenCrew(
         if (maxOf(abs(plan.pos[0] - (here.x - ROOM_X)), abs(plan.pos[1] - (ROOM_Y - here.z))) > params.dinhWalk) return null
         if (b.spec < DINH_COST) return null
         val southOfN2 = crabRef(plan.key)?.takeIf { quad && it.id == "N2" }?.let { ROOM_Y - here.z >= it.y + 2 } ?: true
-        if (plan.key == "maiden" || (southOfN2 && crabRef(plan.key)?.takeIf { it.hp > SAFE_HP && it.key !in inflightKeys(t + 1, false) && reachOf(it) > t + 2 } != null)) return plan
+        if (plan.key == "maiden" || (southOfN2 && crabRef(plan.key)?.takeIf { it.hp > SAFE_HP && it.key !in inflightKeys(t + 1, false) && reachOf(it) > t + 2 && !(it.id == "S1" && t <= it.frozenTo) } != null)) return plan
         val keep = curT
         curT = t + 1
         val pk = dinPick(0, inflightKeys(curT, false), b)
@@ -2598,10 +2598,11 @@ class MaidenCrew(
     /* ---- the melee's Dinh's */
 
     /**
-     * The sim's Dinh's pick: on a 1/2/3 the barrages won't cleave, from the side of it whose 11x11 takes in the most crabs
-     * (then the most value), or on her from her east side; a crab walking in alone counts at triple value (every point it
-     * keeps heals her two), one in the pile or frozen at a fraction. [ahead]: the crabs walked on that many ticks. With
-     * [from], only spots that bot runs to in time ([run] tiles): a Dinh's never waits on a walk.
+     * The sim's Dinh's pick: on a 1/2/3 the barrages won't cleave (an S1 only once thawed, walking in: the owner), from
+     * the side of it whose 11x11 takes in the most crabs (then the most value), or on her from her east side; a crab
+     * walking in alone counts at triple value (every point it keeps heals her two), one in the pile or frozen at a
+     * fraction. [ahead]: the crabs walked on that many ticks. With [from], only spots that bot runs to in time ([run]
+     * tiles): a Dinh's never waits on a walk.
      */
     private fun dinPick(ahead: Int, skip: Set<String>? = null, from: Bot? = null, run: Int = RUN): DinOpt? {
         val me = from?.let { room.real(it.player.coords) }?.let { intArrayOf(it.x - ROOM_X, ROOM_Y - it.z) }
@@ -2647,7 +2648,7 @@ class MaidenCrew(
         val blocked = { x: Int, y: Int -> x < 0 || y < 0 || x > ROOM_W || y > ROOM_H || (x in MT_X..MX1 && y in MT_Y..MY1) }
         val under = { x: Int, y: Int -> live.any { x >= it.x && x <= it.x + 1 && y >= it.y && y <= it.y + 1 } }
         val opts = ArrayList<DinOpt>()
-        for (c in live.filter { it.base in DINH_POOL && !(it.meta.rushed && !clumpDone(it)) && skip?.contains(it.key) != true && it.hp > SAFE_HP && (crabRef(it.key)?.let { q -> reachOf(q) > tt + 1 } ?: true) }) {
+        for (c in live.filter { it.base in DINH_POOL && !(it.id == "S1" && tt <= it.frozenTo + 1) && !(it.meta.rushed && !clumpDone(it)) && skip?.contains(it.key) != true && it.hp > SAFE_HP && (crabRef(it.key)?.let { q -> reachOf(q) > tt + 1 } ?: true) }) {
             val sides =
                 when (c.id) {
                     "S2", "S1" -> listOf("north", "west")

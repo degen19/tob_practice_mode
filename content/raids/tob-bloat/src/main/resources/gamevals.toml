@@ -64,6 +64,11 @@ tob_lobby_maiden_resting = 64625
 tob_lobby_nylocas_resting = 64626
 tob_lobby_xarpus_resting = 64627
 tob_lobby_verzik_resting = 64628
+tob_lobby_teacher_normal = 64629
+tob_lobby_teacher_entry = 64630
+
+[gamevals.varbit]
+tob_lobby_entry = 64630
 
 # The lobby's models: written by tools/lobby-models/gen.py, everything below this line.
 [gamevals.models]

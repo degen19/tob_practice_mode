@@ -63,8 +63,18 @@ Keep the shared to-do list in `README.md` current: what's live, what each branch
   22:00 by md5 over every `content/raids/tob-bloat` file and every file main changed in its last 150 commits: all
   server files match main; only `tools/nylo-sim` (not part of the server) and docs/tools/web differ or are absent.
   Next deploy is deploy116.
-- deploy116 (e56ed17 bots unaffected by max hit / supplies / spec, 031d4ab ::bloat barriers): files copied onto the PC
-  and md5-checked 28 Nov 22:45; the restart waits on the owner (no cache rebuild). Next is deploy117.
+- Live (restarted 28 Nov 23:42, cache rebuilt): deploy116 (bots unaffected by max hit / supplies / spec; ::bloat
+  barriers), deploy117 (lobby 71d5a4a), deploy118 (stalls: red-click paths carry on; Contact chat / SBS book at the
+  stall's end).
+- On the PC, md5-checked, waiting on the owner's restart (needs a cache rebuild: lobby and Bloat pack files):
+  deploy119 (main 71933d7: lobby 1442e9f Mordaut's mode switch, bloat 13d34dc / e9238f4 / 1657386 / bb03a32,
+  maiden 9c561d1, verzik b1a78be) and deploy120 (05c3cdf Commorb v2). Next is deploy121.
+- Admin's tests for deploy119 (interleaved, same machine; main vs all merged): Maiden trio 48 rooms a side median
+  127 -> 127, mean 126.9 -> 128.1, leaks 3.27 -> 3.56; 4s (Maiden's commit alone) 120.0 -> 119.9, leaks 2.96 -> 3.00;
+  Bloat trio 24 a side 84.0 -> 80.4, pnecks 6.25 -> 5.54; Nylo trio 48 a side median 296 -> 296, mean 296.75 ->
+  297.33; Xarpus trio 12 a side 250.8 -> 249.2; Verzik replay self-test sim 2s drift 0; no exceptions.
+- Batch order matters here: the first batch of a round runs ~5 ticks faster in Bloat. Alternate which side goes
+  first (ab2.sh does) before calling a difference.
 - Scratch baseline on main 0a3a495 (this container, 2 cores): Maiden trio, 12 rooms, mean 123.7, 12/12 kills,
   2.7 leaks a room, no exceptions.
 - Owner's open items: vyrewatch spots in each room as in the real game (waiting on the owner for a recording or

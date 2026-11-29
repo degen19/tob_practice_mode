@@ -159,6 +159,7 @@ object SupplyCatalog {
             "obj.mantaray",
             "obj.tbwt_cooked_karambwan",
             "obj.vial_empty",
+            "obj.slug2_crystal_ball",
             "obj.rotten_potato",
         )
 
