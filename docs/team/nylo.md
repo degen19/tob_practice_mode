@@ -200,3 +200,9 @@ server time and on agreement with Blert per seat.
   So: the wave 30 stall (kill enough between the w29 and w30 checks) and the cleanup order. Attack counts per seat in
   waves 19-31 are close to Blert's, so it's what gets hit, not how often. (Earlier "Blert barely stalls" came from
   measuring stalls as longer-than-commonest gaps; Blert's own w29 stall is the commonest gap.)
+- Early stalls (before the cap rises at wave 20; the owner: trio and up shouldn't stall there, good duos have 0-2),
+  per room, 24 traced rooms a size (`analysis/ticks/early_stalls.py`): duo Blert 0.44 vs live 2.62 / schedule 2.71
+  (waves 13-14, 16-17; mostly fresh smalls alive, ~5 a stall); trio Blert 0 vs live 0.33 / schedule 0.25; 4s 0 vs
+  0.04; 5s 0 vs 0. The duo's ~2.2 extra early stalls are ~9 of its ticks to Blert. In waves 10-17 the duo bots
+  attack more than Blert's duos (G 19.9 vs 15.0, R 28.0 vs 25.0): Blert's G hits with Sulphur blades, Ayak and the
+  scythe where ours smashes with the Obligator, and our ranger spends twice the attacks on fresh smalls.
