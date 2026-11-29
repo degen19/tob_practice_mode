@@ -162,3 +162,9 @@ server time and on agreement with Blert per seat.
   not standing still. The clear idle gap is the 4s F seat: 131 vs 87 a room, in every stretch. (Summing each weapon's
   cooldown per attack overstates Blert's damage ticks where a switch cuts a cooldown short; use the covered-tick count.)
 - Replay page (fe13fb86): trio medians from the g4 candidate build and the live bots, both 2:57.6.
+
+**From the Admin (29 Nov): Nylocas pathing data.** `data/tob-recorder` has 49 recorded raids through Nylocas, every
+nylo's tile each tick (with client cycles), spawns, despawns and attacks. Check the server's nylo pathing (lanes,
+exits, big nylos' steps, aggro walks) against it. Mechanics only: don't fit the bots' play to his raids (README on
+that branch).
+

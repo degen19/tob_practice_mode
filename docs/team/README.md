@@ -13,6 +13,11 @@ Ground truth, in this order:
 2. **Blert:** recordings of real raids (`tools/blert`).
 3. **The owner's recordings,** and the existing sims (verzikSim.JS, `tools/nylo-sim`).
 
+**Raid recordings (29 Nov, a friend of the owner's):** branch `data/tob-recorder` (read its README). 303 whole raids from
+a recorder plugin: every tick's NPC and player tiles, projectiles, animations, spot anims, sounds and his own clicks,
+with client cycles. **For checking mechanics only** (NPC pathing and movement, projectiles, attack timings): never
+copy or train the bots on his gameplay, and never merge it into main (it holds other players' names and chat).
+
 ## Repos
 
 - `degen19/tob_practice_mode`: the server (OpenRune, Kotlin). ToB lives in `content/raids/tob-bloat`.
