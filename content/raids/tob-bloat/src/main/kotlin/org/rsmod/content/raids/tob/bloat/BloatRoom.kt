@@ -128,7 +128,6 @@ class BloatRoom(
     private val hands = ArrayList<Pair<Int, List<Pair<Int, Int>>>>()
     private var swarm: Player? = null
     private val inSight = HashMap<Player, Int>()
-    private var stompOn = emptyList<Player>()
     private var defenceClock = 0
 
     enum class Mode { Walk, Down }
@@ -214,7 +213,6 @@ class BloatRoom(
         hands.clear()
         swarm = null
         inSight.clear()
-        stompOn = emptyList()
         defenceClock = 0
         if (npc.isSlotAssigned) {
             npc.defenceLvl = npc.baseDefenceLvl
@@ -304,20 +302,18 @@ class BloatRoom(
                 npc.anim(DOWN_SEQ)
                 logger.debug { "bloat t$t down (walk $walkN, $walkT ticks)" }
             }
-        } else if (t - downAt == BloatRules.STOMP_AT) {
-            val (bx, by) = sw
-            stompOn = inside.filter { p -> local(p.coords).let { (x, y) -> sees(bx, by, x, y) } }
         } else if (t - downAt == BloatRules.STOMP_HIT) {
             npc.defenceLvl = npc.baseDefenceLvl
-            for (p in inside) shake(p)
-            for (p in stompOn) {
-                if (p !in inside) continue
+            val (bx, by) = sw
+            for (p in inside) {
+                shake(p)
+                if (!local(p.coords).let { (x, y) -> sees(bx, by, x, y) }) continue
                 p.queueHit(npc, BloatRules.STOMP_HIT_DELAY, HitType.Typeless, if (entry) random.of(BloatRules.STOMP_MIN / 2, BloatRules.STOMP_MAX / 2) else random.of(BloatRules.STOMP_MIN, BloatRules.STOMP_MAX), hitModifier)
             }
         }
 
         // the tick counter over him: ticks walked (the tick he goes down still shows his walk count), then
-        // while down 32 (first full-damage tick) to 1 (the stomp lands; 3 is the stomp) and 0 as he gets up
+        // while down 32 (first full-damage tick) to 1 (2 is the stomp, its damage lands on 1) and 0 as he gets up
         npc.say(if (mode == Mode.Walk || t == downAt) "$walkT" else "${down}")
 
         // ---- hands landing (the shadows fell 3 ticks ago)
