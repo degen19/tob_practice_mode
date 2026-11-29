@@ -1,0 +1,328 @@
+diff --git a/tools/nylo-sim/critical.json b/tools/nylo-sim/critical.json
+new file mode 100644
+index 00000000..68ee5887
+--- /dev/null
++++ b/tools/nylo-sim/critical.json
+@@ -0,0 +1 @@
++{"2":{"G":[{"wave":2,"k":0,"label":"oldSsG(-1)","at":-2,"x":31,"y":20},{"wave":3,"k":0,"label":"oldWsG(-1)","at":-1,"x":27,"y":24},{"wave":4,"k":0,"label":"oldEsG(-1)","at":-1,"x":35,"y":24},{"wave":5,"k":0,"label":"oldSBG(-1)","at":-2,"x":32,"y":20}],"R":[{"wave":1,"k":0,"label":"w1WsR","at":1,"x":27,"y":25},{"wave":4,"k":0,"label":"oldSsR(-1)","at":0,"x":31,"y":20},{"wave":5,"k":0,"label":"oldSsM(-3)","at":-1,"x":31,"y":20},{"wave":24,"k":0,"label":"oldWsG(-1)","at":-2,"x":26,"y":25}]},"3":{"G":[{"wave":2,"k":0,"label":"oldSsG(-1)","at":-1,"x":32,"y":20},{"wave":3,"k":0,"label":"w3EsG","at":1,"x":37,"y":24},{"wave":8,"k":0,"label":"w8WBG","at":1,"x":26,"y":24},{"wave":9,"k":1,"label":"w9EsG","at":6,"x":34,"y":24},{"wave":10,"k":0,"label":"w10EsBR","at":1,"x":37,"y":24},{"wave":12,"k":0,"label":"oldSsG(-1)","at":-2,"x":32,"y":19}],"R":[{"wave":1,"k":0,"label":"w1WsR","at":1,"x":27,"y":25},{"wave":3,"k":0,"label":"oldEsR(-1)","at":-2,"x":35,"y":25},{"wave":4,"k":0,"label":"oldSsR(-1)","at":-1,"x":32,"y":20},{"wave":5,"k":0,"label":"oldWsR(-1)","at":0,"x":26,"y":24},{"wave":5,"k":1,"label":"w5WBR","at":2,"x":26,"y":24},{"wave":9,"k":0,"label":"w9WBR","at":1,"x":27,"y":24},{"wave":24,"k":0,"label":"oldWsG(-1)","at":-2,"x":26,"y":24},{"wave":24,"k":1,"label":"oldWsR(-1)","at":0,"x":26,"y":24},{"wave":24,"k":2,"label":"w24WBR","at":2,"x":26,"y":24}],"M":[{"wave":2,"k":0,"label":"oldSsG(-1)","at":-1,"x":32,"y":20},{"wave":4,"k":0,"label":"w4SBG","at":1,"x":31,"y":19},{"wave":5,"k":0,"label":"w5WBR","at":1,"x":26,"y":24},{"wave":13,"k":0,"label":"oldEsM(-1)","at":0,"x":37,"y":25}]},"4":{"G":[{"wave":2,"k":0,"label":"oldSsG(-1)","at":-1,"x":31,"y":20}],"R":[{"wave":1,"k":0,"label":"w1WsR","at":1,"x":26,"y":24},{"wave":3,"k":0,"label":"oldEsR(-1)","at":-2,"x":34,"y":24},{"wave":4,"k":0,"label":"oldSsR(-1)","at":-1,"x":32,"y":19},{"wave":9,"k":0,"label":"w9WBR","at":1,"x":26,"y":24},{"wave":24,"k":0,"label":"oldWsG(-1)","at":-2,"x":26,"y":24}],"F":[{"wave":2,"k":0,"label":"oldSsG(-1)","at":-2,"x":31,"y":20},{"wave":13,"k":0,"label":"oldEsM(-1)","at":0,"x":37,"y":25},{"wave":25,"k":0,"label":"oldEBM(-1)","at":-1,"x":37,"y":24}]},"5":{"GE":[{"wave":2,"k":0,"label":"oldSsG(-1)","at":-1,"x":31,"y":20}],"GW":[{"wave":2,"k":0,"label":"oldSsG(-1)","at":-2,"x":31,"y":20},{"wave":8,"k":0,"label":"w8WBG","at":1,"x":26,"y":24}],"ME":[{"wave":7,"k":0,"label":"oldEBM(-1)","at":3,"x":37,"y":24},{"wave":13,"k":0,"label":"oldEsM(-1)","at":0,"x":37,"y":25}]}}
+\ No newline at end of file
+diff --git a/tools/nylo-sim/policy.js b/tools/nylo-sim/policy.js
+index 7bb28376..d9c36cd6 100644
+--- a/tools/nylo-sim/policy.js
++++ b/tools/nylo-sim/policy.js
+@@ -19,7 +19,7 @@ function killP(w, big, hp, style) {
+   return (KILLP[key] = k / arr.length);
+ }
+ 
+-const FEATURES = ['bias', 'own', 'nVic', 'bigVic', 'nWrong', 'big', 'aggro', 'biting', 'life', 'walk', 'swap', 'same', 'stall', 'standsAtCheck', 'cleanup', 'cleanGone', 'speed', 'kills', 'inLane', 'claimed', 'bigSplitStall', 'wave', 'young', 'split', 'crowd', 'mustLast', 'bigLate', 'endRank', 'endGap', 'ownKills', 'lateWave', 'cleanBig', 'aggroLate', 'onlyMe', 'oldness', 'oldLate', 'flow'];
++const FEATURES = ['bias', 'own', 'nVic', 'bigVic', 'nWrong', 'big', 'aggro', 'biting', 'life', 'walk', 'swap', 'same', 'stall', 'standsAtCheck', 'cleanup', 'cleanGone', 'speed', 'kills', 'inLane', 'claimed', 'bigSplitStall', 'wave', 'young', 'split', 'crowd', 'mustLast', 'bigLate', 'endRank', 'endGap', 'ownKills', 'lateWave', 'cleanBig', 'aggroLate', 'onlyMe', 'oldness', 'oldLate', 'flow', 'seq', 'chinsLeft'];
+ const NF = FEATURES.length + WEAPON_NAMES.length;
+ const POST_FEATURES = ['pbias', 'untilWave', 'ownLane', 'allLane', 'bigLane', 'postDist', 'othersThere', 'mine', 'pwave', 'pcrowd'];
+ const NP = POST_FEATURES.length;
+@@ -31,7 +31,88 @@ function postTile(room, p, lane) {
+   return cheb(b[0], b[1], m[0], m[1]) <= 3 ? b : m;
+ }
+ 
+-function features(room, p, w, n, vic, wrong, ctx) {
++/** A small nylo with no other one beside it, while another melee one is up (Blert: the scythe goes there by mistake). */
++function loneSmall(n, all) {
++  if (n.big) return false;
++  if (all.some((o) => o !== n && o.hp > 0 && n.x >= o.x - 1 && n.x <= o.x + o.size && n.z >= o.z - 1 && n.z <= o.z + o.size)) return false;
++  return all.some((o) => o !== n && o.hp > 0 && o.style === 'M');
++}
++
++/** Blert's sequences: per party size, seat, wave and attack since the wave came, how often each target is the one. */
++const SEQ = require('./sequences.json');
++
++/** A nylo as sequences.json names it at [wave]: this wave's by lane, slot, size and spawn colour; older ones by age; splits. */
++function seqLabel(n, wave) {
++  if (n.split) return 'split' + n.style;
++  if (n.wave < wave) return `old${n.lane}${n.big ? 'B' : 's'}${n.rot[0]}(-${wave - n.wave})`;
++  const same = WAVES[n.wave - 1].spawns.filter((s) => s.lane === n.lane);
++  let slot = '';
++  if (same.length > 1) slot = n.lane === 'S' ? (n.spawnX === Math.min(...same.map((s) => s.x)) ? 'w' : 'e') : (n.spawnZ === Math.max(...same.map((s) => s.y)) ? 'n' : 's');
++  return `w${n.wave}${n.lane}${slot}${n.big ? 'B' : 's'}${n.rot[0]}`;
++}
++
++/** Blert's critical attacks per scale and seat (critical.json, from tools/nylo-sim/analysis/trends): played as written,
++ * from their tile; the policy fills the ticks between. Off with NYLO_CRITICAL=0. */
++const CRIT = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'critical.json')));
++const CRITICAL = process.env.NYLO_CRITICAL !== '0';
++const CRITICAL_LEAD = 2;
++
++/** Blert's trends: a slot most of the top rooms agree on (at least this share) is played as they play it, when its target
++ * is in range from where the seat stands (Blert's teams stood right for it; walking there costs the bots ticks). */
++const STRONG = +(process.env.NYLO_STRONG ?? 0.6);
++/** Off by default, as on the server: played outright, Blert's trends cost the bots ticks (2 on the server, 48 trio rooms). */
++const TRENDS = process.env.NYLO_TRENDS === '1';
++
++/**
++ * Which of Blert's slots this seat's next attack is: Blert counts a wave's attacks from 2 ticks before it spawns (the
++ * prefires), so in the 2 ticks before a wave comes the next attack is that wave's.
++ */
++function seqSlot(room, p) {
++  const next = room.nextWaveCheck();
++  const coming = room.wave < WAVES.length && next > room.t && next - room.t <= 2 && room.roomCount() < room.cap();
++  const wave = coming ? room.wave + 1 : room.wave;
++  const from = (coming ? next : room.lastWaveAt) - 2;
++  return { wave, k: (p.recent || []).filter((t) => t >= from).length };
++}
++
++/** The share of Blert's rooms in which this seat's next attack of the wave goes on [n]. */
++function seqShare(room, p, n, at = seqSlot(room, p)) {
++  const slot = SEQ[room.scaleN]?.[p.role]?.[at.wave]?.[at.k];
++  return slot ? slot[seqLabel(n, at.wave)] || 0 : 0;
++}
++
++/** This slot's trend: the target label most of Blert's rooms hit here, if they agree enough. */
++/** [p]'s next critical attack: one in the current wave it hasn't made yet, or the next wave's. {c, tick} or null. */
++function nextCritical(room, p) {
++  if (!CRITICAL) return null;
++  const list = CRIT[room.scaleN]?.[p.role];
++  if (!list) return null;
++  const at = seqSlot(room, p);
++  for (const c of list) {
++    const spawn = c.wave === room.wave ? room.lastWaveAt : c.wave === room.wave + 1 ? room.nextWaveCheck() : null;
++    if (spawn == null) continue;
++    if (c.wave === at.wave && c.k < at.k) continue;
++    const tick = spawn + c.at;
++    if (tick < room.t - 1) continue;
++    return { c, tick };
++  }
++  return null;
++}
++
++/** Whether [at] is one of [p]'s critical slots. */
++function criticalSlot(room, p, at) {
++  return CRITICAL && (CRIT[room.scaleN]?.[p.role] || []).some((c) => c.wave === at.wave && c.k === at.k);
++}
++
++function trendOf(room, p, at) {
++  const slot = SEQ[room.scaleN]?.[p.role]?.[at.wave]?.[at.k];
++  if (!slot) return null;
++  let top = null, share = 0;
++  for (const [label, s] of Object.entries(slot)) if (s > share) { share = s; top = label; }
++  return share >= STRONG ? top : null;
++}
++
++function features(room, p, w, n, vic, wrong, ctx, at) {
+   const W = WEAPONS[w];
+   const f = new Float64Array(NF);
+   const life = room.lifeLeft(n);
+@@ -76,6 +157,8 @@ function features(room, p, w, n, vic, wrong, ctx) {
+   f[34] = Math.max(0, Math.min(2, (room.wave - n.wave) / 5));
+   f[35] = room.wave >= 28 ? f[34] : 0;
+   f[36] = w === 'tome' && p.flow > 0 && room.t < p.flowUntil ? 1 : 0;
++  f[37] = seqShare(room, p, n, at);
++  f[38] = w === 'chins' ? p.chins / room.chinBudget : 0;
+   f[FEATURES.length + WEAPON_NAMES.indexOf(w)] = 1;
+   return f;
+ }
+@@ -101,13 +184,30 @@ function phaseOf(wave) { return wave >= 28 ? 2 : wave >= 20 ? 1 : 0; }
+ 
+ /** A linear scorer per role: weights[role] . features; the best candidate is attacked if it scores above 0. */
+ class LinearPolicy {
+-  constructor(weights) { this.w = weights; } // { G: Float64Array(NF + NP), R:..., M:... }
++  constructor(weights) { this.w = weights; } // { G0: Float64Array(NF + NP), G1: ..., R0: ... }
+   choose(room, p, all) {
++    const c = this.candidates(room, p, all, false);
++    return c.followed || c.best;
++  }
++
++  /** Only the attack on a critical slot's target (a seat holding for one of Blert's critical attacks). */
++  followed(room, p, all) {
++    return this.candidates(room, p, all, false).followed;
++  }
++
++  /**
++   * Every move this seat could make now, scored by its weights: lane covers for the next wave, then attacks. [best]
++   * is the top one scoring above 0 (null: idle), [followed] the attack on a Blert trend's target, if any. With [keep],
++   * [list] holds each one's move, score and features (attack features at 0, lane-cover ones at NF).
++   */
++  candidates(room, p, all, keep) {
+     const bit = 1 << p.i;
+     const wanted = all.filter((o) => !(o.nulled & bit) && o.pending < o.hp);
+-    const wv = this.w[p.role + phaseOf(room.wave)];
++    const block = p.role + phaseOf(room.wave);
++    const wv = this.w[block];
++    const list = keep ? [] : null;
+     let best = null, bs = 0;
+-    if (room.wave < WAVES.length) { // covering a lane for the next wave
++    if (room.wave < WAVES.length) {
+       const next = WAVES[room.wave].spawns;
+       const untilWave = room.nextWaveCheck() - room.t;
+       for (const lane of LANES) {
+@@ -123,29 +223,42 @@ class LinearPolicy {
+         f[7] = p.post === lane ? 1 : 0;
+         f[8] = room.wave / 31; f[9] = room.roomCount() / room.cap();
+         let s = 0; for (let i = 0; i < NP; i++) s += wv[NF + i] * f[i];
+-        if (s > bs) { bs = s; best = { post: lane, x, z }; }
++        const move = { post: lane, x, z };
++        if (keep) list.push({ move, s, f, at: NF });
++        if (s > bs) { bs = s; best = move; }
+       }
+     }
+-    if (!wanted.length) return best;
++    if (!wanted.length) return { best, followed: null, list, block };
+     const ctx = context(room, all);
++    const at = seqSlot(room, p);
++    const trend = TRENDS || criticalSlot(room, p, at) ? trendOf(room, p, at) : null;
+     const full = (1 << room.players.length) - 1;
++    let followed = null, fs = -Infinity;
+     for (const w of p.kit) {
+       const W = WEAPONS[w];
+       if (W.spec && p.spec < W.spec) continue;
+       if (W.once && p.used[w]) continue;
++      if (w === 'chins' && p.chins <= 0) continue;
++      if (w === 'chins' && room.chinWaves && !room.chinWaves.includes(seqSlot(room, p).wave)) continue;
+       for (const n of wanted) {
+         if (n.style !== W.hits) continue;
+         if (W.range <= 1 && !room.meleeReach(n)) continue;
++        if (w === 'scythe' && loneSmall(n, all)) continue;
+         const vic = room.victims(w, n, p, wanted);
+         const wrong = room.wrongs(w, n, p, all);
+         if (wrong.some((o) => (o.nulled | (1 << p.i)) === full)) continue;
+-        const f = features(room, p, w, n, vic, wrong, ctx);
++        const f = features(room, p, w, n, vic, wrong, ctx, at);
+         let s = 0; for (let i = 0; i < NF; i++) s += wv[i] * f[i];
+-        if (s > bs) { bs = s; best = { w, n }; }
++        const move = { w, n };
++        const critical = trend && seqLabel(n, at.wave) === trend;
++        if (p.due && !critical && !room.fits(p, w, n)) continue;
++        if (keep) list.push({ move, s, f, at: 0 });
++        if (s > bs) { bs = s; best = move; }
++        if (critical && s > fs) { fs = s; followed = { ...move, followed: true }; }
+       }
+     }
+-    return best;
++    return { best, followed, list, block };
+   }
+ }
+ 
+-module.exports = { PHASES, phaseOf, LinearPolicy, FEATURES, NF, NP, POST_FEATURES, features, context, killP };
++module.exports = { nextCritical, CRITICAL_LEAD, seqSlot, seqLabel, trendOf, PHASES, phaseOf, LinearPolicy, FEATURES, NF, NP, POST_FEATURES, features, context, killP };
+diff --git a/tools/nylo-sim/scales.json b/tools/nylo-sim/scales.json
+index f20de076..5f855ea9 100644
+--- a/tools/nylo-sim/scales.json
++++ b/tools/nylo-sim/scales.json
+@@ -1 +1 @@
+-{"1": {"roles": [{"key": "S", "style": "S", "kit": ["crossbows", "ayak", "tbow", "smash", "scythe", "claws", "blades"]}], "prefires": [[[26, 25]], [[30, 25]], [[34, 24]], [[34, 23]], [[31, 22]], [[32, 24]], [[29, 24]], [[28, 25]], [[29, 25]], [[32, 25]], [[34, 25]], [[34, 24]], [[31, 24]], [[31, 24]], [[28, 24]], [[32, 25]], [[31, 25]], [[33, 25]], [[34, 24]], [[32, 22]], [[31, 25]], [[31, 24]], [[31, 22]], [[31, 23]], [[31, 25]], [[29, 25]], [[30, 25]], [[31, 25]], [[31, 24]], [[31, 24]], [[31, 25]]], "smallHp": 8, "bigHp": 16, "pillarHp": 390, "rooms": 50}, "2": {"roles": [{"key": "G", "style": "G", "kit": ["ayak", "smash", "crossbows", "barrage", "tbow", "claws", "blades"]}, {"key": "R", "style": "R", "kit": ["tbow", "chins", "crossbows", "ayak", "scythe", "claws"]}], "prefires": [[[31, 24], [27, 24]], [[30, 24], [30, 24]], [[29, 24], [33, 23]], [[34, 22], [31, 20]], [[36, 23], [29, 21]], [[28, 23], [31, 22]], [[28, 24], [31, 20]], [[28, 24], [34, 25]], [[30, 23], [36, 24]], [[29, 25], [29, 24]], [[36, 25], [31, 24]], [[32, 23], [31, 24]], [[37, 24], [29, 25]], [[29, 25], [29, 24]], [[26, 24], [32, 21]], [[26, 25], [35, 24]], [[29, 25], [33, 24]], [[31, 25], [31, 24]], [[31, 23], [30, 25]], [[32, 22], [31, 25]], [[26, 25], [34, 24]], [[30, 24], [31, 24]], [[31, 20], [31, 20]], [[31, 20], [27, 24]], [[33, 23], [30, 24]], [[28, 24], [31, 24]], [[28, 25], [31, 24]], [[29, 24], [31, 22]], [[30, 22], [30, 24]], [[31, 20], [29, 24]], [[32, 22], [28, 24]]], "smallHp": 8, "bigHp": 16, "pillarHp": 325, "rooms": 46}, "3": {"roles": [{"key": "G", "style": "G", "kit": ["barrage", "tome", "crossbows", "tbow", "scythe", "claws", "tomespec"]}, {"key": "R", "style": "R", "kit": ["tbow", "chins", "crossbows", "ayak", "scythe", "claws"]}, {"key": "M", "style": "M", "kit": ["scythe", "smash", "thrust", "dinh", "crossbows", "ayak", "tbow", "blades"]}], "prefires": [[[32, 24], [27, 25], [32, 24]], [[33, 20], [33, 25], [34, 21]], [[37, 24], [33, 21], [37, 25]], [[32, 19], [30, 21], [32, 19]], [[37, 24], [26, 24], [26, 24]], [[26, 25], [31, 19], [31, 23]], [[31, 19], [31, 19], [37, 24]], [[26, 24], [26, 24], [36, 24]], [[26, 24], [27, 24], [32, 20]], [[37, 24], [27, 24], [29, 26]], [[37, 24], [26, 25], [26, 25]], [[32, 21], [32, 25], [33, 25]], [[32, 21], [26, 25], [37, 25]], [[26, 24], [30, 21], [31, 19]], [[32, 19], [32, 19], [26, 24]], [[37, 24], [33, 24], [26, 25]], [[37, 24], [29, 24], [26, 27]], [[33, 24], [26, 24], [31, 25]], [[36, 24], [31, 24], [33, 24]], [[32, 19], [31, 24], [33, 24]], [[28, 25], [37, 24], [31, 22]], [[37, 24], [33, 24], [32, 19]], [[37, 24], [31, 19], [37, 24]], [[32, 19], [26, 24], [32, 26]], [[37, 24], [31, 19], [35, 24]], [[27, 24], [32, 23], [27, 24]], [[27, 24], [33, 24], [27, 27]], [[32, 24], [31, 23], [30, 21]], [[36, 24], [31, 23], [26, 25]], [[37, 24], [29, 24], [32, 21]], [[37, 24], [27, 24], [32, 21]]], "smallHp": 8, "bigHp": 16, "pillarHp": 260, "rooms": 45}, "4": {"roles": [{"key": "G", "style": "G", "kit": ["barrage", "tome", "crossbows", "tbow", "scythe", "claws", "tomespec"]}, {"key": "R", "style": "R", "kit": ["tbow", "chins", "crossbows", "ayak", "scythe", "claws"]}, {"key": "M", "style": "M", "kit": ["scythe", "smash", "thrust", "dinh", "crossbows", "ayak", "tbow", "blades"]}, {"key": "F", "style": "G", "kit": ["barrage", "ayak", "smash", "crossbows", "claws", "blades"]}], "prefires": [[[31, 24], [26, 24], [27, 25], [31, 24]], [[30, 22], [32, 24], [33, 25], [34, 22]], [[29, 24], [32, 21], [33, 21], [37, 25]], [[32, 19], [29, 21], [31, 19], [32, 19]], [[32, 23], [26, 24], [26, 24], [37, 24]], [[26, 25], [31, 19], [29, 22], [34, 24]], [[30, 21], [31, 19], [31, 20], [37, 24]], [[26, 24], [26, 24], [27, 24], [36, 25]], [[26, 24], [26, 24], [31, 24], [37, 25]], [[28, 24], [27, 24], [28, 24], [37, 24]], [[26, 24], [30, 24], [26, 24], [37, 24]], [[31, 23], [31, 24], [30, 24], [37, 24]], [[26, 24], [31, 20], [26, 25], [37, 24]], [[26, 24], [31, 21], [31, 20], [36, 24]], [[31, 19], [32, 22], [26, 24], [36, 25]], [[32, 21], [32, 24], [26, 25], [37, 24]], [[32, 19], [28, 24], [26, 25], [37, 24]], [[31, 21], [28, 24], [28, 24], [36, 25]], [[32, 20], [31, 24], [28, 24], [36, 25]], [[32, 19], [29, 24], [29, 24], [32, 21]], [[26, 24], [36, 24], [31, 20], [36, 24]], [[36, 24], [31, 24], [31, 19], [37, 24]], [[37, 24], [31, 19], [31, 19], [37, 24]], [[31, 19], [26, 24], [27, 24], [32, 19]], [[36, 24], [31, 19], [29, 21], [37, 24]], [[27, 24], [32, 23], [27, 24], [37, 24]], [[27, 24], [32, 23], [29, 22], [37, 24]], [[30, 24], [31, 22], [30, 21], [36, 25]], [[31, 24], [32, 21], [28, 22], [37, 25]], [[32, 24], [31, 21], [29, 22], [37, 25]], [[34, 24], [27, 24], [31, 19], [35, 25]]], "smallHp": 9, "bigHp": 19, "pillarHp": 195, "rooms": 43}, "5": {"roles": [{"key": "GE", "style": "G", "kit": ["barrage", "tome", "crossbows", "tbow", "scythe", "claws", "tomespec"]}, {"key": "GW", "style": "G", "kit": ["barrage", "tome", "crossbows", "tbow", "scythe", "claws", "tomespec"]}, {"key": "R", "style": "R", "kit": ["tbow", "chins", "crossbows", "ayak", "scythe", "claws"]}, {"key": "ME", "style": "M", "kit": ["scythe", "smash", "thrust", "dinh", "crossbows", "ayak", "tbow", "blades"]}, {"key": "MW", "style": "M", "kit": ["scythe", "smash", "thrust", "dinh", "crossbows", "ayak", "tbow", "blades"]}], "prefires": [[[32, 24], [31, 24], [27, 25], [32, 25], [31, 24]], [[32, 22], [31, 22], [32, 25], [33, 24], [32, 24]], [[33, 25], [30, 24], [32, 22], [37, 25], [32, 21]], [[33, 21], [32, 22], [30, 21], [32, 21], [31, 19]], [[32, 22], [32, 23], [26, 24], [36, 24], [26, 24]], [[27, 25], [26, 24], [31, 19], [35, 24], [28, 23]], [[31, 23], [30, 21], [31, 19], [37, 24], [29, 23]], [[26, 24], [26, 24], [27, 24], [35, 25], [26, 24]], [[30, 24], [26, 24], [27, 24], [34, 24], [29, 24]], [[37, 24], [28, 25], [27, 24], [35, 24], [28, 25]], [[37, 24], [27, 24], [31, 24], [36, 24], [27, 24]], [[34, 23], [31, 23], [31, 24], [36, 24], [29, 24]], [[33, 24], [28, 24], [31, 20], [37, 25], [26, 24]], [[32, 24], [26, 24], [30, 22], [36, 25], [28, 23]], [[32, 24], [31, 22], [33, 22], [35, 24], [26, 24]], [[36, 24], [31, 23], [32, 24], [36, 24], [26, 25]], [[37, 24], [32, 24], [29, 24], [36, 24], [26, 25]], [[35, 24], [31, 24], [27, 24], [35, 24], [28, 24]], [[36, 25], [31, 24], [31, 24], [36, 24], [28, 24]], [[32, 22], [31, 21], [31, 24], [35, 24], [29, 24]], [[32, 24], [26, 24], [36, 24], [35, 26], [30, 21]], [[35, 24], [32, 24], [32, 24], [35, 24], [31, 19]], [[37, 24], [36, 24], [31, 19], [35, 24], [30, 20]], [[32, 19], [31, 19], [26, 25], [35, 24], [27, 23]], [[36, 24], [33, 24], [31, 22], [36, 24], [29, 21]], [[35, 24], [27, 24], [31, 23], [35, 24], [27, 24]], [[36, 24], [27, 24], [31, 23], [35, 24], [28, 22]], [[35, 24], [29, 24], [32, 21], [35, 24], [29, 21]], [[36, 24], [30, 24], [31, 21], [35, 25], [28, 23]], [[36, 25], [29, 24], [31, 21], [35, 24], [29, 22]], [[36, 25], [30, 24], [27, 24], [35, 24], [31, 21]]], "smallHp": 11, "bigHp": 22, "pillarHp": 130, "rooms": 38}}
+\ No newline at end of file
++{"1":{"roles":[{"key":"S","style":"S","kit":["crossbows","ayak","tbow","smash","scythe","claws","blades"]}],"prefires":[[[26,25]],[[30,25]],[[34,24]],[[34,23]],[[31,22]],[[32,24]],[[29,24]],[[28,25]],[[29,25]],[[32,25]],[[34,25]],[[34,24]],[[31,24]],[[31,24]],[[28,24]],[[32,25]],[[31,25]],[[33,25]],[[34,24]],[[32,22]],[[31,25]],[[31,24]],[[31,22]],[[31,23]],[[31,25]],[[29,25]],[[30,25]],[[31,25]],[[31,24]],[[31,24]],[[31,25]]],"smallHp":8,"bigHp":16,"pillarHp":390,"rooms":50,"chins":0},"2":{"roles":[{"key":"G","style":"G","kit":["ayak","smash","crossbows","barrage","tbow","claws","blades"]},{"key":"R","style":"R","kit":["tbow","chins","crossbows","ayak","scythe","claws"]}],"prefires":[[[31,24],[27,24]],[[30,24],[30,24]],[[29,24],[33,23]],[[34,22],[31,20]],[[36,23],[29,21]],[[28,23],[31,22]],[[28,24],[31,20]],[[28,24],[34,25]],[[30,23],[36,24]],[[29,25],[29,24]],[[36,25],[31,24]],[[32,23],[31,24]],[[37,24],[29,25]],[[29,25],[29,24]],[[26,24],[32,21]],[[26,25],[35,24]],[[29,25],[33,24]],[[31,25],[31,24]],[[31,23],[30,25]],[[32,22],[31,25]],[[26,25],[34,24]],[[30,24],[31,24]],[[31,20],[31,20]],[[31,20],[27,24]],[[33,23],[30,24]],[[28,24],[31,24]],[[28,25],[31,24]],[[29,24],[31,22]],[[30,22],[30,24]],[[31,20],[29,24]],[[32,22],[28,24]]],"smallHp":8,"bigHp":16,"pillarHp":325,"rooms":46,"chins":10,"chinWaves":[4,7,10,11,21,22,31]},"3":{"roles":[{"key":"G","style":"G","kit":["barrage","tome","crossbows","tbow","scythe","claws","tomespec"]},{"key":"R","style":"R","kit":["tbow","chins","crossbows","ayak","scythe","claws"]},{"key":"M","style":"M","kit":["scythe","smash","thrust","dinh","crossbows","ayak","tbow","blades"]}],"prefires":[[[32,24],[27,25],[32,24]],[[33,20],[33,25],[34,21]],[[37,24],[33,21],[37,25]],[[32,19],[30,21],[32,19]],[[37,24],[26,24],[26,24]],[[26,25],[31,19],[31,23]],[[31,19],[31,19],[37,24]],[[26,24],[26,24],[36,24]],[[26,24],[27,24],[32,20]],[[37,24],[27,24],[29,26]],[[37,24],[26,25],[26,25]],[[32,21],[32,25],[33,25]],[[32,21],[26,25],[37,25]],[[26,24],[30,21],[31,19]],[[32,19],[32,19],[26,24]],[[37,24],[33,24],[26,25]],[[37,24],[29,24],[26,27]],[[33,24],[26,24],[31,25]],[[36,24],[31,24],[33,24]],[[32,19],[31,24],[33,24]],[[28,25],[37,24],[31,22]],[[37,24],[33,24],[32,19]],[[37,24],[31,19],[37,24]],[[32,19],[26,24],[32,26]],[[37,24],[31,19],[35,24]],[[27,24],[32,23],[27,24]],[[27,24],[33,24],[27,27]],[[32,24],[31,23],[30,21]],[[36,24],[31,23],[26,25]],[[37,24],[29,24],[32,21]],[[37,24],[27,24],[32,21]]],"smallHp":8,"bigHp":16,"pillarHp":260,"rooms":45,"chins":10,"chinWaves":[6,7,9,10,11,17,21,22,31]},"4":{"roles":[{"key":"G","style":"G","kit":["barrage","tome","crossbows","tbow","scythe","claws","tomespec"]},{"key":"R","style":"R","kit":["tbow","chins","crossbows","ayak","scythe","claws"]},{"key":"M","style":"M","kit":["scythe","smash","thrust","dinh","crossbows","ayak","tbow","blades"]},{"key":"F","style":"G","kit":["barrage","ayak","smash","crossbows","claws","blades"]}],"prefires":[[[31,24],[26,24],[27,25],[31,24]],[[30,22],[32,24],[33,25],[34,22]],[[29,24],[32,21],[33,21],[37,25]],[[32,19],[29,21],[31,19],[32,19]],[[32,23],[26,24],[26,24],[37,24]],[[26,25],[31,19],[29,22],[34,24]],[[30,21],[31,19],[31,20],[37,24]],[[26,24],[26,24],[27,24],[36,25]],[[26,24],[26,24],[31,24],[37,25]],[[28,24],[27,24],[28,24],[37,24]],[[26,24],[30,24],[26,24],[37,24]],[[31,23],[31,24],[30,24],[37,24]],[[26,24],[31,20],[26,25],[37,24]],[[26,24],[31,21],[31,20],[36,24]],[[31,19],[32,22],[26,24],[36,25]],[[32,21],[32,24],[26,25],[37,24]],[[32,19],[28,24],[26,25],[37,24]],[[31,21],[28,24],[28,24],[36,25]],[[32,20],[31,24],[28,24],[36,25]],[[32,19],[29,24],[29,24],[32,21]],[[26,24],[36,24],[31,20],[36,24]],[[36,24],[31,24],[31,19],[37,24]],[[37,24],[31,19],[31,19],[37,24]],[[31,19],[26,24],[27,24],[32,19]],[[36,24],[31,19],[29,21],[37,24]],[[27,24],[32,23],[27,24],[37,24]],[[27,24],[32,23],[29,22],[37,24]],[[30,24],[31,22],[30,21],[36,25]],[[31,24],[32,21],[28,22],[37,25]],[[32,24],[31,21],[29,22],[37,25]],[[34,24],[27,24],[31,19],[35,25]]],"smallHp":9,"bigHp":19,"pillarHp":195,"rooms":43,"chins":10,"chinWaves":[6,7,10,11,17,21,22,31]},"5":{"roles":[{"key":"GE","style":"G","kit":["barrage","tome","crossbows","tbow","scythe","claws","tomespec"]},{"key":"GW","style":"G","kit":["barrage","tome","crossbows","tbow","scythe","claws","tomespec"]},{"key":"R","style":"R","kit":["tbow","chins","crossbows","ayak","scythe","claws"]},{"key":"ME","style":"M","kit":["scythe","smash","thrust","dinh","crossbows","ayak","tbow","blades"]},{"key":"MW","style":"M","kit":["scythe","smash","thrust","dinh","crossbows","ayak","tbow","blades"]}],"prefires":[[[32,24],[31,24],[27,25],[32,25],[31,24]],[[32,22],[31,22],[32,25],[33,24],[32,24]],[[33,25],[30,24],[32,22],[37,25],[32,21]],[[33,21],[32,22],[30,21],[32,21],[31,19]],[[32,22],[32,23],[26,24],[36,24],[26,24]],[[27,25],[26,24],[31,19],[35,24],[28,23]],[[31,23],[30,21],[31,19],[37,24],[29,23]],[[26,24],[26,24],[27,24],[35,25],[26,24]],[[30,24],[26,24],[27,24],[34,24],[29,24]],[[37,24],[28,25],[27,24],[35,24],[28,25]],[[37,24],[27,24],[31,24],[36,24],[27,24]],[[34,23],[31,23],[31,24],[36,24],[29,24]],[[33,24],[28,24],[31,20],[37,25],[26,24]],[[32,24],[26,24],[30,22],[36,25],[28,23]],[[32,24],[31,22],[33,22],[35,24],[26,24]],[[36,24],[31,23],[32,24],[36,24],[26,25]],[[37,24],[32,24],[29,24],[36,24],[26,25]],[[35,24],[31,24],[27,24],[35,24],[28,24]],[[36,25],[31,24],[31,24],[36,24],[28,24]],[[32,22],[31,21],[31,24],[35,24],[29,24]],[[32,24],[26,24],[36,24],[35,26],[30,21]],[[35,24],[32,24],[32,24],[35,24],[31,19]],[[37,24],[36,24],[31,19],[35,24],[30,20]],[[32,19],[31,19],[26,25],[35,24],[27,23]],[[36,24],[33,24],[31,22],[36,24],[29,21]],[[35,24],[27,24],[31,23],[35,24],[27,24]],[[36,24],[27,24],[31,23],[35,24],[28,22]],[[35,24],[29,24],[32,21],[35,24],[29,21]],[[36,24],[30,24],[31,21],[35,25],[28,23]],[[36,25],[29,24],[31,21],[35,24],[29,22]],[[36,25],[30,24],[27,24],[35,24],[31,21]]],"smallHp":11,"bigHp":22,"pillarHp":130,"rooms":38,"chins":10,"chinWaves":[5,6,7,10,11,14,17,21,31]}}
+\ No newline at end of file
+diff --git a/tools/nylo-sim/sim.js b/tools/nylo-sim/sim.js
+index 5d86133e..682572cb 100644
+--- a/tools/nylo-sim/sim.js
++++ b/tools/nylo-sim/sim.js
+@@ -11,6 +11,8 @@ const NOSPEC = !!process.env.NYLO_NOSPEC;
+ const SCALES = JSON.parse(fs.readFileSync(path.join(__dirname, 'scales.json'))); // per party size: roles, kits, prefires, hitpoints
+ 
+ const FIRST_WAVE = 3, CYCLE = 4, CAP_WAVE = 20, CAP_EARLY = 12, CAP_LATE = 24;
++/** Chinchompas a player may throw in the room when scales.json gives no budget (the owner: 15 or fewer). */
++const CHINS = 15;
+ const SMALL_HP = 8, BIG_HP = 16, SMALL_LIFE = 52, BIG_LIFE = 53, BIG_BOOM_TICKS = 3, DETONATE_TICKS = 2;
+ const BIG_DEATH = 6, SMALL_DEATH = 2, NYLO_SPEED = 4, AGGRO_RANGE = 2, LANE_TICKS = 14;
+ const FLICK_1 = 5, FLICK_2 = 7, FLICK_3 = 26, BOSS_LEAD = 16, FREEZE_TICKS = 33;
+@@ -30,15 +32,15 @@ const WEAPONS = {
+   scythe: { hits: 'M', speed: 5, range: 1, area: 'scythe', set: 'scythe', type: 'melee' },
+   smash: { hits: 'M', speed: 3, range: 1, area: 'single', set: 'obligator', dmg: 'obligator', type: 'melee' },
+   thrust: { hits: 'M', speed: 5, range: 1, area: 'line', set: 'obligator', dmg: 'obligator', type: 'melee' },
+-  tbow: { hits: 'R', speed: 5, range: 10, area: 'single', set: 'tbow', dmg: 'crossbows', type: 'ranged' },
++  tbow: { hits: 'R', speed: 5, range: 10, area: 'single', set: 'tbow', type: 'ranged' },
+   chins: { hits: 'R', speed: 3, range: 9, area: 'square', set: 'chins', type: 'ranged' },
+   crossbows: { hits: 'R', speed: 2, range: 6, area: 'single', set: 'crossbows', type: 'ranged' },
+   ayak: { hits: 'G', speed: 3, range: 8, area: 'single', set: 'ayak', type: 'magic' },
+-  tome: { hits: 'G', speed: 3, range: 10, area: 'single', set: 'tome', type: 'magic' },
++  tome: { hits: 'G', speed: 3, range: 9, area: 'single', set: 'tome', type: 'magic' },
+   barrage: { hits: 'G', speed: 5, range: 10, area: 'square', set: 'barrage', type: 'magic', freeze: true },
+   dinh: { hits: 'M', speed: 5, range: 1, area: 'bash', set: 'dinh', type: 'melee', spec: 500, once: true },
+   claws: { hits: 'M', speed: 4, range: 1, area: 'single', set: 'claws', type: 'melee', spec: 500, hitsplats: 4 },
+-  tomespec: { hits: 'G', speed: 3, range: 10, area: 'single', set: 'tome', dmg: 'tome', type: 'magic', spec: 500, once: true },
++  tomespec: { hits: 'G', speed: 3, range: 9, area: 'single', set: 'tome', dmg: 'tome', type: 'magic', spec: 500, once: true },
+   blades: { hits: 'M', speed: 4, range: 1, area: 'single', set: 'blades', type: 'melee', hitsplats: 2 },
+ };
+ const WEAPON_NAMES = Object.keys(WEAPONS);
+@@ -75,6 +77,9 @@ class Room {
+     this.nylos = [];
+     this.dying = [];
+     const sc = SCALES[opts.scale || 3];
++    this.scaleN = opts.scale || 3;
++    this.chinBudget = Math.max(1, sc.chins ?? CHINS);
++    this.chinWaves = process.env.NYLO_CHINWAVES === '0' ? null : sc.chinWaves || null;
+     this.smallHp = sc.smallHp; this.bigHp = sc.bigHp; this.prefires = sc.prefires;
+     this.pillars = PILLARS0.map(([name, x, y]) => ({ name, x, y, hp: sc.pillarHp }));
+     this.stalls = 0;
+@@ -83,7 +88,7 @@ class Room {
+     this.lastWaveAt = 0;
+     this.hits = []; // {at, nylo, dmg, player, wrong}
+     this.nextId = 1;
+-    this.players = sc.roles.map((r, i) => ({ i, role: r.key, style: r.style, kit: NOSPEC ? r.kit.filter((w) => w !== 'tomespec') : r.kit, x: 32, z: 30, readyAt: 0, set: r.kit[0], target: null, spec: 1000, tx: 32, tz: 30, used: {}, flow: 0, flowUntil: -1, dc: r.style === 'G' || NOSPEC ? null : { charges: DC_CHARGES, until: DC_TICKS } }));
++    this.players = sc.roles.map((r, i) => ({ i, role: r.key, style: r.style, kit: NOSPEC ? r.kit.filter((w) => w !== 'tomespec') : r.kit, x: 32, z: 30, readyAt: 0, set: r.kit[0], target: null, spec: 1000, tx: 32, tz: 30, used: {}, chins: sc.chins ?? CHINS, flow: 0, flowUntil: -1, dc: r.style === 'G' || NOSPEC ? null : { charges: DC_CHARGES, until: DC_TICKS } }));
+     this.log = opts.log ? [] : null;
+     this.stats = opts.stats ? [] : null;
+   }
+@@ -95,7 +100,7 @@ class Room {
+   lifeLeft(n) { return (n.big ? BIG_LIFE : SMALL_LIFE) - (this.t - n.born); }
+ 
+   spawnNylo(s) {
+-    const n = { id: this.nextId++, x: s.x, z: s.y, big: s.big, size: s.big ? 2 : 1, hp: s.big ? this.bigHp : this.smallHp, born: this.t, lane: s.lane, rot: s.rot, style: s.rot[0],
++    const n = { id: this.nextId++, x: s.x, z: s.y, big: s.big, size: s.big ? 2 : 1, hp: s.big ? this.bigHp : this.smallHp, born: this.t, lane: s.lane, rot: s.rot, style: s.rot[0], spawnX: s.x, spawnZ: s.y,
+       aggro: s.target === 'A', pillar: s.target === 'A' ? null : this.pillars.find((p) => p.name === s.target), wave: this.wave, nulled: 0, pending: 0, diedAt: -1, exploding: -1,
+       frozenUntil: -1, nextAttack: 0, biting: false, gone: false, key: `w${this.wave}:${s.x}:${s.y}:${s.big ? 'B' : 's'}`, split: false };
+     this.nylos.push(n);
+@@ -367,6 +372,8 @@ class Room {
+     if (W.freeze) for (const o of [...vic, ...wrong].slice(0, AREA_MAX)) o.frozenUntil = this.t + FREEZE_TICKS;
+     if (W.spec) p.spec -= W.spec;
+     if (W.once && !NOSPEC) p.used[w] = 1;
++    if (w === 'chins') p.chins--;
++    (p.recent ||= []).push(this.t); if (p.recent.length > 16) p.recent.shift();
+     if (w === 'tomespec' && landed) { p.flow = Math.min(FLOW_MAX, p.flow + FLOW_PER_SPEC); p.flowUntil = this.t + FLOW_TICKS; }
+     p.set = W.set;
+     p.readyAt = this.t + (w === 'tome' && boosts ? FLOW_SPEED : W.speed);
+@@ -374,6 +381,15 @@ class Room {
+     if (this.log) this.log.push(`t${this.t} ${p.role} ${w} w${n.wave}${n.big ? 'B' : ''}${n.style} x${vic.length}`);
+   }
+ 
++  /** A filler [p] may throw while heading for a critical attack: it's ready again, and back on the tile, by then. */
++  fits(p, w, n) {
++    if (!p.due) return true;
++    const spot = this.attackSpot(p, w, n);
++    if (!spot) return false;
++    const start = Math.max(this.t, p.readyAt) + (cheb(p.x, p.z, spot[0], spot[1]) > 0 ? 1 : 0);
++    return start + WEAPONS[w].speed + Math.ceil(cheb(spot[0], spot[1], p.due.x, p.due.z) / 2) <= p.due.tick;
++  }
++
+   moveToward(p, tx, tz) {
+     for (let s = 0; s < 2; s++) {
+       if (p.x === tx && p.z === tz) return;
+@@ -388,12 +404,27 @@ class Room {
+     if (p.plan && (p.plan.n.gone || p.plan.n.hp <= 0 || p.plan.n.exploding >= 0 || (p.plan.n.nulled & (1 << p.i)))) p.plan = null;
+     // NyloCrew chooses again every tick from the one before the weapon's ready: the same target and weapon is no new
+     // click, so it keeps its click tick; a different one is a new click, which goes off the tick after
++    // Blert's critical attacks: once the next one is due within the run to its tile (+ CRITICAL_LEAD), walk there,
++    // cooldown or not, and take only that attack until it's made
++    // Blert's critical attacks: once the next one is due within the run to its tile (+ CRITICAL_LEAD), head there
++    // (cooldown or not); a filler still goes if its cooldown and the run from where it's thrown fit before it's due
++    const due = require('./policy').nextCritical(this, p);
++    p.due = null;
++    if (due) {
++      const run = Math.ceil(cheb(p.x, p.z, due.c.x, due.c.y) / 2);
++      if (due.tick - t <= run + require('./policy').CRITICAL_LEAD) {
++        p.due = { tick: due.tick, x: due.c.x, z: due.c.y };
++        p.tx = due.c.x; p.tz = due.c.y;
++      }
++    }
++    if (p.due && p.plan && !p.plan.followed && !this.fits(p, p.plan.w, p.plan.n)) p.plan = null;
+     if (p.readyAt <= t + 1) {
+       const all = this.targets();
+-      const choice = this.policy.choose(this, p, all);
++      let choice = this.policy.choose(this, p, all);
++      if (choice && choice.post && p.due) choice = null;
+       if (choice && choice.post) { p.plan = null; p.post = choice.post; p.tx = choice.x; p.tz = choice.z; }
+-      else if (choice) { p.post = null; const spot = this.attackSpot(p, choice.w, choice.n); const same = p.plan && p.plan.n === choice.n && p.plan.w === choice.w; if (spot) p.plan = { w: choice.w, n: choice.n, x: spot[0], z: spot[1], at: same ? p.plan.at : t }; else p.plan = null; }
+-      else { p.plan = null; const pf = this.prefires[Math.min(this.wave, this.prefires.length - 1)][p.i]; p.tx = pf[0]; p.tz = pf[1]; }
++      else if (choice) { p.post = null; const spot = this.attackSpot(p, choice.w, choice.n); const same = p.plan && p.plan.n === choice.n && p.plan.w === choice.w; if (spot) p.plan = { w: choice.w, n: choice.n, x: spot[0], z: spot[1], at: same ? p.plan.at : t, followed: !!choice.followed }; else p.plan = null; }
++      else if (!p.due) { p.plan = null; const pf = this.prefires[Math.min(this.wave, this.prefires.length - 1)][p.i]; p.tx = pf[0]; p.tz = pf[1]; }
+     }
+     if (p.plan) {
+       const sp = this.attackSpot(p, p.plan.w, p.plan.n);
