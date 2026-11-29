@@ -509,33 +509,33 @@ class XarpusCrew(
     }
 
     /**
-     * Phase 3: he never turns back to the quarter he's staring at. A swing that lands before his next turn goes from any
-     * other quarter; one the tick after it, with no time to see where he turned, from the quarter he's staring at now
-     * (standing there costs nothing, only hitting does); a later one waits where, whichever quarter he turns to, a
-     * tile outside it is a run tick away, and moves once it sees the turn. A bot moves when where it stands isn't safe
-     * for its next swing, is acid or isn't beside a side's middle - to a safe tile beside him it can reach in time:
-     * beside a side's middle if it can (a corner or a middle is slower to cross from), then clean - so a turn never
-     * costs a swing. Till his first turn, 8 ticks after the screech, he stares at nobody, and a swing the tick after it
-     * can't see where he turned, so it goes anyway, walking straight in if it's a tile out (a screech the crew's tick
-     * didn't see coming: the hits that take him to 33% land after it). A crew tick's swing is judged on the stare after the room's step
-     * before it: it lands after the turn when it's past the turn's tick.
+     * Phase 3 (the owner's, and Blert's): he never turns back to the quarter he's staring at. A swing that lands before
+     * his next turn goes from any other quarter; one on or after that turn, till the one after, goes from the quarter
+     * he's staring at now - the bot goes there as soon as its swing before the turn is out and queues it there (the
+     * turn comes before that tick's swing, so even one on the turn's own tick is safe there). A bot moves when where it
+     * stands isn't safe for its next swing, is acid or isn't beside a side's middle - to a safe tile beside him it can
+     * reach in time: beside a side's middle if it can, then clean. It runs round him, and straight under him only when
+     * going round would cost the swing (Blert: 5-8 ticks a room under him in phase 3). Till his first turn, 8 ticks after the screech, he
+     * stares at nobody, and a swing on or the tick after that turn can't know where he'll look, so it goes anyway,
+     * walking straight in if it's a tile out (a screech the crew's tick didn't see coming: the hits that take him to
+     * 33% land after it); a later one waits where, whichever quarter he turns to, a tile outside it is a run tick away.
      */
     private fun stare(b: Bot, here: CoordGrid, due: Int): Boolean {
         val turn = room.nextTurnAt
         val blind = room.gaze < 0 || due == room.firstTurnAt + 1
         val safe: (CoordGrid) -> Boolean =
             when {
-                due <= turn -> { c -> room.quarter(c) != room.gaze }
-                due == turn + 1 && room.gaze < 0 -> { _ -> true }
-                due == turn + 1 -> { c -> room.quarter(c) == room.gaze }
+                room.gaze < 0 && due <= turn + 1 -> { _ -> true }
+                due < turn -> { c -> room.quarter(c) != room.gaze }
+                room.gaze >= 0 && due < room.turnAfterNext -> { c -> room.quarter(c) == room.gaze }
                 else -> { c -> (0..3).all { q -> q == room.gaze || RING.any { r -> tile(r).let { room.quarter(it) != q && cheb(c, it) <= 2 } } } }
             }
         val spots = SAFESPOTS.map { tile(it) }
-        if (!safe(b.home) || b.home in room.pooled || b.home !in spots) {
+        val reach = maxOf(1, due - t)
+        if (!safe(b.home) || b.home in room.pooled || b.home !in spots || runRound(here, b.home) > reach) {
             val homes = crew.filter { it !== b }.map { it.home }.toSet()
-            val reach = maxOf(1, due - t)
             RING.map { tile(it) }.filter { safe(it) }
-                .minWithOrNull(compareBy<CoordGrid> { runTicks(here, it) > reach }.thenBy { it !in spots }.thenBy { it in room.pooled }.thenBy { it in homes }.thenBy { abs(it.x - here.x) + abs(it.z - here.z) })
+                .minWithOrNull(compareBy<CoordGrid> { runTicks(here, it) > reach }.thenBy { runRound(here, it) > reach }.thenBy { it !in spots }.thenBy { it in room.pooled }.thenBy { it in homes }.thenBy { abs(it.x - here.x) + abs(it.z - here.z) })
                 ?.let {
                     trace { "t$t ${b.player.username} for its t$due swing (turn t$turn): ${it.x - X},${it.z - Y}" }
                     b.home = it
@@ -544,7 +544,7 @@ class XarpusCrew(
         if (here == b.home) return false
         if (due == t && (safe(here) || blind) && besideHim(here)) return false
         if (due == t && blind && RING.any { r -> tile(r).let { cheb(it, here) == 1 && (it.x == here.x || it.z == here.z) && !fouled(it) } }) return false
-        walk(b, b.home)
+        walk(b, b.home, round = runRound(here, b.home) <= reach)
         return true
     }
 
@@ -801,10 +801,58 @@ class XarpusCrew(
 
     /* ---- moving */
 
-    private fun walk(b: Bot, to: CoordGrid) {
-        if (here(b) == to) return
-        bots.walk(b.player, room.at(to))
+    private fun walk(b: Bot, to: CoordGrid, round: Boolean = room.phase == 3) {
+        val here = here(b)
+        if (here == to) return
+        val via = if (round) around(here, to).firstOrNull() ?: to else to
+        bots.walk(b.player, room.at(via))
     }
+
+    /** Whether a run between two tiles can go under him (two hits a tick there from phase 2 on): diagonal first or last. */
+    private fun crosses(a: CoordGrid, b: CoordGrid): Boolean {
+        if (room.under(a) || room.under(b)) return false
+        val dx = b.x - a.x
+        val dz = b.z - a.z
+        val diag = min(abs(dx), abs(dz))
+        val n = max(abs(dx), abs(dz))
+        return listOf(true, false).any { first ->
+            (1 until n).any { i ->
+                val d = if (first) min(i, diag) else max(0, i - (n - diag))
+                val x = a.x + dx.sign * (if (abs(dx) >= abs(dz)) i else d)
+                val z = a.z + dz.sign * (if (abs(dz) > abs(dx)) i else d)
+                room.under(CoordGrid(x, z, 1))
+            }
+        }
+    }
+
+    /**
+     * The corners of the ring to run by so as not to go under him, the shorter way round (none: the straight run is
+     * clear).
+     */
+    private fun around(a: CoordGrid, b: CoordGrid): List<CoordGrid> {
+        if (!crosses(a, b)) return emptyList()
+        val corners = CORNERS.map { tile(it) }
+        val routes = ArrayList<List<CoordGrid>>()
+        for (start in corners.indices) {
+            if (corners[start] == a || crosses(a, corners[start])) continue
+            for (dir in listOf(1, -1)) {
+                val route = ArrayList<CoordGrid>()
+                var i = start
+                while (route.size < corners.size) {
+                    route += corners[i]
+                    if (!crosses(corners[i], b)) {
+                        routes += route
+                        break
+                    }
+                    i = Math.floorMod(i + dir, corners.size)
+                }
+            }
+        }
+        return routes.minWithOrNull(compareBy { r -> (listOf(a) + r + b).zipWithNext { x, y -> cheb(x, y) }.sum() }) ?: emptyList()
+    }
+
+    /** Run ticks to a tile in phase 3, round him. */
+    private fun runRound(a: CoordGrid, b: CoordGrid): Int = (listOf(a) + around(a, b) + b).zipWithNext { x, y -> cheb(x, y) }.sum().let { (it + 1) / 2 }
 
     private fun here(b: Bot): CoordGrid = room.real(b.player.coords)
 
@@ -893,6 +941,9 @@ class XarpusCrew(
         /** The step-back band: every tile three out from his 5x5, round the corners. */
         val BAND: List<IntArray> =
             (-3..7).flatMap { x -> (-3..7).map { y -> intArrayOf(x, y) } }.filter { (x, y) -> x == -3 || x == 7 || y == -3 || y == 7 }
+
+        /** The ring's corners, anticlockwise from his south-west. */
+        val CORNERS = arrayOf(intArrayOf(-1, -1), intArrayOf(5, -1), intArrayOf(5, 5), intArrayOf(-1, 5))
 
         /** Every tile touching his 5x5. */
         val RING: List<IntArray> =
