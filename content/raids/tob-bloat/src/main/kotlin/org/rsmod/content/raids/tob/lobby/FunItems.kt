@@ -39,6 +39,7 @@ import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.PathingEntity
 import org.rsmod.game.entity.Player
 import org.rsmod.game.hit.HitType
+import org.rsmod.game.inv.InvObj
 import org.rsmod.game.inv.Inventory
 import org.rsmod.game.inv.isType
 import org.rsmod.plugin.module.PluginModule
@@ -50,6 +51,8 @@ class FunItems @Inject constructor(private val potions: PotionEffectService, pri
     private var Player.specialEnergy by intVarp("varp.sa_energy")
 
     private val labelsDue = java.util.WeakHashMap<Player, Int>()
+
+    private val firstById: Map<Int, String> by lazy { FIRST_IDS.mapKeys { it.key.asRSCM(RSCMType.OBJ) } }
     private val relabelled = java.util.Collections.newSetFromMap(java.util.WeakHashMap<Player, Boolean>())
 
     private val salts: PotionRow by lazy {
@@ -62,8 +65,28 @@ class FunItems @Inject constructor(private val potions: PotionEffectService, pri
         onOpHeld1(SUPER_SURGE) { drinkSuperSurge() }
         onEvent<PlayerHitEvents.Impact> { undyingPhoenix(player) }
         onEvent<HeldEquipEvents.WearposChange> { if (wearpos == Wearpos.RightHand) labelsDue[player] = clock.cycle + 1 }
-        onPlayerLogin { labelsDue[player] = clock.cycle + 2 }
+        onPlayerLogin {
+            renumberSaved(player)
+            labelsDue[player] = clock.cycle + 2
+        }
         onEvent<GameLifecycle.StartCycle> { relabel() }
+    }
+
+    /**
+     * The Fun Items first shipped under ids past the highest a worn obj can be sent to the client (63487), now the
+     * `_v1` objs: a save holding one gets the current item at login.
+     */
+    private fun renumberSaved(player: Player) {
+        var changed = false
+        for (inv in player.invMap.values) {
+            for (slot in inv.indices) {
+                val obj = inv[slot] ?: continue
+                val now = firstById[obj.id] ?: continue
+                inv[slot] = InvObj(now, obj.count, obj.vars)
+                changed = true
+            }
+        }
+        if (changed) player.rebuildAppearance()
     }
 
     /**
@@ -121,6 +144,13 @@ class FunItems @Inject constructor(private val potions: PotionEffectService, pri
 
     private companion object {
         const val SALTS = "obj.tob_fun_smelling_salts"
+        val FIRST_IDS =
+            mapOf(
+                "obj.tob_fun_smelling_salts_v1" to SALTS,
+                "obj.tob_fun_super_surge_v1" to "obj.tob_fun_super_surge",
+                "obj.tob_fun_undying_phoenix_v1" to "obj.tob_fun_undying_phoenix",
+                "obj.tob_fun_charged_ballista_v1" to "obj.tob_fun_charged_ballista",
+            )
         const val REAL_SALTS = "obj.toa_supply_stats_2"
         const val SUPER_SURGE = "obj.tob_fun_super_surge"
         const val UNDYING_PHOENIX = "obj.tob_fun_undying_phoenix"

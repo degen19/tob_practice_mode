@@ -68,10 +68,14 @@ tob_lobby_teacher_normal = 64629
 tob_lobby_teacher_entry = 64630
 
 [gamevals.obj]
-tob_fun_smelling_salts = 64640
-tob_fun_super_surge = 64641
-tob_fun_undying_phoenix = 64642
-tob_fun_charged_ballista = 64643
+tob_fun_smelling_salts = 63480
+tob_fun_super_surge = 63481
+tob_fun_undying_phoenix = 63482
+tob_fun_charged_ballista = 63483
+tob_fun_smelling_salts_v1 = 64640
+tob_fun_super_surge_v1 = 64641
+tob_fun_undying_phoenix_v1 = 64642
+tob_fun_charged_ballista_v1 = 64643
 
 [gamevals.varbit]
 tob_lobby_entry = 64630
