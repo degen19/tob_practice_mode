@@ -254,7 +254,11 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         val p = player() ?: return
         TobHud.update(p, progress(), members)
         hudFor(p)
-        if (id in TIMED_ROOMS) p.say("${if (instanceTick == 0) INSTANCE_CYCLE else instanceTick}")
+        if (id in TIMED_ROOMS && !cleared) {
+            InstanceTimer.show(p, if (instanceTick == 0) INSTANCE_CYCLE else instanceTick, d.eventBus)
+        } else {
+            InstanceTimer.close(p, d.eventBus)
+        }
     }
 
     /** Each tick, for each player seeing this room's HUD: anything the room shows on top of it. */
@@ -615,7 +619,7 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         const val INSTANCE_CYCLE = 4
 
         /**
-         * Rooms whose instance tick shows over the player's head (1 to 4: the client timer's 0 is the cycle's last tick, 4),
+         * Rooms whose instance tick shows in its box ([InstanceTimer]; 1 to 4: the client timer's 0 is the cycle's last tick, 4),
          * so they can go in on the one they want. Sotetseg wakes on a 1.
          */
         val TIMED_ROOMS = setOf(TobRoom.NYLOCAS, TobRoom.XARPUS, TobRoom.SOTETSEG)

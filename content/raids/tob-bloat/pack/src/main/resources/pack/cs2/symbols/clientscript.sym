@@ -6,3 +6,4 @@
 45615	[clientscript,tob_nylo_count_alt]
 45618	[clientscript,tob_nylo_count_set]
 45621	[clientscript,tob_nylo_count_toggle]
+45624	[clientscript,tob_instance_timer_init]
