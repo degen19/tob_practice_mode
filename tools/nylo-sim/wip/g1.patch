@@ -1,0 +1,2517 @@
+diff --git a/content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/NyloCrew.kt b/content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/NyloCrew.kt
+index 371ab84..dd8acf0 100644
+--- a/content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/NyloCrew.kt
++++ b/content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/NyloCrew.kt
+@@ -96,12 +96,23 @@ class NyloCrew(
+     override fun tick() {
+         val now = clock.cycle
+         everyone = room.targets()
++        if (room.wavesSpawned != swingsWave) {
++            swingsWave = room.wavesSpawned
++            swings.clear()
++        }
+         if (TRACING && room.wavesSpawned >= TRACE_FROM && room.bossTick < 0 && room.t % 2 == 0) {
+             println("nylo ${members[0].first.username} t${room.t} alive " + everyone.joinToString(" ") { "w${it.wave}${if (it.big) "B" else ""}${it.style}:${it.npc.hitpoints}/${room.lifeLeft(it)}${if (it.nulledBy.isNotEmpty()) "n" + it.nulledBy.joinToString("") { p -> p.username.take(2) } else ""}${if (it.doomed) "d" else ""}${if (it.onPillar) "p" + room.real(it.npc.coords).let { c -> "@${c.x},${c.z}" } + if (meleeReach(it)) "+" else "-" else ""}" })
+         }
+         for ((bot, _) in members) {
+             if (!bot.isSlotAssigned || bot.hitpoints <= 0 || bot !in bots.all) continue
+             val seat = seats.getValue(bot)
++            if (bot.actionDelay != lastDelay[bot]) {
++                lastDelay[bot] = bot.actionDelay
++                if (bot.actionDelay > now) {
++                    swings[bot] = (swings[bot] ?: 0) + 1
++                    if (TRACING) swingTrace(bot, seat)
++                }
++            }
+             if (bot.actionDelay > now + 1) {
+                 if (seat.style != 'G' && bot.vars[DC_COOLDOWN] == 0) bots.spell(bot, DEATH_CHARGE)
+                 continue
+@@ -119,6 +130,11 @@ class NyloCrew(
+ 
+     private val policy: NyloPolicy = NyloPolicy.forSize(members.size)
+ 
++    /** Each bot's attacks since the latest wave came (Blert's sequences go by them), and its last action delay. */
++    private val swings = HashMap<Player, Int>()
++    private val lastDelay = HashMap<Player, Int>()
++    private var swingsWave = -1
++
+     /** Every nylocas someone can still hurt, lanes included: an area hit nulls any of the wrong colour it catches. */
+     private var everyone: List<NyloSolo.Target> = emptyList()
+ 
+@@ -206,9 +222,11 @@ class NyloCrew(
+             if (weapon == Weapon.Claws && bot.vars["varp.sa_energy"] < CLAW_ENERGY) continue
+             if (weapon == Weapon.TomeSpec && bot.vars["varp.sa_energy"] < TOME_ENERGY) continue
+             if (weapon in ONCE && weapon in specced[bot].orEmpty()) continue
++            if (weapon == Weapon.Chins && chinsLeft(bot) <= 0) continue
+             for (target in wanted) {
+                 if (target.style != weapon.hits) continue
+                 if (weapon.range <= 1 && !meleeReach(target)) continue
++                if (weapon == Weapon.Scythe && loneSmall(target)) continue
+                 val victims = victims(weapon, target, wanted, here)
+                 val nulls = nulled(bot, weapon, target, here)
+                 if (nulls.any { n -> members.all { (m, _) -> m === bot || m in n.nulledBy } }) continue
+@@ -252,6 +270,7 @@ class NyloCrew(
+                 f[34] = ((room.wavesSpawned - target.wave) / OLD_WAVES).coerceIn(0.0, 2.0)
+                 f[35] = if (room.wavesSpawned >= END_FROM) f[34] else 0.0
+                 f[36] = if (weapon == Weapon.Tome && bot.vars[FLOW_STACKS] > 0) 1.0 else 0.0
++                f[37] = NyloSequences.share(members.size, seat.key, room.wavesSpawned, swings[bot] ?: 0, target.seqLabel(room.wavesSpawned))
+                 var score = weights[NyloPolicy.FEATURES.size + weapon.ordinal]
+                 for (i in f.indices) score += weights[i] * f[i]
+                 if (score > (best?.score ?: 0.0)) best = Plan(weapon, target, victims, score)
+@@ -276,6 +295,22 @@ class NyloCrew(
+         }
+     }
+ 
++    /** A small nylo with none beside it while another melee one is up: Blert's scythe goes there only by mistake. */
++    private fun loneSmall(target: NyloSolo.Target): Boolean {
++        if (target.big) return false
++        val at = room.real(target.npc.coords)
++        val beside = everyone.any { o ->
++            val c = room.real(o.npc.coords)
++            o !== target && at.x in c.x - 1..c.x + size(o) && at.z in c.z - 1..c.z + size(o)
++        }
++        return !beside && everyone.any { it !== target && it.style == 'M' }
++    }
++
++    private fun chinsLeft(bot: Player): Int {
++        val chin = NyloLoadout.CHINCHOMPAS.asRSCM(RSCMType.OBJ)
++        return bot.inv.filterNotNull().filter { it.id == chin }.sumOf { it.count } + (bot.worn[Wearpos.RightHand.slot]?.takeIf { it.id == chin }?.count ?: 0)
++    }
++
+     /** The wrong-coloured nylocas an attack would also catch: each one this bot nulls is one it can't hurt again. */
+     private fun nulled(bot: Player, weapon: Weapon, target: NyloSolo.Target, from: CoordGrid): List<NyloSolo.Target> {
+         val at = room.real(target.npc.coords)
+@@ -363,6 +398,12 @@ class NyloCrew(
+ 
+     private fun current(bot: Player): Npc? = (bot.interaction as? InteractionNpc)?.target
+ 
++    private fun swingTrace(bot: Player, seat: NyloScales.Role) {
++        val target = everyone.firstOrNull { it.npc === current(bot) } ?: return
++        val weapon = Weapon.entries.firstOrNull { wearing(bot, seat.gear(it)) }?.name?.lowercase() ?: "?"
++        println("nyloswing ${members[0].first.username} ${seat.key} ${room.wavesSpawned} ${swings[bot]} ${target.seqLabel(room.wavesSpawned)} $weapon ${room.t - room.waveSpawnedAt}")
++    }
++
+     private fun wearing(bot: Player, set: GearSet): Boolean = set.worn.all { (slot, obj) -> bot.worn[slot.slot]?.id == obj.asRSCM(RSCMType.OBJ) }
+ 
+     private fun size(t: NyloSolo.Target): Int = if (t.big) 2 else 1
+diff --git a/content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/NyloPolicy.kt b/content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/NyloPolicy.kt
+index c6249d9..cbe4d10 100644
+--- a/content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/NyloPolicy.kt
++++ b/content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/NyloPolicy.kt
+@@ -22,7 +22,7 @@ class NyloPolicy(private val weights: Map<String, DoubleArray>, private val kill
+                 "bias", "own", "nVic", "bigVic", "nWrong", "big", "aggro", "biting", "life", "walk", "swap", "same", "stall",
+                 "standsAtCheck", "cleanup", "cleanGone", "speed", "kills", "inLane", "claimed", "bigSplitStall", "wave", "young",
+                 "split", "crowd", "mustLast", "bigLate", "endRank", "endGap", "ownKills", "lateWave", "cleanBig", "aggroLate",
+-                "onlyMe", "oldness", "oldLate", "flow",
++                "onlyMe", "oldness", "oldLate", "flow", "seq",
+             )
+ 
+         /** A lane mouth to cover for the next wave: what it scores on (weights after the attack ones). */
+diff --git a/content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/NyloSequences.kt b/content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/NyloSequences.kt
+new file mode 100644
+index 0000000..a2a0992
+--- /dev/null
++++ b/content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/NyloSequences.kt
+@@ -0,0 +1,19 @@
++package org.rsmod.content.raids.tob.solo
++
++/**
++ * Blert's late-wave sequences (`tob/nylo_sequences.tsv`, from the sim's sequences.json): per party size, seat, wave and
++ * attack since the wave came, the share of Blert's fastest rooms in which that attack goes on each target.
++ */
++object NyloSequences {
++    private val SHARES: Map<String, Double> by lazy {
++        val text = NyloSequences::class.java.getResourceAsStream(FILE)?.bufferedReader()?.readText() ?: return@lazy emptyMap()
++        text.lineSequence().filter { it.isNotBlank() && !it.startsWith("#") }.associate { line ->
++            val f = line.split('\t')
++            "${f[0]}|${f[1]}|${f[2]}|${f[3]}|${f[4]}" to f[5].toDouble()
++        }
++    }
++
++    fun share(size: Int, seat: String, wave: Int, attack: Int, label: String): Double = SHARES["$size|$seat|$wave|$attack|$label"] ?: 0.0
++
++    private const val FILE = "/tob/nylo_sequences.tsv"
++}
+diff --git a/content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/NyloSolo.kt b/content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/NyloSolo.kt
+index bf65ac5..8e97e37 100644
+--- a/content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/NyloSolo.kt
++++ b/content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/NyloSolo.kt
+@@ -59,6 +59,9 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
+     private inner class Nylo(val npc: Npc, val born: Int, val big: Boolean, val lane: String?, rot: String, var aggro: Boolean, var pillar: Pillar?, val wave: Int, val key: String, val spawnTile: CoordGrid? = null) {
+         val rot = rot
+         var style = rot[0]
++
++        /** This wave's name for it in Blert's sequences (null for a split). */
++        var seqName: String? = null
+         var fighting = false
+         var nextAttack = 0
+         var diedAt = -1
+@@ -289,7 +292,9 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
+         val npc = spawn(typeOf(s.big, false, first), CoordGrid(OX + s.x, OY + s.y, 0), if (s.big) hp(BIG_HP[partyIndex()], ENTRY_BIG_HP) else hp(SMALL_HP[partyIndex()], ENTRY_SMALL_HP))
+         npc.moveRestrict = dev.openrune.types.MoveRestrict.BlockedNormal
+         val pillar = if (s.target == "A") null else pillars.first { it.name == s.target }
+-        nylos += Nylo(npc, t, s.big, s.lane, s.rot, s.target == "A", pillar, wave, "w$wave:${s.x}:${s.y}:${if (s.big) "B" else "s"}", CoordGrid(OX + s.x, OY + s.y, 0))
++        val n = Nylo(npc, t, s.big, s.lane, s.rot, s.target == "A", pillar, wave, "w$wave:${s.x}:${s.y}:${if (s.big) "B" else "s"}", CoordGrid(OX + s.x, OY + s.y, 0))
++        n.seqName = seqName(s)
++        nylos += n
+     }
+ 
+     private fun split(at: CoordGrid, parent: String) {
+@@ -653,11 +658,30 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
+      * A nylocas as a bot sees it ([spawnTile]: the real tile a wave nylocas came in on, null for a split; [key]: `wWAVE:X:Z:B|s`
+      * from its spawn, a split its parent's key and `:0` or `:1`, as Blert's timelines name them).
+      */
+-    class Target(val npc: Npc, val style: Char, val big: Boolean, val born: Int, val aggro: Boolean, val wave: Int, val onPillar: Boolean, val nulledBy: Set<Player>, val doomed: Boolean, val spawnTile: CoordGrid?, val key: String, val pending: Int)
++    class Target(val npc: Npc, val style: Char, val big: Boolean, val born: Int, val aggro: Boolean, val wave: Int, val onPillar: Boolean, val nulledBy: Set<Player>, val doomed: Boolean, val spawnTile: CoordGrid?, val key: String, val pending: Int, val lane: String?, val spawnStyle: Char, val seqName: String?) {
++        /** Its name in Blert's sequences at [now]: this wave's by lane, slot, size and spawn colour; older by age; splits by colour. */
++        fun seqLabel(now: Int): String =
++            when {
++                lane == null -> "split$style"
++                wave < now -> "old$lane${if (big) "B" else "s"}$spawnStyle(-${now - wave})"
++                else -> seqName ?: ""
++            }
++    }
++
++    /** A wave nylocas's sequence name: the slot is n/s (west and east lanes, by row) or w/e (the south lane) when its lane has two. */
++    private fun seqName(s: Spawn): String {
++        val same = WAVES[wave - 1].spawns.filter { it.lane == s.lane }
++        val slot = when {
++            same.size < 2 -> ""
++            s.lane == "S" -> if (s.x == same.minOf { it.x }) "w" else "e"
++            else -> if (s.y == same.maxOf { it.y }) "n" else "s"
++        }
++        return "w$wave${s.lane}$slot${if (s.big) "B" else "s"}${s.rot[0]}"
++    }
+ 
+     fun targets(): List<Target> =
+         nylos.filter { it.npc.isSlotAssigned && it.npc.hitpoints > 0 && it.exploding < 0 && it.nulledBy.size < party().size }
+-            .map { Target(it.npc, it.style, it.big, it.born, it.aggro, it.wave, it.biting, it.nulledBy, it.pending(t) >= it.npc.hitpoints, it.spawnTile, it.key, it.pending(t)) }
++            .map { Target(it.npc, it.style, it.big, it.born, it.aggro, it.wave, it.biting, it.nulledBy, it.pending(t) >= it.npc.hitpoints, it.spawnTile, it.key, it.pending(t), it.lane, it.rot[0], it.seqName) }
+ 
+     /** The tick Vasilias drops in (-1 until the last nylocas is gone), and the waves spawned so far. */
+     val bossTick: Int
+diff --git a/content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoloRaidScript.kt b/content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoloRaidScript.kt
+index 9206a40..ecc92ae 100644
+--- a/content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoloRaidScript.kt
++++ b/content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoloRaidScript.kt
+@@ -651,7 +651,7 @@ constructor(
+         for (slot in 0 until bot.inv.size) {
+             val obj = bot.inv[slot] ?: continue
+             val rune = stacks.firstOrNull { it.asRSCM(dev.openrune.rscm.RSCMType.OBJ) == obj.id } ?: continue
+-            bot.inv[slot] = org.rsmod.game.inv.InvObj(rune, RUNES)
++            bot.inv[slot] = org.rsmod.game.inv.InvObj(rune, if (rune == NyloLoadout.CHINCHOMPAS) CHINS_CARRIED else RUNES)
+         }
+         val ammo = if (maiden) NyloLoadout.RUBY_BOLTS else NyloLoadout.BOLTS
+         bot.worn[dev.openrune.util.Wearpos.Quiver.slot] = org.rsmod.game.inv.InvObj(ammo, RUNES)
+@@ -866,6 +866,9 @@ constructor(
+                 "npc.nylocas_boss_spawning", "npc.nylocas_boss_melee", "npc.nylocas_boss_ranged", "npc.nylocas_boss_magic", "npc.tob_xarpus_combat",
+                 "npc.tob_xarpus_static", "npc.tob_xarpus_feeding")
+         const val RUNES = 100_000
++
++        /** The owner: 15 or fewer go into the Nylocas, and rarely all get thrown. */
++        const val CHINS_CARRIED = 15
+         val MELEE_STATS = listOf("stat.attack", "stat.strength", "stat.defence")
+         val BOT_STATS = MELEE_STATS + listOf("stat.hitpoints", "stat.ranged", "stat.magic", "stat.prayer")
+         const val SUPER_COMBAT_BOOST = 5
+diff --git a/content/raids/tob-bloat/src/main/resources/tob/nylo_policy.tsv b/content/raids/tob-bloat/src/main/resources/tob/nylo_policy.tsv
+index c8e066b..933fb8d 100644
+--- a/content/raids/tob-bloat/src/main/resources/tob/nylo_policy.tsv
++++ b/content/raids/tob-bloat/src/main/resources/tob/nylo_policy.tsv
+@@ -1,556 +1,576 @@
+-# Nylocas bot policy, trained in the stand-alone sim (gen 25, sim boss 294.82)
+-w	G0	bias	-1.25084
+-w	G0	own	1.66318
+-w	G0	nVic	0.55563
+-w	G0	bigVic	1.15394
+-w	G0	nWrong	-0.42380
+-w	G0	big	-0.31609
+-w	G0	aggro	0.33522
+-w	G0	biting	0.76540
+-w	G0	life	1.28521
+-w	G0	walk	-0.58743
+-w	G0	swap	0.14638
+-w	G0	same	0.43184
+-w	G0	stall	0.36551
+-w	G0	standsAtCheck	0.15770
+-w	G0	cleanup	0.13626
+-w	G0	cleanGone	-0.32560
+-w	G0	speed	-1.70688
+-w	G0	kills	1.77511
+-w	G0	inLane	-0.72379
+-w	G0	claimed	0.06234
+-w	G0	bigSplitStall	-1.59134
+-w	G0	wave	0.43092
+-w	G0	young	0.16634
+-w	G0	split	-1.02917
+-w	G0	crowd	0.65038
+-w	G0	mustLast	-1.10367
+-w	G0	bigLate	0.06652
+-w	G0	endRank	-1.15691
+-w	G0	endGap	0.10103
+-w	G0	ownKills	1.59361
+-w	G0	lateWave	0.31364
+-w	G0	cleanBig	-0.40896
+-w	G0	aggroLate	-0.77936
+-w	G0	onlyMe	-0.09106
+-w	G0	oldness	0.34789
+-w	G0	oldLate	-0.30332
+-w	G0	flow	-0.32720
+-w	G0	scythe	1.31055
+-w	G0	smash	-0.87068
+-w	G0	thrust	-0.19758
+-w	G0	tbow	-0.45387
+-w	G0	chins	-0.20566
+-w	G0	crossbows	-0.61251
+-w	G0	ayak	-0.65882
+-w	G0	tome	0.81262
+-w	G0	barrage	-0.71086
+-w	G0	dinh	0.64102
+-w	G0	claws	-0.05706
+-w	G0	tomespec	-0.40970
+-w	G0	pbias	-0.81607
+-w	G0	untilWave	-0.03058
+-w	G0	ownLane	-0.52748
+-w	G0	allLane	0.20029
+-w	G0	bigLane	0.08797
+-w	G0	postDist	-0.65068
+-w	G0	othersThere	-0.54395
+-w	G0	mine	1.24707
+-w	G0	pwave	-0.66870
+-w	G0	pcrowd	0.07517
+-w	G1	bias	0.67560
+-w	G1	own	1.90425
+-w	G1	nVic	-0.04110
+-w	G1	bigVic	0.87669
+-w	G1	nWrong	-0.20484
+-w	G1	big	0.48257
+-w	G1	aggro	0.27732
+-w	G1	biting	-0.82024
+-w	G1	life	0.59098
+-w	G1	walk	-0.62746
+-w	G1	swap	-0.01952
+-w	G1	same	-0.33835
+-w	G1	stall	-0.74757
+-w	G1	standsAtCheck	1.02000
+-w	G1	cleanup	0.11820
+-w	G1	cleanGone	0.09814
+-w	G1	speed	-1.85143
+-w	G1	kills	1.81292
+-w	G1	inLane	-0.23581
+-w	G1	claimed	-0.17895
+-w	G1	bigSplitStall	-1.78429
+-w	G1	wave	1.32780
+-w	G1	young	-0.54319
+-w	G1	split	-0.23643
+-w	G1	crowd	-0.85687
+-w	G1	mustLast	1.21011
+-w	G1	bigLate	0.75361
+-w	G1	endRank	-0.90434
+-w	G1	endGap	0.70484
+-w	G1	ownKills	-0.33107
+-w	G1	lateWave	0.90177
+-w	G1	cleanBig	-1.03397
+-w	G1	aggroLate	-1.18484
+-w	G1	onlyMe	-0.30221
+-w	G1	oldness	-0.25684
+-w	G1	oldLate	0.46558
+-w	G1	flow	-0.10924
+-w	G1	scythe	0.11079
+-w	G1	smash	-0.66678
+-w	G1	thrust	-0.24800
+-w	G1	tbow	-0.57754
+-w	G1	chins	-0.97704
+-w	G1	crossbows	-0.76418
+-w	G1	ayak	-0.87434
+-w	G1	tome	0.62537
+-w	G1	barrage	-0.04365
+-w	G1	dinh	1.15371
+-w	G1	claws	-0.15125
+-w	G1	tomespec	-0.37715
+-w	G1	pbias	-0.93543
+-w	G1	untilWave	-0.47399
+-w	G1	ownLane	-0.16140
+-w	G1	allLane	0.19451
+-w	G1	bigLane	-0.75303
+-w	G1	postDist	0.23408
+-w	G1	othersThere	-0.53018
+-w	G1	mine	0.41170
+-w	G1	pwave	0.58924
+-w	G1	pcrowd	0.13631
+-w	G2	bias	0.88064
+-w	G2	own	2.79428
+-w	G2	nVic	1.13766
+-w	G2	bigVic	1.18392
+-w	G2	nWrong	-0.23001
+-w	G2	big	0.83088
+-w	G2	aggro	0.87576
+-w	G2	biting	0.27009
+-w	G2	life	1.22550
+-w	G2	walk	-0.13528
+-w	G2	swap	-0.36426
+-w	G2	same	-0.85522
+-w	G2	stall	0.36831
+-w	G2	standsAtCheck	1.60409
+-w	G2	cleanup	0.56186
+-w	G2	cleanGone	0.77583
+-w	G2	speed	-2.53766
+-w	G2	kills	0.84176
+-w	G2	inLane	-1.55255
+-w	G2	claimed	-0.47026
+-w	G2	bigSplitStall	-0.25286
+-w	G2	wave	1.04441
+-w	G2	young	0.04128
+-w	G2	split	0.32881
+-w	G2	crowd	-0.87677
+-w	G2	mustLast	-0.02985
+-w	G2	bigLate	1.06044
+-w	G2	endRank	-0.80259
+-w	G2	endGap	0.37473
+-w	G2	ownKills	0.33538
+-w	G2	lateWave	0.34118
+-w	G2	cleanBig	-0.58825
+-w	G2	aggroLate	-0.20149
+-w	G2	onlyMe	0.28202
+-w	G2	oldness	-0.33808
+-w	G2	oldLate	-0.19019
+-w	G2	flow	0.02794
+-w	G2	scythe	0.05782
+-w	G2	smash	-0.42498
+-w	G2	thrust	0.40546
+-w	G2	tbow	0.96045
+-w	G2	chins	-1.29091
+-w	G2	crossbows	0.00892
+-w	G2	ayak	-1.26627
+-w	G2	tome	0.12318
+-w	G2	barrage	-1.03832
+-w	G2	dinh	-0.64542
+-w	G2	claws	-0.22186
+-w	G2	tomespec	0.53589
+-w	G2	pbias	-0.79777
+-w	G2	untilWave	0.31486
+-w	G2	ownLane	-0.73209
+-w	G2	allLane	0.17027
+-w	G2	bigLane	-1.01266
+-w	G2	postDist	-0.54416
+-w	G2	othersThere	-0.63872
+-w	G2	mine	0.12546
+-w	G2	pwave	-0.28995
+-w	G2	pcrowd	0.38840
+-w	R0	bias	0.10201
+-w	R0	own	2.18011
+-w	R0	nVic	1.57500
+-w	R0	bigVic	-0.18394
+-w	R0	nWrong	-1.03152
+-w	R0	big	0.05469
+-w	R0	aggro	0.54009
+-w	R0	biting	0.49872
+-w	R0	life	0.74027
+-w	R0	walk	-1.08496
+-w	R0	swap	0.38117
+-w	R0	same	-0.19379
+-w	R0	stall	0.31595
+-w	R0	standsAtCheck	2.03827
+-w	R0	cleanup	0.09502
+-w	R0	cleanGone	-0.28881
+-w	R0	speed	-1.20142
+-w	R0	kills	1.58250
+-w	R0	inLane	-0.04681
+-w	R0	claimed	-1.57449
+-w	R0	bigSplitStall	-3.60594
+-w	R0	wave	-0.36334
+-w	R0	young	-0.13179
+-w	R0	split	-0.47973
+-w	R0	crowd	0.44643
+-w	R0	mustLast	2.20941
+-w	R0	bigLate	0.10325
+-w	R0	endRank	-0.06111
+-w	R0	endGap	0.24550
+-w	R0	ownKills	-0.28899
+-w	R0	lateWave	0.45034
+-w	R0	cleanBig	-0.45656
+-w	R0	aggroLate	0.81546
+-w	R0	onlyMe	0.90047
+-w	R0	oldness	0.07442
+-w	R0	oldLate	0.33436
+-w	R0	flow	0.08427
+-w	R0	scythe	-1.15169
+-w	R0	smash	0.52186
+-w	R0	thrust	-0.03961
+-w	R0	tbow	-0.86682
+-w	R0	chins	-0.13408
+-w	R0	crossbows	0.92346
+-w	R0	ayak	0.76786
+-w	R0	tome	0.38614
+-w	R0	barrage	0.30960
+-w	R0	dinh	0.51405
+-w	R0	claws	0.83819
+-w	R0	tomespec	0.32547
+-w	R0	pbias	-0.60755
+-w	R0	untilWave	-0.08922
+-w	R0	ownLane	-0.98429
+-w	R0	allLane	1.24113
+-w	R0	bigLane	0.66624
+-w	R0	postDist	-0.05694
+-w	R0	othersThere	-0.02648
+-w	R0	mine	1.10606
+-w	R0	pwave	0.43634
+-w	R0	pcrowd	0.66232
+-w	R1	bias	-0.12754
+-w	R1	own	1.76787
+-w	R1	nVic	0.42851
+-w	R1	bigVic	1.47910
+-w	R1	nWrong	-0.46603
+-w	R1	big	0.74892
+-w	R1	aggro	-0.95991
+-w	R1	biting	0.54111
+-w	R1	life	0.93213
+-w	R1	walk	-0.94797
+-w	R1	swap	-0.59981
+-w	R1	same	-0.20191
+-w	R1	stall	-0.78983
+-w	R1	standsAtCheck	0.62702
+-w	R1	cleanup	0.48694
+-w	R1	cleanGone	-0.33116
+-w	R1	speed	-1.87534
+-w	R1	kills	1.59593
+-w	R1	inLane	-0.34009
+-w	R1	claimed	-1.74377
+-w	R1	bigSplitStall	-2.14687
+-w	R1	wave	1.58766
+-w	R1	young	0.61362
+-w	R1	split	-0.60503
+-w	R1	crowd	-0.02033
+-w	R1	mustLast	1.62474
+-w	R1	bigLate	-0.10437
+-w	R1	endRank	0.40866
+-w	R1	endGap	0.16666
+-w	R1	ownKills	1.66787
+-w	R1	lateWave	0.16152
+-w	R1	cleanBig	-1.12781
+-w	R1	aggroLate	-0.08823
+-w	R1	onlyMe	1.13623
+-w	R1	oldness	-0.02767
+-w	R1	oldLate	-0.17061
+-w	R1	flow	0.11125
+-w	R1	scythe	-0.53503
+-w	R1	smash	-0.42349
+-w	R1	thrust	-0.47467
+-w	R1	tbow	0.67744
+-w	R1	chins	0.09548
+-w	R1	crossbows	1.20357
+-w	R1	ayak	0.04345
+-w	R1	tome	-0.06481
+-w	R1	barrage	-0.47811
+-w	R1	dinh	-0.36998
+-w	R1	claws	1.14178
+-w	R1	tomespec	0.69436
+-w	R1	pbias	-1.10557
+-w	R1	untilWave	-0.99600
+-w	R1	ownLane	0.15981
+-w	R1	allLane	0.74844
+-w	R1	bigLane	0.48973
+-w	R1	postDist	-0.12410
+-w	R1	othersThere	-0.44208
+-w	R1	mine	0.51937
+-w	R1	pwave	-0.11345
+-w	R1	pcrowd	0.61316
+-w	R2	bias	1.08232
+-w	R2	own	2.98399
+-w	R2	nVic	0.91840
+-w	R2	bigVic	0.25917
+-w	R2	nWrong	-0.37480
+-w	R2	big	0.59254
+-w	R2	aggro	-0.18350
+-w	R2	biting	1.09253
+-w	R2	life	-0.67832
+-w	R2	walk	-0.90165
+-w	R2	swap	-0.00842
+-w	R2	same	0.60491
+-w	R2	stall	0.55681
+-w	R2	standsAtCheck	1.00972
+-w	R2	cleanup	-0.03561
+-w	R2	cleanGone	-0.01104
+-w	R2	speed	-0.40627
+-w	R2	kills	2.09248
+-w	R2	inLane	0.75983
+-w	R2	claimed	-1.20160
+-w	R2	bigSplitStall	-1.51639
+-w	R2	wave	0.16904
+-w	R2	young	-0.34366
+-w	R2	split	-1.45583
+-w	R2	crowd	0.78309
+-w	R2	mustLast	1.09934
+-w	R2	bigLate	0.43112
+-w	R2	endRank	-1.30298
+-w	R2	endGap	0.35659
+-w	R2	ownKills	0.42384
+-w	R2	lateWave	0.09487
+-w	R2	cleanBig	-0.34334
+-w	R2	aggroLate	0.75375
+-w	R2	onlyMe	-0.03699
+-w	R2	oldness	-0.14282
+-w	R2	oldLate	-0.43976
+-w	R2	flow	0.32190
+-w	R2	scythe	0.19075
+-w	R2	smash	1.11918
+-w	R2	thrust	0.48320
+-w	R2	tbow	-0.28716
+-w	R2	chins	-0.09107
+-w	R2	crossbows	1.42489
+-w	R2	ayak	0.55136
+-w	R2	tome	-0.77483
+-w	R2	barrage	-0.16977
+-w	R2	dinh	-0.17586
+-w	R2	claws	1.26279
+-w	R2	tomespec	0.47899
+-w	R2	pbias	-0.74676
+-w	R2	untilWave	-0.79682
+-w	R2	ownLane	-1.04083
+-w	R2	allLane	-0.03008
+-w	R2	bigLane	0.74407
+-w	R2	postDist	0.00606
+-w	R2	othersThere	0.12197
+-w	R2	mine	1.27423
+-w	R2	pwave	-0.36331
+-w	R2	pcrowd	0.61120
+-w	M0	bias	1.31783
+-w	M0	own	2.73590
+-w	M0	nVic	0.05491
+-w	M0	bigVic	-0.38533
+-w	M0	nWrong	-0.57149
+-w	M0	big	-0.57580
+-w	M0	aggro	-1.14125
+-w	M0	biting	-0.13024
+-w	M0	life	1.61653
+-w	M0	walk	-0.52773
+-w	M0	swap	-0.88385
+-w	M0	same	0.04282
+-w	M0	stall	-1.57814
+-w	M0	standsAtCheck	1.22391
+-w	M0	cleanup	-0.66555
+-w	M0	cleanGone	-0.45293
+-w	M0	speed	-1.29630
+-w	M0	kills	1.14471
+-w	M0	inLane	-0.34998
+-w	M0	claimed	-0.55623
+-w	M0	bigSplitStall	-1.68831
+-w	M0	wave	0.65905
+-w	M0	young	0.47451
+-w	M0	split	-0.04234
+-w	M0	crowd	0.78388
+-w	M0	mustLast	0.38448
+-w	M0	bigLate	-0.43132
+-w	M0	endRank	0.40305
+-w	M0	endGap	-1.30182
+-w	M0	ownKills	-0.65415
+-w	M0	lateWave	0.10214
+-w	M0	cleanBig	-0.00620
+-w	M0	aggroLate	0.14295
+-w	M0	onlyMe	0.31137
+-w	M0	oldness	0.63578
+-w	M0	oldLate	-0.58345
+-w	M0	flow	0.65649
+-w	M0	scythe	-1.48401
+-w	M0	smash	1.87658
+-w	M0	thrust	0.33471
+-w	M0	tbow	0.62100
+-w	M0	chins	0.48774
+-w	M0	crossbows	0.91544
+-w	M0	ayak	1.03946
+-w	M0	tome	-0.31838
+-w	M0	barrage	-0.78280
+-w	M0	dinh	-0.95204
+-w	M0	claws	0.21967
+-w	M0	tomespec	0.23482
+-w	M0	pbias	0.58583
+-w	M0	untilWave	0.38377
+-w	M0	ownLane	-0.33080
+-w	M0	allLane	0.84131
+-w	M0	bigLane	-0.51723
+-w	M0	postDist	-0.60682
+-w	M0	othersThere	0.08171
+-w	M0	mine	0.22219
+-w	M0	pwave	0.72636
+-w	M0	pcrowd	-0.86511
+-w	M1	bias	1.39749
+-w	M1	own	1.97397
+-w	M1	nVic	-1.10629
+-w	M1	bigVic	0.05219
+-w	M1	nWrong	-0.51390
+-w	M1	big	1.38670
+-w	M1	aggro	1.00854
+-w	M1	biting	0.07193
+-w	M1	life	2.67658
+-w	M1	walk	-0.48701
+-w	M1	swap	-0.30943
+-w	M1	same	0.20585
+-w	M1	stall	1.63416
+-w	M1	standsAtCheck	1.40408
+-w	M1	cleanup	2.09983
+-w	M1	cleanGone	-0.26461
+-w	M1	speed	-1.29615
+-w	M1	kills	0.38050
+-w	M1	inLane	0.50073
+-w	M1	claimed	-0.93040
+-w	M1	bigSplitStall	-1.12731
+-w	M1	wave	2.74190
+-w	M1	young	0.70397
+-w	M1	split	-0.65798
+-w	M1	crowd	0.32193
+-w	M1	mustLast	-0.48956
+-w	M1	bigLate	0.63957
+-w	M1	endRank	-0.75546
+-w	M1	endGap	0.56763
+-w	M1	ownKills	0.45695
+-w	M1	lateWave	0.72032
+-w	M1	cleanBig	0.33165
+-w	M1	aggroLate	0.50175
+-w	M1	onlyMe	0.20484
+-w	M1	oldness	-0.07241
+-w	M1	oldLate	-0.49333
+-w	M1	flow	-0.03315
+-w	M1	scythe	-0.26024
+-w	M1	smash	1.85511
+-w	M1	thrust	1.53827
+-w	M1	tbow	-0.41195
+-w	M1	chins	0.26281
+-w	M1	crossbows	0.22811
+-w	M1	ayak	-0.22121
+-w	M1	tome	-1.65486
+-w	M1	barrage	-0.08885
+-w	M1	dinh	0.43350
+-w	M1	claws	-0.47695
+-w	M1	tomespec	0.02562
+-w	M1	pbias	-0.38206
+-w	M1	untilWave	0.70142
+-w	M1	ownLane	1.17094
+-w	M1	allLane	0.54718
+-w	M1	bigLane	-0.52999
+-w	M1	postDist	0.76819
+-w	M1	othersThere	0.39956
+-w	M1	mine	0.73472
+-w	M1	pwave	1.10678
+-w	M1	pcrowd	0.47481
+-w	M2	bias	0.45292
+-w	M2	own	1.87962
+-w	M2	nVic	-0.56970
+-w	M2	bigVic	0.07322
+-w	M2	nWrong	-0.19318
+-w	M2	big	1.07005
+-w	M2	aggro	1.64525
+-w	M2	biting	0.14693
+-w	M2	life	2.00194
+-w	M2	walk	-1.04406
+-w	M2	swap	-0.75984
+-w	M2	same	0.20436
+-w	M2	stall	-0.35936
+-w	M2	standsAtCheck	1.26030
+-w	M2	cleanup	0.89066
+-w	M2	cleanGone	1.01470
+-w	M2	speed	-0.96395
+-w	M2	kills	1.51445
+-w	M2	inLane	-0.28641
+-w	M2	claimed	-0.28521
+-w	M2	bigSplitStall	-1.32789
+-w	M2	wave	1.25625
+-w	M2	young	0.22532
+-w	M2	split	-0.63295
+-w	M2	crowd	0.41097
+-w	M2	mustLast	-0.86415
+-w	M2	bigLate	0.59529
+-w	M2	endRank	-0.85344
+-w	M2	endGap	0.65055
+-w	M2	ownKills	1.02140
+-w	M2	lateWave	0.07123
+-w	M2	cleanBig	0.34220
+-w	M2	aggroLate	1.02012
+-w	M2	onlyMe	0.46472
+-w	M2	oldness	-0.43900
+-w	M2	oldLate	0.57887
+-w	M2	flow	0.25078
+-w	M2	scythe	-0.37415
+-w	M2	smash	1.37324
+-w	M2	thrust	0.74990
+-w	M2	tbow	-1.38798
+-w	M2	chins	0.44800
+-w	M2	crossbows	0.03640
+-w	M2	ayak	0.25667
+-w	M2	tome	-0.14117
+-w	M2	barrage	-0.10127
+-w	M2	dinh	-0.83911
+-w	M2	claws	-0.57053
+-w	M2	tomespec	-0.13018
+-w	M2	pbias	-0.14913
+-w	M2	untilWave	1.11078
+-w	M2	ownLane	-0.10965
+-w	M2	allLane	0.67503
+-w	M2	bigLane	-0.39342
+-w	M2	postDist	-0.35436
+-w	M2	othersThere	0.82064
+-w	M2	mine	0.74792
+-w	M2	pwave	0.80649
+-w	M2	pcrowd	-1.21135
+-kill	scythe	0	1.0000,1.0000,0.9825,0.9298,0.9123,0.8772,0.8772,0.8596,0.8246,0.8070,0.7368,0.7193,0.7018,0.7018,0.6842,0.6842
+-kill	scythe	1	0.9744,0.9744,0.9744,0.9231,0.9231,0.9231,0.9231,0.9231,0.8462,0.8462,0.8205,0.7949,0.7949,0.7949,0.7692,0.7436
+-kill	smash	0	0.9893,0.9733,0.9537,0.9287,0.9180,0.9002,0.8788,0.8574,0.8342,0.8128,0.7914,0.7683,0.7362,0.7237,0.7005,0.6863
+-kill	smash	1	0.9704,0.9481,0.9259,0.9037,0.8741,0.8444,0.8148,0.8000,0.7926,0.7630,0.7407,0.7259,0.7111,0.6889,0.6593,0.6444
+-kill	thrust	0	0.9893,0.9733,0.9537,0.9287,0.9180,0.9002,0.8788,0.8574,0.8342,0.8128,0.7914,0.7683,0.7362,0.7237,0.7005,0.6863
+-kill	thrust	1	0.9704,0.9481,0.9259,0.9037,0.8741,0.8444,0.8148,0.8000,0.7926,0.7630,0.7407,0.7259,0.7111,0.6889,0.6593,0.6444
+-kill	tbow	0	0.9955,0.9752,0.9392,0.9077,0.8739,0.8423,0.8108,0.7860,0.7613,0.7320,0.7117,0.6869,0.6689,0.6216,0.6014,0.5586
+-kill	tbow	1	0.9608,0.9150,0.8954,0.8497,0.8235,0.7908,0.7712,0.7582,0.6993,0.6993,0.6275,0.6013,0.5882,0.5621,0.5621,0.5229
+-kill	chins	0	0.9928,0.9714,0.9481,0.9231,0.8980,0.8766,0.8569,0.8283,0.8122,0.7818,0.7621,0.7299,0.6995,0.6762,0.6476,0.6297
+-kill	chins	1	0.9800,0.9600,0.9400,0.9200,0.9000,0.8800,0.8500,0.8300,0.8000,0.7500,0.7100,0.6900,0.6700,0.6300,0.6000,0.5900
+-kill	crossbows	0	0.9955,0.9752,0.9392,0.9077,0.8739,0.8423,0.8108,0.7860,0.7613,0.7320,0.7117,0.6869,0.6689,0.6216,0.6014,0.5586
+-kill	crossbows	1	0.9608,0.9150,0.8954,0.8497,0.8235,0.7908,0.7712,0.7582,0.6993,0.6993,0.6275,0.6013,0.5882,0.5621,0.5621,0.5229
+-kill	ayak	0	0.9577,0.9225,0.9155,0.9014,0.8451,0.8239,0.7676,0.7254,0.6901,0.6831,0.6761,0.6620,0.6127,0.5986,0.5634,0.5282
+-kill	ayak	1	0.8673,0.8407,0.8142,0.7788,0.7788,0.7522,0.7345,0.6903,0.6726,0.6637,0.6106,0.5929,0.5487,0.5133,0.5044,0.4690
+-kill	tome	0	0.9825,0.9450,0.9175,0.9025,0.8775,0.8650,0.8400,0.8200,0.8050,0.7600,0.7350,0.6950,0.6600,0.6200,0.5800,0.5550
+-kill	tome	1	0.9565,0.9407,0.9249,0.8854,0.8538,0.8300,0.7826,0.7589,0.7273,0.6957,0.6640,0.6206,0.5889,0.5850,0.5534,0.5178
+-kill	barrage	0	0.9562,0.9394,0.9192,0.8889,0.8586,0.8384,0.8047,0.7912,0.7475,0.7407,0.7138,0.6970,0.6667,0.6532,0.6128,0.5825
+-kill	barrage	1	0.9167,0.8056,0.8056,0.7778,0.7222,0.6944,0.6944,0.6111,0.6111,0.6111,0.5833,0.5278,0.4722,0.4444,0.4167,0.3889
+-kill	dinh	0	1.0000,0.9604,0.9307,0.9010,0.8812,0.8713,0.8515,0.8416,0.8020,0.7327,0.7327,0.7129,0.6832,0.6634,0.6436,0.6337
+-kill	dinh	1	0.9444,0.8889,0.8889,0.7778,0.7500,0.6944,0.6667,0.6667,0.6389,0.6389,0.6111,0.5833,0.5833,0.5833,0.5833,0.5833
+-kill	claws	0	1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000
+-kill	claws	1	1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000
+-kill	tomespec	0	0.9825,0.9450,0.9175,0.9025,0.8775,0.8650,0.8400,0.8200,0.8050,0.7600,0.7350,0.6950,0.6600,0.6200,0.5800,0.5550
+-kill	tomespec	1	0.9565,0.9407,0.9249,0.8854,0.8538,0.8300,0.7826,0.7589,0.7273,0.6957,0.6640,0.6206,0.5889,0.5850,0.5534,0.5178
++# Nylocas bot policy, trained in the stand-alone sim (gen 19, sim boss 295.46)
++w	G0	bias	-1.23369
++w	G0	own	1.85679
++w	G0	nVic	0.01051
++w	G0	bigVic	0.95140
++w	G0	nWrong	-0.74430
++w	G0	big	-0.30938
++w	G0	aggro	1.18089
++w	G0	biting	0.67328
++w	G0	life	1.07976
++w	G0	walk	-0.52352
++w	G0	swap	0.39387
++w	G0	same	0.55880
++w	G0	stall	0.66807
++w	G0	standsAtCheck	-0.04568
++w	G0	cleanup	-0.12440
++w	G0	cleanGone	-0.15715
++w	G0	speed	-1.08662
++w	G0	kills	1.85287
++w	G0	inLane	-0.78337
++w	G0	claimed	0.05746
++w	G0	bigSplitStall	-1.40579
++w	G0	wave	0.35303
++w	G0	young	0.42064
++w	G0	split	-1.14126
++w	G0	crowd	0.83639
++w	G0	mustLast	-1.43972
++w	G0	bigLate	-0.11783
++w	G0	endRank	-1.15817
++w	G0	endGap	-0.48221
++w	G0	ownKills	1.39510
++w	G0	lateWave	0.62166
++w	G0	cleanBig	-0.46535
++w	G0	aggroLate	-0.92039
++w	G0	onlyMe	0.15331
++w	G0	oldness	0.23691
++w	G0	oldLate	-0.60202
++w	G0	flow	-0.44019
++w	G0	seq	1.86686
++w	G0	scythe	0.97920
++w	G0	smash	-0.86591
++w	G0	thrust	0.01371
++w	G0	tbow	-0.29407
++w	G0	chins	-0.67710
++w	G0	crossbows	-0.60766
++w	G0	ayak	-0.57684
++w	G0	tome	0.89801
++w	G0	barrage	-0.74150
++w	G0	dinh	0.88339
++w	G0	claws	0.17705
++w	G0	tomespec	-0.24596
++w	G0	blades	-0.60294
++w	G0	pbias	-0.34477
++w	G0	untilWave	-0.04489
++w	G0	ownLane	-0.39315
++w	G0	allLane	0.35752
++w	G0	bigLane	-0.33905
++w	G0	postDist	-0.65639
++w	G0	othersThere	-0.24605
++w	G0	mine	1.49551
++w	G0	pwave	-0.45803
++w	G0	pcrowd	-0.32941
++w	G1	bias	0.82182
++w	G1	own	1.68204
++w	G1	nVic	-0.28561
++w	G1	bigVic	0.81945
++w	G1	nWrong	-0.00549
++w	G1	big	0.67885
++w	G1	aggro	0.13772
++w	G1	biting	-1.14509
++w	G1	life	0.54338
++w	G1	walk	-0.78118
++w	G1	swap	-0.55071
++w	G1	same	-0.30589
++w	G1	stall	-1.01777
++w	G1	standsAtCheck	0.78069
++w	G1	cleanup	0.51374
++w	G1	cleanGone	0.14794
++w	G1	speed	-1.72982
++w	G1	kills	1.44702
++w	G1	inLane	0.00397
++w	G1	claimed	-0.16138
++w	G1	bigSplitStall	-2.02507
++w	G1	wave	1.58189
++w	G1	young	-0.51931
++w	G1	split	-0.20782
++w	G1	crowd	-0.97548
++w	G1	mustLast	1.29953
++w	G1	bigLate	0.83700
++w	G1	endRank	-1.24461
++w	G1	endGap	0.27574
++w	G1	ownKills	-0.36765
++w	G1	lateWave	0.56090
++w	G1	cleanBig	-1.02288
++w	G1	aggroLate	-0.56063
++w	G1	onlyMe	-0.07449
++w	G1	oldness	-0.29703
++w	G1	oldLate	0.57254
++w	G1	flow	-0.29254
++w	G1	seq	1.89180
++w	G1	scythe	0.37309
++w	G1	smash	-0.57218
++w	G1	thrust	-0.35597
++w	G1	tbow	-0.90182
++w	G1	chins	-1.54447
++w	G1	crossbows	-1.06014
++w	G1	ayak	-0.92411
++w	G1	tome	0.46042
++w	G1	barrage	-0.22299
++w	G1	dinh	0.93262
++w	G1	claws	0.26013
++w	G1	tomespec	-0.27048
++w	G1	blades	-0.60498
++w	G1	pbias	-1.32489
++w	G1	untilWave	-0.51123
++w	G1	ownLane	-0.15371
++w	G1	allLane	-0.18115
++w	G1	bigLane	-0.38375
++w	G1	postDist	-0.29549
++w	G1	othersThere	-1.17157
++w	G1	mine	0.77857
++w	G1	pwave	0.82667
++w	G1	pcrowd	-0.17221
++w	G2	bias	1.01737
++w	G2	own	3.17744
++w	G2	nVic	0.77409
++w	G2	bigVic	1.25266
++w	G2	nWrong	-0.52738
++w	G2	big	0.70660
++w	G2	aggro	1.22466
++w	G2	biting	-0.16714
++w	G2	life	0.96664
++w	G2	walk	-0.03641
++w	G2	swap	-0.46837
++w	G2	same	-1.19430
++w	G2	stall	-0.06338
++w	G2	standsAtCheck	1.49697
++w	G2	cleanup	0.12856
++w	G2	cleanGone	1.01074
++w	G2	speed	-2.70572
++w	G2	kills	0.74976
++w	G2	inLane	-1.48921
++w	G2	claimed	-0.23098
++w	G2	bigSplitStall	0.02473
++w	G2	wave	1.07928
++w	G2	young	-0.11606
++w	G2	split	-0.01512
++w	G2	crowd	-0.37123
++w	G2	mustLast	0.34038
++w	G2	bigLate	0.99926
++w	G2	endRank	-0.35083
++w	G2	endGap	0.04018
++w	G2	ownKills	0.38438
++w	G2	lateWave	0.77352
++w	G2	cleanBig	-0.73327
++w	G2	aggroLate	0.56164
++w	G2	onlyMe	0.27054
++w	G2	oldness	-0.70418
++w	G2	oldLate	-0.37862
++w	G2	flow	-0.06773
++w	G2	seq	1.84155
++w	G2	scythe	0.04352
++w	G2	smash	-0.22235
++w	G2	thrust	0.39008
++w	G2	tbow	0.78103
++w	G2	chins	-1.17487
++w	G2	crossbows	0.46630
++w	G2	ayak	-1.07476
++w	G2	tome	0.02857
++w	G2	barrage	-0.98149
++w	G2	dinh	-0.64595
++w	G2	claws	0.28679
++w	G2	tomespec	0.46552
++w	G2	blades	-0.83743
++w	G2	pbias	-0.74164
++w	G2	untilWave	0.41758
++w	G2	ownLane	-0.79683
++w	G2	allLane	0.41053
++w	G2	bigLane	-0.85421
++w	G2	postDist	-0.74370
++w	G2	othersThere	-0.53264
++w	G2	mine	0.24439
++w	G2	pwave	-0.32266
++w	G2	pcrowd	0.55521
++w	R0	bias	0.79925
++w	R0	own	1.85555
++w	R0	nVic	1.99904
++w	R0	bigVic	0.29477
++w	R0	nWrong	-1.19463
++w	R0	big	0.30501
++w	R0	aggro	1.11571
++w	R0	biting	0.46701
++w	R0	life	0.98930
++w	R0	walk	-0.84031
++w	R0	swap	-0.08239
++w	R0	same	-0.26982
++w	R0	stall	0.20195
++w	R0	standsAtCheck	1.98428
++w	R0	cleanup	0.42631
++w	R0	cleanGone	-0.30340
++w	R0	speed	-1.49155
++w	R0	kills	1.87632
++w	R0	inLane	-0.19381
++w	R0	claimed	-1.34588
++w	R0	bigSplitStall	-3.33962
++w	R0	wave	-0.07285
++w	R0	young	-0.20363
++w	R0	split	-0.11467
++w	R0	crowd	0.33730
++w	R0	mustLast	2.17760
++w	R0	bigLate	0.04861
++w	R0	endRank	-0.43572
++w	R0	endGap	0.11532
++w	R0	ownKills	-0.60063
++w	R0	lateWave	0.49647
++w	R0	cleanBig	-0.38066
++w	R0	aggroLate	0.54196
++w	R0	onlyMe	0.67494
++w	R0	oldness	0.05041
++w	R0	oldLate	0.15569
++w	R0	flow	0.23623
++w	R0	seq	2.02097
++w	R0	scythe	-1.09075
++w	R0	smash	1.04381
++w	R0	thrust	-0.01600
++w	R0	tbow	-0.74001
++w	R0	chins	-0.27973
++w	R0	crossbows	1.09196
++w	R0	ayak	0.62517
++w	R0	tome	0.39481
++w	R0	barrage	0.25336
++w	R0	dinh	0.50066
++w	R0	claws	0.41457
++w	R0	tomespec	0.20299
++w	R0	blades	0.12362
++w	R0	pbias	-0.42858
++w	R0	untilWave	0.28503
++w	R0	ownLane	-0.96996
++w	R0	allLane	1.05975
++w	R0	bigLane	0.69055
++w	R0	postDist	-0.00257
++w	R0	othersThere	0.16324
++w	R0	mine	1.44257
++w	R0	pwave	0.71171
++w	R0	pcrowd	0.91737
++w	R1	bias	-0.07267
++w	R1	own	1.35713
++w	R1	nVic	0.54413
++w	R1	bigVic	1.71561
++w	R1	nWrong	-0.26563
++w	R1	big	0.29464
++w	R1	aggro	-1.08518
++w	R1	biting	0.00825
++w	R1	life	0.76446
++w	R1	walk	-1.00613
++w	R1	swap	-0.32200
++w	R1	same	-0.05550
++w	R1	stall	-0.83132
++w	R1	standsAtCheck	0.75312
++w	R1	cleanup	0.46264
++w	R1	cleanGone	-0.37359
++w	R1	speed	-1.87579
++w	R1	kills	1.67590
++w	R1	inLane	-0.48089
++w	R1	claimed	-1.74066
++w	R1	bigSplitStall	-1.69515
++w	R1	wave	1.51206
++w	R1	young	1.10643
++w	R1	split	-0.77689
++w	R1	crowd	0.39152
++w	R1	mustLast	1.30373
++w	R1	bigLate	0.04836
++w	R1	endRank	0.19052
++w	R1	endGap	0.12737
++w	R1	ownKills	1.49986
++w	R1	lateWave	-0.09092
++w	R1	cleanBig	-0.91013
++w	R1	aggroLate	0.21030
++w	R1	onlyMe	1.25883
++w	R1	oldness	0.19004
++w	R1	oldLate	-0.54210
++w	R1	flow	0.22194
++w	R1	seq	1.93042
++w	R1	scythe	-0.12891
++w	R1	smash	-0.60810
++w	R1	thrust	-0.44750
++w	R1	tbow	0.17219
++w	R1	chins	0.32187
++w	R1	crossbows	1.79342
++w	R1	ayak	0.34162
++w	R1	tome	0.03749
++w	R1	barrage	-0.52800
++w	R1	dinh	-0.46585
++w	R1	claws	1.09932
++w	R1	tomespec	0.51034
++w	R1	blades	-0.39543
++w	R1	pbias	-1.12723
++w	R1	untilWave	-1.01268
++w	R1	ownLane	-0.31083
++w	R1	allLane	0.82892
++w	R1	bigLane	0.68143
++w	R1	postDist	-0.31264
++w	R1	othersThere	0.04857
++w	R1	mine	0.28876
++w	R1	pwave	-0.45169
++w	R1	pcrowd	0.44451
++w	R2	bias	0.72117
++w	R2	own	3.00451
++w	R2	nVic	0.79303
++w	R2	bigVic	0.17170
++w	R2	nWrong	-0.22665
++w	R2	big	0.35288
++w	R2	aggro	0.03302
++w	R2	biting	0.61034
++w	R2	life	-0.43515
++w	R2	walk	-0.91464
++w	R2	swap	-0.44056
++w	R2	same	0.91080
++w	R2	stall	0.24274
++w	R2	standsAtCheck	0.96461
++w	R2	cleanup	-0.18675
++w	R2	cleanGone	0.31522
++w	R2	speed	-0.02637
++w	R2	kills	2.34954
++w	R2	inLane	0.71287
++w	R2	claimed	-1.60682
++w	R2	bigSplitStall	-1.58259
++w	R2	wave	0.18680
++w	R2	young	0.03790
++w	R2	split	-1.98078
++w	R2	crowd	0.77355
++w	R2	mustLast	1.23722
++w	R2	bigLate	0.29973
++w	R2	endRank	-1.08750
++w	R2	endGap	0.05909
++w	R2	ownKills	0.33274
++w	R2	lateWave	0.35373
++w	R2	cleanBig	0.09441
++w	R2	aggroLate	1.01984
++w	R2	onlyMe	-0.31842
++w	R2	oldness	-0.05106
++w	R2	oldLate	-0.65580
++w	R2	flow	0.06673
++w	R2	seq	2.02281
++w	R2	scythe	0.61611
++w	R2	smash	1.06840
++w	R2	thrust	0.29680
++w	R2	tbow	-0.58392
++w	R2	chins	-0.29769
++w	R2	crossbows	1.77094
++w	R2	ayak	0.68632
++w	R2	tome	-1.14494
++w	R2	barrage	0.09911
++w	R2	dinh	-0.43969
++w	R2	claws	1.06014
++w	R2	tomespec	0.64961
++w	R2	blades	1.24225
++w	R2	pbias	-0.32252
++w	R2	untilWave	-0.53830
++w	R2	ownLane	-1.07996
++w	R2	allLane	0.02081
++w	R2	bigLane	0.72857
++w	R2	postDist	-0.03404
++w	R2	othersThere	0.22196
++w	R2	mine	1.18585
++w	R2	pwave	-0.59668
++w	R2	pcrowd	0.73687
++w	M0	bias	0.87817
++w	M0	own	2.60794
++w	M0	nVic	-0.09170
++w	M0	bigVic	-0.08818
++w	M0	nWrong	-0.92159
++w	M0	big	-0.40144
++w	M0	aggro	-0.39247
++w	M0	biting	-0.28931
++w	M0	life	1.21336
++w	M0	walk	-0.94440
++w	M0	swap	-0.74223
++w	M0	same	0.15907
++w	M0	stall	-1.20331
++w	M0	standsAtCheck	1.18854
++w	M0	cleanup	-0.70863
++w	M0	cleanGone	-0.48758
++w	M0	speed	-1.16151
++w	M0	kills	1.69853
++w	M0	inLane	-0.23880
++w	M0	claimed	-0.08729
++w	M0	bigSplitStall	-1.94852
++w	M0	wave	0.22666
++w	M0	young	0.18463
++w	M0	split	0.13995
++w	M0	crowd	0.65428
++w	M0	mustLast	0.48141
++w	M0	bigLate	-0.21940
++w	M0	endRank	0.61043
++w	M0	endGap	-1.52085
++w	M0	ownKills	0.02503
++w	M0	lateWave	-0.09011
++w	M0	cleanBig	-0.26007
++w	M0	aggroLate	0.36992
++w	M0	onlyMe	0.31136
++w	M0	oldness	0.85445
++w	M0	oldLate	-0.38175
++w	M0	flow	0.99388
++w	M0	seq	2.11198
++w	M0	scythe	-1.52661
++w	M0	smash	2.44444
++w	M0	thrust	-0.01140
++w	M0	tbow	0.60652
++w	M0	chins	0.48833
++w	M0	crossbows	1.15590
++w	M0	ayak	0.56172
++w	M0	tome	-0.26223
++w	M0	barrage	-0.71026
++w	M0	dinh	-0.97533
++w	M0	claws	0.06249
++w	M0	tomespec	-0.15487
++w	M0	blades	1.53204
++w	M0	pbias	0.33431
++w	M0	untilWave	-0.18280
++w	M0	ownLane	-0.34490
++w	M0	allLane	0.10570
++w	M0	bigLane	-0.62399
++w	M0	postDist	-0.94368
++w	M0	othersThere	0.43462
++w	M0	mine	0.29459
++w	M0	pwave	0.50238
++w	M0	pcrowd	-0.50938
++w	M1	bias	1.33765
++w	M1	own	1.63387
++w	M1	nVic	-0.87524
++w	M1	bigVic	0.25023
++w	M1	nWrong	-0.20195
++w	M1	big	0.89573
++w	M1	aggro	1.38425
++w	M1	biting	-0.14932
++w	M1	life	2.94008
++w	M1	walk	-0.85220
++w	M1	swap	-0.32348
++w	M1	same	0.30543
++w	M1	stall	1.66781
++w	M1	standsAtCheck	1.47269
++w	M1	cleanup	1.75272
++w	M1	cleanGone	-0.09574
++w	M1	speed	-1.52757
++w	M1	kills	0.43371
++w	M1	inLane	0.50816
++w	M1	claimed	-1.01249
++w	M1	bigSplitStall	-0.97244
++w	M1	wave	3.05810
++w	M1	young	0.75302
++w	M1	split	-1.00937
++w	M1	crowd	0.21998
++w	M1	mustLast	-0.63204
++w	M1	bigLate	0.55260
++w	M1	endRank	-1.23134
++w	M1	endGap	0.46231
++w	M1	ownKills	0.23621
++w	M1	lateWave	0.64725
++w	M1	cleanBig	0.32737
++w	M1	aggroLate	0.39720
++w	M1	onlyMe	-0.10731
++w	M1	oldness	-0.39665
++w	M1	oldLate	-0.56613
++w	M1	flow	0.04727
++w	M1	seq	2.10825
++w	M1	scythe	-0.23405
++w	M1	smash	2.14276
++w	M1	thrust	1.53968
++w	M1	tbow	-0.22828
++w	M1	chins	0.59542
++w	M1	crossbows	0.44618
++w	M1	ayak	-0.28874
++w	M1	tome	-1.74004
++w	M1	barrage	0.04450
++w	M1	dinh	0.38809
++w	M1	claws	-0.62389
++w	M1	tomespec	0.24817
++w	M1	blades	1.86109
++w	M1	pbias	0.29123
++w	M1	untilWave	0.56091
++w	M1	ownLane	1.36335
++w	M1	allLane	0.33022
++w	M1	bigLane	-0.95435
++w	M1	postDist	0.62805
++w	M1	othersThere	0.84351
++w	M1	mine	0.32272
++w	M1	pwave	1.00602
++w	M1	pcrowd	0.60086
++w	M2	bias	0.11799
++w	M2	own	1.40529
++w	M2	nVic	-0.82386
++w	M2	bigVic	-0.17627
++w	M2	nWrong	-0.29369
++w	M2	big	0.92709
++w	M2	aggro	1.62123
++w	M2	biting	0.14815
++w	M2	life	2.04613
++w	M2	walk	-1.17643
++w	M2	swap	-0.69722
++w	M2	same	0.29120
++w	M2	stall	-0.67237
++w	M2	standsAtCheck	1.53319
++w	M2	cleanup	0.81059
++w	M2	cleanGone	0.72317
++w	M2	speed	-1.28018
++w	M2	kills	1.78069
++w	M2	inLane	-0.49777
++w	M2	claimed	-0.18726
++w	M2	bigSplitStall	-1.36959
++w	M2	wave	1.46213
++w	M2	young	0.39628
++w	M2	split	-0.60393
++w	M2	crowd	0.65220
++w	M2	mustLast	-0.42558
++w	M2	bigLate	0.30787
++w	M2	endRank	-0.66738
++w	M2	endGap	0.70481
++w	M2	ownKills	1.01265
++w	M2	lateWave	-0.18579
++w	M2	cleanBig	0.42146
++w	M2	aggroLate	1.39832
++w	M2	onlyMe	0.74494
++w	M2	oldness	-0.30847
++w	M2	oldLate	0.62520
++w	M2	flow	0.28819
++w	M2	seq	2.23623
++w	M2	scythe	-0.79586
++w	M2	smash	1.17382
++w	M2	thrust	0.78279
++w	M2	tbow	-1.16482
++w	M2	chins	0.47595
++w	M2	crossbows	-0.11211
++w	M2	ayak	0.70475
++w	M2	tome	-0.20010
++w	M2	barrage	0.15515
++w	M2	dinh	-0.97465
++w	M2	claws	-0.93934
++w	M2	tomespec	-0.24619
++w	M2	blades	0.88806
++w	M2	pbias	-0.09570
++w	M2	untilWave	0.86649
++w	M2	ownLane	0.06283
++w	M2	allLane	0.83374
++w	M2	bigLane	-0.61301
++w	M2	postDist	0.10557
++w	M2	othersThere	0.18383
++w	M2	mine	0.65515
++w	M2	pwave	0.83029
++w	M2	pcrowd	-1.04897
++kill	scythe	0	1.0000,1.0000,0.9825,0.9298,0.9123,0.8772,0.8772,0.8596,0.8246,0.8070,0.7368,0.7193,0.7018,0.7018,0.6842,0.6842,0.6667,0.5965,0.5614,0.5263,0.5263,0.5263
++kill	scythe	1	0.9744,0.9744,0.9744,0.9231,0.9231,0.9231,0.9231,0.9231,0.8462,0.8462,0.8205,0.7949,0.7949,0.7949,0.7692,0.7436,0.7436,0.7436,0.6410,0.6410,0.6410,0.6154
++kill	smash	0	0.9893,0.9733,0.9537,0.9287,0.9180,0.9002,0.8788,0.8574,0.8342,0.8128,0.7914,0.7683,0.7362,0.7237,0.7005,0.6863,0.6542,0.6346,0.6239,0.5971,0.5775,0.5544
++kill	smash	1	0.9704,0.9481,0.9259,0.9037,0.8741,0.8444,0.8148,0.8000,0.7926,0.7630,0.7407,0.7259,0.7111,0.6889,0.6593,0.6444,0.6148,0.5852,0.5407,0.5111,0.4815,0.4667
++kill	thrust	0	0.9893,0.9733,0.9537,0.9287,0.9180,0.9002,0.8788,0.8574,0.8342,0.8128,0.7914,0.7683,0.7362,0.7237,0.7005,0.6863,0.6542,0.6346,0.6239,0.5971,0.5775,0.5544
++kill	thrust	1	0.9704,0.9481,0.9259,0.9037,0.8741,0.8444,0.8148,0.8000,0.7926,0.7630,0.7407,0.7259,0.7111,0.6889,0.6593,0.6444,0.6148,0.5852,0.5407,0.5111,0.4815,0.4667
++kill	tbow	0	0.9955,0.9752,0.9392,0.9077,0.8739,0.8423,0.8108,0.7860,0.7613,0.7320,0.7117,0.6869,0.6689,0.6216,0.6014,0.5586,0.5248,0.4910,0.4482,0.4099,0.3874,0.3604
++kill	tbow	1	0.9608,0.9150,0.8954,0.8497,0.8235,0.7908,0.7712,0.7582,0.6993,0.6993,0.6275,0.6013,0.5882,0.5621,0.5621,0.5229,0.4967,0.4575,0.4183,0.3856,0.3595,0.3268
++kill	chins	0	0.9928,0.9714,0.9481,0.9231,0.8980,0.8766,0.8569,0.8283,0.8122,0.7818,0.7621,0.7299,0.6995,0.6762,0.6476,0.6297,0.5957,0.5778,0.5456,0.5170,0.4848,0.4472
++kill	chins	1	0.9800,0.9600,0.9400,0.9200,0.9000,0.8800,0.8500,0.8300,0.8000,0.7500,0.7100,0.6900,0.6700,0.6300,0.6000,0.5900,0.5800,0.5600,0.5500,0.4700,0.4000,0.3700
++kill	crossbows	0	0.9955,0.9752,0.9392,0.9077,0.8739,0.8423,0.8108,0.7860,0.7613,0.7320,0.7117,0.6869,0.6689,0.6216,0.6014,0.5586,0.5248,0.4910,0.4482,0.4099,0.3874,0.3604
++kill	crossbows	1	0.9608,0.9150,0.8954,0.8497,0.8235,0.7908,0.7712,0.7582,0.6993,0.6993,0.6275,0.6013,0.5882,0.5621,0.5621,0.5229,0.4967,0.4575,0.4183,0.3856,0.3595,0.3268
++kill	ayak	0	0.9577,0.9225,0.9155,0.9014,0.8451,0.8239,0.7676,0.7254,0.6901,0.6831,0.6761,0.6620,0.6127,0.5986,0.5634,0.5282,0.4789,0.4437,0.4155,0.3944,0.3380,0.3169
++kill	ayak	1	0.8673,0.8407,0.8142,0.7788,0.7788,0.7522,0.7345,0.6903,0.6726,0.6637,0.6106,0.5929,0.5487,0.5133,0.5044,0.4690,0.4513,0.4425,0.3805,0.3717,0.3186,0.2832
++kill	tome	0	0.9825,0.9450,0.9175,0.9025,0.8775,0.8650,0.8400,0.8200,0.8050,0.7600,0.7350,0.6950,0.6600,0.6200,0.5800,0.5550,0.5325,0.5100,0.4825,0.4450,0.4225,0.3975
++kill	tome	1	0.9565,0.9407,0.9249,0.8854,0.8538,0.8300,0.7826,0.7589,0.7273,0.6957,0.6640,0.6206,0.5889,0.5850,0.5534,0.5178,0.4901,0.4585,0.4308,0.4150,0.3794,0.3439
++kill	barrage	0	0.9562,0.9394,0.9192,0.8889,0.8586,0.8384,0.8047,0.7912,0.7475,0.7407,0.7138,0.6970,0.6667,0.6532,0.6128,0.5825,0.5488,0.5185,0.4882,0.4747,0.4377,0.4242
++kill	barrage	1	0.9167,0.8056,0.8056,0.7778,0.7222,0.6944,0.6944,0.6111,0.6111,0.6111,0.5833,0.5278,0.4722,0.4444,0.4167,0.3889,0.3889,0.3889,0.3611,0.3611,0.3056,0.3056
++kill	dinh	0	1.0000,0.9604,0.9307,0.9010,0.8812,0.8713,0.8515,0.8416,0.8020,0.7327,0.7327,0.7129,0.6832,0.6634,0.6436,0.6337,0.6238,0.5941,0.5842,0.5644,0.5347,0.5050
++kill	dinh	1	0.9444,0.8889,0.8889,0.7778,0.7500,0.6944,0.6667,0.6667,0.6389,0.6389,0.6111,0.5833,0.5833,0.5833,0.5833,0.5833,0.5833,0.5556,0.5556,0.5000,0.4444,0.4167
++kill	claws	0	1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,0.9998,0.9998
++kill	claws	1	1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,0.9998,0.9998
++kill	tomespec	0	0.9825,0.9450,0.9175,0.9025,0.8775,0.8650,0.8400,0.8200,0.8050,0.7600,0.7350,0.6950,0.6600,0.6200,0.5800,0.5550,0.5325,0.5100,0.4825,0.4450,0.4225,0.3975
++kill	tomespec	1	0.9565,0.9407,0.9249,0.8854,0.8538,0.8300,0.7826,0.7589,0.7273,0.6957,0.6640,0.6206,0.5889,0.5850,0.5534,0.5178,0.4901,0.4585,0.4308,0.4150,0.3794,0.3439
++kill	blades	0	1.0000,0.9992,0.9982,0.9960,0.9912,0.9848,0.9782,0.9702,0.9630,0.9553,0.9437,0.9267,0.9137,0.8968,0.8750,0.8522,0.8263,0.7977,0.7682,0.7360,0.7035,0.6680
++kill	blades	1	1.0000,0.9998,0.9995,0.9975,0.9938,0.9888,0.9795,0.9712,0.9573,0.9440,0.9280,0.9133,0.8940,0.8745,0.8492,0.8217,0.7955,0.7700,0.7382,0.6995,0.6690,0.6352
+diff --git a/content/raids/tob-bloat/src/main/resources/tob/nylo_sequences.tsv b/content/raids/tob-bloat/src/main/resources/tob/nylo_sequences.tsv
+new file mode 100644
+index 0000000..8726ca7
+--- /dev/null
++++ b/content/raids/tob-bloat/src/main/resources/tob/nylo_sequences.tsv
+@@ -0,0 +1,1028 @@
++# size	seat	wave	attack	target	share (written from tools/nylo-sim/sequences.json)
++1	S	20	0	oldSBR(-2)	0.34
++1	S	20	0	oldSBG(-1)	0.3
++1	S	20	0	oldWBR(-2)	0.18
++1	S	20	1	oldSBR(-2)	0.16
++1	S	20	1	w20SBG	0.38
++1	S	20	1	oldSBG(-1)	0.2
++1	S	20	2	w20SBG	0.36
++1	S	20	2	splitG	0.2
++1	S	20	3	w20SBG	0.24
++1	S	20	3	splitR	0.32
++1	S	20	3	splitG	0.36
++1	S	21	0	splitG	0.3
++1	S	21	0	splitR	0.58
++1	S	21	1	splitG	0.34
++1	S	21	1	splitR	0.5
++1	S	21	2	splitR	0.5
++1	S	21	2	splitG	0.2
++1	S	21	3	splitR	0.28
++1	S	22	0	oldWsG(-1)	0.2
++1	S	22	0	splitG	0.2
++1	S	22	0	splitR	0.4
++1	S	22	0	oldEsR(-1)	0.2
++1	S	22	1	oldEsR(-1)	0.38
++1	S	22	1	oldWsG(-1)	0.2
++1	S	22	1	splitR	0.36
++1	S	22	2	splitR	0.34
++1	S	22	2	oldEsR(-1)	0.46
++1	S	22	3	splitR	0.32
++1	S	22	3	oldEsR(-1)	0.48
++1	S	23	0	splitR	0.2
++1	S	23	0	oldSsG(-1)	0.44
++1	S	23	0	oldSsR(-1)	0.2
++1	S	23	1	splitR	0.34
++1	S	23	1	oldEBG(-1)	0.26
++1	S	23	1	splitG	0.18
++1	S	23	2	splitR	0.32
++1	S	23	2	splitG	0.16
++1	S	23	3	splitR	0.2
++1	S	24	0	splitR	0.34
++1	S	24	0	oldSBR(-1)	0.44
++1	S	24	1	oldSBR(-1)	0.18
++1	S	24	1	splitR	0.24
++1	S	24	1	w24SBG	0.4
++1	S	24	2	w24SBG	0.46
++1	S	24	2	splitR	0.22
++1	S	24	3	w24WBR	0.22
++1	S	24	3	w24SBG	0.3
++1	S	25	0	splitR	0.22
++1	S	25	0	splitG	0.26
++1	S	25	0	oldSBG(-1)	0.18
++1	S	25	1	splitR	0.36
++1	S	25	1	splitG	0.26
++1	S	25	1	oldWBR(-1)	0.16
++1	S	25	2	splitR	0.3
++1	S	25	2	splitG	0.34
++1	S	25	3	splitR	0.18
++1	S	26	0	oldWBM(-1)	0.4
++1	S	26	0	splitR	0.26
++1	S	26	0	splitG	0.22
++1	S	26	1	splitR	0.2
++1	S	26	1	w26WBG	0.16
++1	S	26	1	oldWBM(-1)	0.2
++1	S	26	2	splitR	0.16
++1	S	26	2	w26WBG	0.16
++1	S	26	3	splitG	0.16
++1	S	27	0	oldWBG(-1)	0.28
++1	S	27	0	splitR	0.16
++1	S	27	0	splitG	0.2
++1	S	27	0	oldWBM(-2)	0.24
++1	S	27	1	oldWBG(-1)	0.46
++1	S	27	1	splitR	0.28
++1	S	27	1	splitG	0.2
++1	S	27	2	splitR	0.34
++1	S	27	2	oldWBG(-1)	0.2
++1	S	27	2	splitG	0.32
++1	S	27	3	splitR	0.24
++1	S	28	0	splitR	0.34
++1	S	28	0	oldSBM(-1)	0.26
++1	S	28	0	splitG	0.26
++1	S	28	1	splitR	0.44
++1	S	28	1	oldSBM(-1)	0.38
++1	S	28	2	splitR	0.34
++1	S	28	2	oldSBM(-1)	0.3
++1	S	28	3	oldSBM(-1)	0.2
++1	S	28	3	splitR	0.22
++1	S	28	3	w28SesM	0.18
++1	S	29	0	splitR	0.3
++1	S	29	0	oldSsG(-1)	0.18
++1	S	29	0	oldWsR(-1)	0.26
++1	S	29	1	splitR	0.28
++1	S	29	1	oldSsG(-1)	0.28
++1	S	29	2	splitR	0.26
++1	S	29	3	w29WnsM	0.38
++1	S	30	0	oldWsM(-1)	0.26
++1	S	30	0	oldEsR(-1)	0.28
++1	S	30	1	oldWsR(-1)	0.26
++1	S	30	2	w30EBG	0.24
++1	S	30	2	oldEsR(-1)	0.16
++1	S	30	3	w30EBG	0.2
++1	S	31	0	oldEBG(-1)	0.56
++1	S	31	0	oldWBR(-1)	0.2
++1	S	31	1	oldEBG(-1)	0.3
++1	S	31	1	oldWBR(-1)	0.38
++1	S	31	1	splitR	0.18
++1	S	31	2	oldWBR(-1)	0.46
++1	S	31	2	splitR	0.24
++1	S	31	3	splitR	0.28
++1	S	31	3	oldWBR(-1)	0.26
++2	G	20	0	oldEBG(-1)	0.33
++2	G	20	0	oldWBG(-1)	0.15
++2	G	20	0	oldSBG(-1)	0.41
++2	G	20	1	w20SBG	0.7
++2	G	20	1	oldSBG(-1)	0.17
++2	G	20	2	oldSBG(-1)	0.26
++2	G	20	2	oldWBG(-1)	0.22
++2	G	20	2	splitG	0.39
++2	G	20	3	w20SBG	0.35
++2	G	20	3	splitG	0.39
++2	G	21	0	w21WnsG	0.33
++2	G	21	0	splitG	0.56
++2	G	21	1	splitM	0.47
++2	G	21	1	w21WnsG	0.16
++2	G	22	0	splitM	0.48
++2	G	22	0	oldWBM(-2)	0.17
++2	G	22	0	splitG	0.22
++2	G	22	1	splitG	0.91
++2	G	22	2	splitG	0.83
++2	G	22	3	w22SwsG	0.48
++2	G	22	3	splitG	0.24
++2	G	23	0	oldSsG(-1)	0.8
++2	G	23	1	oldEBG(-1)	0.3
++2	G	23	1	splitM	0.41
++2	G	24	0	splitM	0.2
++2	G	24	0	oldSBR(-1)	0.17
++2	G	24	0	splitG	0.28
++2	G	24	0	w24SBG	0.17
++2	G	24	1	w24SBG	0.8
++2	G	24	2	splitG	0.17
++2	G	24	2	w24SBG	0.3
++2	G	25	0	splitM	0.15
++2	G	25	0	splitG	0.39
++2	G	25	0	oldSBG(-1)	0.37
++2	G	25	1	oldEBM(-1)	0.5
++2	G	25	1	splitG	0.24
++2	G	25	2	oldEBM(-1)	0.37
++2	G	26	0	oldEBM(-2)	0.2
++2	G	26	0	oldWBM(-1)	0.57
++2	G	26	0	splitG	0.15
++2	G	26	1	oldWBM(-1)	0.28
++2	G	27	0	oldWBM(-2)	0.39
++2	G	27	0	oldWBG(-1)	0.46
++2	G	27	1	w27WBG	0.28
++2	G	27	1	oldWBG(-1)	0.5
++2	G	27	2	oldWBG(-1)	0.17
++2	G	27	2	w27WBG	0.33
++2	G	27	2	splitG	0.15
++2	G	28	0	oldWBG(-2)	0.33
++2	G	28	0	splitG	0.33
++2	G	28	0	oldWBG(-1)	0.28
++2	G	28	1	splitG	0.61
++2	G	28	1	oldWBG(-1)	0.2
++2	G	28	2	splitG	0.48
++2	G	28	2	oldSBM(-2)	0.15
++2	G	28	3	oldSBM(-2)	0.41
++2	G	29	0	oldEsR(-1)	0.24
++2	G	29	0	splitM	0.41
++2	G	29	1	splitG	0.15
++2	G	29	1	splitM	0.3
++2	G	30	0	splitM	0.39
++2	G	30	0	oldSBM(-1)	0.2
++2	G	30	1	oldSBM(-1)	0.3
++2	G	30	1	splitM	0.28
++2	G	30	2	oldSBM(-1)	0.15
++2	G	31	0	oldEBG(-1)	0.22
++2	G	31	0	oldSBM(-2)	0.41
++2	G	31	0	splitM	0.26
++2	G	31	1	oldEBG(-1)	0.52
++2	G	31	1	oldSBM(-2)	0.2
++2	G	31	2	splitG	0.22
++2	G	31	2	w31EnsG	0.22
++2	G	31	2	oldEBG(-1)	0.37
++2	G	31	3	splitG	0.26
++2	G	31	3	w31EnsG	0.22
++2	R	20	0	oldSBR(-2)	0.35
++2	R	20	0	oldEBR(-2)	0.46
++2	R	20	1	splitR	0.22
++2	R	20	1	oldWBG(-1)	0.2
++2	R	20	1	oldEBR(-2)	0.3
++2	R	20	2	w20WBM	0.22
++2	R	20	2	oldEBR(-2)	0.2
++2	R	20	2	splitR	0.28
++2	R	20	3	splitR	0.35
++2	R	20	3	w20WBM	0.57
++2	R	21	0	splitR	0.89
++2	R	21	1	w21EssR	0.33
++2	R	21	1	w21EnsR	0.33
++2	R	21	1	splitR	0.31
++2	R	21	2	splitR	0.84
++2	R	21	3	splitR	0.64
++2	R	21	3	splitG	0.16
++2	R	22	0	splitG	0.2
++2	R	22	0	splitR	0.74
++2	R	22	1	splitR	0.74
++2	R	22	1	oldEsR(-1)	0.17
++2	R	22	2	splitR	0.8
++2	R	22	3	splitR	0.63
++2	R	22	3	splitG	0.2
++2	R	23	0	splitG	0.15
++2	R	23	0	w23SBR	0.48
++2	R	23	0	splitR	0.28
++2	R	23	1	w23SBR	0.5
++2	R	23	1	w23WnsG	0.5
++2	R	23	2	w23WnsG	0.48
++2	R	24	0	oldWsG(-1)	1.0
++2	R	24	1	splitR	0.22
++2	R	24	1	oldWsR(-1)	0.74
++2	R	24	2	splitR	0.37
++2	R	24	2	oldWsR(-1)	0.28
++2	R	24	2	w24WBR	0.28
++2	R	24	3	w24WBR	0.72
++2	R	24	3	splitR	0.2
++2	R	25	0	oldWBR(-1)	0.26
++2	R	25	0	splitR	0.5
++2	R	25	0	splitG	0.2
++2	R	25	1	splitR	0.57
++2	R	25	1	splitG	0.33
++2	R	25	2	splitG	0.17
++2	R	25	2	splitR	0.72
++2	R	25	3	splitR	0.59
++2	R	25	3	splitG	0.15
++2	R	26	0	splitR	0.72
++2	R	26	0	oldSBR(-1)	0.15
++2	R	26	1	splitG	0.17
++2	R	26	1	splitR	0.61
++2	R	26	1	oldSBR(-1)	0.22
++2	R	26	2	oldSBR(-1)	0.2
++2	R	26	2	splitR	0.5
++2	R	27	0	oldSBR(-2)	0.28
++2	R	27	0	splitR	0.63
++2	R	27	1	splitR	0.39
++2	R	27	1	oldSBR(-2)	0.33
++2	R	27	1	splitG	0.22
++2	R	27	2	splitG	0.15
++2	R	27	2	oldSBR(-2)	0.24
++2	R	27	2	splitR	0.48
++2	R	27	3	splitR	0.48
++2	R	27	3	oldSBR(-2)	0.22
++2	R	28	0	splitR	0.33
++2	R	28	0	oldSBM(-1)	0.39
++2	R	28	0	oldSBR(-3)	0.17
++2	R	28	1	oldSBM(-1)	0.67
++2	R	28	1	splitR	0.2
++2	R	28	2	oldSBM(-1)	0.35
++2	R	28	2	splitR	0.35
++2	R	28	3	splitR	0.24
++2	R	28	3	w28SesM	0.39
++2	R	29	0	splitR	0.61
++2	R	29	0	oldSsG(-1)	0.15
++2	R	29	1	splitR	0.67
++2	R	29	2	splitR	0.57
++2	R	29	3	w29WnsM	0.37
++2	R	30	0	oldWsM(-1)	0.43
++2	R	30	0	splitR	0.33
++2	R	30	1	oldWsR(-1)	0.37
++2	R	30	1	oldWsM(-1)	0.17
++2	R	30	1	splitR	0.28
++2	R	30	2	oldWsM(-1)	0.17
++2	R	30	2	splitR	0.26
++2	R	30	3	w30SesM	0.15
++2	R	30	3	w30WBR	0.15
++2	R	31	0	oldWBR(-1)	0.22
++2	R	31	0	oldSsM(-1)	0.26
++2	R	31	0	splitR	0.24
++2	R	31	1	oldSsM(-1)	0.2
++2	R	31	1	oldWBR(-1)	0.43
++2	R	31	1	splitR	0.2
++2	R	31	2	w31WnsM	0.22
++2	R	31	2	oldSsM(-1)	0.37
++2	R	31	2	splitR	0.15
++2	R	31	3	w31WnsM	0.59
++2	R	31	3	w31WssR	0.17
++3	G	20	0	oldSBG(-1)	0.4
++3	G	20	0	w20SBG	0.2
++3	G	20	1	w20SBG	0.82
++3	G	20	2	splitG	0.56
++3	G	20	2	oldSBG(-1)	0.18
++3	G	20	2	w20SBG	0.16
++3	G	20	3	splitG	0.71
++3	G	20	3	splitR	0.16
++3	G	21	0	splitG	0.6
++3	G	21	0	w21WnsG	0.22
++3	G	21	1	splitG	0.44
++3	G	21	1	w21WnsG	0.18
++3	G	22	0	splitG	0.42
++3	G	22	0	w22EBG	0.51
++3	G	22	1	w22EBG	0.67
++3	G	22	1	splitG	0.27
++3	G	22	2	w22WBM	0.16
++3	G	22	2	w22EBG	0.24
++3	G	22	2	splitG	0.36
++3	G	22	3	splitG	0.31
++3	G	23	0	w23EBG	0.71
++3	G	23	0	splitG	0.27
++3	G	23	1	splitG	0.18
++3	G	23	1	w23EBG	0.36
++3	G	23	1	splitR	0.2
++3	G	23	1	w23SBR	0.16
++3	G	23	2	splitG	0.36
++3	G	23	2	splitR	0.16
++3	G	24	0	splitG	0.24
++3	G	24	0	splitR	0.24
++3	G	24	0	w24SBG	0.36
++3	G	24	0	oldSBR(-1)	0.16
++3	G	24	1	w24SBG	0.67
++3	G	24	1	splitG	0.2
++3	G	24	2	splitG	0.38
++3	G	24	2	splitR	0.22
++3	G	24	2	w24SBG	0.2
++3	G	24	3	splitR	0.24
++3	G	25	0	w25EBG	0.4
++3	G	25	0	splitR	0.42
++3	G	25	1	splitG	0.2
++3	G	25	1	w25EBG	0.73
++3	G	25	2	splitG	0.47
++3	G	25	2	splitR	0.29
++3	G	25	3	splitR	0.16
++3	G	25	3	splitG	0.24
++3	G	26	0	w26WBG	0.2
++3	G	26	0	splitG	0.51
++3	G	26	0	splitR	0.27
++3	G	26	1	w26WBG	0.76
++3	G	27	0	splitG	0.31
++3	G	27	0	oldWBG(-1)	0.67
++3	G	27	1	w27WBG	0.62
++3	G	27	2	w27WBG	0.6
++3	G	27	2	oldEBG(-1)	0.2
++3	G	28	0	oldWBG(-1)	0.42
++3	G	28	0	oldEBG(-1)	0.18
++3	G	28	0	oldEBG(-2)	0.2
++3	G	28	1	oldEBG(-1)	0.73
++3	G	29	0	oldEsG(-1)	0.38
++3	G	29	0	oldEBG(-2)	0.33
++3	G	29	1	splitG	0.49
++3	G	29	2	oldWsR(-1)	0.27
++3	G	29	2	oldEsG(-1)	0.27
++3	G	29	2	splitG	0.27
++3	G	29	3	oldWsR(-1)	0.22
++3	G	29	3	w29EssR	0.24
++3	G	30	0	splitG	0.3
++3	G	30	0	oldWsR(-2)	0.2
++3	G	30	0	oldEsR(-1)	0.32
++3	G	30	1	w30EBG	0.61
++3	G	30	2	w30EBG	0.2
++3	G	31	0	oldEBG(-1)	0.67
++3	G	31	1	w31EnsG	0.22
++3	G	31	1	oldEBG(-1)	0.22
++3	G	31	1	splitG	0.24
++3	G	31	2	splitG	0.44
++3	G	31	2	w31EnsG	0.2
++3	G	31	3	splitG	0.38
++3	G	31	3	w31EnsG	0.2
++3	R	20	0	oldEBR(-2)	0.31
++3	R	20	0	oldSBR(-2)	0.18
++3	R	20	1	splitR	0.2
++3	R	20	1	oldWBG(-1)	0.18
++3	R	20	1	oldEBR(-2)	0.18
++3	R	20	2	splitR	0.31
++3	R	20	3	w20WBM	0.53
++3	R	20	3	splitR	0.27
++3	R	21	0	splitR	0.91
++3	R	21	1	w21EssR	0.2
++3	R	21	1	splitR	0.53
++3	R	21	1	w21EnsR	0.27
++3	R	21	2	splitR	0.56
++3	R	21	2	w21EnsR	0.29
++3	R	21	3	splitR	0.76
++3	R	22	0	splitR	0.8
++3	R	22	1	oldEsR(-1)	0.42
++3	R	22	1	splitR	0.44
++3	R	22	2	splitR	0.62
++3	R	22	2	w22WBM	0.22
++3	R	22	3	w22WBM	0.76
++3	R	23	0	w23SBR	0.89
++3	R	23	1	w23WnsG	0.89
++3	R	24	0	oldWsG(-1)	1.0
++3	R	24	1	oldWsR(-1)	0.91
++3	R	24	2	w24WBR	0.91
++3	R	24	3	splitR	0.62
++3	R	25	0	splitR	0.67
++3	R	25	0	oldWsR(-2)	0.18
++3	R	25	1	w25SBR	0.82
++3	R	25	1	splitR	0.18
++3	R	25	2	splitR	0.53
++3	R	25	2	w25SBR	0.18
++3	R	26	0	splitR	0.64
++3	R	26	0	splitG	0.18
++3	R	26	1	w26EBG	0.18
++3	R	26	1	splitR	0.58
++3	R	26	2	splitR	0.31
++3	R	26	2	w26EBG	0.22
++3	R	27	0	splitG	0.18
++3	R	27	0	splitR	0.38
++3	R	27	0	oldEBG(-1)	0.38
++3	R	27	1	splitR	0.56
++3	R	27	1	oldEBG(-1)	0.33
++3	R	27	2	splitR	0.87
++3	R	27	3	splitR	0.69
++3	R	28	0	oldSBM(-1)	0.16
++3	R	28	0	splitR	0.82
++3	R	28	1	oldSBM(-1)	0.73
++3	R	28	1	splitR	0.24
++3	R	28	2	splitR	0.31
++3	R	28	2	oldSBM(-1)	0.36
++3	R	29	0	oldSBM(-2)	0.4
++3	R	29	0	splitR	0.4
++3	R	29	1	splitR	0.58
++3	R	29	1	oldSsM(-1)	0.22
++3	R	29	2	splitR	0.2
++3	R	29	2	oldSsG(-1)	0.47
++3	R	29	2	oldSsM(-1)	0.18
++3	R	29	3	oldSsG(-1)	0.2
++3	R	29	3	w29WnsM	0.53
++3	R	30	0	splitR	0.59
++3	R	30	0	oldWsM(-1)	0.16
++3	R	30	1	splitR	0.7
++3	R	30	2	splitR	0.36
++3	R	30	2	w30WBR	0.25
++3	R	31	0	splitR	0.36
++3	R	31	0	oldSsM(-1)	0.22
++3	R	31	0	oldWBR(-1)	0.24
++3	R	31	1	oldWBR(-1)	0.58
++3	R	31	1	oldSsM(-1)	0.29
++3	R	31	2	oldSsM(-1)	0.4
++3	R	31	2	w31WnsM	0.24
++3	R	31	3	w31WnsM	0.44
++3	R	31	3	w31WssR	0.27
++3	R	31	3	oldWBR(-1)	0.18
++3	M	20	0	oldWBG(-1)	0.29
++3	M	20	0	splitM	0.2
++3	M	20	0	oldSBG(-1)	0.18
++3	M	20	1	oldWBG(-1)	0.24
++3	M	20	2	w20EBM	0.44
++3	M	20	2	splitM	0.16
++3	M	20	3	w20EBM	0.49
++3	M	20	3	splitM	0.27
++3	M	21	0	splitM	0.84
++3	M	21	1	splitM	0.58
++3	M	21	2	splitR	0.16
++3	M	22	0	oldSsM(-1)	0.73
++3	M	22	0	splitR	0.18
++3	M	22	1	w22SwsG	0.58
++3	M	22	1	oldSsM(-1)	0.27
++3	M	22	2	w22SesR	0.49
++3	M	22	2	w22SwsG	0.29
++3	M	23	0	w23EBG	0.8
++3	M	23	1	splitR	0.27
++3	M	23	1	splitM	0.42
++3	M	23	1	splitG	0.18
++3	M	23	2	splitR	0.24
++3	M	24	0	splitR	0.38
++3	M	24	0	splitM	0.36
++3	M	24	0	splitG	0.18
++3	M	24	1	splitR	0.31
++3	M	24	1	splitG	0.18
++3	M	24	1	splitM	0.24
++3	M	24	2	splitM	0.16
++3	M	24	2	splitG	0.16
++3	M	24	2	splitR	0.22
++3	M	25	0	oldEBM(-1)	0.67
++3	M	25	1	oldEBM(-1)	0.4
++3	M	25	2	w25WBM	0.24
++3	M	26	0	oldWBM(-1)	0.8
++3	M	27	0	splitM	0.58
++3	M	27	1	oldSBM(-1)	0.49
++3	M	27	1	splitM	0.29
++3	M	28	0	oldSBM(-2)	0.8
++3	M	29	0	oldWsM(-1)	0.18
++3	M	29	0	splitM	0.42
++3	M	29	0	oldSBM(-3)	0.16
++3	M	29	1	oldWsM(-1)	0.53
++3	M	29	2	w29SBM	0.49
++3	M	30	0	splitM	0.27
++3	M	30	0	oldSBM(-1)	0.48
++3	M	30	1	splitM	0.18
++3	M	30	1	oldSBM(-1)	0.27
++3	M	31	0	splitM	0.47
++3	M	31	0	oldSBM(-2)	0.27
++3	M	31	1	splitM	0.56
++3	M	31	2	splitM	0.51
++4	G	20	0	splitG	0.19
++4	G	20	0	w20SBG	0.49
++4	G	20	1	w20SBG	0.44
++4	G	20	1	splitG	0.37
++4	G	20	2	splitG	0.7
++4	G	20	3	splitG	0.65
++4	G	21	0	splitG	0.47
++4	G	21	0	w21WnsG	0.37
++4	G	21	1	splitG	0.53
++4	G	22	0	w22EBG	0.33
++4	G	22	0	splitG	0.63
++4	G	22	1	w22WBM	0.3
++4	G	22	1	w22EBG	0.51
++4	G	22	2	w22WBM	0.37
++4	G	23	0	w23EBG	0.86
++4	G	23	1	splitG	0.63
++4	G	23	2	splitG	0.16
++4	G	24	0	splitG	0.23
++4	G	24	0	w24SBG	0.53
++4	G	24	1	w24SBG	0.44
++4	G	24	1	splitG	0.49
++4	G	24	2	splitG	0.28
++4	G	24	2	splitR	0.16
++4	G	25	0	w25EBG	0.44
++4	G	25	0	splitG	0.28
++4	G	25	1	splitG	0.35
++4	G	25	1	w25EBG	0.53
++4	G	25	2	w25EBG	0.16
++4	G	25	2	splitG	0.44
++4	G	26	0	splitG	0.44
++4	G	26	0	w26WBG	0.33
++4	G	26	1	w26WBG	0.51
++4	G	27	0	splitG	0.33
++4	G	27	0	oldWBG(-1)	0.47
++4	G	27	1	splitG	0.16
++4	G	27	1	w27WBG	0.63
++4	G	27	2	splitG	0.47
++4	G	27	2	w27WBG	0.28
++4	G	28	0	splitG	0.65
++4	G	28	0	oldWBG(-1)	0.16
++4	G	28	1	splitG	0.58
++4	G	29	0	splitG	0.58
++4	G	29	1	splitG	0.4
++4	G	30	0	oldWsM(-2)	0.16
++4	G	30	0	oldWsR(-2)	0.16
++4	G	30	0	splitG	0.47
++4	G	30	1	oldWsR(-2)	0.33
++4	G	30	1	w30EBG	0.26
++4	G	31	0	oldEBG(-1)	0.49
++4	G	31	0	oldWsR(-3)	0.19
++4	G	31	0	splitG	0.21
++4	G	31	1	oldEBG(-1)	0.44
++4	G	31	2	oldEBG(-1)	0.26
++4	G	31	2	splitG	0.19
++4	G	31	2	oldEsR(-2)	0.21
++4	G	31	3	oldEsR(-2)	0.33
++4	G	31	3	splitG	0.21
++4	R	20	0	oldEBR(-2)	0.28
++4	R	20	0	splitR	0.42
++4	R	20	1	splitR	0.28
++4	R	20	1	splitG	0.23
++4	R	20	1	w20WBM	0.28
++4	R	20	2	w20WBM	0.4
++4	R	20	2	splitR	0.49
++4	R	20	3	splitR	0.6
++4	R	20	3	w20WBM	0.19
++4	R	21	0	w21EnsR	0.16
++4	R	21	0	splitR	0.6
++4	R	21	1	splitR	0.42
++4	R	21	1	w21EnsR	0.35
++4	R	21	1	w21EssR	0.16
++4	R	21	2	splitR	0.72
++4	R	21	3	splitR	0.42
++4	R	22	0	splitR	0.74
++4	R	22	1	splitR	0.4
++4	R	22	1	oldEsR(-1)	0.28
++4	R	22	1	w22WBM	0.16
++4	R	22	2	w22WBM	0.35
++4	R	22	2	splitR	0.3
++4	R	22	3	splitR	0.16
++4	R	22	3	w22WBM	0.3
++4	R	23	0	w23SBR	0.81
++4	R	23	1	w23WnsG	0.79
++4	R	24	0	oldWsG(-1)	0.91
++4	R	24	1	oldWsR(-1)	0.63
++4	R	24	1	w24WBR	0.37
++4	R	24	2	w24WBR	0.63
++4	R	24	2	splitR	0.21
++4	R	24	3	splitR	0.53
++4	R	25	0	splitR	0.74
++4	R	25	0	oldWsR(-2)	0.19
++4	R	25	1	w25SBR	0.88
++4	R	25	2	w25SBR	0.26
++4	R	25	2	splitR	0.53
++4	R	26	0	oldSBR(-1)	0.19
++4	R	26	0	splitR	0.6
++4	R	26	1	splitR	0.74
++4	R	26	2	splitR	0.72
++4	R	27	0	splitR	0.77
++4	R	27	0	splitG	0.16
++4	R	27	1	splitR	0.86
++4	R	27	2	splitR	0.7
++4	R	27	3	splitR	0.56
++4	R	28	0	splitR	0.53
++4	R	28	0	oldSBM(-1)	0.4
++4	R	28	1	splitR	0.23
++4	R	28	1	oldSBM(-1)	0.65
++4	R	28	2	oldSBM(-1)	0.35
++4	R	28	2	splitR	0.23
++4	R	29	0	oldSBM(-2)	0.49
++4	R	29	0	splitR	0.4
++4	R	29	1	splitR	0.49
++4	R	29	1	oldSsM(-1)	0.35
++4	R	29	2	oldSsM(-1)	0.49
++4	R	30	0	oldSsM(-2)	0.86
++4	R	30	1	oldSsG(-2)	0.88
++4	R	30	2	oldWsM(-1)	0.77
++4	R	31	0	oldWsM(-2)	0.84
++4	R	31	1	oldWBR(-1)	0.74
++4	R	31	1	oldWsR(-2)	0.21
++4	R	31	2	oldWsR(-2)	0.58
++4	R	31	2	oldWBR(-1)	0.21
++4	R	31	3	w31WssR	0.19
++4	R	31	3	w31WnsM	0.19
++4	R	31	3	oldWBR(-1)	0.51
++4	M	20	0	oldWBG(-1)	0.23
++4	M	20	0	splitM	0.33
++4	M	20	1	splitM	0.35
++4	M	20	1	w20WBM	0.21
++4	M	20	1	splitR	0.16
++4	M	20	1	splitG	0.21
++4	M	20	2	splitM	0.42
++4	M	20	2	w20WBM	0.33
++4	M	20	3	splitM	0.56
++4	M	21	0	splitM	0.79
++4	M	21	1	splitM	0.56
++4	M	21	1	splitR	0.19
++4	M	22	0	oldSsM(-1)	0.74
++4	M	22	1	oldSsM(-1)	0.28
++4	M	22	1	w22SwsG	0.23
++4	M	22	1	w22WBM	0.35
++4	M	22	2	w22SesR	0.23
++4	M	23	0	w23SBR	0.72
++4	M	23	1	splitM	0.33
++4	M	23	1	splitR	0.21
++4	M	24	0	splitM	0.42
++4	M	24	0	splitR	0.21
++4	M	24	1	splitM	0.16
++4	M	24	1	oldWsR(-1)	0.21
++4	M	24	2	splitM	0.19
++4	M	25	0	splitM	0.42
++4	M	25	0	splitR	0.23
++4	M	25	1	splitR	0.35
++4	M	25	1	splitM	0.35
++4	M	25	2	w25WBM	0.37
++4	M	26	0	oldWBM(-1)	0.81
++4	M	26	1	oldWBM(-1)	0.16
++4	M	27	0	splitM	0.72
++4	M	27	0	splitG	0.16
++4	M	27	1	splitM	0.35
++4	M	27	1	oldSBM(-1)	0.42
++4	M	27	2	oldSBM(-1)	0.16
++4	M	28	0	splitM	0.28
++4	M	28	0	oldSBM(-2)	0.6
++4	M	29	0	splitM	0.6
++4	M	30	0	splitM	0.53
++4	M	30	0	oldWsM(-2)	0.16
++4	M	31	0	splitM	0.19
++4	M	31	0	oldSBM(-2)	0.53
++4	M	31	1	oldSBM(-2)	0.47
++4	M	31	1	oldSsG(-1)	0.23
++4	M	31	1	oldSsM(-1)	0.16
++4	M	31	2	oldSsM(-1)	0.33
++4	M	31	2	oldSsG(-1)	0.26
++4	F	20	0	oldWBG(-1)	0.26
++4	F	20	0	w20SBG	0.37
++4	F	20	1	w20SBG	0.37
++4	F	20	1	w20EBM	0.28
++4	F	20	1	splitG	0.23
++4	F	20	2	w20EBM	0.7
++4	F	20	3	w20EBM	0.4
++4	F	20	3	splitM	0.35
++4	F	21	0	splitG	0.33
++4	F	21	0	splitM	0.56
++4	F	21	1	splitM	0.33
++4	F	21	1	splitG	0.35
++4	F	22	0	w22EBG	0.7
++4	F	22	1	w22EBG	0.4
++4	F	22	1	w22WBM	0.47
++4	F	22	2	splitG	0.19
++4	F	23	0	w23EBG	0.86
++4	F	23	1	w23EBG	0.16
++4	F	23	1	splitG	0.21
++4	F	23	1	splitM	0.37
++4	F	23	1	splitR	0.19
++4	F	24	0	w24SBG	0.58
++4	F	24	1	splitG	0.21
++4	F	24	1	w24SBG	0.16
++4	F	24	1	w24EBM	0.35
++4	F	24	1	splitR	0.19
++4	F	24	2	w24EBM	0.33
++4	F	25	0	oldEBM(-1)	0.91
++4	F	25	1	w25EBG	0.4
++4	F	25	1	splitM	0.16
++4	F	25	1	splitG	0.19
++4	F	26	0	w26EBG	0.47
++4	F	26	0	splitG	0.19
++4	F	26	1	w26EBG	0.4
++4	F	27	0	w27EBG	0.26
++4	F	27	0	splitG	0.19
++4	F	27	0	oldEBG(-1)	0.44
++4	F	27	1	splitG	0.26
++4	F	27	1	w27EBG	0.58
++4	F	27	2	splitG	0.37
++4	F	28	0	splitG	0.53
++4	F	28	1	oldEBG(-1)	0.26
++4	F	28	1	w28EnsG	0.33
++4	F	29	0	oldEsG(-1)	0.42
++4	F	29	0	oldEBG(-2)	0.19
++4	F	29	0	splitG	0.16
++4	F	29	1	w29EnsG	0.53
++4	F	30	0	oldEsG(-1)	0.47
++4	F	30	0	oldEsR(-2)	0.16
++4	F	30	1	oldEsR(-2)	0.42
++4	F	31	0	oldEsR(-3)	0.28
++4	F	31	0	splitM	0.26
++4	F	31	1	splitM	0.37
++4	F	31	2	splitG	0.16
++4	F	31	2	splitM	0.3
++4	F	31	2	oldWsM(-3)	0.21
++4	F	31	3	splitM	0.21
++5	GE	20	0	oldSBG(-1)	0.26
++5	GE	20	0	w20SBG	0.24
++5	GE	20	0	splitG	0.21
++5	GE	20	0	oldEBG(-1)	0.18
++5	GE	20	1	w20SBG	0.39
++5	GE	20	1	splitG	0.29
++5	GE	20	2	splitG	0.45
++5	GE	20	2	w20SBG	0.18
++5	GE	20	3	splitG	0.37
++5	GE	20	3	splitR	0.16
++5	GE	21	0	w21WnsG	0.18
++5	GE	21	0	splitG	0.45
++5	GE	21	1	splitG	0.53
++5	GE	21	2	splitG	0.26
++5	GE	22	0	splitG	0.5
++5	GE	22	0	w22EBG	0.34
++5	GE	22	1	w22EBG	0.45
++5	GE	22	1	splitG	0.21
++5	GE	22	2	w22EBG	0.18
++5	GE	23	0	w23EBG	0.63
++5	GE	23	1	w23EBG	0.29
++5	GE	23	1	splitG	0.26
++5	GE	23	2	splitG	0.24
++5	GE	24	0	w24SBG	0.39
++5	GE	24	0	splitG	0.34
++5	GE	24	1	splitG	0.24
++5	GE	24	1	w24SBG	0.45
++5	GE	24	2	splitG	0.26
++5	GE	25	0	w25EBG	0.42
++5	GE	25	0	splitG	0.34
++5	GE	25	1	w25EBG	0.42
++5	GE	25	1	splitG	0.34
++5	GE	25	2	splitG	0.16
++5	GE	26	0	w26EBG	0.29
++5	GE	26	0	splitG	0.29
++5	GE	26	0	splitR	0.21
++5	GE	26	1	w26EBG	0.26
++5	GE	27	0	oldEBG(-1)	0.55
++5	GE	27	0	splitG	0.16
++5	GE	27	1	w27EBG	0.55
++5	GE	27	1	splitG	0.21
++5	GE	27	1	oldEBG(-1)	0.21
++5	GE	27	2	oldEBG(-1)	0.26
++5	GE	27	2	splitG	0.26
++5	GE	28	0	splitG	0.34
++5	GE	28	0	oldEBG(-1)	0.21
++5	GE	28	0	oldEBG(-2)	0.34
++5	GE	28	1	w28EnsG	0.42
++5	GE	28	1	oldEBG(-1)	0.26
++5	GE	29	0	oldEsG(-1)	0.53
++5	GE	29	0	oldEBG(-2)	0.24
++5	GE	29	1	w29EnsG	0.42
++5	GE	30	0	oldEsR(-2)	0.16
++5	GE	30	0	oldEsG(-1)	0.47
++5	GE	30	1	w30EBG	0.37
++5	GE	30	1	oldEsG(-2)	0.16
++5	GE	30	1	splitG	0.16
++5	GE	31	0	oldEBG(-1)	0.71
++5	GE	31	1	oldEsR(-2)	0.32
++5	GE	31	1	w31EnsG	0.18
++5	GE	31	1	oldEBG(-1)	0.37
++5	GE	31	2	splitG	0.21
++5	GE	31	2	oldEsR(-2)	0.32
++5	GE	31	2	oldEBG(-1)	0.32
++5	GE	31	3	w31EnsG	0.29
++5	GE	31	3	oldEsR(-2)	0.24
++5	GE	31	3	splitG	0.16
++5	GE	31	3	oldEBG(-1)	0.16
++5	GW	20	0	oldSBG(-1)	0.26
++5	GW	20	0	oldWBG(-1)	0.21
++5	GW	20	0	splitG	0.21
++5	GW	20	0	w20SBG	0.16
++5	GW	20	1	w20SBG	0.5
++5	GW	20	1	splitG	0.32
++5	GW	20	2	splitG	0.45
++5	GW	20	2	splitR	0.24
++5	GW	20	2	w20SBG	0.18
++5	GW	20	3	splitG	0.55
++5	GW	21	0	w21WnsG	0.55
++5	GW	21	0	splitG	0.29
++5	GW	21	1	splitG	0.55
++5	GW	22	0	w22EBG	0.26
++5	GW	22	0	splitG	0.61
++5	GW	22	1	w22WBM	0.18
++5	GW	22	1	splitG	0.29
++5	GW	22	1	w22EBG	0.29
++5	GW	22	2	splitG	0.26
++5	GW	22	2	w22WBM	0.16
++5	GW	23	0	w23EBG	0.66
++5	GW	23	1	splitG	0.34
++5	GW	24	0	w24SBG	0.37
++5	GW	24	0	splitG	0.32
++5	GW	24	0	oldSBR(-1)	0.16
++5	GW	24	1	splitG	0.34
++5	GW	24	1	w24SBG	0.42
++5	GW	24	2	splitG	0.18
++5	GW	25	0	splitR	0.18
++5	GW	25	0	splitG	0.53
++5	GW	25	0	w25EBG	0.18
++5	GW	25	1	w25EBG	0.5
++5	GW	25	1	splitG	0.29
++5	GW	25	2	splitG	0.53
++5	GW	26	0	w26WBG	0.37
++5	GW	26	0	splitG	0.42
++5	GW	26	1	w26WBG	0.39
++5	GW	27	0	oldWBG(-1)	0.66
++5	GW	27	0	splitG	0.16
++5	GW	27	1	w27WBG	0.45
++5	GW	27	1	oldWBG(-1)	0.24
++5	GW	27	1	splitG	0.24
++5	GW	27	2	w27WBG	0.37
++5	GW	27	2	splitG	0.21
++5	GW	27	2	oldWBG(-1)	0.16
++5	GW	28	0	splitG	0.39
++5	GW	28	0	oldWBG(-1)	0.32
++5	GW	28	1	splitG	0.32
++5	GW	28	1	oldWBG(-1)	0.29
++5	GW	29	0	splitG	0.47
++5	GW	29	0	oldWBG(-2)	0.18
++5	GW	29	1	splitG	0.53
++5	GW	30	0	oldWsR(-2)	0.16
++5	GW	30	0	splitG	0.63
++5	GW	30	1	oldWsR(-2)	0.66
++5	GW	31	0	splitG	0.32
++5	GW	31	0	oldWsR(-3)	0.45
++5	GW	31	1	splitG	0.37
++5	GW	31	1	oldWsM(-2)	0.24
++5	GW	31	1	oldWsR(-3)	0.16
++5	GW	31	2	splitG	0.42
++5	GW	31	2	oldWsM(-2)	0.21
++5	GW	31	3	oldWsM(-2)	0.24
++5	GW	31	3	splitG	0.32
++5	R	20	0	oldWBG(-1)	0.18
++5	R	20	0	splitR	0.45
++5	R	20	0	oldSBR(-2)	0.18
++5	R	20	1	splitG	0.21
++5	R	20	1	splitR	0.47
++5	R	20	2	splitR	0.47
++5	R	20	2	w20WBM	0.26
++5	R	20	3	splitR	0.58
++5	R	20	3	w20WBM	0.21
++5	R	21	0	w21EnsR	0.21
++5	R	21	0	splitR	0.58
++5	R	21	0	w21EssR	0.16
++5	R	21	1	splitR	0.55
++5	R	21	1	w21EssR	0.16
++5	R	21	1	w21EnsR	0.18
++5	R	21	2	splitR	0.63
++5	R	21	3	splitR	0.21
++5	R	22	0	oldEsR(-1)	0.24
++5	R	22	0	splitR	0.68
++5	R	22	1	splitR	0.32
++5	R	22	1	w22WBM	0.21
++5	R	22	1	oldEsR(-1)	0.29
++5	R	22	2	w22WBM	0.39
++5	R	22	2	oldEsR(-1)	0.16
++5	R	22	2	splitR	0.18
++5	R	22	3	w22WBM	0.21
++5	R	23	0	w23SBR	0.74
++5	R	23	1	w23WnsG	0.63
++5	R	24	0	oldWsG(-1)	0.68
++5	R	24	1	oldWsR(-1)	0.5
++5	R	24	1	w24WBR	0.34
++5	R	24	2	w24WBR	0.42
++5	R	24	2	splitR	0.29
++5	R	24	3	splitR	0.18
++5	R	25	0	oldWsR(-2)	0.16
++5	R	25	0	splitR	0.66
++5	R	25	1	w25SBR	0.58
++5	R	25	1	splitR	0.29
++5	R	25	2	w25SBR	0.34
++5	R	25	2	splitR	0.32
++5	R	26	0	splitR	0.58
++5	R	26	0	oldSBR(-1)	0.32
++5	R	26	1	splitR	0.63
++5	R	26	2	splitR	0.42
++5	R	27	0	splitR	0.79
++5	R	27	1	splitR	0.68
++5	R	27	2	splitR	0.61
++5	R	27	3	splitR	0.42
++5	R	28	0	oldSBM(-1)	0.42
++5	R	28	0	splitR	0.53
++5	R	28	1	oldSBM(-1)	0.68
++5	R	28	1	splitR	0.26
++5	R	28	2	splitR	0.26
++5	R	28	2	oldSBM(-1)	0.34
++5	R	29	0	splitR	0.34
++5	R	29	0	oldSBM(-2)	0.63
++5	R	29	1	splitR	0.37
++5	R	29	1	oldSBM(-2)	0.34
++5	R	29	1	oldSsM(-1)	0.24
++5	R	29	2	oldSsM(-1)	0.37
++5	R	30	0	oldSsM(-2)	0.63
++5	R	30	1	oldSsG(-2)	0.66
++5	R	30	2	oldWsM(-1)	0.5
++5	R	30	2	splitR	0.16
++5	R	31	0	oldWsM(-2)	0.61
++5	R	31	0	splitR	0.21
++5	R	31	1	oldWBR(-1)	0.37
++5	R	31	1	oldWsR(-2)	0.42
++5	R	31	2	oldWsR(-2)	0.42
++5	R	31	2	oldWBR(-1)	0.29
++5	R	31	3	oldWBR(-1)	0.63
++5	ME	20	0	splitM	0.37
++5	ME	20	1	w20EBM	0.24
++5	ME	20	1	splitM	0.32
++5	ME	20	1	splitG	0.16
++5	ME	20	1	w20SBG	0.16
++5	ME	20	2	w20EBM	0.55
++5	ME	20	2	splitM	0.18
++5	ME	20	3	splitM	0.29
++5	ME	20	3	w20EBM	0.34
++5	ME	21	0	splitM	0.53
++5	ME	21	0	oldEBM(-1)	0.16
++5	ME	21	1	splitM	0.45
++5	ME	22	0	oldSsM(-1)	0.32
++5	ME	22	0	splitM	0.29
++5	ME	22	1	splitM	0.32
++5	ME	22	1	w22EBG	0.18
++5	ME	22	2	w22SesR	0.18
++5	ME	23	0	splitM	0.21
++5	ME	23	0	oldSsR(-1)	0.18
++5	ME	23	0	w23EBG	0.16
++5	ME	23	1	splitM	0.47
++5	ME	23	1	splitR	0.16
++5	ME	24	0	splitM	0.45
++5	ME	24	1	w24EBM	0.32
++5	ME	24	1	splitR	0.16
++5	ME	24	2	w24EBM	0.16
++5	ME	25	0	oldEBM(-1)	0.92
++5	ME	25	1	splitG	0.21
++5	ME	25	1	splitM	0.42
++5	ME	25	1	oldEBM(-1)	0.18
++5	ME	26	0	splitM	0.5
++5	ME	26	0	splitG	0.26
++5	ME	26	1	splitM	0.18
++5	ME	27	0	splitM	0.47
++5	ME	27	0	splitR	0.18
++5	ME	27	0	splitG	0.16
++5	ME	27	1	splitM	0.58
++5	ME	27	2	splitM	0.26
++5	ME	28	0	splitM	0.58
++5	ME	28	1	splitM	0.21
++5	ME	29	0	splitM	0.47
++5	ME	30	0	splitM	0.45
++5	ME	30	0	oldEsR(-2)	0.16
++5	ME	30	1	oldEsR(-2)	0.16
++5	ME	31	0	oldEsR(-3)	0.32
++5	ME	31	0	splitM	0.29
++5	ME	31	1	oldEsG(-2)	0.18
++5	ME	31	1	splitM	0.21
++5	ME	31	1	oldSBM(-2)	0.18
++5	ME	31	2	splitM	0.24
++5	MW	20	0	splitG	0.18
++5	MW	20	0	splitM	0.42
++5	MW	20	0	oldWBG(-1)	0.18
++5	MW	20	1	w20WBM	0.26
++5	MW	20	1	splitG	0.21
++5	MW	20	1	splitM	0.32
++5	MW	20	2	splitM	0.34
++5	MW	20	2	w20WBM	0.39
++5	MW	20	3	splitM	0.37
++5	MW	21	0	splitR	0.21
++5	MW	21	0	splitM	0.58
++5	MW	21	1	splitR	0.16
++5	MW	21	1	splitM	0.53
++5	MW	22	0	oldSsM(-1)	0.79
++5	MW	22	1	w22SwsG	0.21
++5	MW	22	1	oldSsM(-1)	0.26
++5	MW	22	1	w22WBM	0.18
++5	MW	22	2	w22SesR	0.16
++5	MW	22	2	w22SwsG	0.16
++5	MW	23	0	oldSsG(-1)	0.37
++5	MW	23	0	w23SBR	0.29
++5	MW	23	1	splitM	0.29
++5	MW	24	0	splitM	0.39
++5	MW	24	0	oldWsG(-1)	0.16
++5	MW	24	1	splitM	0.24
++5	MW	24	1	splitR	0.21
++5	MW	24	1	oldWsR(-1)	0.21
++5	MW	25	0	splitM	0.47
++5	MW	25	0	splitR	0.21
++5	MW	25	1	splitR	0.18
++5	MW	25	1	w25WBM	0.18
++5	MW	25	1	splitM	0.26
++5	MW	25	2	w25WBM	0.16
++5	MW	26	0	splitR	0.16
++5	MW	26	0	oldWBM(-1)	0.63
++5	MW	26	1	oldWBM(-1)	0.21
++5	MW	27	0	splitM	0.37
++5	MW	27	0	oldWBM(-2)	0.42
++5	MW	27	1	splitM	0.5
++5	MW	27	1	oldSBM(-1)	0.29
++5	MW	28	0	oldSBM(-2)	0.37
++5	MW	28	0	splitM	0.47
++5	MW	29	0	splitM	0.55
++5	MW	29	0	oldSBM(-3)	0.16
++5	MW	29	1	splitM	0.21
++5	MW	30	0	splitM	0.55
++5	MW	30	1	splitM	0.16
++5	MW	31	0	oldSBM(-2)	0.32
++5	MW	31	0	oldWsM(-3)	0.26
++5	MW	31	0	splitM	0.24
++5	MW	31	1	splitM	0.18
++5	MW	31	1	oldSBM(-2)	0.39
++5	MW	31	2	oldSsM(-1)	0.21
++5	MW	31	2	oldSsG(-1)	0.29
+diff --git a/tools/nylo-sim/policy.js b/tools/nylo-sim/policy.js
+index 7bb2837..d926881 100644
+--- a/tools/nylo-sim/policy.js
++++ b/tools/nylo-sim/policy.js
+@@ -19,7 +19,7 @@ function killP(w, big, hp, style) {
+   return (KILLP[key] = k / arr.length);
+ }
+ 
+-const FEATURES = ['bias', 'own', 'nVic', 'bigVic', 'nWrong', 'big', 'aggro', 'biting', 'life', 'walk', 'swap', 'same', 'stall', 'standsAtCheck', 'cleanup', 'cleanGone', 'speed', 'kills', 'inLane', 'claimed', 'bigSplitStall', 'wave', 'young', 'split', 'crowd', 'mustLast', 'bigLate', 'endRank', 'endGap', 'ownKills', 'lateWave', 'cleanBig', 'aggroLate', 'onlyMe', 'oldness', 'oldLate', 'flow'];
++const FEATURES = ['bias', 'own', 'nVic', 'bigVic', 'nWrong', 'big', 'aggro', 'biting', 'life', 'walk', 'swap', 'same', 'stall', 'standsAtCheck', 'cleanup', 'cleanGone', 'speed', 'kills', 'inLane', 'claimed', 'bigSplitStall', 'wave', 'young', 'split', 'crowd', 'mustLast', 'bigLate', 'endRank', 'endGap', 'ownKills', 'lateWave', 'cleanBig', 'aggroLate', 'onlyMe', 'oldness', 'oldLate', 'flow', 'seq'];
+ const NF = FEATURES.length + WEAPON_NAMES.length;
+ const POST_FEATURES = ['pbias', 'untilWave', 'ownLane', 'allLane', 'bigLane', 'postDist', 'othersThere', 'mine', 'pwave', 'pcrowd'];
+ const NP = POST_FEATURES.length;
+@@ -31,6 +31,33 @@ function postTile(room, p, lane) {
+   return cheb(b[0], b[1], m[0], m[1]) <= 3 ? b : m;
+ }
+ 
++/** A small nylo with no other one beside it, while another melee one is up (Blert: the scythe goes there by mistake). */
++function loneSmall(n, all) {
++  if (n.big) return false;
++  if (all.some((o) => o !== n && o.hp > 0 && n.x >= o.x - 1 && n.x <= o.x + o.size && n.z >= o.z - 1 && n.z <= o.z + o.size)) return false;
++  return all.some((o) => o !== n && o.hp > 0 && o.style === 'M');
++}
++
++/** Blert's sequences: per party size, seat, wave and attack since the wave came, how often each target is the one. */
++const SEQ = require('./sequences.json');
++
++/** A nylo as sequences.json names it at [wave]: this wave's by lane, slot, size and spawn colour; older ones by age; splits. */
++function seqLabel(n, wave) {
++  if (n.split) return 'split' + n.style;
++  if (n.wave < wave) return `old${n.lane}${n.big ? 'B' : 's'}${n.rot[0]}(-${wave - n.wave})`;
++  const same = WAVES[n.wave - 1].spawns.filter((s) => s.lane === n.lane);
++  let slot = '';
++  if (same.length > 1) slot = n.lane === 'S' ? (n.spawnX === Math.min(...same.map((s) => s.x)) ? 'w' : 'e') : (n.spawnZ === Math.max(...same.map((s) => s.y)) ? 'n' : 's');
++  return `w${n.wave}${n.lane}${slot}${n.big ? 'B' : 's'}${n.rot[0]}`;
++}
++
++/** The share of Blert's rooms in which this seat's next attack of the wave goes on [n]. */
++function seqShare(room, p, n) {
++  const slots = SEQ[room.scaleN]?.[p.role]?.[room.wave];
++  const slot = slots?.[p.waveK || 0];
++  return slot ? slot[seqLabel(n, room.wave)] || 0 : 0;
++}
++
+ function features(room, p, w, n, vic, wrong, ctx) {
+   const W = WEAPONS[w];
+   const f = new Float64Array(NF);
+@@ -76,6 +103,7 @@ function features(room, p, w, n, vic, wrong, ctx) {
+   f[34] = Math.max(0, Math.min(2, (room.wave - n.wave) / 5));
+   f[35] = room.wave >= 28 ? f[34] : 0;
+   f[36] = w === 'tome' && p.flow > 0 && room.t < p.flowUntil ? 1 : 0;
++  f[37] = seqShare(room, p, n);
+   f[FEATURES.length + WEAPON_NAMES.indexOf(w)] = 1;
+   return f;
+ }
+@@ -133,9 +161,11 @@ class LinearPolicy {
+       const W = WEAPONS[w];
+       if (W.spec && p.spec < W.spec) continue;
+       if (W.once && p.used[w]) continue;
++      if (w === 'chins' && p.chins <= 0) continue;
+       for (const n of wanted) {
+         if (n.style !== W.hits) continue;
+         if (W.range <= 1 && !room.meleeReach(n)) continue;
++        if (w === 'scythe' && loneSmall(n, all)) continue;
+         const vic = room.victims(w, n, p, wanted);
+         const wrong = room.wrongs(w, n, p, all);
+         if (wrong.some((o) => (o.nulled | (1 << p.i)) === full)) continue;
+diff --git a/tools/nylo-sim/sequences.json b/tools/nylo-sim/sequences.json
+new file mode 100644
+index 0000000..0b17b46
+--- /dev/null
++++ b/tools/nylo-sim/sequences.json
+@@ -0,0 +1 @@
++{"1":{"S":{"20":[{"oldSBR(-2)":0.34,"oldSBG(-1)":0.3,"oldWBR(-2)":0.18},{"oldSBR(-2)":0.16,"w20SBG":0.38,"oldSBG(-1)":0.2},{"w20SBG":0.36,"splitG":0.2},{"w20SBG":0.24,"splitR":0.32,"splitG":0.36}],"21":[{"splitG":0.3,"splitR":0.58},{"splitG":0.34,"splitR":0.5},{"splitR":0.5,"splitG":0.2},{"splitR":0.28}],"22":[{"oldWsG(-1)":0.2,"splitG":0.2,"splitR":0.4,"oldEsR(-1)":0.2},{"oldEsR(-1)":0.38,"oldWsG(-1)":0.2,"splitR":0.36},{"splitR":0.34,"oldEsR(-1)":0.46},{"splitR":0.32,"oldEsR(-1)":0.48}],"23":[{"splitR":0.2,"oldSsG(-1)":0.44,"oldSsR(-1)":0.2},{"splitR":0.34,"oldEBG(-1)":0.26,"splitG":0.18},{"splitR":0.32,"splitG":0.16},{"splitR":0.2}],"24":[{"splitR":0.34,"oldSBR(-1)":0.44},{"oldSBR(-1)":0.18,"splitR":0.24,"w24SBG":0.4},{"w24SBG":0.46,"splitR":0.22},{"w24WBR":0.22,"w24SBG":0.3}],"25":[{"splitR":0.22,"splitG":0.26,"oldSBG(-1)":0.18},{"splitR":0.36,"splitG":0.26,"oldWBR(-1)":0.16},{"splitR":0.3,"splitG":0.34},{"splitR":0.18}],"26":[{"oldWBM(-1)":0.4,"splitR":0.26,"splitG":0.22},{"splitR":0.2,"w26WBG":0.16,"oldWBM(-1)":0.2},{"splitR":0.16,"w26WBG":0.16},{"splitG":0.16}],"27":[{"oldWBG(-1)":0.28,"splitR":0.16,"splitG":0.2,"oldWBM(-2)":0.24},{"oldWBG(-1)":0.46,"splitR":0.28,"splitG":0.2},{"splitR":0.34,"oldWBG(-1)":0.2,"splitG":0.32},{"splitR":0.24}],"28":[{"splitR":0.34,"oldSBM(-1)":0.26,"splitG":0.26},{"splitR":0.44,"oldSBM(-1)":0.38},{"splitR":0.34,"oldSBM(-1)":0.3},{"oldSBM(-1)":0.2,"splitR":0.22,"w28SesM":0.18}],"29":[{"splitR":0.3,"oldSsG(-1)":0.18,"oldWsR(-1)":0.26},{"splitR":0.28,"oldSsG(-1)":0.28},{"splitR":0.26},{"w29WnsM":0.38}],"30":[{"oldWsM(-1)":0.26,"oldEsR(-1)":0.28},{"oldWsR(-1)":0.26},{"w30EBG":0.24,"oldEsR(-1)":0.16},{"w30EBG":0.2}],"31":[{"oldEBG(-1)":0.56,"oldWBR(-1)":0.2},{"oldEBG(-1)":0.3,"oldWBR(-1)":0.38,"splitR":0.18},{"oldWBR(-1)":0.46,"splitR":0.24},{"splitR":0.28,"oldWBR(-1)":0.26}]}},"2":{"G":{"20":[{"oldEBG(-1)":0.33,"oldWBG(-1)":0.15,"oldSBG(-1)":0.41},{"w20SBG":0.7,"oldSBG(-1)":0.17},{"oldSBG(-1)":0.26,"oldWBG(-1)":0.22,"splitG":0.39},{"w20SBG":0.35,"splitG":0.39}],"21":[{"w21WnsG":0.33,"splitG":0.56},{"splitM":0.47,"w21WnsG":0.16},{},{}],"22":[{"splitM":0.48,"oldWBM(-2)":0.17,"splitG":0.22},{"splitG":0.91},{"splitG":0.83},{"w22SwsG":0.48,"splitG":0.24}],"23":[{"oldSsG(-1)":0.8},{"oldEBG(-1)":0.3,"splitM":0.41},{},{}],"24":[{"splitM":0.2,"oldSBR(-1)":0.17,"splitG":0.28,"w24SBG":0.17},{"w24SBG":0.8},{"splitG":0.17,"w24SBG":0.3},{}],"25":[{"splitM":0.15,"splitG":0.39,"oldSBG(-1)":0.37},{"oldEBM(-1)":0.5,"splitG":0.24},{"oldEBM(-1)":0.37},{}],"26":[{"oldEBM(-2)":0.2,"oldWBM(-1)":0.57,"splitG":0.15},{"oldWBM(-1)":0.28},{},{}],"27":[{"oldWBM(-2)":0.39,"oldWBG(-1)":0.46},{"w27WBG":0.28,"oldWBG(-1)":0.5},{"oldWBG(-1)":0.17,"w27WBG":0.33,"splitG":0.15},{}],"28":[{"oldWBG(-2)":0.33,"splitG":0.33,"oldWBG(-1)":0.28},{"splitG":0.61,"oldWBG(-1)":0.2},{"splitG":0.48,"oldSBM(-2)":0.15},{"oldSBM(-2)":0.41}],"29":[{"oldEsR(-1)":0.24,"splitM":0.41},{"splitG":0.15,"splitM":0.3},{},{}],"30":[{"splitM":0.39,"oldSBM(-1)":0.2},{"oldSBM(-1)":0.3,"splitM":0.28},{"oldSBM(-1)":0.15},{}],"31":[{"oldEBG(-1)":0.22,"oldSBM(-2)":0.41,"splitM":0.26},{"oldEBG(-1)":0.52,"oldSBM(-2)":0.2},{"splitG":0.22,"w31EnsG":0.22,"oldEBG(-1)":0.37},{"splitG":0.26,"w31EnsG":0.22}]},"R":{"20":[{"oldSBR(-2)":0.35,"oldEBR(-2)":0.46},{"splitR":0.22,"oldWBG(-1)":0.2,"oldEBR(-2)":0.3},{"w20WBM":0.22,"oldEBR(-2)":0.2,"splitR":0.28},{"splitR":0.35,"w20WBM":0.57}],"21":[{"splitR":0.89},{"w21EssR":0.33,"w21EnsR":0.33,"splitR":0.31},{"splitR":0.84},{"splitR":0.64,"splitG":0.16}],"22":[{"splitG":0.2,"splitR":0.74},{"splitR":0.74,"oldEsR(-1)":0.17},{"splitR":0.8},{"splitR":0.63,"splitG":0.2}],"23":[{"splitG":0.15,"w23SBR":0.48,"splitR":0.28},{"w23SBR":0.5,"w23WnsG":0.5},{"w23WnsG":0.48},{}],"24":[{"oldWsG(-1)":1.0},{"splitR":0.22,"oldWsR(-1)":0.74},{"splitR":0.37,"oldWsR(-1)":0.28,"w24WBR":0.28},{"w24WBR":0.72,"splitR":0.2}],"25":[{"oldWBR(-1)":0.26,"splitR":0.5,"splitG":0.2},{"splitR":0.57,"splitG":0.33},{"splitG":0.17,"splitR":0.72},{"splitR":0.59,"splitG":0.15}],"26":[{"splitR":0.72,"oldSBR(-1)":0.15},{"splitG":0.17,"splitR":0.61,"oldSBR(-1)":0.22},{"oldSBR(-1)":0.2,"splitR":0.5},{}],"27":[{"oldSBR(-2)":0.28,"splitR":0.63},{"splitR":0.39,"oldSBR(-2)":0.33,"splitG":0.22},{"splitG":0.15,"oldSBR(-2)":0.24,"splitR":0.48},{"splitR":0.48,"oldSBR(-2)":0.22}],"28":[{"splitR":0.33,"oldSBM(-1)":0.39,"oldSBR(-3)":0.17},{"oldSBM(-1)":0.67,"splitR":0.2},{"oldSBM(-1)":0.35,"splitR":0.35},{"splitR":0.24,"w28SesM":0.39}],"29":[{"splitR":0.61,"oldSsG(-1)":0.15},{"splitR":0.67},{"splitR":0.57},{"w29WnsM":0.37}],"30":[{"oldWsM(-1)":0.43,"splitR":0.33},{"oldWsR(-1)":0.37,"oldWsM(-1)":0.17,"splitR":0.28},{"oldWsM(-1)":0.17,"splitR":0.26},{"w30SesM":0.15,"w30WBR":0.15}],"31":[{"oldWBR(-1)":0.22,"oldSsM(-1)":0.26,"splitR":0.24},{"oldSsM(-1)":0.2,"oldWBR(-1)":0.43,"splitR":0.2},{"w31WnsM":0.22,"oldSsM(-1)":0.37,"splitR":0.15},{"w31WnsM":0.59,"w31WssR":0.17}]}},"3":{"G":{"20":[{"oldSBG(-1)":0.4,"w20SBG":0.2},{"w20SBG":0.82},{"splitG":0.56,"oldSBG(-1)":0.18,"w20SBG":0.16},{"splitG":0.71,"splitR":0.16}],"21":[{"splitG":0.6,"w21WnsG":0.22},{"splitG":0.44,"w21WnsG":0.18},{},{}],"22":[{"splitG":0.42,"w22EBG":0.51},{"w22EBG":0.67,"splitG":0.27},{"w22WBM":0.16,"w22EBG":0.24,"splitG":0.36},{"splitG":0.31}],"23":[{"w23EBG":0.71,"splitG":0.27},{"splitG":0.18,"w23EBG":0.36,"splitR":0.2,"w23SBR":0.16},{"splitG":0.36,"splitR":0.16},{}],"24":[{"splitG":0.24,"splitR":0.24,"w24SBG":0.36,"oldSBR(-1)":0.16},{"w24SBG":0.67,"splitG":0.2},{"splitG":0.38,"splitR":0.22,"w24SBG":0.2},{"splitR":0.24}],"25":[{"w25EBG":0.4,"splitR":0.42},{"splitG":0.2,"w25EBG":0.73},{"splitG":0.47,"splitR":0.29},{"splitR":0.16,"splitG":0.24}],"26":[{"w26WBG":0.2,"splitG":0.51,"splitR":0.27},{"w26WBG":0.76},{},{}],"27":[{"splitG":0.31,"oldWBG(-1)":0.67},{"w27WBG":0.62},{"w27WBG":0.6,"oldEBG(-1)":0.2},{}],"28":[{"oldWBG(-1)":0.42,"oldEBG(-1)":0.18,"oldEBG(-2)":0.2},{"oldEBG(-1)":0.73},{},{}],"29":[{"oldEsG(-1)":0.38,"oldEBG(-2)":0.33},{"splitG":0.49},{"oldWsR(-1)":0.27,"oldEsG(-1)":0.27,"splitG":0.27},{"oldWsR(-1)":0.22,"w29EssR":0.24}],"30":[{"splitG":0.3,"oldWsR(-2)":0.2,"oldEsR(-1)":0.32},{"w30EBG":0.61},{"w30EBG":0.2},{}],"31":[{"oldEBG(-1)":0.67},{"w31EnsG":0.22,"oldEBG(-1)":0.22,"splitG":0.24},{"splitG":0.44,"w31EnsG":0.2},{"splitG":0.38,"w31EnsG":0.2}]},"R":{"20":[{"oldEBR(-2)":0.31,"oldSBR(-2)":0.18},{"splitR":0.2,"oldWBG(-1)":0.18,"oldEBR(-2)":0.18},{"splitR":0.31},{"w20WBM":0.53,"splitR":0.27}],"21":[{"splitR":0.91},{"w21EssR":0.2,"splitR":0.53,"w21EnsR":0.27},{"splitR":0.56,"w21EnsR":0.29},{"splitR":0.76}],"22":[{"splitR":0.8},{"oldEsR(-1)":0.42,"splitR":0.44},{"splitR":0.62,"w22WBM":0.22},{"w22WBM":0.76}],"23":[{"w23SBR":0.89},{"w23WnsG":0.89},{},{}],"24":[{"oldWsG(-1)":1.0},{"oldWsR(-1)":0.91},{"w24WBR":0.91},{"splitR":0.62}],"25":[{"splitR":0.67,"oldWsR(-2)":0.18},{"w25SBR":0.82,"splitR":0.18},{"splitR":0.53,"w25SBR":0.18},{}],"26":[{"splitR":0.64,"splitG":0.18},{"w26EBG":0.18,"splitR":0.58},{"splitR":0.31,"w26EBG":0.22},{}],"27":[{"splitG":0.18,"splitR":0.38,"oldEBG(-1)":0.38},{"splitR":0.56,"oldEBG(-1)":0.33},{"splitR":0.87},{"splitR":0.69}],"28":[{"oldSBM(-1)":0.16,"splitR":0.82},{"oldSBM(-1)":0.73,"splitR":0.24},{"splitR":0.31,"oldSBM(-1)":0.36},{}],"29":[{"oldSBM(-2)":0.4,"splitR":0.4},{"splitR":0.58,"oldSsM(-1)":0.22},{"splitR":0.2,"oldSsG(-1)":0.47,"oldSsM(-1)":0.18},{"oldSsG(-1)":0.2,"w29WnsM":0.53}],"30":[{"splitR":0.59,"oldWsM(-1)":0.16},{"splitR":0.7},{"splitR":0.36,"w30WBR":0.25},{}],"31":[{"splitR":0.36,"oldSsM(-1)":0.22,"oldWBR(-1)":0.24},{"oldWBR(-1)":0.58,"oldSsM(-1)":0.29},{"oldSsM(-1)":0.4,"w31WnsM":0.24},{"w31WnsM":0.44,"w31WssR":0.27,"oldWBR(-1)":0.18}]},"M":{"20":[{"oldWBG(-1)":0.29,"splitM":0.2,"oldSBG(-1)":0.18},{"oldWBG(-1)":0.24},{"w20EBM":0.44,"splitM":0.16},{"w20EBM":0.49,"splitM":0.27}],"21":[{"splitM":0.84},{"splitM":0.58},{"splitR":0.16},{}],"22":[{"oldSsM(-1)":0.73,"splitR":0.18},{"w22SwsG":0.58,"oldSsM(-1)":0.27},{"w22SesR":0.49,"w22SwsG":0.29},{}],"23":[{"w23EBG":0.8},{"splitR":0.27,"splitM":0.42,"splitG":0.18},{"splitR":0.24},{}],"24":[{"splitR":0.38,"splitM":0.36,"splitG":0.18},{"splitR":0.31,"splitG":0.18,"splitM":0.24},{"splitM":0.16,"splitG":0.16,"splitR":0.22},{}],"25":[{"oldEBM(-1)":0.67},{"oldEBM(-1)":0.4},{"w25WBM":0.24},{}],"26":[{"oldWBM(-1)":0.8},{},{},{}],"27":[{"splitM":0.58},{"oldSBM(-1)":0.49,"splitM":0.29},{},{}],"28":[{"oldSBM(-2)":0.8},{},{},{}],"29":[{"oldWsM(-1)":0.18,"splitM":0.42,"oldSBM(-3)":0.16},{"oldWsM(-1)":0.53},{"w29SBM":0.49},{}],"30":[{"splitM":0.27,"oldSBM(-1)":0.48},{"splitM":0.18,"oldSBM(-1)":0.27},{},{}],"31":[{"splitM":0.47,"oldSBM(-2)":0.27},{"splitM":0.56},{"splitM":0.51},{}]}},"4":{"G":{"20":[{"splitG":0.19,"w20SBG":0.49},{"w20SBG":0.44,"splitG":0.37},{"splitG":0.7},{"splitG":0.65}],"21":[{"splitG":0.47,"w21WnsG":0.37},{"splitG":0.53},{},{}],"22":[{"w22EBG":0.33,"splitG":0.63},{"w22WBM":0.3,"w22EBG":0.51},{"w22WBM":0.37},{}],"23":[{"w23EBG":0.86},{"splitG":0.63},{"splitG":0.16},{}],"24":[{"splitG":0.23,"w24SBG":0.53},{"w24SBG":0.44,"splitG":0.49},{"splitG":0.28,"splitR":0.16},{}],"25":[{"w25EBG":0.44,"splitG":0.28},{"splitG":0.35,"w25EBG":0.53},{"w25EBG":0.16,"splitG":0.44},{}],"26":[{"splitG":0.44,"w26WBG":0.33},{"w26WBG":0.51},{},{}],"27":[{"splitG":0.33,"oldWBG(-1)":0.47},{"splitG":0.16,"w27WBG":0.63},{"splitG":0.47,"w27WBG":0.28},{}],"28":[{"splitG":0.65,"oldWBG(-1)":0.16},{"splitG":0.58},{},{}],"29":[{"splitG":0.58},{"splitG":0.4},{},{}],"30":[{"oldWsM(-2)":0.16,"oldWsR(-2)":0.16,"splitG":0.47},{"oldWsR(-2)":0.33,"w30EBG":0.26},{},{}],"31":[{"oldEBG(-1)":0.49,"oldWsR(-3)":0.19,"splitG":0.21},{"oldEBG(-1)":0.44},{"oldEBG(-1)":0.26,"splitG":0.19,"oldEsR(-2)":0.21},{"oldEsR(-2)":0.33,"splitG":0.21}]},"R":{"20":[{"oldEBR(-2)":0.28,"splitR":0.42},{"splitR":0.28,"splitG":0.23,"w20WBM":0.28},{"w20WBM":0.4,"splitR":0.49},{"splitR":0.6,"w20WBM":0.19}],"21":[{"w21EnsR":0.16,"splitR":0.6},{"splitR":0.42,"w21EnsR":0.35,"w21EssR":0.16},{"splitR":0.72},{"splitR":0.42}],"22":[{"splitR":0.74},{"splitR":0.4,"oldEsR(-1)":0.28,"w22WBM":0.16},{"w22WBM":0.35,"splitR":0.3},{"splitR":0.16,"w22WBM":0.3}],"23":[{"w23SBR":0.81},{"w23WnsG":0.79},{},{}],"24":[{"oldWsG(-1)":0.91},{"oldWsR(-1)":0.63,"w24WBR":0.37},{"w24WBR":0.63,"splitR":0.21},{"splitR":0.53}],"25":[{"splitR":0.74,"oldWsR(-2)":0.19},{"w25SBR":0.88},{"w25SBR":0.26,"splitR":0.53},{}],"26":[{"oldSBR(-1)":0.19,"splitR":0.6},{"splitR":0.74},{"splitR":0.72},{}],"27":[{"splitR":0.77,"splitG":0.16},{"splitR":0.86},{"splitR":0.7},{"splitR":0.56}],"28":[{"splitR":0.53,"oldSBM(-1)":0.4},{"splitR":0.23,"oldSBM(-1)":0.65},{"oldSBM(-1)":0.35,"splitR":0.23},{}],"29":[{"oldSBM(-2)":0.49,"splitR":0.4},{"splitR":0.49,"oldSsM(-1)":0.35},{"oldSsM(-1)":0.49},{}],"30":[{"oldSsM(-2)":0.86},{"oldSsG(-2)":0.88},{"oldWsM(-1)":0.77},{}],"31":[{"oldWsM(-2)":0.84},{"oldWBR(-1)":0.74,"oldWsR(-2)":0.21},{"oldWsR(-2)":0.58,"oldWBR(-1)":0.21},{"w31WssR":0.19,"w31WnsM":0.19,"oldWBR(-1)":0.51}]},"M":{"20":[{"oldWBG(-1)":0.23,"splitM":0.33},{"splitM":0.35,"w20WBM":0.21,"splitR":0.16,"splitG":0.21},{"splitM":0.42,"w20WBM":0.33},{"splitM":0.56}],"21":[{"splitM":0.79},{"splitM":0.56,"splitR":0.19},{},{}],"22":[{"oldSsM(-1)":0.74},{"oldSsM(-1)":0.28,"w22SwsG":0.23,"w22WBM":0.35},{"w22SesR":0.23},{}],"23":[{"w23SBR":0.72},{"splitM":0.33,"splitR":0.21},{},{}],"24":[{"splitM":0.42,"splitR":0.21},{"splitM":0.16,"oldWsR(-1)":0.21},{"splitM":0.19},{}],"25":[{"splitM":0.42,"splitR":0.23},{"splitR":0.35,"splitM":0.35},{"w25WBM":0.37},{}],"26":[{"oldWBM(-1)":0.81},{"oldWBM(-1)":0.16},{},{}],"27":[{"splitM":0.72,"splitG":0.16},{"splitM":0.35,"oldSBM(-1)":0.42},{"oldSBM(-1)":0.16},{}],"28":[{"splitM":0.28,"oldSBM(-2)":0.6},{},{},{}],"29":[{"splitM":0.6},{},{},{}],"30":[{"splitM":0.53,"oldWsM(-2)":0.16},{},{},{}],"31":[{"splitM":0.19,"oldSBM(-2)":0.53},{"oldSBM(-2)":0.47,"oldSsG(-1)":0.23,"oldSsM(-1)":0.16},{"oldSsM(-1)":0.33,"oldSsG(-1)":0.26},{}]},"F":{"20":[{"oldWBG(-1)":0.26,"w20SBG":0.37},{"w20SBG":0.37,"w20EBM":0.28,"splitG":0.23},{"w20EBM":0.7},{"w20EBM":0.4,"splitM":0.35}],"21":[{"splitG":0.33,"splitM":0.56},{"splitM":0.33,"splitG":0.35},{},{}],"22":[{"w22EBG":0.7},{"w22EBG":0.4,"w22WBM":0.47},{"splitG":0.19},{}],"23":[{"w23EBG":0.86},{"w23EBG":0.16,"splitG":0.21,"splitM":0.37,"splitR":0.19},{},{}],"24":[{"w24SBG":0.58},{"splitG":0.21,"w24SBG":0.16,"w24EBM":0.35,"splitR":0.19},{"w24EBM":0.33},{}],"25":[{"oldEBM(-1)":0.91},{"w25EBG":0.4,"splitM":0.16,"splitG":0.19},{},{}],"26":[{"w26EBG":0.47,"splitG":0.19},{"w26EBG":0.4},{},{}],"27":[{"w27EBG":0.26,"splitG":0.19,"oldEBG(-1)":0.44},{"splitG":0.26,"w27EBG":0.58},{"splitG":0.37},{}],"28":[{"splitG":0.53},{"oldEBG(-1)":0.26,"w28EnsG":0.33},{},{}],"29":[{"oldEsG(-1)":0.42,"oldEBG(-2)":0.19,"splitG":0.16},{"w29EnsG":0.53},{},{}],"30":[{"oldEsG(-1)":0.47,"oldEsR(-2)":0.16},{"oldEsR(-2)":0.42},{},{}],"31":[{"oldEsR(-3)":0.28,"splitM":0.26},{"splitM":0.37},{"splitG":0.16,"splitM":0.3,"oldWsM(-3)":0.21},{"splitM":0.21}]}},"5":{"GE":{"20":[{"oldSBG(-1)":0.26,"w20SBG":0.24,"splitG":0.21,"oldEBG(-1)":0.18},{"w20SBG":0.39,"splitG":0.29},{"splitG":0.45,"w20SBG":0.18},{"splitG":0.37,"splitR":0.16}],"21":[{"w21WnsG":0.18,"splitG":0.45},{"splitG":0.53},{"splitG":0.26},{}],"22":[{"splitG":0.5,"w22EBG":0.34},{"w22EBG":0.45,"splitG":0.21},{"w22EBG":0.18},{}],"23":[{"w23EBG":0.63},{"w23EBG":0.29,"splitG":0.26},{"splitG":0.24},{}],"24":[{"w24SBG":0.39,"splitG":0.34},{"splitG":0.24,"w24SBG":0.45},{"splitG":0.26},{}],"25":[{"w25EBG":0.42,"splitG":0.34},{"w25EBG":0.42,"splitG":0.34},{"splitG":0.16},{}],"26":[{"w26EBG":0.29,"splitG":0.29,"splitR":0.21},{"w26EBG":0.26},{},{}],"27":[{"oldEBG(-1)":0.55,"splitG":0.16},{"w27EBG":0.55,"splitG":0.21,"oldEBG(-1)":0.21},{"oldEBG(-1)":0.26,"splitG":0.26},{}],"28":[{"splitG":0.34,"oldEBG(-1)":0.21,"oldEBG(-2)":0.34},{"w28EnsG":0.42,"oldEBG(-1)":0.26},{},{}],"29":[{"oldEsG(-1)":0.53,"oldEBG(-2)":0.24},{"w29EnsG":0.42},{},{}],"30":[{"oldEsR(-2)":0.16,"oldEsG(-1)":0.47},{"w30EBG":0.37,"oldEsG(-2)":0.16,"splitG":0.16},{},{}],"31":[{"oldEBG(-1)":0.71},{"oldEsR(-2)":0.32,"w31EnsG":0.18,"oldEBG(-1)":0.37},{"splitG":0.21,"oldEsR(-2)":0.32,"oldEBG(-1)":0.32},{"w31EnsG":0.29,"oldEsR(-2)":0.24,"splitG":0.16,"oldEBG(-1)":0.16}]},"GW":{"20":[{"oldSBG(-1)":0.26,"oldWBG(-1)":0.21,"splitG":0.21,"w20SBG":0.16},{"w20SBG":0.5,"splitG":0.32},{"splitG":0.45,"splitR":0.24,"w20SBG":0.18},{"splitG":0.55}],"21":[{"w21WnsG":0.55,"splitG":0.29},{"splitG":0.55},{},{}],"22":[{"w22EBG":0.26,"splitG":0.61},{"w22WBM":0.18,"splitG":0.29,"w22EBG":0.29},{"splitG":0.26,"w22WBM":0.16},{}],"23":[{"w23EBG":0.66},{"splitG":0.34},{},{}],"24":[{"w24SBG":0.37,"splitG":0.32,"oldSBR(-1)":0.16},{"splitG":0.34,"w24SBG":0.42},{"splitG":0.18},{}],"25":[{"splitR":0.18,"splitG":0.53,"w25EBG":0.18},{"w25EBG":0.5,"splitG":0.29},{"splitG":0.53},{}],"26":[{"w26WBG":0.37,"splitG":0.42},{"w26WBG":0.39},{},{}],"27":[{"oldWBG(-1)":0.66,"splitG":0.16},{"w27WBG":0.45,"oldWBG(-1)":0.24,"splitG":0.24},{"w27WBG":0.37,"splitG":0.21,"oldWBG(-1)":0.16},{}],"28":[{"splitG":0.39,"oldWBG(-1)":0.32},{"splitG":0.32,"oldWBG(-1)":0.29},{},{}],"29":[{"splitG":0.47,"oldWBG(-2)":0.18},{"splitG":0.53},{},{}],"30":[{"oldWsR(-2)":0.16,"splitG":0.63},{"oldWsR(-2)":0.66},{},{}],"31":[{"splitG":0.32,"oldWsR(-3)":0.45},{"splitG":0.37,"oldWsM(-2)":0.24,"oldWsR(-3)":0.16},{"splitG":0.42,"oldWsM(-2)":0.21},{"oldWsM(-2)":0.24,"splitG":0.32}]},"R":{"20":[{"oldWBG(-1)":0.18,"splitR":0.45,"oldSBR(-2)":0.18},{"splitG":0.21,"splitR":0.47},{"splitR":0.47,"w20WBM":0.26},{"splitR":0.58,"w20WBM":0.21}],"21":[{"w21EnsR":0.21,"splitR":0.58,"w21EssR":0.16},{"splitR":0.55,"w21EssR":0.16,"w21EnsR":0.18},{"splitR":0.63},{"splitR":0.21}],"22":[{"oldEsR(-1)":0.24,"splitR":0.68},{"splitR":0.32,"w22WBM":0.21,"oldEsR(-1)":0.29},{"w22WBM":0.39,"oldEsR(-1)":0.16,"splitR":0.18},{"w22WBM":0.21}],"23":[{"w23SBR":0.74},{"w23WnsG":0.63},{},{}],"24":[{"oldWsG(-1)":0.68},{"oldWsR(-1)":0.5,"w24WBR":0.34},{"w24WBR":0.42,"splitR":0.29},{"splitR":0.18}],"25":[{"oldWsR(-2)":0.16,"splitR":0.66},{"w25SBR":0.58,"splitR":0.29},{"w25SBR":0.34,"splitR":0.32},{}],"26":[{"splitR":0.58,"oldSBR(-1)":0.32},{"splitR":0.63},{"splitR":0.42},{}],"27":[{"splitR":0.79},{"splitR":0.68},{"splitR":0.61},{"splitR":0.42}],"28":[{"oldSBM(-1)":0.42,"splitR":0.53},{"oldSBM(-1)":0.68,"splitR":0.26},{"splitR":0.26,"oldSBM(-1)":0.34},{}],"29":[{"splitR":0.34,"oldSBM(-2)":0.63},{"splitR":0.37,"oldSBM(-2)":0.34,"oldSsM(-1)":0.24},{"oldSsM(-1)":0.37},{}],"30":[{"oldSsM(-2)":0.63},{"oldSsG(-2)":0.66},{"oldWsM(-1)":0.5,"splitR":0.16},{}],"31":[{"oldWsM(-2)":0.61,"splitR":0.21},{"oldWBR(-1)":0.37,"oldWsR(-2)":0.42},{"oldWsR(-2)":0.42,"oldWBR(-1)":0.29},{"oldWBR(-1)":0.63}]},"ME":{"20":[{"splitM":0.37},{"w20EBM":0.24,"splitM":0.32,"splitG":0.16,"w20SBG":0.16},{"w20EBM":0.55,"splitM":0.18},{"splitM":0.29,"w20EBM":0.34}],"21":[{"splitM":0.53,"oldEBM(-1)":0.16},{"splitM":0.45},{},{}],"22":[{"oldSsM(-1)":0.32,"splitM":0.29},{"splitM":0.32,"w22EBG":0.18},{"w22SesR":0.18},{}],"23":[{"splitM":0.21,"oldSsR(-1)":0.18,"w23EBG":0.16},{"splitM":0.47,"splitR":0.16},{},{}],"24":[{"splitM":0.45},{"w24EBM":0.32,"splitR":0.16},{"w24EBM":0.16},{}],"25":[{"oldEBM(-1)":0.92},{"splitG":0.21,"splitM":0.42,"oldEBM(-1)":0.18},{},{}],"26":[{"splitM":0.5,"splitG":0.26},{"splitM":0.18},{},{}],"27":[{"splitM":0.47,"splitR":0.18,"splitG":0.16},{"splitM":0.58},{"splitM":0.26},{}],"28":[{"splitM":0.58},{"splitM":0.21},{},{}],"29":[{"splitM":0.47},{},{},{}],"30":[{"splitM":0.45,"oldEsR(-2)":0.16},{"oldEsR(-2)":0.16},{},{}],"31":[{"oldEsR(-3)":0.32,"splitM":0.29},{"oldEsG(-2)":0.18,"splitM":0.21,"oldSBM(-2)":0.18},{"splitM":0.24},{}]},"MW":{"20":[{"splitG":0.18,"splitM":0.42,"oldWBG(-1)":0.18},{"w20WBM":0.26,"splitG":0.21,"splitM":0.32},{"splitM":0.34,"w20WBM":0.39},{"splitM":0.37}],"21":[{"splitR":0.21,"splitM":0.58},{"splitR":0.16,"splitM":0.53},{},{}],"22":[{"oldSsM(-1)":0.79},{"w22SwsG":0.21,"oldSsM(-1)":0.26,"w22WBM":0.18},{"w22SesR":0.16,"w22SwsG":0.16},{}],"23":[{"oldSsG(-1)":0.37,"w23SBR":0.29},{"splitM":0.29},{},{}],"24":[{"splitM":0.39,"oldWsG(-1)":0.16},{"splitM":0.24,"splitR":0.21,"oldWsR(-1)":0.21},{},{}],"25":[{"splitM":0.47,"splitR":0.21},{"splitR":0.18,"w25WBM":0.18,"splitM":0.26},{"w25WBM":0.16},{}],"26":[{"splitR":0.16,"oldWBM(-1)":0.63},{"oldWBM(-1)":0.21},{},{}],"27":[{"splitM":0.37,"oldWBM(-2)":0.42},{"splitM":0.5,"oldSBM(-1)":0.29},{},{}],"28":[{"oldSBM(-2)":0.37,"splitM":0.47},{},{},{}],"29":[{"splitM":0.55,"oldSBM(-3)":0.16},{"splitM":0.21},{},{}],"30":[{"splitM":0.55},{"splitM":0.16},{},{}],"31":[{"oldSBM(-2)":0.32,"oldWsM(-3)":0.26,"splitM":0.24},{"splitM":0.18,"oldSBM(-2)":0.39},{"oldSsM(-1)":0.21,"oldSsG(-1)":0.29},{}]}}}
+\ No newline at end of file
+diff --git a/tools/nylo-sim/sim.js b/tools/nylo-sim/sim.js
+index ea1eeab..074366f 100644
+--- a/tools/nylo-sim/sim.js
++++ b/tools/nylo-sim/sim.js
+@@ -11,6 +11,8 @@ const NOSPEC = !!process.env.NYLO_NOSPEC;
+ const SCALES = JSON.parse(fs.readFileSync(path.join(__dirname, 'scales.json'))); // per party size: roles, kits, prefires, hitpoints
+ 
+ const FIRST_WAVE = 3, CYCLE = 4, CAP_WAVE = 20, CAP_EARLY = 12, CAP_LATE = 24;
++/** Chinchompas a player brings into the room (the owner: 15 or fewer, and rarely all thrown). */
++const CHINS = 15;
+ const SMALL_HP = 8, BIG_HP = 16, SMALL_LIFE = 52, BIG_LIFE = 53, BIG_BOOM_TICKS = 3, DETONATE_TICKS = 2;
+ const BIG_DEATH = 6, SMALL_DEATH = 2, NYLO_SPEED = 4, AGGRO_RANGE = 2, LANE_TICKS = 14;
+ const FLICK_1 = 5, FLICK_2 = 7, FLICK_3 = 26, BOSS_LEAD = 16, FREEZE_TICKS = 33;
+@@ -75,6 +77,7 @@ class Room {
+     this.nylos = [];
+     this.dying = [];
+     const sc = SCALES[opts.scale || 3];
++    this.scaleN = opts.scale || 3;
+     this.smallHp = sc.smallHp; this.bigHp = sc.bigHp; this.prefires = sc.prefires;
+     this.pillars = PILLARS0.map(([name, x, y]) => ({ name, x, y, hp: sc.pillarHp }));
+     this.stalls = 0;
+@@ -83,7 +86,7 @@ class Room {
+     this.lastWaveAt = 0;
+     this.hits = []; // {at, nylo, dmg, player, wrong}
+     this.nextId = 1;
+-    this.players = sc.roles.map((r, i) => ({ i, role: r.key, style: r.style, kit: NOSPEC ? r.kit.filter((w) => w !== 'tomespec') : r.kit, x: 32, z: 30, readyAt: 0, set: r.kit[0], target: null, spec: 1000, tx: 32, tz: 30, used: {}, flow: 0, flowUntil: -1, dc: r.style === 'G' || NOSPEC ? null : { charges: DC_CHARGES, until: DC_TICKS } }));
++    this.players = sc.roles.map((r, i) => ({ i, role: r.key, style: r.style, kit: NOSPEC ? r.kit.filter((w) => w !== 'tomespec') : r.kit, x: 32, z: 30, readyAt: 0, set: r.kit[0], target: null, spec: 1000, tx: 32, tz: 30, used: {}, chins: CHINS, flow: 0, flowUntil: -1, dc: r.style === 'G' || NOSPEC ? null : { charges: DC_CHARGES, until: DC_TICKS } }));
+     this.log = opts.log ? [] : null;
+     this.stats = opts.stats ? [] : null;
+   }
+@@ -95,7 +98,7 @@ class Room {
+   lifeLeft(n) { return (n.big ? BIG_LIFE : SMALL_LIFE) - (this.t - n.born); }
+ 
+   spawnNylo(s) {
+-    const n = { id: this.nextId++, x: s.x, z: s.y, big: s.big, size: s.big ? 2 : 1, hp: s.big ? this.bigHp : this.smallHp, born: this.t, lane: s.lane, rot: s.rot, style: s.rot[0],
++    const n = { id: this.nextId++, x: s.x, z: s.y, big: s.big, size: s.big ? 2 : 1, hp: s.big ? this.bigHp : this.smallHp, born: this.t, lane: s.lane, rot: s.rot, style: s.rot[0], spawnX: s.x, spawnZ: s.y,
+       aggro: s.target === 'A', pillar: s.target === 'A' ? null : this.pillars.find((p) => p.name === s.target), wave: this.wave, nulled: 0, pending: 0, diedAt: -1, exploding: -1,
+       frozenUntil: -1, nextAttack: 0, biting: false, gone: false, key: `w${this.wave}:${s.x}:${s.y}:${s.big ? 'B' : 's'}`, split: false };
+     this.nylos.push(n);
+@@ -146,6 +149,7 @@ class Room {
+     if (this.roomCount() >= this.cap()) { this.stalls++; return; }
+     const w = WAVES[this.wave];
+     this.wave++;
++    for (const p of this.players) p.waveK = 0;
+     for (const s of w.spawns) this.spawnNylo(s);
+     this.lastWaveAt = this.t;
+     if (this.wave === WAVES.length) this.wave31At = this.t;
+@@ -366,6 +370,8 @@ class Room {
+     if (W.freeze) for (const o of [...vic, ...wrong].slice(0, AREA_MAX)) o.frozenUntil = this.t + FREEZE_TICKS;
+     if (W.spec) p.spec -= W.spec;
+     if (W.once && !NOSPEC) p.used[w] = 1;
++    if (w === 'chins') p.chins--;
++    p.waveK = (p.waveK || 0) + 1;
+     if (w === 'tomespec' && landed) { p.flow = Math.min(FLOW_MAX, p.flow + FLOW_PER_SPEC); p.flowUntil = this.t + FLOW_TICKS; }
+     p.set = W.set;
+     p.readyAt = this.t + (w === 'tome' && boosts ? FLOW_SPEED : W.speed);

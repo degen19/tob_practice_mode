@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nylocas replays</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Barlow:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a plain replay tool, fast to read
+   IDEA: the room floor seen from above, like a tactics board on the Theatre's stone
+   PICTURE: two synced floors, nylocas as coloured squares, attack lines from each player
+   COLOUR and TYPE: dark stone, blood-red accent, OSRS nylo colours (bone, green, blue); Barlow
+   LAYOUT: controls on top, two panels side by side, stacked under 900px */
+:root{color-scheme:light dark;--bg:light-dark(#ece6e3,#151113);--panel:light-dark(#fbf8f6,#1e181a);--ink:light-dark(#1d1416,#efe6e2);--mute:light-dark(#6c5d5f,#a3928f);--line:light-dark(#d5cac6,#342a2c);--red:#b3262b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+header{padding:20px max(3vw,14px) 10px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline}
+h1{font:600 34px/1.05 'Barlow Condensed',sans-serif;margin:0}
+header p{margin:0;color:var(--mute);max-width:70ch}
+.ctl{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px max(3vw,14px);border-bottom:1px solid var(--line)}
+button,select{font:500 15px Barlow,sans-serif;min-height:40px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+#play{background:var(--red);color:#fff;border-color:var(--red);min-width:84px}
+input[type=range]{flex:1 1 220px;accent-color:var(--red);min-height:40px}
+.tick{font:600 20px 'Barlow Condensed',sans-serif;min-width:150px;font-variant-numeric:tabular-nums}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:14px max(3vw,14px) 30px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.pane{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:10px}
+.pane select{width:100%}
+.fig{position:relative;aspect-ratio:34/25}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.stats{display:flex;flex-wrap:wrap;gap:4px 18px;color:var(--mute)}
+.stats b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+.log{font-size:13px;color:var(--mute);height:7.6em;overflow:hidden;line-height:1.45}
+.log span{color:var(--ink)}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;padding:0 max(3vw,14px) 28px;color:var(--mute);font-size:13px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:5px}
+</style>
+</head>
+<body>
+<header>
+<h1>Nylocas replays</h1>
+<p>The bots in the stand-alone sim next to real Blert rooms at every party size, tick by tick on one timeline, from the first wave to Vasilias' drop-in. Each panel picks its own room; the Blert rooms are the median of each size's 50 fastest.</p>
+</header>
+<div class="ctl">
+<button id="play">Play</button>
+<button id="back" aria-label="Back one tick">−1</button>
+<button id="fwd" aria-label="Forward one tick">+1</button>
+<select id="speed" aria-label="Speed"><option value="600">1× (0.6 s a tick)</option><option value="300" selected>2×</option><option value="150">4×</option><option value="60">10×</option></select>
+<input id="scrub" type="range" min="0" max="300" value="0" aria-label="Tick">
+<span class="tick" id="clock">t0 · 0:00.0</span>
+</div>
+<main id="panes"></main>
+<div class="key">
+<span><i style="background:#8f877c"></i>melee nylo</span><span><i style="background:#47b04f"></i>ranged</span><span><i style="background:#3f8fe6"></i>magic</span>
+<span><i style="border:2px solid #ff4040"></i>attacking players</span><span><i style="border:2px solid #ff9b2e"></i>exploding</span><span><i style="border:2px solid #9ff"></i>frozen</span>
+<span>faded: killed, still counted · circle with a number: player (blue mage, green ranger, white melee) · line: an attack this tick · add #t250 to the link to open at tick 250</span>
+</div>
+<script>
+{
+const STYLE_COL = ['#8f877c', '#47b04f', '#3f8fe6'];
+const X0 = 15, X1 = 48, Z0 = 8, Z1 = 32;
+const PILLARS = { SW: [25, 18], NW: [25, 29], SE: [36, 18], NE: [36, 29] };
+const inR = (v, a, b) => v >= a && v <= b;
+const floorTile = (x, z) => (inR(z, 24, 25) && (inR(x, 17, 25) || inR(x, 38, 46))) || (inR(x, 31, 32) && inR(z, 9, 18)) ||
+  (inR(x, 26, 37) && inR(z, 19, 30));
+const MAGE = ['mage', 'ayak', 'kodai', 'freeze', 'east mage', 'west mage'], RANGE = ['ranger', 'blowpipe', 'tbow', 'chins', 'zcb', 'solo'];
+const playerCol = (role) => MAGE.includes(role) ? '#3f8fe6' : RANGE.includes(role) ? '#47b04f' : '#ffffff';
+const clock = (t) => { const s = t * 0.6; return `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`; };
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+let rooms = [], tick = 0, playing = false, timer = null;
+const panes = [];
+
+function draw(p) {
+  const r = rooms[p.sel.value], cv = p.cv, ctx = cv.getContext('2d');
+  const W = cv.clientWidth, H = cv.clientHeight, dpr = devicePixelRatio || 1;
+  if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const s = Math.min(W / (X1 - X0 + 1), H / (Z1 - Z0 + 1));
+  const px = (x) => (x - X0) * s, pz = (z) => (Z1 - z) * s;
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark';
+  ctx.fillStyle = dark ? '#0f0b0c' : '#cfc4bf'; ctx.fillRect(0, 0, W, H);
+  for (let x = X0; x <= X1; x++) for (let z = Z0; z <= Z1; z++) if (floorTile(x, z)) {
+    ctx.fillStyle = inR(x, 26, 37) && inR(z, 19, 30) ? (dark ? '#3a2f30' : '#efe7e2') : (dark ? '#2b2223' : '#e2d8d2');
+    ctx.fillRect(px(x) + 0.5, pz(z) + 0.5, s - 1, s - 1);
+  }
+  const f = r.frames[Math.min(tick, r.frames.length - 1)];
+  const up = f.pl || Object.keys(PILLARS);
+  for (const [name, [x, z]] of Object.entries(PILLARS)) {
+    ctx.fillStyle = up.includes(name) ? (dark ? '#6d625d' : '#8d807a') : (dark ? '#2a2020' : '#bdb0aa');
+    ctx.fillRect(px(x), pz(z + 2), s * 3, s * 3);
+  }
+  const byId = new Map();
+  for (const [id, x, z, size, st, hp, max, flag] of f.n) {
+    byId.set(id, [x + size / 2, z + size / 2]);
+    const X = px(x) + 1, Y = pz(z + size - 1) + 1, S = s * size - 2;
+    ctx.globalAlpha = flag & 2 ? 0.3 : 1;
+    ctx.fillStyle = STYLE_COL[st]; ctx.fillRect(X, Y, S, S);
+    const ring = flag & 4 ? '#ff9b2e' : flag & 1 ? '#ff4040' : flag & 8 ? '#99ffff' : null;
+    if (ring) { ctx.lineWidth = 2; ctx.strokeStyle = ring; ctx.strokeRect(X + 1, Y + 1, S - 2, S - 2); }
+    if (!(flag & 2) && hp < max) { ctx.fillStyle = '#b3262b'; ctx.fillRect(X, Y - 3, S, 3); ctx.fillStyle = '#3ad13a'; ctx.fillRect(X, Y - 3, S * hp / max, 3); }
+    ctx.globalAlpha = 1;
+  }
+  ctx.lineWidth = 2;
+  for (const [pi, id] of f.a) {
+    const tg = byId.get(id), pl = f.p[pi];
+    if (!tg || !pl) continue;
+    ctx.strokeStyle = 'rgba(255,204,51,.9)';
+    ctx.beginPath(); ctx.moveTo(px(pl[0]) + s / 2, pz(pl[1]) + s / 2); ctx.lineTo(px(tg[0]), pz(tg[1] - 1)); ctx.stroke();
+  }
+  f.p.forEach(([x, z], i) => {
+    ctx.fillStyle = playerCol(r.roles[i]); ctx.beginPath(); ctx.arc(px(x) + s / 2, pz(z) + s / 2, s * 0.48, 0, 7); ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = '#1d1416'; ctx.stroke();
+    ctx.fillStyle = r.roles[i] && playerCol(r.roles[i]) === '#ffffff' ? '#1d1416' : '#ffffff'; ctx.font = `600 ${Math.max(9, s * 0.7)}px Barlow Condensed, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(i + 1, px(x) + s / 2, pz(z) + s / 2 + 1);
+  });
+  const left = r.frames.length - 1 < tick ? ' · room over' : '';
+  p.stats.innerHTML = `<span>wave <b>${f.w}</b></span><span>alive <b>${f.n.filter((n) => n[5] > 0).length}</b> · cap <b>${f.cap}</b></span>` +
+    `<span>Vasilias <b>t${esc(r.boss ?? '–')} (${r.boss ? clock(r.boss) : '–'})</b>${left}</span>` +
+    `<span>players <b>${r.roles.map((x, i) => `${i + 1} ${esc(x)}`).join(', ')}</b></span>`;
+  const lines = [];
+  for (let t = Math.min(tick, r.frames.length - 1); t >= 0 && lines.length < 5; t--) {
+    for (const [pi, id, w] of r.frames[t].a) {
+      const tg = r.frames[t].n.find((n) => n[0] === id);
+      lines.push(`t${t} <span>player ${pi + 1}</span> ${esc(w)} → ${tg ? (tg[3] > 1 ? 'big ' : 'small ') + ['melee', 'ranged', 'magic'][tg[4]] : 'other'}`);
+      if (lines.length >= 5) break;
+    }
+  }
+  p.log.innerHTML = lines.join('<br>') || 'no attacks yet';
+}
+
+function drawAll() {
+  for (const p of panes) draw(p);
+  document.getElementById('clock').textContent = `t${tick} · ${clock(tick)}`;
+  document.getElementById('scrub').value = tick;
+}
+function setTick(t) { tick = Math.max(0, Math.min(maxTick(), t)); drawAll(); if (!playing) history.replaceState(null, '', tick ? `#t${tick}` : location.pathname); }
+function maxTick() { return Math.max(...panes.map((p) => rooms[p.sel.value].frames.length - 1)); }
+function setScrubMax() { document.getElementById('scrub').max = maxTick(); }
+function play(on) {
+  playing = on; document.getElementById('play').textContent = on ? 'Pause' : 'Play';
+  clearInterval(timer);
+  if (on) timer = setInterval(() => { if (tick >= maxTick()) play(false); else setTick(tick + 1); }, +document.getElementById('speed').value);
+}
+
+function build(defaults) {
+  const main = document.getElementById('panes');
+  const opts = rooms.map((r, i) => `<option value="${i}">${esc(r.name)}</option>`).join('');
+  defaults.forEach((d, k) => {
+    const el = document.createElement('section'); el.className = 'pane';
+    el.innerHTML = `<select aria-label="Room for panel ${k + 1}">${opts}</select><div class="fig"><canvas></canvas></div><div class="stats"></div><div class="log"></div>`;
+    main.appendChild(el);
+    const p = { sel: el.querySelector('select'), cv: el.querySelector('canvas'), stats: el.querySelector('.stats'), log: el.querySelector('.log') };
+    p.sel.value = d;
+    p.sel.addEventListener('change', () => { setScrubMax(); drawAll(); });
+    new ResizeObserver(() => draw(p)).observe(p.cv);
+    panes.push(p);
+  });
+  setScrubMax();
+  const h = /^#t(\d+)$/.exec(location.hash);
+  setTick(h ? +h[1] : 0);
+}
+
+document.getElementById('play').addEventListener('click', () => play(!playing));
+document.getElementById('back').addEventListener('click', () => { play(false); setTick(tick - 1); });
+document.getElementById('fwd').addEventListener('click', () => { play(false); setTick(tick + 1); });
+document.getElementById('speed').addEventListener('change', () => { if (playing) play(true); });
+document.getElementById('scrub').addEventListener('input', (e) => setTick(+e.target.value));
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'SELECT') return;
+  if (e.key === ' ') { e.preventDefault(); play(!playing); }
+  if (e.key === 'ArrowRight') { play(false); setTick(tick + 1); }
+  if (e.key === 'ArrowLeft') { play(false); setTick(tick - 1); }
+});
+
+Promise.all(['sim.json', 'server.json', 'blert.json'].map((u) => fetch(u).then((r) => r.json()))).then(([sim, server, blert]) => {
+  rooms = [...sim, ...server, ...blert];
+  const bots = rooms.findIndex((r) => r.name.startsWith('bots trio'));
+  const live = rooms.findIndex((r) => r.name.startsWith('Server, this build, trio'));
+  build([Math.max(0, bots), live >= 0 ? live : rooms.length - 1]);
+}).catch(() => { document.getElementById('panes').textContent = 'The replay data did not load.'; });
+}
+</script>
+</body>
+</html>
