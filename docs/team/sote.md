@@ -35,3 +35,24 @@ its bots cast more vengs than Blert's (duo 8.5 vs 4.6 a raid, 5s 10.9 vs 6.7).
 
 **Next:** the bots' look per scale (kits still show void for ranged; the sim's numbers are Masori), running the maze,
 and where the plan itself can beat the default (the sim's solver finds solos ~2% faster).
+
+## From the Admin (29 Nov, the owner's maze skip): a click on her as the stall ends is lost
+
+The owner skips the maze with a stall (NPC Contact, or Humidify + SBS) while red-clicking the shark dropped in the
+room (Take: a ground item, so the path carries on through the stall since dbb6dde). He comes out of the stall the
+tick he finishes the maze and clicks Sotetseg that tick, but keeps walking to the shark (`docs/team/refs/
+server_sote_skip_click_lost.mp4`, `server_sote_contact_skip.mp4`; the real game: `real_sote_maze_contact.mp4`).
+Real teams click her the tick they reach the yellow tile and swing the next.
+
+What the Admin found (not yet reproduced in the room):
+- `OpNpcHandler` drops a click outright while the player is delayed (`clearMapFlag(); return`), and returns WITHOUT
+  clearing the old action when the NPC lacks the op (`hasOp` false). Either way the shark's Take keeps going.
+- SoteSolo makes her attackable (transmog to `npc.tob_sotetseg_combat`) only on instance tick 1 after you're off
+  the maze ("off on a 4, she's attackable on the 1 after"). A click in between hits the non-combat form.
+- Outside the room it's fine: in the Admin's harness, an Attack clicked on the stall's first free tick swings the
+  next tick, with or without NPC Contact.
+
+To do: reproduce it in the room (a bot red-clicks the shark, stalls, clicks her on the tick off the maze), find which
+of the above it is, and check against Blert when she becomes attackable after the maze and when the first swing
+lands. The engine handler is shared (say so in the commit).
+
