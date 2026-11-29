@@ -158,6 +158,7 @@ object SupplyCatalog {
             "obj.anglerfish",
             "obj.mantaray",
             "obj.tbwt_cooked_karambwan",
+            "obj.trail_sweets",
             "obj.vial_empty",
             "obj.slug2_crystal_ball",
             "obj.rotten_potato",
