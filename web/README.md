@@ -111,14 +111,42 @@ A browser can't open a TCP socket, so `WsRelay` takes a WebSocket and passes its
 unchanged. One Java file, JDK only:
 
 ```
-java web/relay/WsRelay.java listen=127.0.0.1:43595 game=127.0.0.1:43594 origins=https://<site>
+java web/relay/WsRelay.java origins=https://<site> [listen=127.0.0.1:43595] [game=127.0.0.1:43594] \
+    [proxy=v1] [client-ip-header=CF-Connecting-IP]
 ```
 
-For the Admin, once a host is chosen: run it beside the game server behind the site's TLS (a reverse
-proxy path such as `/ws`, or Cloudflare), and put its `wss://` address in `server.json`'s
-`browser.websocket`. Every browser player then reaches the server from 127.0.0.1, so per-IP login
-limits and logs see one address for all of them; if that matters, the relay needs to pass the PROXY
-protocol on (rsprot has a `haproxy` module).
+- `origins=` is required: the pages allowed to connect (for local testing `http://localhost:3100`).
+  The relay won't start without it, and refuses any other page with 403.
+- A connection that hasn't finished its WebSocket handshake in 10 s is dropped.
+- `proxy=v1` opens each game connection with a PROXY protocol v1 line carrying the player's
+  address, so the game server's per-IP limit and logs see each player instead of the relay.
+- `client-ip-header=` is for running behind a reverse proxy or tunnel: the header that carries the
+  player's address (`CF-Connecting-IP` for Cloudflare, `X-Real-IP` for nginx). Set it only when
+  nothing but that proxy can reach the relay; the value must be an IP address literal.
+
+**Why `proxy=v1` matters:** rsprot lets 10 game connections in per IP address
+(`DefaultInetAddressValidator`). Without it every browser player comes from 127.0.0.1, so the
+eleventh is refused: measured, 12 logins through the relay, 10 in, then response 16. With
+`proxy=v1` and the server change below, 12 logins from 12 addresses all got in, and 12 from one
+address were still capped at 10, so the per-IP limit holds per player.
+
+**The server side (the Admin):** the game server has to accept the PROXY line. In
+`api/net/src/main/kotlin/org/rsmod/api/net/rsprot/NetworkFactory.kt`:
+
+```kotlin
+import org.jire.netty.haproxy.HAProxyMode
+...
+    override val haproxyMode: HAProxyMode = HAProxyMode.AUTO
+```
+
+AUTO takes connections with and without the line, so RuneLite players connecting directly are
+unaffected (checked: a direct JS5 connection still answers 0), and rsprot only trusts the line from
+loopback peers (its default `LOOPBACK_ONLY`), so nobody outside can claim another address. Turn on
+`proxy=v1` at the relay only once the server has this.
+
+For the Admin, once a host is chosen: run the relay beside the game server behind the site's TLS (a
+reverse proxy path such as `/ws`, or a Cloudflare tunnel), and put its `wss://` address in
+`server.json`'s `browser.websocket`.
 
 ### Settings import (`client/src/plugins`)
 
@@ -201,7 +229,7 @@ REACT_APP_GAME_MODULUS=<modulus>
 
 ```
 node web/client/scripts/cache-host.mjs .data/cache/LIVE 8090
-java web/relay/WsRelay.java listen=127.0.0.1:43595 game=127.0.0.1:43594
+java web/relay/WsRelay.java listen=127.0.0.1:43595 game=127.0.0.1:43594 origins=http://localhost:3100
 cd web/client/upstream/client && node ../scripts/run-with-env.mjs development ./node_modules/@craco/craco/dist/bin/craco.js start
 # open http://localhost:3100/ , Existing User, then the username and password
 ```
@@ -251,5 +279,4 @@ logged in made it 1574x1000 (the window less the sidebar strip) at once.
 2. Interfaces: the packets listed under "Not translated yet", ground items.
 3. Combat effects, then the ToB rooms.
 
-Before it goes public: the per-IP cap (PROXY protocol through the relay; the server side through the
-Admin) and relay hardening (a handshake timeout; refuse to start without `origins=`).
+Before it goes public: the server side of the PROXY protocol (the Admin, above).

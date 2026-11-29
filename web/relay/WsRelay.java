@@ -3,6 +3,9 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.Inet4Address;
+import java.net.Inet6Address;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -21,13 +24,24 @@ import java.util.concurrent.atomic.AtomicInteger;
  * Carries the browser client's WebSocket bytes to the game port unchanged: the browser speaks the
  * same JS5 and game protocol as RuneLite, so the server sees one more ordinary connection.
  *
- * <pre>java web/relay/WsRelay.java [listen=127.0.0.1:43595] [game=127.0.0.1:43594] [origins=https://site,...]</pre>
+ * <pre>java web/relay/WsRelay.java origins=https://site,... [listen=127.0.0.1:43595] [game=127.0.0.1:43594]
+ *     [proxy=v1] [client-ip-header=CF-Connecting-IP]</pre>
+ *
+ * <ul>
+ *   <li>{@code origins}: the pages allowed to connect; required.</li>
+ *   <li>{@code proxy=v1}: opens each game connection with a PROXY protocol v1 line carrying the
+ *       player's address, so the server's per-IP limits and logs see the player and not the relay
+ *       (the server must accept it: rsprot's HAProxy mode AUTO).</li>
+ *   <li>{@code client-ip-header}: behind a reverse proxy or tunnel, the header it puts the
+ *       player's address in. Only set it when nothing but that proxy can reach the relay.</li>
+ * </ul>
  */
 public final class WsRelay {
     private static final String GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
     private static final int MAX_HEADER_BYTES = 8192;
     private static final int MAX_FRAME_BYTES = 1 << 20;
     private static final int MAX_CONNECTIONS = 512;
+    private static final int HANDSHAKE_TIMEOUT_MS = 10_000;
     private static final int OP_CONTINUATION = 0x0;
     private static final int OP_BINARY = 0x2;
     private static final int OP_CLOSE = 0x8;
@@ -37,6 +51,8 @@ public final class WsRelay {
     private final InetSocketAddress listen;
     private final InetSocketAddress game;
     private final Set<String> origins;
+    private final boolean proxyV1;
+    private final String clientIpHeader;
     private final ExecutorService pool = Executors.newCachedThreadPool(r -> {
         Thread t = new Thread(r, "relay");
         t.setDaemon(true);
@@ -44,22 +60,35 @@ public final class WsRelay {
     });
     private final AtomicInteger open = new AtomicInteger();
 
-    WsRelay(InetSocketAddress listen, InetSocketAddress game, Set<String> origins) {
+    WsRelay(InetSocketAddress listen, InetSocketAddress game, Set<String> origins, boolean proxyV1, String clientIpHeader) {
         this.listen = listen;
         this.game = game;
         this.origins = origins;
+        this.proxyV1 = proxyV1;
+        this.clientIpHeader = clientIpHeader;
     }
 
     public static void main(String[] args) throws IOException {
-        Map<String, String> opts = new HashMap<>(Map.of("listen", "127.0.0.1:43595", "game", "127.0.0.1:43594", "origins", ""));
+        Map<String, String> opts = new HashMap<>(Map.of("listen", "127.0.0.1:43595", "game", "127.0.0.1:43594", "origins", "",
+            "proxy", "off", "client-ip-header", ""));
         for (String arg : args) {
             int eq = arg.indexOf('=');
             if (eq > 0) {
                 opts.put(arg.substring(0, eq), arg.substring(eq + 1));
             }
         }
-        Set<String> origins = opts.get("origins").isEmpty() ? Set.of() : Set.of(opts.get("origins").split(","));
-        new WsRelay(address(opts.get("listen")), address(opts.get("game")), origins).serve();
+        if (opts.get("origins").isEmpty()) {
+            System.err.println("relay: origins= is required (the pages allowed to connect, e.g. origins=https://example.com)");
+            System.exit(2);
+        }
+        String proxy = opts.get("proxy");
+        if (!proxy.equals("off") && !proxy.equals("v1")) {
+            System.err.println("relay: proxy= is v1 or off");
+            System.exit(2);
+        }
+        Set<String> origins = Set.of(opts.get("origins").split(","));
+        String header = opts.get("client-ip-header").toLowerCase(Locale.ROOT);
+        new WsRelay(address(opts.get("listen")), address(opts.get("game")), origins, proxy.equals("v1"), header).serve();
     }
 
     private static InetSocketAddress address(String hostPort) {
@@ -70,7 +99,8 @@ public final class WsRelay {
     void serve() throws IOException {
         try (ServerSocket server = new ServerSocket()) {
             server.bind(listen);
-            System.out.println("relay " + listen + " -> " + game + (origins.isEmpty() ? " (any origin)" : " origins " + origins));
+            System.out.println("relay " + listen + " -> " + game + " origins " + origins + (proxyV1 ? ", PROXY v1" : "")
+                + (clientIpHeader.isEmpty() ? "" : ", player address from " + clientIpHeader));
             while (true) {
                 Socket browser = server.accept();
                 if (open.get() >= MAX_CONNECTIONS) {
@@ -86,6 +116,7 @@ public final class WsRelay {
         open.incrementAndGet();
         try (browser) {
             browser.setTcpNoDelay(true);
+            browser.setSoTimeout(HANDSHAKE_TIMEOUT_MS);
             InputStream in = browser.getInputStream();
             OutputStream out = browser.getOutputStream();
             Map<String, String> headers = readHandshake(in);
@@ -95,13 +126,22 @@ public final class WsRelay {
                 out.write("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
                 return;
             }
-            if (!origins.isEmpty() && (origin == null || !origins.contains(origin))) {
+            if (origin == null || !origins.contains(origin)) {
                 out.write("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
+                return;
+            }
+            InetAddress player = playerAddress(browser, headers);
+            if (player == null) {
+                out.write("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
                 return;
             }
             try (Socket server = new Socket()) {
                 server.setTcpNoDelay(true);
                 server.connect(game, 5000);
+                if (proxyV1) {
+                    server.getOutputStream().write(proxyLine(player, browser.getPort(), game).getBytes(StandardCharsets.US_ASCII));
+                }
+                browser.setSoTimeout(0);
                 out.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                     + "Sec-WebSocket-Accept: " + accept(key) + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
                 out.flush();
@@ -114,6 +154,49 @@ public final class WsRelay {
         } finally {
             open.decrementAndGet();
         }
+    }
+
+    private InetAddress playerAddress(Socket browser, Map<String, String> headers) {
+        if (clientIpHeader.isEmpty()) {
+            return browser.getInetAddress();
+        }
+        String value = headers.get(clientIpHeader);
+        if (value == null) {
+            return null;
+        }
+        String first = value.split(",")[0].trim();
+        return literalAddress(first);
+    }
+
+    /** An IPv4 or IPv6 literal, never a name to look up. */
+    static InetAddress literalAddress(String text) {
+        boolean v4 = text.matches("\\d{1,3}(\\.\\d{1,3}){3}");
+        boolean v6 = text.contains(":") && text.matches("[0-9A-Fa-f:.]+");
+        if (!v4 && !v6) {
+            return null;
+        }
+        try {
+            return InetAddress.getByName(text);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /** The PROXY protocol v1 header (haproxy's proxy-protocol.txt, section 2.1). */
+    static String proxyLine(InetAddress player, int playerPort, InetSocketAddress game) {
+        InetAddress to = game.getAddress();
+        boolean v4 = player instanceof Inet4Address && to instanceof Inet4Address;
+        String family = v4 ? "TCP4" : "TCP6";
+        String from = v4 ? player.getHostAddress() : v6(player);
+        String dest = v4 ? to.getHostAddress() : v6(to);
+        return "PROXY " + family + " " + from + " " + dest + " " + playerPort + " " + game.getPort() + "\r\n";
+    }
+
+    private static String v6(InetAddress address) {
+        if (address instanceof Inet6Address) {
+            return address.getHostAddress().replaceAll("%.*$", "");
+        }
+        return "::ffff:" + address.getHostAddress();
     }
 
     private static Map<String, String> readHandshake(InputStream in) throws IOException {
