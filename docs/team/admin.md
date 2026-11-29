@@ -76,7 +76,14 @@ Keep the shared to-do list in `README.md` current: what's live, what each branch
   bloat 3a313f9 stomp on counter 2; maiden 0a83cc4 4s mfrz; xarpus 34ddc95 screech+1 (its instance timer copy
   dropped: main's)). Tests: ToB unit tests 11/11; Bloat trio 24/48 median 77 -> 77; Maiden 4s 24 a side median
   117 -> 117, leaks 2.00 -> 2.58; Maiden trio 12 a side 132.5 -> 130.0; Xarpus trio 24 a side 251.8 -> 250.0.
-  Next is deploy125.
+- Live 04:14: deploy125 (598b578 Fun Items renumbered to 63480-63483: worn objs must be <= 63487 or every tick's
+  appearance update fails and the owner couldn't log in; old saves converted at login). Live 04:26: deploy126
+  (1fff8ae ballista weaponCategory Crossbow - `inherit` doesn't copy a server item's weaponCategory).
+- Staged, waiting on the owner's restart (cache rebuild): deploy127 (main 6c3ae3d: lobby 07ae43e saved setups,
+  sote a82b922 clicks on the cycle a delay ends are read, nylo ea52748 g3 patch (tools only)). Tests: ToB unit 17/17,
+  PlayerHeldInputTest 2/2, Sote selftest 4/4 on index, Maiden trio smoke 12 rooms 123.75 mean / 3.0 leaks, no
+  exceptions. Next is deploy128.
+- Custom objs that can be worn: ids <= 63487 (rsprot appearance range). Set weaponCategory on custom weapons.
 - A/B with a pack change: main needs its own checkout and cache (`/home/claude/scratchA`, ab3.sh). Build it with
   `:or-cache:freshCache` then buildCache: buildCache only adds, so a copied .data keeps the other side's items.
 - Nylo aad40fc and Sote c975184 both added the instance timer box (same ids and files): merged with Sote's side
