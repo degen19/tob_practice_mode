@@ -9,6 +9,8 @@ export type World = {
     npcOrigin: { x: number; z: number; level: number };
 };
 
+type InvSlot = { slot: number; itemId: number; quantity: number };
+
 export type GpiInit = { localCoord: number; lowRes: Int32Array };
 
 /** A 242 server packet turned into TSPS's message shapes (ServerBinaryDecoder's payloads). */
@@ -58,6 +60,7 @@ const widget = (payload: Record<string, unknown>) => ({ type: "widget", payload 
 export class Inbound {
     tick = 0;
     private zone = { x: 0, z: 0, level: 0 };
+    private readonly inventories = new Map<number, InvSlot[]>();
     private readonly stats = Array.from({ length: STAT_COUNT }, () => ({ xp: 0, level: 1 }));
     private runEnergy = 10000;
     private weight = 0;
@@ -379,19 +382,22 @@ export class Inbound {
         b.g4();
         const inventory = b.g2();
         const capacity = b.g2();
-        const slots: Array<{ slot: number; itemId: number; quantity: number }> = [];
+        const slots: InvSlot[] = [];
         for (let slot = 0; slot < capacity; slot++) {
             let quantity = b.g1Alt1();
             if (quantity >= 0xff) quantity = b.g4Alt3();
             slots.push({ slot, itemId: b.g2Alt3() - 1, quantity });
         }
-        if (inventory !== MAIN_INVENTORY) return { messages: [] };
-        return one({ type: "inventory", payload: { kind: "snapshot", slots } });
+        this.inventories.set(inventory, slots);
+        if (inventory === MAIN_INVENTORY) return one({ type: "inventory", payload: { kind: "snapshot", slots } });
+        return this.inventorySnapshot(inventory);
     }
 
     private invPartial(b: Buf): Translated {
         b.g4();
         const inventory = b.g2();
+        const slots = this.inventories.get(inventory) ?? [];
+        this.inventories.set(inventory, slots);
         const messages: any[] = [];
         while (b.remaining > 0) {
             const slot = b.gSmart1or2();
@@ -401,11 +407,19 @@ export class Inbound {
                 quantity = b.g1();
                 if (quantity >= 0xff) quantity = b.g4();
             }
-            if (inventory === MAIN_INVENTORY) {
-                messages.push({ type: "inventory", payload: { kind: "slot", slot: { slot, itemId: id - 1, quantity } } });
-            }
+            const entry = { slot, itemId: id - 1, quantity };
+            for (let i = slots.length; i <= slot; i++) slots.push({ slot: i, itemId: -1, quantity: 0 });
+            slots[slot] = entry;
+            if (inventory === MAIN_INVENTORY) messages.push({ type: "inventory", payload: { kind: "slot", slot: entry } });
         }
-        return { messages };
+        if (inventory === MAIN_INVENTORY) return { messages };
+        return this.inventorySnapshot(inventory);
+    }
+
+    /** Any inventory but the main one reaches TSPS's CS2 inventories the way its run_script carries them. */
+    private inventorySnapshot(inventory: number): Translated {
+        const slots = this.inventories.get(inventory) ?? [];
+        return one(widget({ action: "run_script", scriptId: -1, args: [], inventories: { [inventory]: { capacity: slots.length, slots } } }));
     }
 
     private stat(id: number, xp: number, currentLevel: number): Translated {

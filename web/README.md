@@ -146,7 +146,7 @@ TSPS's scene, widgets, CS2 and plugins run unchanged; only its connection is rep
   - `inbound.ts`: the other server packets in TSPS's message shapes: rebuilds (normal and
     instance), zone locs, interfaces (open top/sub, close, text, events, hide, position, colour,
     anim, heads, objects, models, angle, resync), clientscripts, varps, game messages,
-    inventory 93, stats, run energy and weight, player ops, map flag, chat filters, hidden ops,
+    inventories (93 as TSPS's own inventory, every other one into its CS2 inventories), stats, run energy and weight, player ops, map flag, chat filters, hidden ops,
     interaction mode, server ticks.
   - `outbound.ts`: TSPS's own packets (its PacketWriter) read back and sent as 242 packets: walk,
     op player 1-8, op npc 1-5 and examine, op loc 1-5 and examine, op obj 1-5, if buttons (with
@@ -170,8 +170,11 @@ Tested on a local server built from main, through the relay:
 
 Not translated yet (logged once each in the console as "not translated yet"): friends and ignore
 lists, `HIDELOCOPS`, `VARP_RESET`, `WORLDENTITY_INFO_V7`, camera packets, `RESET_ANIMS`,
-`MINIMAP_TOGGLE`, ground items, sounds and music, other inventories than 93 (worn items show
-through the appearance block). These come with interfaces and combat effects.
+`MINIMAP_TOGGLE`, ground items, sounds and music, and clientscript array arguments (TSPS's
+run_script takes none). These come with interfaces and combat effects.
+
+The lobby's own interfaces work in the browser: the Gear stand's menu, the Supplies window with
+its Runes / Gear / Ammo / Supplies tabs filled, and Take-1 putting the item in the inventory.
 
 ### Running the client
 
@@ -245,7 +248,7 @@ logged in made it 1574x1000 (the window less the sidebar strip) at once.
 
 1. The party board in the browser, once the lobby's board is in (the owner, 28 Nov: any player
    creates a party at the board, others apply there, the leader accepts).
-2. Interfaces: the packets listed under "Not translated yet", the other inventories, ground items.
+2. Interfaces: the packets listed under "Not translated yet", ground items.
 3. Combat effects, then the ToB rooms.
 
 Before it goes public: the per-IP cap (PROXY protocol through the relay; the server side through the
