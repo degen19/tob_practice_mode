@@ -54,6 +54,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     var gaze = -1
         private set
     private var gazeAt = 0
+    private var nextGaze = -1
     private var lastSpitBack = -100
     var nextSpit = 0
         private set
@@ -104,6 +105,10 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     val firstTurnAt: Int
         get() = if (screechAt < 0) -1 else screechAt + GAZE_TICKS
 
+    /** The tick of the turn after his next one (-1 before phase 3). */
+    val turnAfterNext: Int
+        get() = if (phase == 3) gazeAt + 2 * GAZE_TICKS else -1
+
     /** The tick of his first turn once the screech is due (-1 till then). */
     fun firstTurnDue(): Int = screechDue().let { if (it < 0) -1 else it + GAZE_TICKS }
 
@@ -130,6 +135,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         rearedAt = -1
         heals = 0
         gaze = -1
+        nextGaze = -1
         dead = -1
         spitTurn = 0
         lastSpitAt = -1
@@ -185,11 +191,16 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         return hit.damage
     }
 
-    /** An attack thrown while he isn't looking the thrower's way doesn't come back, even if he turns before it lands. */
+    /**
+     * An attack thrown while he isn't looking the thrower's way doesn't come back, even if he turns before it lands. One
+     * thrown on a turn's tick is judged on where he turns to (the turn comes first; rooms step before players do, so
+     * his step for that tick is still to come).
+     */
     override fun queued(npc: Npc, hit: org.rsmod.game.hit.HitBuilder) {
         if (npc !== xarpus || phase != 3) return
         val p = attacker(hit) ?: return
-        hit.queueTag = if (quarter(real(p.coords)) == gaze) SEEN else UNSEEN
+        val looking = if (t - gazeAt >= GAZE_TICKS) nextGaze else gaze
+        hit.queueTag = if (quarter(real(p.coords)) == looking) SEEN else UNSEEN
     }
 
     override fun step() {
@@ -311,6 +322,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             xarpus.say("Screeeeech!")
             mes("Xarpus begins to stare intently.")
             gazeAt = t
+            nextGaze = rand(4)
         }
         val party = party()
         for (p in party) poison(p)
@@ -435,8 +447,9 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     }
 
     private fun turn() {
-        val next = (0..3).filter { it != gaze }.let { it[rand(it.size)] }
+        val next = nextGaze
         gaze = next
+        nextGaze = (0..3).filter { it != next }.let { it[rand(it.size)] }
         gazeAt = t
         recordAttack(xarpus, 25 + next)
         val (dx, dy) = when (next) {
