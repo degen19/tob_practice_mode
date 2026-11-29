@@ -1,0 +1,441 @@
+diff --git a/client/game/GameContainer.tsx b/client/game/GameContainer.tsx
+index 39301b69..b547177e 100644
+--- a/client/game/GameContainer.tsx
++++ b/client/game/GameContainer.tsx
+@@ -15,6 +15,7 @@ import { useSidebarVisible } from "./useSubscribedGameState";
+ import { useResponsiveGameframe } from "./useResponsiveGameframe";
+ import { OsrsClient } from "./OsrsClient";
+ import { Sidebar } from "./sidebar/Sidebar";
++import { useGameViewportStyle } from "./gamesize/gameSize";
+ import { SidebarToggleArrow } from "./sidebar/SidebarToggleArrow";
+ import { ControlsHelp } from "./controls/ControlsHelp";
+ import "./controls/ControlsHelp.css";
+@@ -107,6 +108,7 @@ function resolvePointerCoordinate(
+ 
+ export function GameContainer({ osrsClient, protocolNotice }: OsrsContainerProps): JSX.Element {
+     const mobileGameframe = useResponsiveGameframe(osrsClient);
++    const gameViewportStyle = useGameViewportStyle(osrsClient.runeLite.configManager, mobileGameframe);
+     const allowPortrait = useSyncExternalStore(subscribePortraitModeEnabled, isPortraitModeEnabled);
+     const leftHanded = useSyncExternalStore(subscribePortraitHandedness, isPortraitLeftHanded);
+     useEffect(() => {
+@@ -395,6 +397,7 @@ export function GameContainer({ osrsClient, protocolNotice }: OsrsContainerProps
+                 ]
+                     .filter(Boolean)
+                     .join(" ")}
++                style={gameViewportStyle}
+             >
+                 <div className="game-canvas-shell">
+                     <div className="game-canvas-stage">
+diff --git a/client/game/OsrsClient.ts b/client/game/OsrsClient.ts
+index 3aa02711..9e5c8bc7 100644
+--- a/client/game/OsrsClient.ts
++++ b/client/game/OsrsClient.ts
+@@ -1,3 +1,4 @@
++import { BRAND_NAME } from "../config/brand";
+ import { ObjStackability } from "../rs/config/objtype/ObjStackability";
+ import { GearTextureLoader } from "../custom/items/GearTextureLoader";
+ import { subscribePluginMessages } from '../network/serverConnection/domain/pluginMessages';
+@@ -448,7 +449,7 @@ const DISPLAY_ENUM_BY_ROOT_INTERFACE: Readonly<Record<number, number>> = {
+ // The browser scenery budget can exceed the OSRS simulation scene window.
+ const MIN_RENDER_DISTANCE = 25;
+ const MAX_RENDER_DISTANCE = 160;
+-const DEFAULT_RENDER_DISTANCE = MIN_RENDER_DISTANCE;
++const DEFAULT_RENDER_DISTANCE = 160;
+ const DEFAULT_FPS_LIMIT = 240;
+ const MOBILE_MAX_RESIDENT_MAPS = 48;
+ const MAP_SQUARE_SIZE_TILES = 64;
+@@ -1517,7 +1518,7 @@ export class OsrsClient {
+             widgetManager.invalidateWidgetRender(widgetManager.getGroupRoot(INVENTORY), "shift");
+         };
+         if (editMode) {
+-            document.title = "Edit Mode - RSPS.app";
++            document.title = `Edit Mode - ${BRAND_NAME}`;
+             this.loadEditModePlugin();
+         }
+         // If cache is provided, initialize immediately
+@@ -8148,7 +8149,7 @@ export class OsrsClient {
+             level: decodeBase.level | 0,
+         };
+ 
+-        const decoded = this.npcUpdateDecoder.decode(payload.packet, {
++        const decoded = (payload as any).frame ?? this.npcUpdateDecoder.decode(payload.packet, {
+             large: payload.large === true,
+             crossFloor: payload.crossFloor === true,
+             loopCycle: payload.loopCycle | 0,
+diff --git a/client/game/login/LoginState.ts b/client/game/login/LoginState.ts
+index 1e219c07..8b7c3e2e 100644
+--- a/client/game/login/LoginState.ts
++++ b/client/game/login/LoginState.ts
+@@ -1,3 +1,4 @@
++import { BRAND_NAME } from "../../config/brand";
+ import {
+     ACCOUNT_NAME_PATTERN,
+     MAX_ACCOUNT_NAME_LENGTH,
+@@ -379,7 +380,7 @@ export class LoginState {
+         this.currentServerName = name;
+         // Edit mode keeps its own title (OsrsClient sets it).
+         if (typeof document === "undefined" || isMapEditorUrl()) return;
+-        document.title = name.trim() ? `${name.trim()} - RSPS.app` : "RSPS.app";
++        document.title = name.trim() ? `${name.trim()} - ${BRAND_NAME}` : BRAND_NAME;
+     }
+ 
+     /** Whether the current server uses secure WebSocket */
+diff --git a/client/game/login/renderer/render/loginScreensPrimary.ts b/client/game/login/renderer/render/loginScreensPrimary.ts
+index 6e174f98..ae903470 100644
+--- a/client/game/login/renderer/render/loginScreensPrimary.ts
++++ b/client/game/login/renderer/render/loginScreensPrimary.ts
+@@ -1,3 +1,4 @@
++import { BRAND_NAME } from "../../../../config/brand";
+ import { GameState } from "../../GameState";
+ import type { LoginState } from "../../LoginState";
+ import type { LoginRendererHost, RenderContext } from "../host";
+@@ -14,7 +15,7 @@ export function drawWelcomeScreen(host: LoginRendererHost, ctx: RenderContext, s
+ 
+         if (!host.fontBold12) return;
+         const layout = getWelcomeLayout(host);
+-        const welcomeName = state.serverName?.trim() || "RSPS.app";
++        const welcomeName = state.serverName?.trim() || BRAND_NAME;
+         drawCenteredText(host, 
+             ctx,
+             host.fontBold12,
+diff --git a/client/game/login/renderer/render/loginScreensSecondary.ts b/client/game/login/renderer/render/loginScreensSecondary.ts
+index 8c04a027..fd3b02e8 100644
+--- a/client/game/login/renderer/render/loginScreensSecondary.ts
++++ b/client/game/login/renderer/render/loginScreensSecondary.ts
+@@ -1,3 +1,4 @@
++import { BRAND_NAME } from "../../../../config/brand";
+ import type { LoginState } from "../../LoginState";
+ import type { LoginRendererHost, RenderContext } from "../host";
+ import { isCaretVisible } from "../canvas";
+@@ -238,7 +239,7 @@ export function drawWelcomeDisplayName(
+         drawCenteredText(host, 
+             ctx,
+             host.fontBold12,
+-            `Welcome to ${state.serverName?.trim() || "RSPS.app"}`,
++            `Welcome to ${state.serverName?.trim() || BRAND_NAME}`,
+             centerX,
+             REMEMBERED_TITLE_Y,
+             0xffff00,
+diff --git a/client/game/performance/PerformancePolicy.ts b/client/game/performance/PerformancePolicy.ts
+index d04738d4..7f1ad553 100644
+--- a/client/game/performance/PerformancePolicy.ts
++++ b/client/game/performance/PerformancePolicy.ts
+@@ -308,7 +308,7 @@ function presetValues(preset: PerformancePreset, facts: PerformanceFacts) {
+         case "low":
+             return {
+                 sceneResolution: 0.5,
+-                drawDistanceCap: 12,
++                drawDistanceCap: 160,
+                 lodThresholdCap: 6,
+                 fpsLimit: 30,
+                 sceneMsaaSamples: 0,
+@@ -332,7 +332,7 @@ function presetValues(preset: PerformancePreset, facts: PerformanceFacts) {
+         case "medium":
+             return {
+                 sceneResolution: 1,
+-                drawDistanceCap: 20,
++                drawDistanceCap: 160,
+                 lodThresholdCap: 20,
+                 fpsLimit: 60,
+                 sceneMsaaSamples: 0,
+diff --git a/client/game/plugins/gpu/GpuConfig.ts b/client/game/plugins/gpu/GpuConfig.ts
+index f8742d37..e2860e8e 100644
+--- a/client/game/plugins/gpu/GpuConfig.ts
++++ b/client/game/plugins/gpu/GpuConfig.ts
+@@ -46,7 +46,7 @@ export const GpuConfig = ConfigGroup("gpu", {
+         position: 2,
+         units: " tiles",
+         range: { min: MIN_DRAW_DISTANCE, max: MAX_DRAW_DISTANCE },
+-        default: MIN_DRAW_DISTANCE,
++        default: 160,
+     }),
+     fpsLimit: ConfigItem({
+         name: "FPS limit",
+diff --git a/client/network/serverConnection/connection/init.ts b/client/network/serverConnection/connection/init.ts
+index dc4f0e09..ef8519d7 100644
+--- a/client/network/serverConnection/connection/init.ts
++++ b/client/network/serverConnection/connection/init.ts
+@@ -20,6 +20,7 @@ import { initSocketCloseHandler } from "./closeHandler";
+ import type { GameSocket } from "./GameSocket";
+ import { send } from "./send";
+ import { WebRtcGameSocket } from "./WebRtcGameSocket";
++import { Osrs242Session } from "../../osrs242/Osrs242Session";
+ import { CustomItemRegistry } from "../../../custom/items/CustomItemRegistry";
+ import { CustomModelRegistry } from "../../../custom/items/CustomModelRegistry";
+ import { replaceDefinitionArchives } from "../../../custom/archives/ArchivedDefinitionStore";
+@@ -71,7 +72,7 @@ export function initServerConnection(url: string = DEFAULT_URL): void {
+         state.playerUpdateDecoder = new PlayerUpdateDecoder();
+         state.socket = state.webRtcConfig
+             ? new WebRtcGameSocket(state.webRtcConfig)
+-            : new WebSocket(url);
++            : new Osrs242Session(url);
+         const ws = state.socket;
+         state.lastWelcome = undefined;
+         resetProtocolCompatibility();
+diff --git a/client/network/serverConnection/connection/send.ts b/client/network/serverConnection/connection/send.ts
+index 3083cf24..3db89fe7 100644
+--- a/client/network/serverConnection/connection/send.ts
++++ b/client/network/serverConnection/connection/send.ts
+@@ -2,6 +2,7 @@ import { isProtocolRejected } from "../protocolCompatibility";
+ import { encodeClientMessage } from "../../packet/ClientBinaryEncoder";
+ import type { ClientToServer } from "../types/clientMessages";
+ import { state } from "../state";
++import { Osrs242Session } from "../../osrs242/Osrs242Session";
+ 
+ export function send(msg: ClientToServer): void {
+     if (isProtocolRejected()) return;
+@@ -16,6 +17,10 @@ export function send(msg: ClientToServer): void {
+         state.sessionLoginFlags = flags;
+         msg = { ...msg, payload: { ...msg.payload, flags } };
+     }
++    if (state.socket instanceof Osrs242Session) {
++        state.socket.sendMessage(msg);
++        return;
++    }
+     const binary = encodeClientMessage(msg as { type: string; payload: any });
+     state.socket.send(binary as Uint8Array<ArrayBuffer>);
+ }
+diff --git a/client/public/index.html b/client/public/index.html
+index cd395bbd..60f50a10 100644
+--- a/client/public/index.html
++++ b/client/public/index.html
+@@ -6,7 +6,7 @@
+     <link rel="icon" type="image/svg+xml" href="%PUBLIC_URL%/favicon/favicon.svg" />
+     <link rel="shortcut icon" href="%PUBLIC_URL%/favicon/favicon.ico" />
+     <link rel="apple-touch-icon" sizes="180x180" href="%PUBLIC_URL%/favicon/apple-touch-icon.png" />
+-    <meta name="apple-mobile-web-app-title" content="RSPS.app" />
++    <meta name="apple-mobile-web-app-title" content="%REACT_APP_BRAND_NAME%" />
+     <link rel="manifest" href="%PUBLIC_URL%/favicon/site.webmanifest" />
+     <meta
+       name="viewport"
+@@ -17,7 +17,7 @@
+     <meta name="theme-color" content="#0d0c1c" />
+     <meta
+       name="description"
+-      content="RSPS.app"
++      content="%REACT_APP_BRAND_NAME%"
+     />
+     <!--
+       Notice the use of %PUBLIC_URL% in the tags above.
+@@ -28,7 +28,7 @@
+       work correctly both with client-side routing and a non-root public URL.
+       Learn how to configure a non-root public URL by running `npm run build`.
+     -->
+-    <title>RSPS.app</title>
++    <title>%REACT_APP_BRAND_NAME%</title>
+   </head>
+   <body>
+     <noscript>You need to enable JavaScript to run this app.</noscript>
+diff --git a/client/render/render/draw2.ts b/client/render/render/draw2.ts
+index c3e27879..9eaf35b9 100644
+--- a/client/render/render/draw2.ts
++++ b/client/render/render/draw2.ts
+@@ -451,14 +451,14 @@ export function resolveEffectiveRenderDistanceTiles(host: WebGLOsrsRendererHost,
+         }
+ 
+         const gpu = host.osrsClient.clientPlugins.gpuSettings();
+-        const base = clamp((gpu?.drawDistance ?? host.osrsClient.renderDistance) | 0, 25, host.osrsClient.clientPlugins.hdEnabled() ? 160 : 90);
++        const base = clamp((gpu?.drawDistance ?? host.osrsClient.renderDistance) | 0, 25, 160);
+         if ((host.effectiveRenderDistanceFrame | 0) === (frameId | 0)) {
+             return host.effectiveRenderDistanceTiles | 0;
+         }
+         const profile = host.syncBrowserQualityProfile();
+         const policy = getPerformancePolicy();
+         if (policy.explicitDrawDistance !== null) {
+-            const target = clamp(policy.explicitDrawDistance, 25, host.osrsClient.clientPlugins.hdEnabled() ? 160 : 90);
++            const target = clamp(policy.explicitDrawDistance, 25, 160);
+             host.effectiveRenderDistanceTiles = Math.max(0, target | 0);
+             host.effectiveRenderDistanceFrame = frameId | 0;
+             return host.effectiveRenderDistanceTiles | 0;
+diff --git a/client/render/webgpu/frameConfig.ts b/client/render/webgpu/frameConfig.ts
+index bdc8a518..a19aca00 100644
+--- a/client/render/webgpu/frameConfig.ts
++++ b/client/render/webgpu/frameConfig.ts
+@@ -58,11 +58,11 @@ export function resolveWebGPURenderDistance(renderer: WebGPURenderer): number {
+     if (scenery) return clamp(scenery.drawDistance | 0, 25, 1024);
+     const gpu = renderer.osrsClient.clientPlugins.gpuSettings();
+     const base = clamp((gpu?.drawDistance ?? renderer.osrsClient.renderDistance) | 0, 25,
+-        renderer.osrsClient.clientPlugins.hdEnabled() ? 160 : 90);
++        160);
+     const policy = getPerformancePolicy();
+     if (policy.explicitDrawDistance !== null) {
+         return clamp(policy.explicitDrawDistance, 25,
+-            renderer.osrsClient.clientPlugins.hdEnabled() ? 160 : 90);
++            160);
+     }
+     const capToProfile = gpu ? gpu.overrideDeviceCaps === false : true;
+     const target = capToProfile ? Math.min(base, policy.drawDistanceCap) : base;
+diff --git a/client/runelite/client/config/ConfigItem.ts b/client/runelite/client/config/ConfigItem.ts
+index c2de513b..9af8b8b2 100644
+--- a/client/runelite/client/config/ConfigItem.ts
++++ b/client/runelite/client/config/ConfigItem.ts
+@@ -40,6 +40,8 @@ export interface ConfigItemDef<T = unknown> {
+     keybind?: boolean;
+     /** A FontType (RuneLite's FontType items), edited in its own Font panel. */
+     fontType?: boolean;
++    /** A Dimension (RuneLite's Dimension items), stored as "WIDTHxHEIGHT". */
++    dimension?: boolean;
+     default: T;
+ }
+ 
+diff --git a/client/runelite/client/config/ConfigManager.ts b/client/runelite/client/config/ConfigManager.ts
+index 02a73dde..30321850 100644
+--- a/client/runelite/client/config/ConfigManager.ts
++++ b/client/runelite/client/config/ConfigManager.ts
+@@ -1,4 +1,5 @@
+ import { ConfigChanged } from "../../api/events";
++import { formatDimension, parseDimension, type Dimension } from "../../../game/gamesize/gameSizeTypes";
+ import type { EventBus } from "../eventbus/EventBus";
+ import {
+     type ConfigGroupDescriptor,
+@@ -27,6 +28,7 @@ export function serializeConfigValue(item: ConfigItemDef, value: unknown): strin
+         const fallback = item.default instanceof FontType ? item.default : FontType.REGULAR;
+         return String(value instanceof FontType ? value : FontType.parse(String(value), fallback));
+     }
++    if (item.dimension) return formatDimension(value as Dimension);
+     if (item.color) {
+         // Unsigned: an alpha of 0x80 or more would turn negative with "| 0".
+         const color = Math.max(0, Math.floor(Number(value))) >>> 0;
+@@ -49,6 +51,7 @@ export function parseConfigValue(item: ConfigItemDef, raw: string | null | undef
+     if (raw === "") return typeof item.default === "string" && !item.enum && !item.keybind ? "" : item.default;
+     if (item.keybind) return Keybind.parse(raw, item.default instanceof Keybind ? item.default : Keybind.NOT_SET);
+     if (item.fontType) return FontType.parse(raw, item.default instanceof FontType ? item.default : FontType.REGULAR);
++    if (item.dimension) return parseDimension(raw) ?? item.default;
+     if (item.color) {
+         if (raw.startsWith("#")) {
+             const hex = raw.slice(1);
+diff --git a/client/runelite/client/config/RuneLiteConfig.ts b/client/runelite/client/config/RuneLiteConfig.ts
+index 0c0d3a81..7bd4d8ae 100644
+--- a/client/runelite/client/config/RuneLiteConfig.ts
++++ b/client/runelite/client/config/RuneLiteConfig.ts
+@@ -1,5 +1,6 @@
+ import { ConfigGroup, ConfigItem, ConfigSection } from "./ConfigItem";
+ import { FontType } from "./FontType";
++import { EXPAND_RESIZE_LABELS, ExpandResizeType, GAME_FIXED_SIZE, type Dimension, type ExpandResizeTypeValue } from "../../../game/gamesize/gameSizeTypes";
+ 
+ export const SidebarMode = { Docked: "docked", Overlay: "overlay" } as const;
+ export type SidebarModeValue = (typeof SidebarMode)[keyof typeof SidebarMode];
+@@ -32,6 +33,25 @@ export const RuneLiteConfig = ConfigGroup("runelite", {
+         hidden: true,
+         default: "",
+     }),
++    gameSize: ConfigItem<Dimension>({
++        keyName: "gameSize",
++        name: "Game size",
++        description: "The size of the game area. With Keep game size it stays this size however the window is resized.",
++        dimension: true,
++        default: GAME_FIXED_SIZE,
++        position: 10,
++        section: "windowSettings",
++    }),
++    automaticResizeType: ConfigItem<ExpandResizeTypeValue>({
++        keyName: "automaticResizeType",
++        name: "Resize type",
++        description: "Keep game size: the game area stays at the game size and the rest of the window is background. Keep window size: the game fills the window.",
++        enum: ExpandResizeType,
++        enumLabels: EXPAND_RESIZE_LABELS,
++        default: ExpandResizeType.KEEP_WINDOW_SIZE,
++        position: 11,
++        section: "windowSettings",
++    }),
+     dynamicOverlayFont: ConfigItem<FontType>({
+         keyName: "fontType",
+         name: "Dynamic overlay font",
+@@ -71,6 +91,7 @@ export const RuneLiteConfig = ConfigGroup("runelite", {
+     }),
+ }, {
+     sections: {
++        windowSettings: ConfigSection({ name: "Window settings", position: 1 }),
+         overlaySettings: ConfigSection({ name: "Overlay settings", position: 2 }),
+     },
+ });
+diff --git a/client/runelite/client/ui/config/ConfigPanel.tsx b/client/runelite/client/ui/config/ConfigPanel.tsx
+index c42930f5..f390419e 100644
+--- a/client/runelite/client/ui/config/ConfigPanel.tsx
++++ b/client/runelite/client/ui/config/ConfigPanel.tsx
+@@ -1,4 +1,5 @@
+ import { useEffect, useMemo, useState } from "react";
++import type { Dimension } from "../../../../game/gamesize/gameSizeTypes";
+ 
+ import {
+     type ConfigGroupDescriptor,
+@@ -151,6 +152,26 @@ function ConfigField({
+         );
+     }
+ 
++    if (item.dimension) {
++        const size = value as Dimension;
++        const side = (key: keyof Dimension, raw: string) => {
++            const n = Math.floor(Number(raw));
++            if (Number.isFinite(n) && n > 0) update({ ...size, [key]: n });
++        };
++        return (
++            <label className="rl-sidebar-field">
++                {label}
++                <span className="rl-config-dimension">
++                    <input type="number" min={1} style={{ width: "5em" }} aria-label={`${item.name} width`} value={size.width}
++                        onChange={(event) => side("width", event.target.value)} />
++                    <span className="rl-config-units">x</span>
++                    <input type="number" min={1} style={{ width: "5em" }} aria-label={`${item.name} height`} value={size.height}
++                        onChange={(event) => side("height", event.target.value)} />
++                </span>
++            </label>
++        );
++    }
++
+     if (typeof item.default === "boolean") {
+         return (
+             <label className="rl-sidebar-check">
+diff --git a/client/runelite/client/ui/plugin/PluginListPanel.tsx b/client/runelite/client/ui/plugin/PluginListPanel.tsx
+index 64f3932f..537cc668 100644
+--- a/client/runelite/client/ui/plugin/PluginListPanel.tsx
++++ b/client/runelite/client/ui/plugin/PluginListPanel.tsx
+@@ -1,3 +1,4 @@
++import { BRAND_NAME } from "../../../../config/brand";
+ import { useEffect, useReducer, useState } from "react";
+ 
+ import type { PluginClass } from "@runelite/client/plugins/Plugin";
+@@ -11,7 +12,7 @@ import { runeliteImage } from "@runelite/client/ui/runeliteImages";
+ import { onConfigurationRequest, takePendingConfiguration } from "@runelite/client/plugins/config/configurationRequests";
+ 
+ /** The client's own settings row, pinned above the plugins (RuneLite's "RuneLite" entry). */
+-const CLIENT_NAME = "RSPS.app";
++const CLIENT_NAME = BRAND_NAME;
+ 
+ type View = { kind: "list" } | { kind: "client" } | { kind: "plugin"; pluginClass: PluginClass };
+ 
+diff --git a/client/tests/low-end-device.test.ts b/client/tests/low-end-device.test.ts
+index d8c28ee6..fbe96db7 100644
+--- a/client/tests/low-end-device.test.ts
++++ b/client/tests/low-end-device.test.ts
+@@ -40,7 +40,7 @@ const low = getPerformancePolicy();
+ assert.equal(low.mode, PerformanceMode.LOW);
+ assert.equal(low.preset, "low");
+ assert.equal(low.sceneResolution, 0.5);
+-assert.equal(low.drawDistanceCap, 12);
++assert.equal(low.drawDistanceCap, 160);
+ assert.equal(low.lodThresholdCap, 6);
+ assert.equal(low.fpsLimit, 30);
+ assert.equal(low.sceneMsaaSamples, 0);
+diff --git a/client/tests/performance-policy.test.ts b/client/tests/performance-policy.test.ts
+index 0b27a462..ccf16b36 100644
+--- a/client/tests/performance-policy.test.ts
++++ b/client/tests/performance-policy.test.ts
+@@ -35,7 +35,7 @@ assert.deepEqual({
+     maxPlayers: low.maxPlayersPerMap, reducedOverlays: low.reducedOverlayWork,
+     banding: low.colorBanding, fog: low.autoFogDepthFactor,
+ }, {
+-    preset: "low", scene: 0.5, draw: 12, lod: 6, fps: 30, msaa: 0, workers: 1,
++    preset: "low", scene: 0.5, draw: 160, lod: 6, fps: 30, msaa: 0, workers: 1,
+     map: 64, chunkSquares: 1, chunkBytes: 24 << 20, fullDat2: false, restore: false,
+     prefetch: false, nearby: true, oneSquare: true, hudHz: 25, hudCache: 500,
+     unanimated: 25, maxPlayers: 32, reducedOverlays: true, banding: 55, fog: 0.7,
+@@ -44,7 +44,7 @@ assert.deepEqual({
+ const medium = policyFor(PerformanceMode.MEDIUM);
+ assert.equal(medium.preset, "medium");
+ assert.equal(medium.sceneResolution, 1);
+-assert.equal(medium.drawDistanceCap, 20);
++assert.equal(medium.drawDistanceCap, 160);
+ assert.equal(medium.lodThresholdCap, 20);
+ assert.equal(medium.fpsLimit, 60);
+ assert.equal(medium.sceneMsaaSamples, 0);

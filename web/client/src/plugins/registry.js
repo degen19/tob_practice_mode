@@ -8,6 +8,32 @@ const color = (key, label, def, rl = key) => ({ key, label, type: "color", defau
 const int = (key, label, def, min, max, rl = key) => ({ key, label, type: "number", default: def, min, max, rl });
 const real = (key, label, def, min, max, rl = key) => ({ key, label, type: "real", default: def, min, max, rl });
 
+/**
+ * The client's own settings that RuneLite keeps in its `runelite` group. They import into the
+ * client's config under the same group and key (CONFIG_STORAGE_PREFIX), not as a plugin. An
+ * option's `rlDefault` is what RuneLite uses when its profile doesn't store the key, where that
+ * differs from the browser's default.
+ */
+export const CORE_SETTINGS = [
+  {
+    key: "window",
+    label: "Window settings",
+    runelite: { group: "runelite" },
+    options: [
+      { key: "gameSize", label: "Game size", type: "dimension", default: "765x503", rl: "gameSize" },
+      {
+        key: "automaticResizeType",
+        label: "Resize type",
+        type: "select",
+        choices: ["KEEP_WINDOW_SIZE", "KEEP_GAME_SIZE"],
+        default: "KEEP_WINDOW_SIZE",
+        rlDefault: "KEEP_GAME_SIZE",
+        rl: "automaticResizeType",
+      },
+    ],
+  },
+];
+
 export const PLUGINS = [
   {
     key: "tileIndicators",
@@ -212,4 +238,5 @@ export const PLUGINS = [
 ];
 
 export const STORAGE_PREFIX = "tobpractice.plugin.";
+export const CONFIG_STORAGE_PREFIX = "rl.config.";
 export const DATA_STORAGE_PREFIX = "tobpractice.data.";
