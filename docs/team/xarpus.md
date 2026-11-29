@@ -18,3 +18,5 @@ in that much acid, so bring it down without losing the ticks back.
 **From the Admin (3ec68f3, held):** in the Admin's interleaved A/B (trio, 24 rooms a side, same machine) it was slower
 and didn't bring the damage down: main 253.6 mean, median 253.5, 66.9 a bot; 3ec68f3 257.8 mean, median 258, 65.9 a
 bot (your batch: 68 -> 50). Find what costs the 4 ticks in trios, and why the damage didn't move here, then push again.
+
+**From the Admin (deploy124):** 34ddc95 is live. Your e82739d instance timer was a third copy of the box already on main (Sotetseg's side, deploy122); main's was kept. Rebase on main before your next push.

@@ -71,7 +71,14 @@ Keep the shared to-do list in `README.md` current: what's live, what each branch
   maiden 9c561d1, verzik b1a78be), deploy120 (05c3cdf Commorb v2) and deploy121 (36842de Hunter Kit 2-tick stall,
   de90ffb HAProxyMode.AUTO for the web relay) and deploy122 (main 3a68b53 + fb8b82e: bloat befdefd Defence regen,
   maiden eea5de8 4s freezer tiles, nylo aad40fc fixes, sote 06dcd20 death ball +16 and c975184 instance timer box,
-  verzik 704f1ac flyback; 30-minute drops in instances) and deploy123 (lobby ecafdf4 purple sweets). Next is deploy124.
+  verzik 704f1ac flyback; 30-minute drops in instances) and deploy123 (lobby ecafdf4 purple sweets).
+- Live since 29 Nov 03:47: deploy124 (main 67ecda9: lobby 9a50b32 party board, 15fb130 Fun Items, ee00509 gear rack;
+  bloat 3a313f9 stomp on counter 2; maiden 0a83cc4 4s mfrz; xarpus 34ddc95 screech+1 (its instance timer copy
+  dropped: main's)). Tests: ToB unit tests 11/11; Bloat trio 24/48 median 77 -> 77; Maiden 4s 24 a side median
+  117 -> 117, leaks 2.00 -> 2.58; Maiden trio 12 a side 132.5 -> 130.0; Xarpus trio 24 a side 251.8 -> 250.0.
+  Next is deploy125.
+- A/B with a pack change: main needs its own checkout and cache (`/home/claude/scratchA`, ab3.sh). Build it with
+  `:or-cache:freshCache` then buildCache: buildCache only adds, so a copied .data keeps the other side's items.
 - Nylo aad40fc and Sote c975184 both added the instance timer box (same ids and files): merged with Sote's side
   (a superset: watchers too, pvp_icons slot), Nylo's other changes kept. Tell both agents to rebase on main.
 - Tests for deploy122 (interleaved, main vs merged): Bloat trio 24 a side 79.4 -> 88.0 mean (his Defence now

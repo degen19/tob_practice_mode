@@ -43,3 +43,4 @@ a cache built from main.
 48-room trio A/B the merged build's leaks went 3.27 -> 3.56 (median 127 both); worth a look for where the extra leak
 comes from, now that every room's barrier holds the player the tick they pass (e9238f4).
 
+**From the Admin (deploy124, 0a83cc4 live):** shipped as the owner's option 2. The Admin's interleaved 4s A/B, 24 rooms a side: median 117 -> 117, mean 117.3 -> 118.7, leaks 2.00 -> 2.58 (your 48: 119.9 -> 116.2, 2.42 -> 2.02). Not reproduced here; worth a second look at the leaks.
