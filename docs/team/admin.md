@@ -59,7 +59,12 @@ Keep the shared to-do list in `README.md` current: what's live, what each branch
 
 ### State at handoff
 
-- main = what's on the PC, except the Nylo files are main's (deployed since deploy84). Last deploy: deploy114.
+- main = what's on the PC. Last deploy: deploy115 (the lobby's 7c7cc9c: models, floor, gamevals). Checked 28 Nov
+  22:00 by md5 over every `content/raids/tob-bloat` file and every file main changed in its last 150 commits: all
+  server files match main; only `tools/nylo-sim` (not part of the server) and docs/tools/web differ or are absent.
+  Next deploy is deploy116.
+- Scratch baseline on main 0a3a495 (this container, 2 cores): Maiden trio, 12 rooms, mean 123.7, 12/12 kills,
+  2.7 leaks a room, no exceptions.
 - Owner's open items: vyrewatch spots in each room as in the real game (waiting on the owner for a recording or
   screenshots: none found in the uploads); the Verzik entrance door can't take a right-click-only op (any loc op
   outranks Walk here) - the potato's Return to lobby covers it, the owner hasn't answered; hosting (needs the owner:
@@ -97,4 +102,9 @@ Keep the shared to-do list in `README.md` current: what's live, what each branch
 - The PC's folders are too deep to stage directly (7-level limit): copy a file up to `.data/` first, then stage it.
 - After a merge the stop hook may report "unpushed" commits: `git fetch origin main:refs/remotes/origin/main`.
 - Branch watch: poll `git ls-remote origin 'refs/heads/room/*'` every 3 minutes and report new commits (handle
-  rewritten branches: log the tip when `old..new` fails).
+  rewritten branches: log the tip when `old..new` fails). Background loops die a few minutes after a reply ends, so
+  also schedule a check-in back into the Admin chat (`send_later`) and re-run the poll on each one.
+- The PC's folder has to be granted to each new Admin chat (`device_request_folder_access` on
+  `~/IdeaProjects/OpenRune-Server`); device_bash sees it at `$HOME/mnt/OpenRune-Server`.
+- Don't run the server by hand while a batch is going: `batch.sh` returns early if the server's first build is slow,
+  and the leftover server blocks the next start with "Address already in use".
