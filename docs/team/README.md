@@ -116,6 +116,13 @@ If OpenRS2 is unreachable from your workspace, tell the owner. The Admin has a w
     ours goes through on the click's own tick.
   - Verzik: Talk-to first shows her chathead, "Verzik Vitur": "Back again for more? I admire your perseverance.
     Shall we begin?" (`real_verzik_talk.png`); Continue then opens the prompt above (the Verzik agent).
+  - **From the raid recordings (Admin, 29 Nov; 14 Verzik starts, every barrier):** the only chatbox interfaces are
+    231 (her chathead) and 219 (the options menu). Verzik: 231 "Back again for more?..." -> Continue -> 219 (next
+    tick) -> Yes -> 231 "Verzik Vitur: Oh I'm going to enjoy this..." on the next tick, the same tick she transforms
+    (npc 8369->8370, 10830->10831 in entry) and the fight starts; that chathead closes itself 0-1 ticks later, no
+    Continue. The server has neither chathead now (`VerzikSolo.begin` and the live room go straight to the menu).
+    Barriers: 219 only, open one tick (the click on Yes, then "Please wait..."), the run carries straight through
+    at 2 tiles a tick, and the room's varbits 6447-6449 flip on the tick it closes.
   - Any change to the entry tick moves every crew's walk-in (Maiden's `walkIn` on the instance tick, Nylo's waves,
     Xarpus's answer timing): rerun each room's batch.
 

@@ -53467,3 +53467,10 @@ weaponCategory="PoweredStaff"
 "param.bas_walk_b"="seq.tfa_human_zorya_tome_walk_b"
 "param.bas_running"="seq.tfa_human_zorya_tome_run"
 "param.defend_anim"="seq.tfa_human_zorya_tome_defend"
+
+[[item]]
+id = "obj.zaryte_xbow"
+inherit = "obj.zaryte_xbow"
+weaponCategory="Crossbow"
+[item.params]
+"param.proj_type"="projanim.zaryte_crossbow"
