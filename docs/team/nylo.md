@@ -190,6 +190,10 @@ exits, big nylos' steps, aggro walks) against it. For play, only raids that look
   size in `chinwaves` lines) 297.33 / 22% / 3.00. Blert's trios throw 9.2 chins a room, 2.6 of them in wave 31; the
   bots throw theirs over waves 19-29 and none in 6 or 9. The 10-chin budget still costs ~1 tick until the filling is
   trained under it; the env TOB_NYLO_CRITICAL points the crew at another critical-attacks file for A/Bs.
+- Trio retrained in the sim under the 90% schedule + 10 chins + chin waves (wip/g6x/trio_r2_chins10, 2 ES chunks;
+  sim fresh 298.1 vs 298.0 for g1 at 15 chins, so the sim says the budget is trained away) is still behind on the
+  server: 297.22 / 22% / 3.11 stalls vs g6 at 15 chins 294.89 / 33% / 2.64 (36 a side). Every 10-chin build so far is
+  1-2 ticks behind 15 on the server.
 
 ## Projectiles against the raid recordings (Admin, 29 Nov)
 
