@@ -527,7 +527,7 @@ constructor(
         }
 
         val type = getInvObj(invObj)
-        val timers = PlayerDropTimers.resolve(type)
+        val timers = PlayerDropTimers.resolve(type, coords)
         val dropParams =
             groundItemDrops.resolve(
                 GroundItemDropContext(
