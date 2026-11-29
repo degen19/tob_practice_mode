@@ -1,0 +1,4287 @@
+[
+ {
+  "room": "Bloat",
+  "projectile": 1568,
+  "source": "tile",
+  "source_id": null,
+  "n": 1519,
+  "delay": 0,
+  "delay_share": 0.99,
+  "flight_by_dist": {
+   "1": 30.0,
+   "2": 30.0,
+   "3": 30.0,
+   "4": 30,
+   "5": 30.0,
+   "6": 30,
+   "7": 30.0,
+   "8": 30
+  },
+  "heights": [
+   0,
+   0
+  ],
+  "heights_share": 1.0,
+  "slope": 0,
+  "start_pos": 12,
+  "anim_lead": [
+   {
+    "anim": 8082,
+    "ticks": 0,
+    "share": 0.03
+   },
+   {
+    "anim": 8085,
+    "ticks": 0,
+    "share": 0.0
+   }
+  ]
+ },
+ {
+  "room": "Bloat",
+  "projectile": 1907,
+  "source": "npc",
+  "source_id": 10880,
+  "n": 1372,
+  "delay": 15,
+  "delay_share": 0.99,
+  "flight_by_dist": {
+   "1": 25.0,
+   "2": 30,
+   "3": 35.0,
+   "4": 40,
+   "5": 30.0,
+   "6": 35.0,
+   "7": 35.0,
+   "8": 60.0
+  },
+  "heights": [
+   110,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": 11101,
+    "ticks": 0,
+    "share": 0.96
+   },
+   {
+    "anim": -1,
+    "ticks": 0,
+    "share": 0.02
+   },
+   {
+    "anim": 13683,
+    "ticks": 4,
+    "share": 0.02
+   }
+  ]
+ },
+ {
+  "room": "Bloat",
+  "projectile": 2126,
+  "source": "player",
+  "source_id": null,
+  "n": 302,
+  "delay": 56,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "7": 66,
+   "8": 76.0,
+   "9": 86.0
+  },
+  "heights": [
+   250,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 32,
+  "start_pos": 40,
+  "anim_lead": [
+   {
+    "anim": 8082,
+    "ticks": 5,
+    "share": 0.01
+   },
+   {
+    "anim": 8082,
+    "ticks": 4,
+    "share": 0.0
+   }
+  ]
+ },
+ {
+  "room": "Bloat",
+  "projectile": 1906,
+  "source": "npc",
+  "source_id": 10883,
+  "n": 238,
+  "delay": 57,
+  "delay_share": 0.99,
+  "flight_by_dist": {
+   "1": 25.0,
+   "2": 30.0,
+   "3": 25.0,
+   "4": 40,
+   "5": 45.0,
+   "6": 30.0,
+   "7": 35,
+   "8": 60
+  },
+  "heights": [
+   100,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": 13672,
+    "ticks": 0,
+    "share": 1.0
+   }
+  ]
+ },
+ {
+  "room": "Bloat",
+  "projectile": 1569,
+  "source": "tile",
+  "source_id": null,
+  "n": 202,
+  "delay": 0,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "1": 30.0,
+   "2": 30,
+   "3": 30.0,
+   "4": 30.0,
+   "5": 30.0,
+   "6": 30,
+   "7": 30
+  },
+  "heights": [
+   0,
+   0
+  ],
+  "heights_share": 1.0,
+  "slope": 0,
+  "start_pos": 12,
+  "anim_lead": [
+   {
+    "anim": 8082,
+    "ticks": 1,
+    "share": 0.04
+   },
+   {
+    "anim": 8082,
+    "ticks": 0,
+    "share": 0.02
+   }
+  ]
+ },
+ {
+  "room": "Bloat",
+  "projectile": 1569,
+  "source": "player",
+  "source_id": null,
+  "n": 67,
+  "delay": 0,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "1": 30,
+   "2": 30.0,
+   "3": 30,
+   "4": 30
+  },
+  "heights": [
+   0,
+   0
+  ],
+  "heights_share": 1.0,
+  "slope": 0,
+  "start_pos": 12,
+  "anim_lead": [
+   {
+    "anim": 8082,
+    "ticks": 1,
+    "share": 0.06
+   },
+   {
+    "anim": 8082,
+    "ticks": 0,
+    "share": 0.03
+   },
+   {
+    "anim": 8085,
+    "ticks": 0,
+    "share": 0.03
+   }
+  ]
+ },
+ {
+  "room": "Bloat",
+  "projectile": 1468,
+  "source": "player",
+  "source_id": null,
+  "n": 31,
+  "delay": 41,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "8": 35,
+   "9": 40.0
+  },
+  "heights": [
+   177,
+   146
+  ],
+  "heights_share": 1.0,
+  "slope": 5,
+  "start_pos": 72,
+  "anim_lead": []
+ },
+ {
+  "room": "Bloat",
+  "projectile": 1907,
+  "source": "npc",
+  "source_id": 10883,
+  "n": 29,
+  "delay": 15,
+  "delay_share": 0.97,
+  "flight_by_dist": {
+   "3": 25,
+   "6": 30,
+   "7": 35.0,
+   "8": 60.0
+  },
+  "heights": [
+   110,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": 13672,
+    "ticks": 0,
+    "share": 0.59
+   },
+   {
+    "anim": 13672,
+    "ticks": 3,
+    "share": 0.21
+   },
+   {
+    "anim": 13672,
+    "ticks": 2,
+    "share": 0.14
+   }
+  ]
+ },
+ {
+  "room": "Bloat",
+  "projectile": 1907,
+  "source": "player",
+  "source_id": null,
+  "n": 22,
+  "delay": 15,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "3": 35.0,
+   "4": 30.0
+  },
+  "heights": [
+   110,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": 8082,
+    "ticks": 2,
+    "share": 0.09
+   },
+   {
+    "anim": 8082,
+    "ticks": 6,
+    "share": 0.05
+   }
+  ]
+ },
+ {
+  "room": "Bloat",
+  "projectile": 1568,
+  "source": "npc",
+  "source_id": 10880,
+  "n": 16,
+  "delay": 0,
+  "delay_share": 0.94,
+  "flight_by_dist": {
+   "1": 30,
+   "2": 30
+  },
+  "heights": [
+   0,
+   0
+  ],
+  "heights_share": 1.0,
+  "slope": 0,
+  "start_pos": 12,
+  "anim_lead": [
+   {
+    "anim": 13683,
+    "ticks": 0,
+    "share": 0.31
+   },
+   {
+    "anim": 11101,
+    "ticks": 0,
+    "share": 0.12
+   },
+   {
+    "anim": -1,
+    "ticks": 1,
+    "share": 0.12
+   }
+  ]
+ },
+ {
+  "room": "Bloat",
+  "projectile": 1568,
+  "source": "npc",
+  "source_id": 10883,
+  "n": 15,
+  "delay": 0,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "1": 30.0,
+   "2": 30.0
+  },
+  "heights": [
+   0,
+   0
+  ],
+  "heights_share": 1.0,
+  "slope": 0,
+  "start_pos": 12,
+  "anim_lead": [
+   {
+    "anim": -1,
+    "ticks": 5,
+    "share": 0.27
+   },
+   {
+    "anim": -1,
+    "ticks": 4,
+    "share": 0.13
+   },
+   {
+    "anim": 13672,
+    "ticks": 0,
+    "share": 0.13
+   }
+  ]
+ },
+ {
+  "room": "Bloat",
+  "projectile": 1906,
+  "source": "player",
+  "source_id": null,
+  "n": 14,
+  "delay": 57,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "3": 27.5
+  },
+  "heights": [
+   100,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": 8082,
+    "ticks": 3,
+    "share": 0.07
+   },
+   {
+    "anim": 8082,
+    "ticks": 9,
+    "share": 0.07
+   }
+  ]
+ },
+ {
+  "room": "Bloat",
+  "projectile": 1569,
+  "source": "npc",
+  "source_id": 8359,
+  "n": 8,
+  "delay": 0,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "1": 30.0
+  },
+  "heights": [
+   0,
+   0
+  ],
+  "heights_share": 1.0,
+  "slope": 0,
+  "start_pos": 12,
+  "anim_lead": []
+ },
+ {
+  "room": "Bloat",
+  "projectile": 1568,
+  "source": "npc",
+  "source_id": 8359,
+  "n": 7,
+  "delay": 0,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "1": 30
+  },
+  "heights": [
+   0,
+   0
+  ],
+  "heights_share": 1.0,
+  "slope": 0,
+  "start_pos": 12,
+  "anim_lead": [
+   {
+    "anim": -1,
+    "ticks": 0,
+    "share": 0.29
+   },
+   {
+    "anim": -1,
+    "ticks": 3,
+    "share": 0.14
+   },
+   {
+    "anim": -1,
+    "ticks": 9,
+    "share": 0.14
+   }
+  ]
+ },
+ {
+  "room": "Bloat",
+  "projectile": 1907,
+  "source": "npc",
+  "source_id": 10879,
+  "n": 7,
+  "delay": 15,
+  "delay_share": 0.86,
+  "flight_by_dist": {
+   "7": 35
+  },
+  "heights": [
+   110,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": 11101,
+    "ticks": 0,
+    "share": 0.43
+   },
+   {
+    "anim": -1,
+    "ticks": 1,
+    "share": 0.29
+   },
+   {
+    "anim": -1,
+    "ticks": 4,
+    "share": 0.14
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 1907,
+  "source": "npc",
+  "source_id": 10880,
+  "n": 10832,
+  "delay": 15,
+  "delay_share": 0.98,
+  "flight_by_dist": {
+   "0": 15,
+   "1": 15.0,
+   "2": 20.0,
+   "3": 40,
+   "4": 45,
+   "5": 50,
+   "6": 55,
+   "7": 60.0,
+   "8": 65
+  },
+  "heights": [
+   110,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": 11101,
+    "ticks": 0,
+    "share": 0.97
+   },
+   {
+    "anim": -1,
+    "ticks": 0,
+    "share": 0.02
+   },
+   {
+    "anim": 13683,
+    "ticks": 4,
+    "share": 0.01
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 1577,
+  "source": "tile",
+  "source_id": null,
+  "n": 3573,
+  "delay": 109,
+  "delay_share": 0.97,
+  "flight_by_dist": {
+   "3": 30.0,
+   "4": 40.0,
+   "5": 50,
+   "6": 60.0,
+   "7": 70,
+   "8": 80,
+   "9": 90,
+   "10": 100,
+   "11": 110,
+   "12": 120.0,
+   "13": 130.0,
+   "19": 131
+  },
+  "heights": [
+   0,
+   0
+  ],
+  "heights_share": 1.0,
+  "slope": 0,
+  "start_pos": 11,
+  "anim_lead": [
+   {
+    "anim": 8092,
+    "ticks": 0,
+    "share": 1.0
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 1578,
+  "source": "tile",
+  "source_id": null,
+  "n": 3558,
+  "delay": 45,
+  "delay_share": 0.48,
+  "flight_by_dist": {
+   "3": 45,
+   "4": 60,
+   "5": 60,
+   "6": 90,
+   "7": 105,
+   "8": 120,
+   "9": 135.0,
+   "10": 150,
+   "11": 165,
+   "12": 180.0,
+   "13": 180.0,
+   "14": 180.0,
+   "15": 225.0,
+   "17": 225,
+   "19": 285
+  },
+  "heights": [
+   163,
+   0
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 11,
+  "anim_lead": [
+   {
+    "anim": 8091,
+    "ticks": 0,
+    "share": 1.0
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 1120,
+  "source": "player",
+  "source_id": null,
+  "n": 1863,
+  "delay": 41,
+  "delay_share": 0.98,
+  "flight_by_dist": {
+   "3": 10.0,
+   "4": 15,
+   "5": 20,
+   "6": 25.0,
+   "7": 30,
+   "8": 35,
+   "9": 40.0,
+   "10": 45.0,
+   "11": 50.0,
+   "12": 55.0
+  },
+  "heights": [
+   163,
+   146
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 11,
+  "anim_lead": [
+   {
+    "anim": 8092,
+    "ticks": 9,
+    "share": 0.22
+   },
+   {
+    "anim": 8092,
+    "ticks": 4,
+    "share": 0.21
+   },
+   {
+    "anim": 8091,
+    "ticks": 9,
+    "share": 0.07
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 368,
+  "source": "npc",
+  "source_id": 8366,
+  "n": 1565,
+  "delay": 51,
+  "delay_share": 0.99,
+  "flight_by_dist": {
+   "1": 35
+  },
+  "heights": [
+   172,
+   0
+  ],
+  "heights_share": 1.0,
+  "slope": 16,
+  "start_pos": 64,
+  "anim_lead": [
+   {
+    "anim": 8097,
+    "ticks": 0,
+    "share": 0.0
+   },
+   {
+    "anim": 8097,
+    "ticks": 1,
+    "share": 0.0
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 3730,
+  "source": "npc",
+  "source_id": 15703,
+  "n": 805,
+  "delay": 15,
+  "delay_share": 0.97,
+  "flight_by_dist": {
+   "0": 15.0,
+   "1": 20.0,
+   "2": 25.0,
+   "3": 40,
+   "4": 45.0,
+   "5": 40.0,
+   "6": 55.0
+  },
+  "heights": [
+   110,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": 13849,
+    "ticks": 0,
+    "share": 1.0
+   },
+   {
+    "anim": 13833,
+    "ticks": 0,
+    "share": 0.0
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 1995,
+  "source": "player",
+  "source_id": null,
+  "n": 393,
+  "delay": 41,
+  "delay_share": 0.98,
+  "flight_by_dist": {
+   "3": 34,
+   "4": 34,
+   "5": 34,
+   "6": 34.0,
+   "7": 34,
+   "8": 34,
+   "9": 34,
+   "10": 34
+  },
+  "heights": [
+   177,
+   146
+  ],
+  "heights_share": 1.0,
+  "slope": 5,
+  "start_pos": 72,
+  "anim_lead": [
+   {
+    "anim": 8092,
+    "ticks": 4,
+    "share": 0.15
+   },
+   {
+    "anim": 8092,
+    "ticks": 2,
+    "share": 0.1
+   },
+   {
+    "anim": 8092,
+    "ticks": 6,
+    "share": 0.09
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 2727,
+  "source": "tile",
+  "source_id": null,
+  "n": 388,
+  "delay": 50,
+  "delay_share": 0.24,
+  "flight_by_dist": {
+   "3": 12.0,
+   "4": 14.0,
+   "5": 16,
+   "6": 18,
+   "7": 20,
+   "8": 22,
+   "9": 24
+  },
+  "heights": [
+   124,
+   151
+  ],
+  "heights_share": 1.0,
+  "slope": 255,
+  "start_pos": 0,
+  "anim_lead": [
+   {
+    "anim": 8092,
+    "ticks": 3,
+    "share": 0.25
+   },
+   {
+    "anim": 8092,
+    "ticks": 1,
+    "share": 0.16
+   },
+   {
+    "anim": 8092,
+    "ticks": 7,
+    "share": 0.11
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 2727,
+  "source": "player",
+  "source_id": null,
+  "n": 383,
+  "delay": 36,
+  "delay_share": 0.99,
+  "flight_by_dist": {
+   "3": 6.0,
+   "4": 8.0,
+   "5": 10,
+   "6": 12,
+   "7": 14,
+   "8": 16,
+   "9": 18
+  },
+  "heights": [
+   151,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 255,
+  "start_pos": 96,
+  "anim_lead": [
+   {
+    "anim": 8092,
+    "ticks": 3,
+    "share": 0.25
+   },
+   {
+    "anim": 8092,
+    "ticks": 1,
+    "share": 0.15
+   },
+   {
+    "anim": 8092,
+    "ticks": 7,
+    "share": 0.11
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 1907,
+  "source": "player",
+  "source_id": null,
+  "n": 324,
+  "delay": 15,
+  "delay_share": 0.98,
+  "flight_by_dist": {
+   "1": 20.0,
+   "2": 15.0,
+   "3": 40,
+   "4": 35.0,
+   "5": 50,
+   "6": 45.0,
+   "8": 65
+  },
+  "heights": [
+   110,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": 8092,
+    "ticks": 3,
+    "share": 0.14
+   },
+   {
+    "anim": 8092,
+    "ticks": 7,
+    "share": 0.1
+   },
+   {
+    "anim": 8092,
+    "ticks": 9,
+    "share": 0.1
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 4439,
+  "source": "tile",
+  "source_id": null,
+  "n": 246,
+  "delay": 30,
+  "delay_share": 0.78,
+  "flight_by_dist": {
+   "2": 10.0,
+   "3": 13,
+   "4": 20.0,
+   "5": 23.0,
+   "6": 22,
+   "7": 27,
+   "8": 32
+  },
+  "heights": [
+   167,
+   146
+  ],
+  "heights_share": 1.0,
+  "slope": 5,
+  "start_pos": 126,
+  "anim_lead": [
+   {
+    "anim": 8092,
+    "ticks": 1,
+    "share": 0.32
+   },
+   {
+    "anim": 8092,
+    "ticks": 4,
+    "share": 0.15
+   },
+   {
+    "anim": 8091,
+    "ticks": 1,
+    "share": 0.15
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 1122,
+  "source": "player",
+  "source_id": null,
+  "n": 88,
+  "delay": 32,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "3": 5.0,
+   "4": 10,
+   "5": 15.0,
+   "6": 20,
+   "7": 25.0
+  },
+  "heights": [
+   142,
+   146
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 105,
+  "anim_lead": [
+   {
+    "anim": 8092,
+    "ticks": 1,
+    "share": 0.34
+   },
+   {
+    "anim": 8092,
+    "ticks": 5,
+    "share": 0.09
+   },
+   {
+    "anim": 8092,
+    "ticks": 6,
+    "share": 0.09
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 1906,
+  "source": "npc",
+  "source_id": 10883,
+  "n": 82,
+  "delay": 57,
+  "delay_share": 0.98,
+  "flight_by_dist": {
+   "3": 40,
+   "4": 45.0,
+   "5": 35,
+   "8": 65
+  },
+  "heights": [
+   100,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": 13672,
+    "ticks": 0,
+    "share": 1.0
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 1907,
+  "source": "npc",
+  "source_id": 8366,
+  "n": 78,
+  "delay": 15,
+  "delay_share": 0.97,
+  "flight_by_dist": {
+   "1": 10.0,
+   "2": 15,
+   "3": 40.0,
+   "4": 45,
+   "5": 45.0,
+   "6": 50.0,
+   "8": 65.0
+  },
+  "heights": [
+   110,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": 8097,
+    "ticks": 0,
+    "share": 0.08
+   },
+   {
+    "anim": 8097,
+    "ticks": 1,
+    "share": 0.01
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 3367,
+  "source": "player",
+  "source_id": null,
+  "n": 55,
+  "delay": 51,
+  "delay_share": 0.96,
+  "flight_by_dist": {
+   "1": 0,
+   "2": 5,
+   "3": 5.0,
+   "4": 10,
+   "6": 15.0,
+   "7": 25,
+   "8": 27.5,
+   "9": 30.0,
+   "10": 35.0
+  },
+  "heights": [
+   172,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 16,
+  "start_pos": 64,
+  "anim_lead": [
+   {
+    "anim": 8092,
+    "ticks": 3,
+    "share": 0.15
+   },
+   {
+    "anim": 8092,
+    "ticks": 6,
+    "share": 0.13
+   },
+   {
+    "anim": 8092,
+    "ticks": 5,
+    "share": 0.13
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 366,
+  "source": "npc",
+  "source_id": 8366,
+  "n": 46,
+  "delay": 51,
+  "delay_share": 0.98,
+  "flight_by_dist": {
+   "1": 35.0
+  },
+  "heights": [
+   172,
+   0
+  ],
+  "heights_share": 1.0,
+  "slope": 16,
+  "start_pos": 64,
+  "anim_lead": []
+ },
+ {
+  "room": "Maiden",
+  "projectile": 1468,
+  "source": "player",
+  "source_id": null,
+  "n": 43,
+  "delay": 41,
+  "delay_share": 0.95,
+  "flight_by_dist": {
+   "3": 10,
+   "4": 15,
+   "5": 20.0,
+   "9": 40.0,
+   "10": 45
+  },
+  "heights": [
+   177,
+   146
+  ],
+  "heights_share": 1.0,
+  "slope": 5,
+  "start_pos": 72,
+  "anim_lead": [
+   {
+    "anim": 8092,
+    "ticks": 4,
+    "share": 0.21
+   },
+   {
+    "anim": 8092,
+    "ticks": 9,
+    "share": 0.12
+   },
+   {
+    "anim": 8092,
+    "ticks": 2,
+    "share": 0.09
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 4427,
+  "source": "player",
+  "source_id": null,
+  "n": 29,
+  "delay": 30,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "7": 30,
+   "8": 35.0,
+   "9": 40,
+   "10": 45.0,
+   "11": 106
+  },
+  "heights": [
+   140,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 25,
+  "start_pos": 75,
+  "anim_lead": [
+   {
+    "anim": 8092,
+    "ticks": 7,
+    "share": 0.17
+   },
+   {
+    "anim": 8092,
+    "ticks": 5,
+    "share": 0.14
+   },
+   {
+    "anim": 8092,
+    "ticks": 3,
+    "share": 0.1
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 3730,
+  "source": "player",
+  "source_id": null,
+  "n": 24,
+  "delay": 15,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "3": 40.0,
+   "4": 45.0
+  },
+  "heights": [
+   110,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": 8092,
+    "ticks": 2,
+    "share": 0.21
+   },
+   {
+    "anim": 8092,
+    "ticks": 6,
+    "share": 0.12
+   },
+   {
+    "anim": 8092,
+    "ticks": 3,
+    "share": 0.12
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 360,
+  "source": "player",
+  "source_id": null,
+  "n": 24,
+  "delay": 51,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "8": 75,
+   "9": 85.0
+  },
+  "heights": [
+   172,
+   0
+  ],
+  "heights_share": 1.0,
+  "slope": 16,
+  "start_pos": 64,
+  "anim_lead": [
+   {
+    "anim": 8092,
+    "ticks": 4,
+    "share": 0.42
+   },
+   {
+    "anim": 8092,
+    "ticks": 9,
+    "share": 0.29
+   },
+   {
+    "anim": 8091,
+    "ticks": 4,
+    "share": 0.17
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 368,
+  "source": "npc",
+  "source_id": 8360,
+  "n": 13,
+  "delay": 51,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "3": 135
+  },
+  "heights": [
+   172,
+   0
+  ],
+  "heights_share": 1.0,
+  "slope": 16,
+  "start_pos": 64,
+  "anim_lead": [
+   {
+    "anim": -1,
+    "ticks": 4,
+    "share": 0.23
+   },
+   {
+    "anim": -1,
+    "ticks": 3,
+    "share": 0.15
+   },
+   {
+    "anim": 8092,
+    "ticks": 2,
+    "share": 0.08
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 368,
+  "source": "npc",
+  "source_id": 8361,
+  "n": 10,
+  "delay": 51,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "3": 120.0
+  },
+  "heights": [
+   172,
+   0
+  ],
+  "heights_share": 1.0,
+  "slope": 16,
+  "start_pos": 64,
+  "anim_lead": [
+   {
+    "anim": 8092,
+    "ticks": 4,
+    "share": 0.3
+   },
+   {
+    "anim": 8091,
+    "ticks": 2,
+    "share": 0.2
+   },
+   {
+    "anim": 8092,
+    "ticks": 2,
+    "share": 0.1
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 1907,
+  "source": "npc",
+  "source_id": 8367,
+  "n": 9,
+  "delay": 15,
+  "delay_share": 1.0,
+  "flight_by_dist": {},
+  "heights": [
+   110,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": []
+ },
+ {
+  "room": "Maiden",
+  "projectile": 2729,
+  "source": "player",
+  "source_id": null,
+  "n": 8,
+  "delay": 24,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "9": 30
+  },
+  "heights": [
+   120,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 255,
+  "start_pos": 117,
+  "anim_lead": [
+   {
+    "anim": 8092,
+    "ticks": 3,
+    "share": 0.25
+   },
+   {
+    "anim": 8091,
+    "ticks": 9,
+    "share": 0.12
+   },
+   {
+    "anim": 8091,
+    "ticks": 3,
+    "share": 0.12
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 2729,
+  "source": "tile",
+  "source_id": null,
+  "n": 8,
+  "delay": 54,
+  "delay_share": 0.62,
+  "flight_by_dist": {
+   "9": 24
+  },
+  "heights": [
+   124,
+   120
+  ],
+  "heights_share": 1.0,
+  "slope": 255,
+  "start_pos": 0,
+  "anim_lead": [
+   {
+    "anim": 8092,
+    "ticks": 3,
+    "share": 0.25
+   },
+   {
+    "anim": 8091,
+    "ticks": 9,
+    "share": 0.12
+   },
+   {
+    "anim": 8091,
+    "ticks": 3,
+    "share": 0.12
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 368,
+  "source": "player",
+  "source_id": null,
+  "n": 7,
+  "delay": 51,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "1": 35
+  },
+  "heights": [
+   172,
+   0
+  ],
+  "heights_share": 1.0,
+  "slope": 16,
+  "start_pos": 64,
+  "anim_lead": [
+   {
+    "anim": 8092,
+    "ticks": 9,
+    "share": 0.29
+   },
+   {
+    "anim": 8092,
+    "ticks": 5,
+    "share": 0.14
+   },
+   {
+    "anim": 8092,
+    "ticks": 1,
+    "share": 0.14
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 2126,
+  "source": "player",
+  "source_id": null,
+  "n": 6,
+  "delay": 56,
+  "delay_share": 1.0,
+  "flight_by_dist": {},
+  "heights": [
+   250,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 32,
+  "start_pos": 40,
+  "anim_lead": [
+   {
+    "anim": 8092,
+    "ticks": 7,
+    "share": 0.17
+   },
+   {
+    "anim": 8092,
+    "ticks": 9,
+    "share": 0.17
+   },
+   {
+    "anim": 8092,
+    "ticks": 4,
+    "share": 0.17
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 368,
+  "source": "npc",
+  "source_id": 8362,
+  "n": 6,
+  "delay": 51,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "3": 105.0
+  },
+  "heights": [
+   172,
+   0
+  ],
+  "heights_share": 1.0,
+  "slope": 16,
+  "start_pos": 64,
+  "anim_lead": [
+   {
+    "anim": -1,
+    "ticks": 4,
+    "share": 0.5
+   },
+   {
+    "anim": -1,
+    "ticks": 1,
+    "share": 0.33
+   },
+   {
+    "anim": -1,
+    "ticks": 3,
+    "share": 0.17
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 1120,
+  "source": "tile",
+  "source_id": null,
+  "n": 6,
+  "delay": 41,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "-1": 50
+  },
+  "heights": [
+   163,
+   146
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 11,
+  "anim_lead": [
+   {
+    "anim": 8092,
+    "ticks": 8,
+    "share": 0.17
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 3730,
+  "source": "npc",
+  "source_id": 10880,
+  "n": 6,
+  "delay": 15,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "4": 45
+  },
+  "heights": [
+   110,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": 11101,
+    "ticks": 0,
+    "share": 0.67
+   },
+   {
+    "anim": -1,
+    "ticks": 7,
+    "share": 0.17
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 4428,
+  "source": "player",
+  "source_id": null,
+  "n": 5,
+  "delay": 30,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "9": 40
+  },
+  "heights": [
+   140,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 25,
+  "start_pos": 75,
+  "anim_lead": [
+   {
+    "anim": 8092,
+    "ticks": 0,
+    "share": 0.4
+   },
+   {
+    "anim": 8092,
+    "ticks": 6,
+    "share": 0.2
+   },
+   {
+    "anim": 8092,
+    "ticks": 4,
+    "share": 0.2
+   }
+  ]
+ },
+ {
+  "room": "Maiden",
+  "projectile": 368,
+  "source": "npc",
+  "source_id": 10880,
+  "n": 5,
+  "delay": 51,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "1": 35
+  },
+  "heights": [
+   172,
+   0
+  ],
+  "heights_share": 1.0,
+  "slope": 16,
+  "start_pos": 64,
+  "anim_lead": [
+   {
+    "anim": -1,
+    "ticks": 2,
+    "share": 0.4
+   },
+   {
+    "anim": -1,
+    "ticks": 6,
+    "share": 0.4
+   }
+  ]
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 1122,
+  "source": "player",
+  "source_id": null,
+  "n": 3383,
+  "delay": 32,
+  "delay_share": 0.97,
+  "flight_by_dist": {
+   "1": 5.0,
+   "2": 10.0,
+   "3": 15.0,
+   "4": 20,
+   "5": 25.0,
+   "6": 25.0
+  },
+  "heights": [
+   142,
+   146
+  ],
+  "heights_share": 0.97,
+  "slope": 15,
+  "start_pos": 105,
+  "anim_lead": [
+   {
+    "anim": 7999,
+    "ticks": 0,
+    "share": 0.01
+   },
+   {
+    "anim": 7999,
+    "ticks": 1,
+    "share": 0.01
+   },
+   {
+    "anim": 7999,
+    "ticks": 3,
+    "share": 0.01
+   }
+  ]
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 3367,
+  "source": "player",
+  "source_id": null,
+  "n": 2860,
+  "delay": 51,
+  "delay_share": 0.95,
+  "flight_by_dist": {
+   "1": 0.0,
+   "2": 5,
+   "3": 10,
+   "4": 15.0,
+   "5": 20.0,
+   "6": 25,
+   "7": 30.0,
+   "8": 35,
+   "9": 35.0
+  },
+  "heights": [
+   172,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 16,
+  "start_pos": 64,
+  "anim_lead": [
+   {
+    "anim": 7989,
+    "ticks": 0,
+    "share": 0.02
+   },
+   {
+    "anim": 7989,
+    "ticks": 1,
+    "share": 0.02
+   },
+   {
+    "anim": 7989,
+    "ticks": 2,
+    "share": 0.02
+   }
+  ]
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 1906,
+  "source": "npc",
+  "source_id": 10883,
+  "n": 664,
+  "delay": 57,
+  "delay_share": 0.96,
+  "flight_by_dist": {
+   "1": 15.0,
+   "2": 20.0,
+   "3": 25,
+   "4": 30,
+   "5": 35,
+   "6": 45
+  },
+  "heights": [
+   100,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": 13672,
+    "ticks": 0,
+    "share": 1.0
+   }
+  ]
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 1120,
+  "source": "player",
+  "source_id": null,
+  "n": 535,
+  "delay": 41,
+  "delay_share": 0.99,
+  "flight_by_dist": {
+   "2": 10.0,
+   "3": 10,
+   "4": 15,
+   "5": 30,
+   "6": 35,
+   "7": 40,
+   "8": 45,
+   "9": 50,
+   "10": 55.0
+  },
+  "heights": [
+   163,
+   146
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 11,
+  "anim_lead": [
+   {
+    "anim": 7999,
+    "ticks": 1,
+    "share": 0.13
+   },
+   {
+    "anim": 7999,
+    "ticks": 2,
+    "share": 0.12
+   },
+   {
+    "anim": 7999,
+    "ticks": 0,
+    "share": 0.11
+   }
+  ]
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 1381,
+  "source": "npc",
+  "source_id": 8350,
+  "n": 381,
+  "delay": 25,
+  "delay_share": 0.92,
+  "flight_by_dist": {
+   "1": 10.0,
+   "2": 20
+  },
+  "heights": [
+   50,
+   64
+  ],
+  "heights_share": 1.0,
+  "slope": 24,
+  "start_pos": 24,
+  "anim_lead": [
+   {
+    "anim": 7989,
+    "ticks": 0,
+    "share": 1.0
+   }
+  ]
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 1560,
+  "source": "npc",
+  "source_id": 8352,
+  "n": 281,
+  "delay": 39,
+  "delay_share": 0.93,
+  "flight_by_dist": {
+   "1": 10,
+   "2": 20.0,
+   "3": 20.0
+  },
+  "heights": [
+   32,
+   64
+  ],
+  "heights_share": 1.0,
+  "slope": 16,
+  "start_pos": 48,
+  "anim_lead": [
+   {
+    "anim": 7999,
+    "ticks": 0,
+    "share": 1.0
+   }
+  ]
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 4427,
+  "source": "player",
+  "source_id": null,
+  "n": 251,
+  "delay": 30,
+  "delay_share": 0.97,
+  "flight_by_dist": {
+   "1": 10,
+   "2": 10.0,
+   "3": 17.5,
+   "4": 25,
+   "5": 30.0,
+   "6": 35,
+   "7": 40.0,
+   "8": 45.0,
+   "9": 50.0
+  },
+  "heights": [
+   140,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 25,
+  "start_pos": 75,
+  "anim_lead": [
+   {
+    "anim": 7989,
+    "ticks": 0,
+    "share": 0.1
+   },
+   {
+    "anim": 7989,
+    "ticks": 1,
+    "share": 0.08
+   },
+   {
+    "anim": 7989,
+    "ticks": 2,
+    "share": 0.08
+   }
+  ]
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 1272,
+  "source": "player",
+  "source_id": null,
+  "n": 244,
+  "delay": 21,
+  "delay_share": 0.96,
+  "flight_by_dist": {
+   "3": 26,
+   "4": 31.0,
+   "5": 36,
+   "6": 41.0,
+   "7": 46.0,
+   "8": 51.0,
+   "9": 56
+  },
+  "heights": [
+   163,
+   146
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 11,
+  "anim_lead": []
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 1610,
+  "source": "tile",
+  "source_id": null,
+  "n": 187,
+  "delay": 25,
+  "delay_share": 0.97,
+  "flight_by_dist": {
+   "2": 20,
+   "3": 30,
+   "4": 40
+  },
+  "heights": [
+   50,
+   64
+  ],
+  "heights_share": 1.0,
+  "slope": 24,
+  "start_pos": 24,
+  "anim_lead": [
+   {
+    "anim": 7989,
+    "ticks": 0,
+    "share": 1.0
+   }
+  ]
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 1559,
+  "source": "npc",
+  "source_id": 8349,
+  "n": 182,
+  "delay": 39,
+  "delay_share": 0.92,
+  "flight_by_dist": {
+   "1": 10.0,
+   "2": 20.0
+  },
+  "heights": [
+   32,
+   64
+  ],
+  "heights_share": 1.0,
+  "slope": 16,
+  "start_pos": 48,
+  "anim_lead": [
+   {
+    "anim": 7999,
+    "ticks": 0,
+    "share": 1.0
+   }
+  ]
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 1561,
+  "source": "tile",
+  "source_id": null,
+  "n": 163,
+  "delay": 39,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "2": 20,
+   "3": 30,
+   "4": 40
+  },
+  "heights": [
+   32,
+   64
+  ],
+  "heights_share": 1.0,
+  "slope": 16,
+  "start_pos": 48,
+  "anim_lead": [
+   {
+    "anim": 7999,
+    "ticks": 0,
+    "share": 1.0
+   }
+  ]
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 2126,
+  "source": "player",
+  "source_id": null,
+  "n": 163,
+  "delay": 56,
+  "delay_share": 0.98,
+  "flight_by_dist": {
+   "2": 26,
+   "3": 26.0,
+   "8": 86
+  },
+  "heights": [
+   250,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 32,
+  "start_pos": 40,
+  "anim_lead": [
+   {
+    "anim": 7989,
+    "ticks": 0,
+    "share": 0.21
+   },
+   {
+    "anim": 7989,
+    "ticks": 2,
+    "share": 0.2
+   },
+   {
+    "anim": 7989,
+    "ticks": 1,
+    "share": 0.18
+   }
+  ]
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 1609,
+  "source": "npc",
+  "source_id": 8353,
+  "n": 105,
+  "delay": 25,
+  "delay_share": 0.92,
+  "flight_by_dist": {
+   "1": 10.0,
+   "2": 20,
+   "3": 20.0
+  },
+  "heights": [
+   50,
+   64
+  ],
+  "heights_share": 1.0,
+  "slope": 24,
+  "start_pos": 24,
+  "anim_lead": [
+   {
+    "anim": 7989,
+    "ticks": 0,
+    "share": 1.0
+   }
+  ]
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 368,
+  "source": "npc",
+  "source_id": 8344,
+  "n": 78,
+  "delay": 51,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "0": 55.0
+  },
+  "heights": [
+   172,
+   0
+  ],
+  "heights_share": 1.0,
+  "slope": 16,
+  "start_pos": 64,
+  "anim_lead": [
+   {
+    "anim": 7990,
+    "ticks": 0,
+    "share": 0.04
+   },
+   {
+    "anim": 7990,
+    "ticks": 2,
+    "share": 0.03
+   }
+  ]
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 645,
+  "source": "tile",
+  "source_id": null,
+  "n": 64,
+  "delay": 5,
+  "delay_share": 0.17,
+  "flight_by_dist": {
+   "1": 19,
+   "2": 27
+  },
+  "heights": [
+   900,
+   25
+  ],
+  "heights_share": 1.0,
+  "slope": 0,
+  "start_pos": 0,
+  "anim_lead": []
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 1907,
+  "source": "npc",
+  "source_id": 10880,
+  "n": 53,
+  "delay": 15,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "1": 20.0,
+   "2": 30.0,
+   "3": 35.0,
+   "4": 35.0,
+   "5": 35
+  },
+  "heights": [
+   110,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": 11101,
+    "ticks": 0,
+    "share": 1.0
+   }
+  ]
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 1995,
+  "source": "player",
+  "source_id": null,
+  "n": 41,
+  "delay": 41,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "2": 34.0,
+   "3": 34
+  },
+  "heights": [
+   177,
+   146
+  ],
+  "heights_share": 1.0,
+  "slope": 5,
+  "start_pos": 72,
+  "anim_lead": [
+   {
+    "anim": 7999,
+    "ticks": 2,
+    "share": 0.44
+   },
+   {
+    "anim": 7999,
+    "ticks": 1,
+    "share": 0.37
+   },
+   {
+    "anim": 7999,
+    "ticks": 3,
+    "share": 0.1
+   }
+  ]
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 1906,
+  "source": "player",
+  "source_id": null,
+  "n": 41,
+  "delay": 57,
+  "delay_share": 0.95,
+  "flight_by_dist": {
+   "3": 25.0,
+   "4": 30.0,
+   "5": 35,
+   "6": 45
+  },
+  "heights": [
+   100,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": 7999,
+    "ticks": 0,
+    "share": 0.02
+   },
+   {
+    "anim": 7999,
+    "ticks": 4,
+    "share": 0.02
+   }
+  ]
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 1609,
+  "source": "npc",
+  "source_id": 10785,
+  "n": 23,
+  "delay": 25,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "2": 20,
+   "3": 20
+  },
+  "heights": [
+   50,
+   64
+  ],
+  "heights_share": 1.0,
+  "slope": 24,
+  "start_pos": 24,
+  "anim_lead": [
+   {
+    "anim": 7989,
+    "ticks": 0,
+    "share": 1.0
+   }
+  ]
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 1560,
+  "source": "npc",
+  "source_id": 10784,
+  "n": 22,
+  "delay": 39,
+  "delay_share": 0.95,
+  "flight_by_dist": {
+   "2": 20,
+   "3": 20
+  },
+  "heights": [
+   32,
+   64
+  ],
+  "heights_share": 1.0,
+  "slope": 16,
+  "start_pos": 48,
+  "anim_lead": [
+   {
+    "anim": 7999,
+    "ticks": 0,
+    "share": 1.0
+   }
+  ]
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 1560,
+  "source": "player",
+  "source_id": null,
+  "n": 17,
+  "delay": 39,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "2": 20.0
+  },
+  "heights": [
+   32,
+   64
+  ],
+  "heights_share": 1.0,
+  "slope": 16,
+  "start_pos": 48,
+  "anim_lead": []
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 1381,
+  "source": "player",
+  "source_id": null,
+  "n": 16,
+  "delay": 25,
+  "delay_share": 0.88,
+  "flight_by_dist": {
+   "2": 20.0
+  },
+  "heights": [
+   50,
+   64
+  ],
+  "heights_share": 1.0,
+  "slope": 24,
+  "start_pos": 24,
+  "anim_lead": []
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 1609,
+  "source": "npc",
+  "source_id": 10782,
+  "n": 13,
+  "delay": 25,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "1": 10,
+   "2": 20.0
+  },
+  "heights": [
+   50,
+   64
+  ],
+  "heights_share": 1.0,
+  "slope": 24,
+  "start_pos": 24,
+  "anim_lead": [
+   {
+    "anim": 7989,
+    "ticks": 0,
+    "share": 1.0
+   }
+  ]
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 1561,
+  "source": "player",
+  "source_id": null,
+  "n": 12,
+  "delay": 39,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "2": 20,
+   "3": 30
+  },
+  "heights": [
+   32,
+   64
+  ],
+  "heights_share": 1.0,
+  "slope": 16,
+  "start_pos": 48,
+  "anim_lead": [
+   {
+    "anim": 7999,
+    "ticks": 0,
+    "share": 1.0
+   }
+  ]
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 1610,
+  "source": "player",
+  "source_id": null,
+  "n": 9,
+  "delay": 25,
+  "delay_share": 0.89,
+  "flight_by_dist": {
+   "3": 30
+  },
+  "heights": [
+   50,
+   64
+  ],
+  "heights_share": 1.0,
+  "slope": 24,
+  "start_pos": 24,
+  "anim_lead": [
+   {
+    "anim": 7989,
+    "ticks": 0,
+    "share": 1.0
+   }
+  ]
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 1906,
+  "source": "npc",
+  "source_id": 8351,
+  "n": 7,
+  "delay": 57,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "3": 25
+  },
+  "heights": [
+   100,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": -1,
+    "ticks": 1,
+    "share": 0.14
+   },
+   {
+    "anim": 8005,
+    "ticks": 3,
+    "share": 0.14
+   },
+   {
+    "anim": 8004,
+    "ticks": 0,
+    "share": 0.14
+   }
+  ]
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 4428,
+  "source": "player",
+  "source_id": null,
+  "n": 7,
+  "delay": 30,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "2": 15
+  },
+  "heights": [
+   140,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 25,
+  "start_pos": 75,
+  "anim_lead": []
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 645,
+  "source": "player",
+  "source_id": null,
+  "n": 5,
+  "delay": 3,
+  "delay_share": 0.2,
+  "flight_by_dist": {
+   "1": 14
+  },
+  "heights": [
+   900,
+   25
+  ],
+  "heights_share": 1.0,
+  "slope": 0,
+  "start_pos": 0,
+  "anim_lead": []
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 1559,
+  "source": "player",
+  "source_id": null,
+  "n": 5,
+  "delay": 39,
+  "delay_share": 0.8,
+  "flight_by_dist": {
+   "2": 20.0
+  },
+  "heights": [
+   32,
+   64
+  ],
+  "heights_share": 1.0,
+  "slope": 16,
+  "start_pos": 48,
+  "anim_lead": []
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 1043,
+  "source": "player",
+  "source_id": null,
+  "n": 5,
+  "delay": 32,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "4": 28
+  },
+  "heights": [
+   142,
+   146
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 105,
+  "anim_lead": []
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 1468,
+  "source": "player",
+  "source_id": null,
+  "n": 5,
+  "delay": 41,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "3": 10
+  },
+  "heights": [
+   177,
+   146
+  ],
+  "heights_share": 1.0,
+  "slope": 5,
+  "start_pos": 72,
+  "anim_lead": [
+   {
+    "anim": 7999,
+    "ticks": 1,
+    "share": 0.4
+   },
+   {
+    "anim": 7999,
+    "ticks": 3,
+    "share": 0.4
+   },
+   {
+    "anim": 7999,
+    "ticks": 2,
+    "share": 0.2
+   }
+  ]
+ },
+ {
+  "room": "Nylocas",
+  "projectile": 1907,
+  "source": "player",
+  "source_id": null,
+  "n": 5,
+  "delay": 15,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "2": 30.0
+  },
+  "heights": [
+   110,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": 8004,
+    "ticks": 2,
+    "share": 0.6
+   },
+   {
+    "anim": 7989,
+    "ticks": 1,
+    "share": 0.2
+   },
+   {
+    "anim": 7989,
+    "ticks": 2,
+    "share": 0.2
+   }
+  ]
+ },
+ {
+  "room": "Sotetseg",
+  "projectile": 1907,
+  "source": "npc",
+  "source_id": 10880,
+  "n": 619,
+  "delay": 15,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "3": 35.0,
+   "4": 20.0,
+   "5": 25.0,
+   "7": 35
+  },
+  "heights": [
+   110,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": 11101,
+    "ticks": 0,
+    "share": 0.95
+   },
+   {
+    "anim": -1,
+    "ticks": 0,
+    "share": 0.02
+   },
+   {
+    "anim": 11101,
+    "ticks": 1,
+    "share": 0.01
+   }
+  ]
+ },
+ {
+  "room": "Sotetseg",
+  "projectile": 1606,
+  "source": "tile",
+  "source_id": null,
+  "n": 538,
+  "delay": 23,
+  "delay_share": 0.88,
+  "flight_by_dist": {
+   "1": 111,
+   "3": 180,
+   "4": 180,
+   "5": 180,
+   "6": 201.0,
+   "7": 231.0,
+   "8": 180,
+   "12": 180.0
+  },
+  "heights": [
+   106,
+   124
+  ],
+  "heights_share": 0.89,
+  "slope": 16,
+  "start_pos": 64,
+  "anim_lead": [
+   {
+    "anim": 8139,
+    "ticks": 0,
+    "share": 0.89
+   },
+   {
+    "anim": 8139,
+    "ticks": 1,
+    "share": 0.1
+   },
+   {
+    "anim": 8138,
+    "ticks": 1,
+    "share": 0.01
+   }
+  ]
+ },
+ {
+  "room": "Sotetseg",
+  "projectile": 1607,
+  "source": "tile",
+  "source_id": null,
+  "n": 139,
+  "delay": 15,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "1": 201.0,
+   "3": 201,
+   "4": 201.0,
+   "5": 201,
+   "6": 201,
+   "7": 201.0,
+   "12": 201
+  },
+  "heights": [
+   124,
+   96
+  ],
+  "heights_share": 1.0,
+  "slope": 8,
+  "start_pos": 0,
+  "anim_lead": [
+   {
+    "anim": 8139,
+    "ticks": 0,
+    "share": 0.59
+   },
+   {
+    "anim": 8139,
+    "ticks": 1,
+    "share": 0.34
+   },
+   {
+    "anim": 8138,
+    "ticks": 1,
+    "share": 0.06
+   }
+  ]
+ },
+ {
+  "room": "Sotetseg",
+  "projectile": 1607,
+  "source": "player",
+  "source_id": null,
+  "n": 138,
+  "delay": 15,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "4": 201.0,
+   "5": 201,
+   "6": 201.0,
+   "7": 201
+  },
+  "heights": [
+   124,
+   96
+  ],
+  "heights_share": 1.0,
+  "slope": 8,
+  "start_pos": 0,
+  "anim_lead": [
+   {
+    "anim": 8139,
+    "ticks": 1,
+    "share": 0.72
+   },
+   {
+    "anim": 8138,
+    "ticks": 1,
+    "share": 0.25
+   },
+   {
+    "anim": 8139,
+    "ticks": 3,
+    "share": 0.01
+   }
+  ]
+ },
+ {
+  "room": "Sotetseg",
+  "projectile": 1606,
+  "source": "player",
+  "source_id": null,
+  "n": 136,
+  "delay": 15,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "3": 111,
+   "4": 141,
+   "5": 171,
+   "6": 201,
+   "7": 231
+  },
+  "heights": [
+   124,
+   96
+  ],
+  "heights_share": 1.0,
+  "slope": 8,
+  "start_pos": 0,
+  "anim_lead": [
+   {
+    "anim": 8139,
+    "ticks": 1,
+    "share": 0.71
+   },
+   {
+    "anim": 8138,
+    "ticks": 1,
+    "share": 0.26
+   },
+   {
+    "anim": 8139,
+    "ticks": 3,
+    "share": 0.01
+   }
+  ]
+ },
+ {
+  "room": "Sotetseg",
+  "projectile": 1907,
+  "source": "player",
+  "source_id": null,
+  "n": 56,
+  "delay": 15,
+  "delay_share": 0.98,
+  "flight_by_dist": {
+   "3": 30,
+   "4": 22.5
+  },
+  "heights": [
+   110,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": 8139,
+    "ticks": 4,
+    "share": 0.25
+   },
+   {
+    "anim": 8139,
+    "ticks": 0,
+    "share": 0.2
+   },
+   {
+    "anim": 8139,
+    "ticks": 3,
+    "share": 0.18
+   }
+  ]
+ },
+ {
+  "room": "Sotetseg",
+  "projectile": 1604,
+  "source": "tile",
+  "source_id": null,
+  "n": 46,
+  "delay": 23,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "3": 457.0,
+   "4": 457.0,
+   "5": 457.0
+  },
+  "heights": [
+   106,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 40,
+  "start_pos": 64,
+  "anim_lead": [
+   {
+    "anim": 8139,
+    "ticks": 0,
+    "share": 1.0
+   }
+  ]
+ },
+ {
+  "room": "Sotetseg",
+  "projectile": 1603,
+  "source": "tile",
+  "source_id": null,
+  "n": 43,
+  "delay": 0,
+  "delay_share": 0.72,
+  "flight_by_dist": {
+   "0": 10,
+   "1": 15.0,
+   "2": 10.0
+  },
+  "heights": [
+   0,
+   64
+  ],
+  "heights_share": 0.72,
+  "slope": 64,
+  "start_pos": 64,
+  "anim_lead": [
+   {
+    "anim": 8139,
+    "ticks": 8,
+    "share": 0.12
+   },
+   {
+    "anim": 8139,
+    "ticks": 9,
+    "share": 0.09
+   }
+  ]
+ },
+ {
+  "room": "Sotetseg",
+  "projectile": 1907,
+  "source": "npc",
+  "source_id": 10886,
+  "n": 32,
+  "delay": 15,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "3": 35.0
+  },
+  "heights": [
+   110,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": 13681,
+    "ticks": 0,
+    "share": 1.0
+   }
+  ]
+ },
+ {
+  "room": "Sotetseg",
+  "projectile": 1120,
+  "source": "player",
+  "source_id": null,
+  "n": 23,
+  "delay": 41,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "12": 55
+  },
+  "heights": [
+   163,
+   146
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 11,
+  "anim_lead": []
+ },
+ {
+  "room": "Sotetseg",
+  "projectile": 2126,
+  "source": "player",
+  "source_id": null,
+  "n": 7,
+  "delay": 56,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "12": 116.0
+  },
+  "heights": [
+   250,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 32,
+  "start_pos": 40,
+  "anim_lead": [
+   {
+    "anim": 8139,
+    "ticks": 1,
+    "share": 0.14
+   }
+  ]
+ },
+ {
+  "room": "Sotetseg",
+  "projectile": 1606,
+  "source": "npc",
+  "source_id": 10880,
+  "n": 7,
+  "delay": 15,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "6": 201
+  },
+  "heights": [
+   124,
+   96
+  ],
+  "heights_share": 1.0,
+  "slope": 8,
+  "start_pos": 0,
+  "anim_lead": [
+   {
+    "anim": -1,
+    "ticks": 2,
+    "share": 0.57
+   },
+   {
+    "anim": 11101,
+    "ticks": 0,
+    "share": 0.29
+   },
+   {
+    "anim": -1,
+    "ticks": 1,
+    "share": 0.14
+   }
+  ]
+ },
+ {
+  "room": "Verzik",
+  "projectile": 1601,
+  "source": "tile",
+  "source_id": null,
+  "n": 1575,
+  "delay": 9,
+  "delay_share": 0.11,
+  "flight_by_dist": {
+   "4": 55,
+   "5": 55.0,
+   "6": 85,
+   "7": 85.0,
+   "8": 117,
+   "9": 115.0,
+   "10": 144,
+   "11": 148.0,
+   "12": 179,
+   "14": 208
+  },
+  "heights": [
+   350,
+   0
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 0,
+  "anim_lead": [
+   {
+    "anim": 8127,
+    "ticks": 6,
+    "share": 0.04
+   },
+   {
+    "anim": 8127,
+    "ticks": 7,
+    "share": 0.04
+   },
+   {
+    "anim": 8127,
+    "ticks": 8,
+    "share": 0.04
+   }
+  ]
+ },
+ {
+  "room": "Verzik",
+  "projectile": 1907,
+  "source": "npc",
+  "source_id": 10880,
+  "n": 1571,
+  "delay": 15,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "0": 15,
+   "1": 20.0,
+   "2": 25,
+   "3": 30.0,
+   "4": 35.0,
+   "5": 50,
+   "6": 45,
+   "7": 50.0,
+   "8": 35
+  },
+  "heights": [
+   110,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": 11101,
+    "ticks": 0,
+    "share": 0.99
+   },
+   {
+    "anim": -1,
+    "ticks": 0,
+    "share": 0.01
+   },
+   {
+    "anim": 13683,
+    "ticks": 4,
+    "share": 0.0
+   }
+  ]
+ },
+ {
+  "room": "Verzik",
+  "projectile": 1583,
+  "source": "tile",
+  "source_id": null,
+  "n": 646,
+  "delay": 21,
+  "delay_share": 0.98,
+  "flight_by_dist": {
+   "2": 39,
+   "3": 39,
+   "4": 39.0,
+   "5": 69.0
+  },
+  "heights": [
+   280,
+   0
+  ],
+  "heights_share": 1.0,
+  "slope": 12,
+  "start_pos": 128,
+  "anim_lead": [
+   {
+    "anim": 8114,
+    "ticks": 0,
+    "share": 1.0
+   }
+  ]
+ },
+ {
+  "room": "Verzik",
+  "projectile": 1593,
+  "source": "tile",
+  "source_id": null,
+  "n": 252,
+  "delay": 62,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "3": 45,
+   "4": 60,
+   "5": 75,
+   "6": 90,
+   "7": 105
+  },
+  "heights": [
+   400,
+   100
+  ],
+  "heights_share": 1.0,
+  "slope": 20,
+  "start_pos": 100,
+  "anim_lead": [
+   {
+    "anim": 8125,
+    "ticks": 0,
+    "share": 1.0
+   }
+  ]
+ },
+ {
+  "room": "Verzik",
+  "projectile": 1594,
+  "source": "tile",
+  "source_id": null,
+  "n": 233,
+  "delay": 53,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "2": 30,
+   "3": 45.0,
+   "4": 60.0,
+   "5": 75,
+   "6": 90,
+   "7": 105.0
+  },
+  "heights": [
+   400,
+   100
+  ],
+  "heights_share": 1.0,
+  "slope": 20,
+  "start_pos": 100,
+  "anim_lead": [
+   {
+    "anim": 8124,
+    "ticks": 0,
+    "share": 1.0
+   }
+  ]
+ },
+ {
+  "room": "Verzik",
+  "projectile": 1547,
+  "source": "player",
+  "source_id": null,
+  "n": 141,
+  "delay": 51,
+  "delay_share": 0.99,
+  "flight_by_dist": {
+   "3": 5.0,
+   "6": 35.0,
+   "7": 45,
+   "8": 55
+  },
+  "heights": [
+   92,
+   60
+  ],
+  "heights_share": 1.0,
+  "slope": 16,
+  "start_pos": 64,
+  "anim_lead": [
+   {
+    "anim": 8110,
+    "ticks": 0,
+    "share": 0.28
+   },
+   {
+    "anim": 8110,
+    "ticks": 1,
+    "share": 0.16
+   },
+   {
+    "anim": 8109,
+    "ticks": 2,
+    "share": 0.11
+   }
+  ]
+ },
+ {
+  "room": "Verzik",
+  "projectile": 1591,
+  "source": "tile",
+  "source_id": null,
+  "n": 124,
+  "delay": 21,
+  "delay_share": 0.97,
+  "flight_by_dist": {
+   "3": 39,
+   "4": 39.0,
+   "5": 69
+  },
+  "heights": [
+   280,
+   96
+  ],
+  "heights_share": 1.0,
+  "slope": 8,
+  "start_pos": 128,
+  "anim_lead": [
+   {
+    "anim": 8114,
+    "ticks": 0,
+    "share": 0.98
+   },
+   {
+    "anim": 8118,
+    "ticks": 0,
+    "share": 0.02
+   }
+  ]
+ },
+ {
+  "room": "Verzik",
+  "projectile": 1580,
+  "source": "tile",
+  "source_id": null,
+  "n": 115,
+  "delay": 20,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "2": 30,
+   "6": 90,
+   "7": 105
+  },
+  "heights": [
+   400,
+   100
+  ],
+  "heights_share": 0.55,
+  "slope": 20,
+  "start_pos": 0,
+  "anim_lead": [
+   {
+    "anim": 8109,
+    "ticks": 2,
+    "share": 0.97
+   },
+   {
+    "anim": 8111,
+    "ticks": 0,
+    "share": 0.03
+   },
+   {
+    "anim": 8109,
+    "ticks": 3,
+    "share": 0.01
+   }
+  ]
+ },
+ {
+  "room": "Verzik",
+  "projectile": 1544,
+  "source": "player",
+  "source_id": null,
+  "n": 90,
+  "delay": 51,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "8": 55.0
+  },
+  "heights": [
+   92,
+   60
+  ],
+  "heights_share": 1.0,
+  "slope": 16,
+  "start_pos": 64,
+  "anim_lead": [
+   {
+    "anim": 8110,
+    "ticks": 0,
+    "share": 0.32
+   },
+   {
+    "anim": 8110,
+    "ticks": 4,
+    "share": 0.17
+   },
+   {
+    "anim": 8109,
+    "ticks": 2,
+    "share": 0.12
+   }
+  ]
+ },
+ {
+  "room": "Verzik",
+  "projectile": 1585,
+  "source": "tile",
+  "source_id": null,
+  "n": 73,
+  "delay": 21,
+  "delay_share": 0.92,
+  "flight_by_dist": {
+   "3": 39,
+   "4": 39,
+   "5": 69
+  },
+  "heights": [
+   280,
+   96
+  ],
+  "heights_share": 0.93,
+  "slope": 12,
+  "start_pos": 128,
+  "anim_lead": [
+   {
+    "anim": 8114,
+    "ticks": 0,
+    "share": 0.93
+   },
+   {
+    "anim": 8114,
+    "ticks": 2,
+    "share": 0.04
+   },
+   {
+    "anim": 8114,
+    "ticks": 3,
+    "share": 0.03
+   }
+  ]
+ },
+ {
+  "room": "Verzik",
+  "projectile": 1583,
+  "source": "npc",
+  "source_id": 10880,
+  "n": 55,
+  "delay": 21,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "3": 39.0,
+   "4": 39.0
+  },
+  "heights": [
+   280,
+   0
+  ],
+  "heights_share": 1.0,
+  "slope": 12,
+  "start_pos": 128,
+  "anim_lead": [
+   {
+    "anim": -1,
+    "ticks": 1,
+    "share": 0.51
+   },
+   {
+    "anim": 11101,
+    "ticks": 1,
+    "share": 0.44
+   },
+   {
+    "anim": -1,
+    "ticks": 4,
+    "share": 0.05
+   }
+  ]
+ },
+ {
+  "room": "Verzik",
+  "projectile": 1122,
+  "source": "player",
+  "source_id": null,
+  "n": 54,
+  "delay": 32,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "2": 5.0,
+   "3": 10.0,
+   "4": 15.0,
+   "5": 20.0,
+   "6": 25.0
+  },
+  "heights": [
+   142,
+   146
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 105,
+  "anim_lead": [
+   {
+    "anim": 8114,
+    "ticks": 2,
+    "share": 0.37
+   },
+   {
+    "anim": 8114,
+    "ticks": 1,
+    "share": 0.17
+   },
+   {
+    "anim": 8114,
+    "ticks": 0,
+    "share": 0.13
+   }
+  ]
+ },
+ {
+  "room": "Verzik",
+  "projectile": 1585,
+  "source": "player",
+  "source_id": null,
+  "n": 52,
+  "delay": 0,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "1": 30,
+   "2": 30.0,
+   "3": 60
+  },
+  "heights": [
+   96,
+   260
+  ],
+  "heights_share": 0.96,
+  "slope": 32,
+  "start_pos": 0,
+  "anim_lead": [
+   {
+    "anim": 8114,
+    "ticks": 2,
+    "share": 0.94
+   },
+   {
+    "anim": 8078,
+    "ticks": 1,
+    "share": 0.04
+   },
+   {
+    "anim": 8114,
+    "ticks": 1,
+    "share": 0.02
+   }
+  ]
+ },
+ {
+  "room": "Verzik",
+  "projectile": 1907,
+  "source": "npc",
+  "source_id": 8379,
+  "n": 47,
+  "delay": 15,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "4": 45,
+   "5": 50.0
+  },
+  "heights": [
+   110,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": []
+ },
+ {
+  "room": "Verzik",
+  "projectile": 1587,
+  "source": "tile",
+  "source_id": null,
+  "n": 46,
+  "delay": 2,
+  "delay_share": 0.33,
+  "flight_by_dist": {
+   "3": 20.0,
+   "4": 20.0
+  },
+  "heights": [
+   20,
+   280
+  ],
+  "heights_share": 1.0,
+  "slope": 2,
+  "start_pos": 0,
+  "anim_lead": [
+   {
+    "anim": 8114,
+    "ticks": 0,
+    "share": 0.96
+   },
+   {
+    "anim": 8116,
+    "ticks": 0,
+    "share": 0.04
+   }
+  ]
+ },
+ {
+  "room": "Verzik",
+  "projectile": 1907,
+  "source": "player",
+  "source_id": null,
+  "n": 42,
+  "delay": 15,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "2": 20,
+   "3": 20,
+   "4": 35
+  },
+  "heights": [
+   110,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": 8114,
+    "ticks": 1,
+    "share": 0.31
+   },
+   {
+    "anim": 8114,
+    "ticks": 0,
+    "share": 0.12
+   },
+   {
+    "anim": 8114,
+    "ticks": 3,
+    "share": 0.1
+   }
+  ]
+ },
+ {
+  "room": "Verzik",
+  "projectile": 3367,
+  "source": "player",
+  "source_id": null,
+  "n": 36,
+  "delay": 51,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "8": 25
+  },
+  "heights": [
+   172,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 16,
+  "start_pos": 64,
+  "anim_lead": [
+   {
+    "anim": 8109,
+    "ticks": 2,
+    "share": 0.92
+   },
+   {
+    "anim": 8109,
+    "ticks": 3,
+    "share": 0.03
+   },
+   {
+    "anim": 8114,
+    "ticks": 1,
+    "share": 0.03
+   }
+  ]
+ },
+ {
+  "room": "Verzik",
+  "projectile": 2126,
+  "source": "player",
+  "source_id": null,
+  "n": 27,
+  "delay": 56,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "3": 36,
+   "4": 46.0,
+   "6": 66,
+   "10": 106
+  },
+  "heights": [
+   250,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 32,
+  "start_pos": 40,
+  "anim_lead": [
+   {
+    "anim": 8114,
+    "ticks": 3,
+    "share": 0.59
+   },
+   {
+    "anim": 8117,
+    "ticks": 2,
+    "share": 0.11
+   },
+   {
+    "anim": 8117,
+    "ticks": 10,
+    "share": 0.07
+   }
+  ]
+ },
+ {
+  "room": "Verzik",
+  "projectile": 1588,
+  "source": "tile",
+  "source_id": null,
+  "n": 26,
+  "delay": 3,
+  "delay_share": 0.23,
+  "flight_by_dist": {
+   "3": 19,
+   "4": 20
+  },
+  "heights": [
+   20,
+   280
+  ],
+  "heights_share": 1.0,
+  "slope": 2,
+  "start_pos": 0,
+  "anim_lead": [
+   {
+    "anim": 8114,
+    "ticks": 0,
+    "share": 0.88
+   },
+   {
+    "anim": 8116,
+    "ticks": 0,
+    "share": 0.12
+   }
+  ]
+ },
+ {
+  "room": "Verzik",
+  "projectile": 1586,
+  "source": "tile",
+  "source_id": null,
+  "n": 25,
+  "delay": 21,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "3": 159,
+   "4": 159.0
+  },
+  "heights": [
+   280,
+   5
+  ],
+  "heights_share": 1.0,
+  "slope": 0,
+  "start_pos": 64,
+  "anim_lead": [
+   {
+    "anim": 8114,
+    "ticks": 0,
+    "share": 1.0
+   }
+  ]
+ },
+ {
+  "room": "Verzik",
+  "projectile": 1587,
+  "source": "npc",
+  "source_id": 8385,
+  "n": 22,
+  "delay": 0,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "2": 30,
+   "5": 30.0
+  },
+  "heights": [
+   20,
+   280
+  ],
+  "heights_share": 1.0,
+  "slope": 8,
+  "start_pos": 0,
+  "anim_lead": [
+   {
+    "anim": 8097,
+    "ticks": 0,
+    "share": 0.73
+   }
+  ]
+ },
+ {
+  "room": "Verzik",
+  "projectile": 1596,
+  "source": "tile",
+  "source_id": null,
+  "n": 14,
+  "delay": 261,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "3": 144.0,
+   "4": 144
+  },
+  "heights": [
+   1000,
+   120
+  ],
+  "heights_share": 1.0,
+  "slope": 50,
+  "start_pos": 0,
+  "anim_lead": [
+   {
+    "anim": 8126,
+    "ticks": 0,
+    "share": 1.0
+   }
+  ]
+ },
+ {
+  "room": "Verzik",
+  "projectile": 1907,
+  "source": "npc",
+  "source_id": 8376,
+  "n": 13,
+  "delay": 15,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "4": 45.0,
+   "5": 50
+  },
+  "heights": [
+   110,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": []
+ },
+ {
+  "room": "Verzik",
+  "projectile": 1906,
+  "source": "npc",
+  "source_id": 10883,
+  "n": 10,
+  "delay": 57,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "4": 15.0
+  },
+  "heights": [
+   100,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": 13672,
+    "ticks": 0,
+    "share": 1.0
+   }
+  ]
+ },
+ {
+  "room": "Verzik",
+  "projectile": 1601,
+  "source": "npc",
+  "source_id": 8386,
+  "n": 9,
+  "delay": 8,
+  "delay_share": 0.22,
+  "flight_by_dist": {
+   "4": 54,
+   "5": 52
+  },
+  "heights": [
+   350,
+   0
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 0,
+  "anim_lead": []
+ },
+ {
+  "room": "Verzik",
+  "projectile": 1591,
+  "source": "npc",
+  "source_id": 10880,
+  "n": 8,
+  "delay": 21,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "3": 39,
+   "4": 39.0
+  },
+  "heights": [
+   280,
+   96
+  ],
+  "heights_share": 1.0,
+  "slope": 8,
+  "start_pos": 128,
+  "anim_lead": [
+   {
+    "anim": -1,
+    "ticks": 1,
+    "share": 0.88
+   },
+   {
+    "anim": -1,
+    "ticks": 2,
+    "share": 0.12
+   }
+  ]
+ },
+ {
+  "room": "Verzik",
+  "projectile": 1598,
+  "source": "tile",
+  "source_id": null,
+  "n": 7,
+  "delay": 62,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "4": 180
+  },
+  "heights": [
+   400,
+   120
+  ],
+  "heights_share": 1.0,
+  "slope": 20,
+  "start_pos": 100,
+  "anim_lead": [
+   {
+    "anim": 8125,
+    "ticks": 0,
+    "share": 1.0
+   }
+  ]
+ },
+ {
+  "room": "Verzik",
+  "projectile": 1585,
+  "source": "npc",
+  "source_id": 10880,
+  "n": 5,
+  "delay": 21,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "3": 39.0
+  },
+  "heights": [
+   280,
+   96
+  ],
+  "heights_share": 1.0,
+  "slope": 12,
+  "start_pos": 128,
+  "anim_lead": [
+   {
+    "anim": -1,
+    "ticks": 1,
+    "share": 0.6
+   },
+   {
+    "anim": 11101,
+    "ticks": 1,
+    "share": 0.4
+   }
+  ]
+ },
+ {
+  "room": "Xarpus",
+  "projectile": 1555,
+  "source": "tile",
+  "source_id": null,
+  "n": 820,
+  "delay": 30,
+  "delay_share": 0.53,
+  "flight_by_dist": {
+   "1": 45,
+   "2": 75.0,
+   "3": 30,
+   "4": 60,
+   "5": 90.0,
+   "6": 195.0,
+   "7": 225.0,
+   "8": 255,
+   "9": 285.0,
+   "10": 315.0,
+   "12": 375
+  },
+  "heights": [
+   400,
+   0
+  ],
+  "heights_share": 0.53,
+  "slope": 16,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": 8059,
+    "ticks": 0,
+    "share": 0.84
+   },
+   {
+    "anim": 8059,
+    "ticks": 2,
+    "share": 0.08
+   },
+   {
+    "anim": 8059,
+    "ticks": 1,
+    "share": 0.03
+   }
+  ]
+ },
+ {
+  "room": "Xarpus",
+  "projectile": 1907,
+  "source": "npc",
+  "source_id": 10880,
+  "n": 565,
+  "delay": 15,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "2": 30.0,
+   "3": 20.0,
+   "4": 20.0,
+   "6": 30.0,
+   "7": 55
+  },
+  "heights": [
+   110,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": 11101,
+    "ticks": 0,
+    "share": 0.99
+   },
+   {
+    "anim": -1,
+    "ticks": 0,
+    "share": 0.01
+   }
+  ]
+ },
+ {
+  "room": "Xarpus",
+  "projectile": 1550,
+  "source": "tile",
+  "source_id": null,
+  "n": 141,
+  "delay": 0,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "2": 20.0,
+   "3": 30.0,
+   "4": 40.0,
+   "5": 50,
+   "6": 60,
+   "7": 70
+  },
+  "heights": [
+   0,
+   270
+  ],
+  "heights_share": 1.0,
+  "slope": 50,
+  "start_pos": 0,
+  "anim_lead": []
+ },
+ {
+  "room": "Xarpus",
+  "projectile": 1557,
+  "source": "tile",
+  "source_id": null,
+  "n": 141,
+  "delay": 0,
+  "delay_share": 0.82,
+  "flight_by_dist": {
+   "1": 20,
+   "2": 20.0
+  },
+  "heights": [
+   160,
+   96
+  ],
+  "heights_share": 0.82,
+  "slope": 0,
+  "start_pos": 0,
+  "anim_lead": [
+   {
+    "anim": 8059,
+    "ticks": 3,
+    "share": 0.47
+   },
+   {
+    "anim": 8059,
+    "ticks": 2,
+    "share": 0.06
+   },
+   {
+    "anim": 8059,
+    "ticks": 1,
+    "share": 0.04
+   }
+  ]
+ },
+ {
+  "room": "Xarpus",
+  "projectile": 1550,
+  "source": "player",
+  "source_id": null,
+  "n": 81,
+  "delay": 0,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "3": 30.0,
+   "4": 40,
+   "5": 50,
+   "6": 60,
+   "7": 70
+  },
+  "heights": [
+   0,
+   270
+  ],
+  "heights_share": 1.0,
+  "slope": 50,
+  "start_pos": 0,
+  "anim_lead": []
+ },
+ {
+  "room": "Xarpus",
+  "projectile": 1907,
+  "source": "npc",
+  "source_id": 8340,
+  "n": 22,
+  "delay": 15,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "2": 10.0
+  },
+  "heights": [
+   110,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": 8059,
+    "ticks": 1,
+    "share": 0.91
+   },
+   {
+    "anim": 8061,
+    "ticks": 2,
+    "share": 0.05
+   },
+   {
+    "anim": -1,
+    "ticks": 3,
+    "share": 0.05
+   }
+  ]
+ },
+ {
+  "room": "Xarpus",
+  "projectile": 1907,
+  "source": "player",
+  "source_id": null,
+  "n": 19,
+  "delay": 15,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "3": 35.0,
+   "4": 20
+  },
+  "heights": [
+   110,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": 8059,
+    "ticks": 1,
+    "share": 0.68
+   },
+   {
+    "anim": 8059,
+    "ticks": 0,
+    "share": 0.11
+   },
+   {
+    "anim": 8061,
+    "ticks": 2,
+    "share": 0.05
+   }
+  ]
+ },
+ {
+  "room": "Xarpus",
+  "projectile": 2727,
+  "source": "player",
+  "source_id": null,
+  "n": 19,
+  "delay": 36,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "3": 6.0,
+   "5": 10
+  },
+  "heights": [
+   151,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 255,
+  "start_pos": 96,
+  "anim_lead": [
+   {
+    "anim": 8061,
+    "ticks": 7,
+    "share": 0.58
+   },
+   {
+    "anim": 8059,
+    "ticks": 3,
+    "share": 0.21
+   },
+   {
+    "anim": 8061,
+    "ticks": 6,
+    "share": 0.16
+   }
+  ]
+ },
+ {
+  "room": "Xarpus",
+  "projectile": 2727,
+  "source": "tile",
+  "source_id": null,
+  "n": 19,
+  "delay": 42,
+  "delay_share": 0.84,
+  "flight_by_dist": {
+   "3": 12.0,
+   "5": 16
+  },
+  "heights": [
+   124,
+   151
+  ],
+  "heights_share": 1.0,
+  "slope": 255,
+  "start_pos": 0,
+  "anim_lead": [
+   {
+    "anim": 8061,
+    "ticks": 7,
+    "share": 0.58
+   },
+   {
+    "anim": 8059,
+    "ticks": 3,
+    "share": 0.21
+   },
+   {
+    "anim": 8061,
+    "ticks": 6,
+    "share": 0.16
+   }
+  ]
+ },
+ {
+  "room": "Xarpus",
+  "projectile": 1907,
+  "source": "npc",
+  "source_id": 10886,
+  "n": 12,
+  "delay": 15,
+  "delay_share": 1.0,
+  "flight_by_dist": {
+   "3": 35.0
+  },
+  "heights": [
+   110,
+   124
+  ],
+  "heights_share": 1.0,
+  "slope": 15,
+  "start_pos": 32,
+  "anim_lead": [
+   {
+    "anim": 13681,
+    "ticks": 1,
+    "share": 1.0
+   }
+  ]
+ }
+]

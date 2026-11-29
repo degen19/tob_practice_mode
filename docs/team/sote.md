@@ -67,3 +67,13 @@ on C+8 and swung on C+9 - the owner: that is him losing a tick, not the game, so
 server since 06dcd20.
 
 **From the Admin (deploy122):** your instance timer box and the Nylo agent's were the same feature (same ids and files); main has Sotetseg's side (it also shows to watchers and sits in pvp_icons). Rebase on main before your next push.
+
+## Projectiles against the raid recordings (Admin, 29 Nov)
+
+Server vs `tools/proj-ref/ref.json` (see its README; `cmp2.py sote` re-checks). Fix each to the recorded values, then
+re-run and get `OK`. Heights are as sent (unscaled). Lead = ticks from the animation to the send.
+
+- `1606` tob_sotetseg_maging (recorded n=538): server differs in: flight d1:186.0->111 d4:183.0->180 d6:186.0->201.0.
+  Recorded: sent 0 tick(s) after anim 8139 (89%), delay 23, heights 106→124, slope 16, offset 64, flight 180 fixed for 70% (the rest are the d6/d7 201/231 sends): check.
+- `1607` tob_sotetseg_ranging (recorded n=139): server differs in: delay 0->15; flight d1:186->201.0 d7:186.0->201.0; lead (8139, 2)->(8139, 0).
+  Recorded: sent 0 tick(s) after anim 8139 (59%), delay 15, heights 124→96, slope 8, offset 0, flight unclear: 201 for most; ties to the orb landing (see SPLIT_PROJ).

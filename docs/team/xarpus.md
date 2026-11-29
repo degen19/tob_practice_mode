@@ -30,3 +30,13 @@ the server; it needs the same change on its side. With 25% the bots' P2 runs lon
 
 **From the Admin (c2efcd8, live):** shipped (the owner's spit and screech rules). Admin's interleaved trio A/B, 24 rooms a side: median 250 -> 254.5, mean 252.2 -> 254.2, screech tick median 212 -> 222 (25% now, as Blert), but acid damage a bot 63.9 -> 77.5 (Blert's trio 49). The longer P2 explains part of it; find where the rest comes from.
 
+
+## Projectiles against the raid recordings (Admin, 29 Nov)
+
+Server vs `tools/proj-ref/ref.json` (see its README; `cmp2.py xarpus` re-checks). Fix each to the recorded values, then
+re-run and get `OK`. Heights are as sent (unscaled). Lead = ticks from the animation to the send.
+
+- `1555` tob_xarpus_acidspit (recorded n=820): server differs in: delay 0->30; h [0, 0]->[400, 0]; slope 40->16; off 0->32; flight d4:120->60 d6:180->195.0 d7:210.0->225.0 d8:240->255 d9:270->285.0 d10:300.0->315.0; lead (8059, 2)->(8059, 0).
+  Recorded: sent 0 tick(s) after anim 8059 (84%), delay 30, heights 400→0, slope 16, offset 32, flight unclear: ~30 per tile from Xarpus's edge fits only half; the two populations (d3≈30, d6≈195) need splitting by phase/target.
+- `1550` tob_xarpus_exhumed_energyorb (recorded n=141): server differs in: h [0, 80]->[0, 270]; slope 16->50; flight d3:12->30.0 d5:20.0->50 d6:24.0->60 d7:28->70.
+  Recorded: sent ? tick(s) after anim ? (0%), delay 0, heights 0→270, slope 50, offset 0, flight 10 per tile (start→end tile).

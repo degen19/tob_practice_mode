@@ -37,3 +37,11 @@ op); attacks stay held as before, and a trace over 12 rooms showed no Bloat bot 
 no stall at all; the owner describes the kit as a 2-tick stall like the commorb (to confirm with the owner before
 adding).
 
+
+## Projectiles against the raid recordings (Admin, 29 Nov)
+
+Server vs `tools/proj-ref/ref.json` (see its README; `cmp2.py bloat` re-checks). Fix each to the recorded values, then
+re-run and get `OK`. Heights are as sent (unscaled). Lead = ticks from the animation to the send.
+
+- `1568` tob_bloat_flies_large (recorded n=1519): server differs in: off 320->12.
+  Recorded: sent 0 tick(s) after anim 8082 (3%), delay 0, heights 0→0, slope 0, offset 12, flight 30 fixed.

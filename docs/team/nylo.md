@@ -190,3 +190,13 @@ exits, big nylos' steps, aggro walks) against it. For play, only raids that look
   size in `chinwaves` lines) 297.33 / 22% / 3.00. Blert's trios throw 9.2 chins a room, 2.6 of them in wave 31; the
   bots throw theirs over waves 19-29 and none in 6 or 9. The 10-chin budget still costs ~1 tick until the filling is
   trained under it; the env TOB_NYLO_CRITICAL points the crew at another critical-attacks file for A/Bs.
+
+## Projectiles against the raid recordings (Admin, 29 Nov)
+
+Server vs `tools/proj-ref/ref.json` (see its README; `cmp2.py nylo` re-checks). Fix each to the recorded values, then
+re-run and get `OK`. Heights are as sent (unscaled). Lead = ticks from the animation to the send.
+
+- `1561` tob_nylocas_rangedprojectile_size2 (recorded n=163): server differs in: delay 20->39; h [40, 31]->[32, 64]; off 128->48; flight d2:10.0->20 d3:15->30.
+  Recorded: sent 0 tick(s) after anim 7999 (100%), delay 39, heights 32→64, slope 16, offset 48, flight 10 per tile.
+- `1559` tob_nylocas_rangedprojectile_size1 (recorded n=182): server differs in: delay 20->39; h [40, 31]->[32, 64]; off 64->48; flight d1:5.0->10.0 d2:10->20.0.
+  Recorded: sent 0 tick(s) after anim 7999 (100%), delay 39, heights 32→64, slope 16, offset 48, flight 10 per tile.

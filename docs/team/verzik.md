@@ -205,3 +205,21 @@ site; its UI keeps improving alongside the server.
 - A procedure built there can be saved and loaded into the room (see `lobby.md`, saved setups).
 You own the sim side (a build that runs inside the game's clients: a page the launcher and the browser client open);
 the lobby agent owns the in-game side. Settle the shape with the lobby agent and the Admin first.
+
+## Projectiles against the raid recordings (Admin, 29 Nov)
+
+Server vs `tools/proj-ref/ref.json` (see its README; `cmp2.py verzik` re-checks). Fix each to the recorded values, then
+re-run and get `OK`. Heights are as sent (unscaled). Lead = ticks from the animation to the send.
+
+- `1591` verzik_phase2_bloodproj (recorded n=124): server differs in: delay 20->21; h [100, 31]->[280, 96]; slope 16->8; off 192->128; flight d3:24.0->39 d4:32->39.0 d5:40->69.
+  Recorded: sent 0 tick(s) after anim 8114 (98%), delay 21, heights 280→96, slope 8, offset 128, flight 39 fixed.
+- `1583` verzik_phase2_ranged (recorded n=646): server differs in: delay 15->21; h [100, 0]->[280, 0]; slope 40->12; off 0->128; flight d3:45->39 d4:45->39.0 d5:45.0->69.0.
+  Recorded: sent 0 tick(s) after anim 8114 (100%), delay 21, heights 280→0, slope 12, offset 128, flight 39 fixed.
+- `1585` verzik_phase2_lightning (recorded n=73): server differs in: delay 30->21; h [100, 31]->[280, 96]; slope 16->12; off 192->128; flight d3:30.0->39 d4:30.0->39 d5:30->69.
+  Recorded: sent 0 tick(s) after anim 8114 (93%), delay 21, heights 280→96, slope 12, offset 128, flight mostly 39 fixed (d5 69): check.
+- `1588` verzik_phase2_poisonglobule (recorded n=26): server differs in: delay 0->3; h [20, 80]->[20, 280]; slope 16->2; lead (8114, 2)->(8114, 0).
+  Recorded: sent 0 tick(s) after anim 8114 (88%), delay 3, heights 20→280, slope 2, offset 0, flight ~20.
+- `1580` verzik_phase1_projectile (recorded n=115): server differs in: delay 45->20; h [110, 31]->[400, 100]; slope 16->20; off 128->0; lead (8109, 0)->(8109, 2).
+  Recorded: sent 2 tick(s) after anim 8109 (97%), delay 20, heights 400→100, slope 20, offset 0, flight 15 per tile.
+- `1586` verzik_phase2_spawn_armouredtank_proj (recorded n=25): server differs in: delay 30->21; h [100, 0]->[280, 5]; slope 40->0; off 0->64.
+  Recorded: sent 0 tick(s) after anim 8114 (100%), delay 21, heights 280→5, slope 0, offset 64, flight 159 fixed.

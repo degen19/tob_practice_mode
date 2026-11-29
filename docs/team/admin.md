@@ -85,7 +85,8 @@ Keep the shared to-do list in `README.md` current: what's live, what each branch
   exceptions. Also staged: deploy128 (9f505fe Verzik solo throne and P1 orb; nylo b9c9407 tools only) and deploy129 (xarpus 30dce91 P3 swings from the stared quarter; trio 48 a side median 250 -> 250, mean 250.9 -> 252.0, damage a bot 57.4 -> 52.7) and deploy130 (xarpus 1bba2c2 no trample on corners or in the screech; trio 24 a side median 254 -> 250, mean 251.2 -> 250.5) and deploy131 (verzik 3ac20ca throne hidden till climb-down, restart clears stuns; nylo g4 tools only).
 - Live 12:02: deploy132 (xarpus c2efcd8 screech at 25%, spit sound/rear, corners; trio 24 a side median 250 ->
   254.5, acid a bot 63.9 -> 77.5 - flagged to the Xarpus agent).
-- Live 13:08: deploy134 (sote 7853e53 projectile heights restored to recorded 106→124 orb/ball, 124→96 split; deploy133 had divided them by 4, but the packet sends heights unscaled). Next is deploy135.
+- Live 13:44: deploy135 (thralls f04bafc: delay/heights/slope/offset and flight 10+5/tile to the target's SW tile, as recorded; no magic impact gfx). Next is deploy136.
+- 13:08: deploy134 (sote 7853e53 projectile heights restored to recorded 106→124 orb/ball, 124→96 split; deploy133 had divided them by 4, but the packet sends heights unscaled). 
 - 12:38: deploy133 (sote 7fc1edf projectiles drawn as recorded; hit ticks unchanged; selftest 4/4).
 - Custom objs that can be worn: ids <= 63487 (rsprot appearance range). Set weaponCategory on custom weapons.
 - A/B with a pack change: main needs its own checkout and cache (`/home/claude/scratchA`, ab3.sh). Build it with
