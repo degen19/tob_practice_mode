@@ -156,3 +156,9 @@ server time and on agreement with Blert per seat.
   within a tile), w31 west big from 27,24.
 - Next: extend the played sequences to every seat and size where Blert agrees (>= 60%), add moving to each
   sequence's tile in the ticks before it, and measure per-seat agreement with Blert alongside time.
+- Ticks lost per player (`analysis/ticks/`; a tick is lost when none of the seat's weapon cooldowns covers it, from 2
+  ticks before wave 1 to the room's last attack): Blert trio M 76 / G 73, bots M 75 / G 61, so at trio the bots don't
+  idle more than Blert's players; the 8-10 tick gap to Blert's times is what each attack achieves (targets, stalls),
+  not standing still. The clear idle gap is the 4s F seat: 131 vs 87 a room, in every stretch. (Summing each weapon's
+  cooldown per attack overstates Blert's damage ticks where a switch cuts a cooldown short; use the covered-tick count.)
+- Replay page (fe13fb86): trio medians from the g4 candidate build and the live bots, both 2:57.6.
