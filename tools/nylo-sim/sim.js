@@ -181,7 +181,8 @@ class Room {
     if (n.lane && age < LANE_TICKS) {
       const ex = n.lane === 'W' ? 26 : n.lane === 'S' ? n.x : 37;
       const ez = n.lane === 'S' ? 19 : n.z;
-      if (n.x !== ex || n.z !== ez) { this.stepToward(n, ex, ez); return; }
+      const inLane = n.lane === 'W' ? n.x < ex : n.lane === 'S' ? n.z < ez : n.x > ex;
+      if (inLane) { this.stepToward(n, ex, ez); return; }
     }
     if (n.aggro) {
       let p = null, pd = 1e9;
