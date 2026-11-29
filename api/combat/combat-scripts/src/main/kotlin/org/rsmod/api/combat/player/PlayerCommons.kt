@@ -6,6 +6,7 @@ import org.rsmod.api.combat.MAX_ATTACK_RANGE
 import org.rsmod.api.combat.commons.CombatAttack
 import org.rsmod.api.combat.commons.magic.MagicSpell
 import org.rsmod.api.combat.commons.styles.AttackStyle
+import org.rsmod.api.combat.commons.styles.StyleAttackRanges
 import org.rsmod.api.combat.commons.styles.MagicAttackStyle
 import org.rsmod.api.combat.commons.styles.MeleeAttackStyle
 import org.rsmod.api.combat.commons.styles.RangedAttackStyle
@@ -41,7 +42,7 @@ internal fun ProtectedAccess.weaponAttackRange(style: AttackStyle?): Int {
     if (weapon != null) {
         val weaponRange = ocParam(weapon, params.attackrange)
         val increase = if (style == AttackStyle.LongrangeRanged) 2 else 0
-        attackRange = weaponRange + increase
+        attackRange = StyleAttackRanges[weapon.id, style] ?: (weaponRange + increase)
     }
 
     check(attackRange > 0) {

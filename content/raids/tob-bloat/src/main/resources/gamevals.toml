@@ -67,6 +67,12 @@ tob_lobby_verzik_resting = 64628
 tob_lobby_teacher_normal = 64629
 tob_lobby_teacher_entry = 64630
 
+[gamevals.obj]
+tob_fun_smelling_salts = 64640
+tob_fun_super_surge = 64641
+tob_fun_undying_phoenix = 64642
+tob_fun_charged_ballista = 64643
+
 [gamevals.varbit]
 tob_lobby_entry = 64630
 

@@ -17,6 +17,12 @@ and goes in with bots filling the empty seats.
 - **`api/player/.../PracticeSettings.kt`:** practice toggles (no deaths, infinite supplies, Nylo labels...). These are
   global today.
 - **Supplies:** `bloat/SupplyChest.kt`, `bloat/SupplyCatalog.kt`, and the `tob_supplies` interfaces in the pack.
+  - Items not yet available go in `SupplyCatalog.NOT_YET_AVAILABLE`: sent with a count of 2, drawn greyed with the
+    `stop` sprite, refused on take.
+  - Fun Items tab: `lobby/FunItems.kt` and `pack/configs/tob_fun_items.toml` (smelling salts, super surge, undying
+    phoenix necklace, Charged ballista). The ballista's per-style range goes through `StyleAttackRanges` in
+    combat-commons; its style names are written over the combat tab's (`FunItems.relabel`).
+- **Gear rack:** Gear opens the supplies window; Spellbook and Pre-pot are in `lobby/GearRack.kt`.
 
 ## What to build
 
