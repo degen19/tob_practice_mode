@@ -327,7 +327,6 @@ class BloatRoom(
                 // a delay only blocks new clicks: an attack on him would keep walking them after him
                 p.clearInteractionRoute()
                 p.spotanim(STUN_SPOT)
-                p.anim("seq.tob_bloat_stunned_short")
             }
         }
 
