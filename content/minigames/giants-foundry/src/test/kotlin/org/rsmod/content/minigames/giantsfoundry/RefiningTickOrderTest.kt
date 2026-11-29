@@ -253,7 +253,7 @@ class RefiningTickOrderTest {
         private val exceptionHandler = mockk<GameExceptionHandler>(relaxed = true)
         private val process = PlayerMainProcess(
             clock, events, ShuffledPlayerList(players), mockk(relaxed = true), timers,
-            mockk(relaxed = true), mockk(relaxed = true), interactions, exceptionHandler,
+            mockk(relaxed = true), mockk(relaxed = true), interactions, mockk(relaxed = true), exceptionHandler,
         )
         private val gameCycle = GameCycle(
             eventBus = events,
