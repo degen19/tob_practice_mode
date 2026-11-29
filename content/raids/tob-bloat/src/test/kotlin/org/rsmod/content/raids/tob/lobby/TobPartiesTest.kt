@@ -71,3 +71,66 @@ class TobPartiesTest {
         assertEquals(listOf("cat", "bob"), second.members)
     }
 }
+
+class TobPartyBoardTest {
+    @Test
+    fun `a party made at the board is listed, and nobody can make one while in a party`() {
+        val parties = TobParties()
+        val party = parties.make("ann", now = 5)!!
+        assertEquals(listOf(party), parties.listed())
+        assertTrue(parties.inParty("ann"))
+        assertNull(parties.make("ann", now = 6))
+    }
+
+    @Test
+    fun `Build Team on your own doesn't list you or count as a party`() {
+        val parties = TobParties()
+        parties.own("ann")
+        assertTrue(parties.listed().isEmpty())
+        assertFalse(parties.inParty("ann"))
+        assertTrue(parties.make("ann", now = 1)!!.listed)
+    }
+
+    @Test
+    fun `accepting an applicant takes them off every party's applicants`() {
+        val parties = TobParties()
+        val first = parties.make("ann", now = 1)!!
+        val second = parties.make("cat", now = 2)!!
+        assertEquals(TobParties.Applied.Applied, parties.apply(first, "bob"))
+        assertEquals(TobParties.Applied.Applied, parties.apply(second, "bob"))
+        assertTrue(parties.join(first, "bob"))
+        assertEquals(listOf("ann", "bob"), first.members)
+        assertTrue(first.applicants.isEmpty())
+        assertTrue(second.applicants.isEmpty())
+        assertEquals(TobParties.Applied.InAnotherParty, parties.apply(second, "bob"))
+    }
+
+    @Test
+    fun `rejected and kicked players can't apply again until unblocked`() {
+        val parties = TobParties()
+        val party = parties.make("ann", now = 1)!!
+        parties.apply(party, "bob")
+        parties.reject(party, "bob")
+        assertTrue(party.applicants.isEmpty())
+        assertEquals(TobParties.Applied.Blocked, parties.apply(party, "bob"))
+        party.blocked.clear()
+        parties.apply(party, "bob")
+        parties.join(party, "bob")
+        assertTrue(parties.kick(party, "bob"))
+        assertEquals(listOf("ann"), party.members)
+        assertEquals(TobParties.Applied.Blocked, parties.apply(party, "bob"))
+        assertFalse(parties.kick(party, "ann"))
+    }
+
+    @Test
+    fun `a full party takes no applications, and disbanding frees everyone`() {
+        val parties = TobParties()
+        val party = parties.make("p1", now = 1)!!
+        for (name in listOf("p2", "p3", "p4", "p5")) parties.join(party, name)
+        assertEquals(TobParties.Applied.Full, parties.apply(party, "p6"))
+        assertEquals(listOf("p1", "p2", "p3", "p4", "p5"), parties.disband(party))
+        assertTrue(parties.listed().isEmpty())
+        assertFalse(parties.inParty("p3"))
+        assertNull(parties["p1"])
+    }
+}

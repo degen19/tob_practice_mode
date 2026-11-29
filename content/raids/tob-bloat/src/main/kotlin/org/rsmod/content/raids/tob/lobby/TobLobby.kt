@@ -75,7 +75,6 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         }
         onOpNpc1(TM19) { mes("TM 19: Behind that door, a random room, role and scale. I'll brief you once it's open.") }
         onOpLoc1(TRAPDOOR) { if (inLobby(player)) mes("The trapdoor's bolted for now: the random raid isn't ready yet.") }
-        onOpNpc1(BOARD) { mes("The party board isn't up yet: ::party invite / request for now.") }
         onOpNpc1(GEAR) { raids.gearStand?.invoke(this) }
     }
 

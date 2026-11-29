@@ -116,6 +116,13 @@ to a position goes in both.
      `web/README.md` "Found while testing"). Until the board is in, rename the command (e.g. `::team`).
    - Browser and launcher players use the same board (one server, one protocol); the web agent wires the browser
      side once yours is in.
+   - **Done (lobby, 29 Nov):** `TobPartyScript.board()`. "Read" on the board opens `tob_partylist`; lines, Refresh,
+     Make/My party and Friends/Clan come back as pause buttons (`tob_partylist:list` sub = line,
+     `tob_partylist:contents` subs 0-2). A party's `tob_partydetails` answers on `tob_partydetails:universe`: back 0,
+     refresh 1, unblock 2, size 3, level 4, action 5 (Disband/Leave/Withdraw/Apply), mode 6, kick 7+slot,
+     accept 12+i, reject 22+i. Lines and rows are sent with the game's own `tob_partylist_addline`,
+     `tob_partydetails_addmember` / `_addapplicant` and `script2323` (finalise). `varp.tob_mycontroller` is -1 out of
+     a party. `::party` is gone.
 2. **The gear rack** (the Gear stand): saved setups, "Next" 2 above - a player saves gear, inventory and spellbook
    under a name and loads it from the stand or the potato, stored per account on the server. The stand's menu and the
    Supplies window already work in the browser client.
