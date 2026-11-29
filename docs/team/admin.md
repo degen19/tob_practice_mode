@@ -82,7 +82,7 @@ Keep the shared to-do list in `README.md` current: what's live, what each branch
 - Staged, waiting on the owner's restart (cache rebuild): deploy127 (main 6c3ae3d: lobby 07ae43e saved setups,
   sote a82b922 clicks on the cycle a delay ends are read, nylo ea52748 g3 patch (tools only)). Tests: ToB unit 17/17,
   PlayerHeldInputTest 2/2, Sote selftest 4/4 on index, Maiden trio smoke 12 rooms 123.75 mean / 3.0 leaks, no
-  exceptions. Next is deploy128.
+  exceptions. Also staged: deploy128 (9f505fe Verzik solo throne and P1 orb; nylo b9c9407 tools only). Next is deploy129.
 - Custom objs that can be worn: ids <= 63487 (rsprot appearance range). Set weaponCategory on custom weapons.
 - A/B with a pack change: main needs its own checkout and cache (`/home/claude/scratchA`, ab3.sh). Build it with
   `:or-cache:freshCache` then buildCache: buildCache only adds, so a copied .data keeps the other side's items.
