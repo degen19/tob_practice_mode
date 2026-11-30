@@ -12,6 +12,7 @@ import org.rsmod.game.entity.Player
  * [alwaysMaxHitFor] and [infiniteSpecFor], so raid bots (negative account ids) keep playing as real teams do.
  * - [nyloWaveLabels]: each nylocas shows its wave over it in its colour (Nyloer); `s` and the wave for a split.
  * - [nyloDeathIndicators]: a nylocas vanishes for everyone as an attack that kills it is thrown (Nylo Death Indicators).
+ * - [maxVerzikCrabs]: every wave of Verzik's chasing nylocas comes five strong, as in a five-man, even in a solo.
  */
 public object PracticeSettings {
     @Volatile public var noDeaths: Boolean = false
@@ -22,6 +23,7 @@ public object PracticeSettings {
     @Volatile public var infiniteSpec: Boolean = false
     @Volatile public var nyloWaveLabels: Boolean = true
     @Volatile public var nyloDeathIndicators: Boolean = true
+    @Volatile public var maxVerzikCrabs: Boolean = false
 
     public fun infiniteSuppliesFor(player: Player): Boolean = infiniteSupplies && !player.isRaidBot
 

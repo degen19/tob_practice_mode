@@ -5,6 +5,7 @@ import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import org.rsmod.api.instances.InstanceSession
 import org.rsmod.api.invtx.invAdd
+import org.rsmod.api.player.PracticeSettings
 import org.rsmod.api.player.hook.TeleportType
 import org.rsmod.api.player.dialogue.mesanims
 import org.rsmod.api.player.protect.ProtectedAccess
@@ -1208,10 +1209,17 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     /* ---- the nylocas that chase you (P2 and P3) */
 
+    /**
+     * A wave of the chasing nylocas: one at the north spot in a solo. With the potato's max crabs on, five, on five of
+     * the seven spots Blert's five-man waves use.
+     */
     private fun crawler(p: Player) {
-        val style = "MRG"[rand(3)]
-        val n = spawn(NyloLooks.verzikCrawler(style), CoordGrid(P2_X, P2_Y + 7, 0), CRAWLER_HP)
-        crawlers += Crawler(n, style, t)
+        val tiles = if (PracticeSettings.maxVerzikCrabs) CRAWLER_SPOTS.shuffled().take(MAX_CRAWLERS) else listOf(CRAWLER_SPOTS[0])
+        for (tile in tiles) {
+            val style = "MRG"[rand(3)]
+            val n = spawn(NyloLooks.verzikCrawler(style), tile, CRAWLER_HP)
+            crawlers += Crawler(n, style, t)
+        }
     }
 
     /**
@@ -1556,6 +1564,16 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val YELLOW_MAX = 80
         const val TORNADO_BACK = 16
         const val CRAWLER_HP = 11
+        const val MAX_CRAWLERS = 5
+        private val CRAWLER_SPOTS = listOf(
+            CoordGrid(P2_X, P2_Y + 7, 0),
+            CoordGrid(3177, 4319, 0),
+            CoordGrid(3176, 4315, 0),
+            CoordGrid(3179, 4310, 0),
+            CoordGrid(3157, 4315, 0),
+            CoordGrid(3157, 4311, 0),
+            CoordGrid(3166, 4308, 0),
+        )
         const val CRAWLER_LIFE = 25
         const val DEATH_B_AT = 2
         const val DEATH_TICKS = 10

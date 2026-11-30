@@ -16,7 +16,7 @@ import org.rsmod.plugin.scripts.ScriptContext
 /**
  * The rotten potato: the practice switches ([PracticeSettings]) on its right-click. Settings lists them all (deaths,
  * NPC hitpoints, supplies, infinite prayer, always max hit, infinite special attack, Nylo wave numbers and death
- * indicators) and stays open while you flip
+ * indicators, and five-crab Verzik waves) and stays open while you flip
  * them; Toggle deaths flips that straight away (any time, mid-fight too). Gear opens the supplies, mode switch included
  * (the lobby's gear stand has them without it: the mode is Mr. Mordaut's).
  * Restart room puts you back outside the barrier with the room as it was (Verzik: in the middle before P1, the
@@ -51,6 +51,7 @@ class RottenPotatoScript @Inject constructor(private val solo: SoloRaids) : Plug
                     "Infinite special attack: ${onOff(s.infiniteSpec)}",
                     "Nylo wave numbers: ${onOff(s.nyloWaveLabels)}",
                     "Nylo death indicators: ${onOff(s.nyloDeathIndicators)}",
+                    "Always max crabs in Verzik: ${onOff(s.maxVerzikCrabs)}",
                     "Done",
                 )
             when (choice) {
@@ -62,6 +63,7 @@ class RottenPotatoScript @Inject constructor(private val solo: SoloRaids) : Plug
                 5 -> s.infiniteSpec = !s.infiniteSpec
                 6 -> s.nyloWaveLabels = !s.nyloWaveLabels
                 7 -> s.nyloDeathIndicators = !s.nyloDeathIndicators
+                8 -> s.maxVerzikCrabs = !s.maxVerzikCrabs
                 else -> {
                     ifClose()
                     return
