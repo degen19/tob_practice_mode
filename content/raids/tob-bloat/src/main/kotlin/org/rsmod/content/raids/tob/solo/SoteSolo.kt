@@ -62,6 +62,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     private val path = ArrayList<Pair<Int, Int>>()
     private var tornado: Npc? = null
     private var tornadoStep = 0
+    private var tornadoAt = 0 to 0
     private var glow: Pair<Pair<Int, Int>, LocInfo>? = null
 
     /** The maze floor in the room (by column, row): plain between mazes, dark while one is on. */
@@ -355,17 +356,21 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         }
         if (path.isEmpty()) return
         val tor = tornado
-        if (tor == null || !tor.isSlotAssigned || tornadoStep >= path.size - 1) {
+        if (tor == null || !tor.isSlotAssigned) {
             tor?.let { despawn(it) }
             tornadoStep = 0
-            val (sx, sy) = path[0]
+            tornadoAt = path[0]
+            val (sx, sy) = tornadoAt
             tornado = spawn(TORNADO, CoordGrid(OVER_X + sx, OVER_Y + sy, 0), walk = true)
-        } else {
+        } else if (tornadoStep < path.size - 1) {
             tornadoStep++
-            val (nx, ny) = path[tornadoStep]
-            tor.walk(at(OVER_X + nx, OVER_Y + ny))
+            tornadoAt = path[tornadoStep]
+            tor.walk(at(OVER_X + tornadoAt.first, OVER_Y + tornadoAt.second))
+        } else if (tornadoAt.first != SoteRules.TORNADO_END_COLUMN) {
+            tornadoAt = tornadoAt.first + Integer.signum(SoteRules.TORNADO_END_COLUMN - tornadoAt.first) to tornadoAt.second
+            tor.walk(at(OVER_X + tornadoAt.first, OVER_Y + tornadoAt.second))
         }
-        val (tx, ty) = path[tornadoStep]
+        val (tx, ty) = tornadoAt
         val here = real(p.coords)
         if (kotlin.math.abs(here.x - (OVER_X + tx)) <= 1 && kotlin.math.abs(here.z - (OVER_Y + ty)) <= 1) hurt(p, rand(TORNADO_MIN, TORNADO_MAX))
     }
