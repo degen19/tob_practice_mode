@@ -54,6 +54,16 @@ examine = "Needs no ammo, and every shot is a ruby bolt's Blood forfeit (as from
 "param.bas_running" = "seq.ballista_run"
 "param.defend_anim" = "seq.ballista_defend"
 
+# The colossal pouch in Christmas colours. No options but Examine: carrying it is the point (lobby/FunItems.kt).
+[[item]]
+id = "obj.tob_fun_santas_rune_sack"
+inherit = "obj.rcu_pouch_colossal"
+name = "Santa's rune sack"
+interfaceOptions = ["Hidden", "Hidden", "Hidden", "Hidden", "Hidden"]
+originalColours = [185, 1327, 6430, 3365, 3377, 4529, 2700, 3144, 7465, 6798]
+modifiedColours = [936, 930, 22296, 22302, 22308, 22184, 782, 110, 100, 22286]
+examine = "Rocks"
+
 # The first ids these shipped under (64640-64643), past the highest a worn obj can have (63487). Kept only so a save
 # holding one still loads; FunItems swaps them for the items above at login.
 

@@ -171,6 +171,7 @@ object SupplyCatalog {
             "obj.tob_fun_super_surge",
             "obj.tob_fun_undying_phoenix",
             "obj.tob_fun_charged_ballista",
+            "obj.tob_fun_santas_rune_sack",
         )
 
     /** Shown greyed out with a no-entry mark, and not handed out yet. */
