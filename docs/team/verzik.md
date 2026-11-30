@@ -262,11 +262,11 @@ Blert, measured in client ticks (docs/team/admin.md lessons: solo rooms tick bef
 Measured by the Admin from the friend's raid recordings (data/tob-recorder; Verzik rooms: 14 raids, 2 normal mode
 npc 8374, the rest entry 10835). Recorder ticks: an event is listed on the tick the client saw it.
 
-1. **Her melee lands instantly.** The recordings: P2 melee (seq 8116, the bounce) - the player's hitsplat 1 tick
-   after her animation (14 of 16; 2 once, 1 and 3 once). P3 melee (seq 8123) - 2 ticks after (2 of 3, the third had
-   no hit). Ours: `bounce()` hurts with `delay = 1`, the P3 melee `later(1)` - the owner sees both land on the swing.
-   Check with ANIMLOG and the hitsplat tick in a selftest, then make them 1 (P2) and 2 (P3) after her animation as
-   the client sees it (remember: the room ticks before movement; `later(n)` fires n-1 ticks on).
+1. **Her P3 melee lands instantly** (P3 only - the owner; P2's bounce is fine). The recordings: the player's
+   hitsplat (or 0 block) shows **2 ticks after her seq 8123** in 11 of 11 melees that hit (all 14 raids; one had no
+   hit). Ours: the P3 melee in the attack code hurts in `later(1)` and the owner sees it on her swing. Check with ANIMLOG
+   and the hitsplat tick in a selftest, then make it show 2 ticks after her animation as the client sees it
+   (the room ticks before movement; `later(n)` fires n-1 ticks on).
 2. **The green ball** (projectile 1598, spotanim.verzik_acidbomb_projanim) - all 7 in the recordings agree:
    - She plays **seq 8125 (verzik_phase3_attack_ranged)** on the launch tick - ours plays the magic one, and the
      owner sees no launch animation at all (the ordinary attack that follows it overwrites it: in the game the green
