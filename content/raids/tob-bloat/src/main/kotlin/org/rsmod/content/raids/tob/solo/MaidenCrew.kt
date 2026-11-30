@@ -566,14 +566,14 @@ class MaidenCrew(
 
     /**
      * A four's DPS runs in for its opening tbow and shoots from [PREFIRE_GAP] tiles (Blert: from 9 on tick 5), so its maul
-     * or scythe is beside her on 10. Ordered from the barrier, the game walks it in only to the tbow's 10 and the swing
-     * after comes a tick late.
+     * or scythe is beside her on 10. It's ordered on the tick its run reaches that tile: the game's walk-in takes the full
+     * run step and the shot goes on arrival (ordered once there, it went a tick late).
      */
     private fun runsIn(b: Bot): Boolean {
         if (!quad || b.dps == null || b.step != 0 || b.raw() !in PREFIRE_LINES) return false
         val here = room.real(b.player.coords)
         val gap = room.gapToHer(here)
-        if (gap <= PREFIRE_GAP) return false
+        if (gap - RUN <= PREFIRE_GAP) return false
         walk(b, CoordGrid(here.x - (gap - PREFIRE_GAP), here.z, here.level))
         return true
     }
