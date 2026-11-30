@@ -1126,15 +1126,33 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         webs += w
         later(2) {
             val q = inside() ?: return@later
-            if (!n.isSlotAssigned || n.hitpoints <= 0 || q.frozen || real(q.coords) != tile) return@later
-            w.heldAt = t
-            q.frozen = true
-            q.routeDestination.clear()
-            mes("The sticky web grips your ankles.")
+            if (!n.isSlotAssigned || n.hitpoints <= 0 || real(q.coords) != tile) return@later
+            grip(w, q)
         }
     }
 
+    private fun grip(w: Web, q: Player) {
+        if (q.frozen) return
+        w.heldAt = t
+        q.frozen = true
+        q.routeDestination.clear()
+        mes("The sticky web grips your ankles.")
+    }
+
+    /**
+     * Ending a step on a live web grips you the tick after, like landing on one; running carries you over a tile without
+     * stopping on it, so a web you run across doesn't (as Maiden's blood trails).
+     */
+    private fun walkIntoWebs() {
+        val q = inside() ?: return
+        if (q.frozen) return
+        val here = real(q.coords)
+        val w = webs.firstOrNull { it.npc.isSlotAssigned && it.npc.hitpoints > 0 && t - it.born in 1 until WEB_LOOK_LIFE && real(it.npc.coords) == here } ?: return
+        grip(w, q)
+    }
+
     private fun websTick() {
+        walkIntoWebs()
         val it = webs.iterator()
         while (it.hasNext()) {
             val w = it.next()
