@@ -289,7 +289,9 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val npc = spawn(typeOf(s.big, false, first), CoordGrid(OX + s.x, OY + s.y, 0), if (s.big) hp(BIG_HP[partyIndex()], ENTRY_BIG_HP) else hp(SMALL_HP[partyIndex()], ENTRY_SMALL_HP))
         npc.moveRestrict = dev.openrune.types.MoveRestrict.BlockedNormal
         val pillar = if (s.target == "A") null else pillars.first { it.name == s.target }
-        nylos += Nylo(npc, t, s.big, s.lane, s.rot, s.target == "A", pillar, wave, "w$wave:${s.x}:${s.y}:${if (s.big) "B" else "s"}", CoordGrid(OX + s.x, OY + s.y, 0))
+        val n = Nylo(npc, t, s.big, s.lane, s.rot, s.target == "A", pillar, wave, "w$wave:${s.x}:${s.y}:${if (s.big) "B" else "s"}", CoordGrid(OX + s.x, OY + s.y, 0))
+        shield(n)
+        nylos += n
     }
 
     private fun split(at: CoordGrid, parent: String) {
@@ -301,11 +303,22 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             npc.moveRestrict = dev.openrune.types.MoveRestrict.BlockedNormal
             val n = Nylo(npc, t, false, null, style.toString(), false, nearestPillar(c), wave, "$parent:$i")
             n.style = style
+            shield(n)
             nylos += n
         }
     }
 
-    private fun look(n: Nylo) = transmog(n.npc, typeOf(n.big, n.fighting, n.style))
+    private fun look(n: Nylo) {
+        transmog(n.npc, typeOf(n.big, n.fighting, n.style))
+        shield(n)
+    }
+
+    /** Only its own colour's style hurts it, so the others give no experience either. */
+    private fun shield(n: Nylo) {
+        n.npc.vars[IMMUNE_MELEE] = if (n.style == 'M') 0 else 1
+        n.npc.vars[IMMUNE_RANGED] = if (n.style == 'R') 0 else 1
+        n.npc.vars[IMMUNE_MAGIC] = if (n.style == 'G') 0 else 1
+    }
 
     /**
      * Nylo Death Indicators: taken off everyone's screen (nothing to see or click) the moment an attack that kills it is
@@ -334,6 +347,8 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         for (p in party()) {
             if (!p.faceEntity.isNpc || p.faceEntity.npcSlot != npc.slotId) continue
             p.resetFaceEntity()
+            // a click that kills on the tick it's made would otherwise lose the turn (no angle goes with a new face target)
+            p.lastFaceEntity = Int.MIN_VALUE
             p.faceSquare(npc.coords, npc.size, npc.size)
         }
     }
@@ -837,6 +852,9 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
         /** A nylocas hit thrown at the wrong colour (the right ones carry what they'll deal, plus one). */
         const val WRONG_AT_THROW = -1
+        const val IMMUNE_MELEE = "varn.immune_melee"
+        const val IMMUNE_RANGED = "varn.immune_ranged"
+        const val IMMUNE_MAGIC = "varn.immune_magic"
         const val BOSS_HP = 1875
         const val BOSS_CYCLES = 5
         const val BOSS_DROP = 2
