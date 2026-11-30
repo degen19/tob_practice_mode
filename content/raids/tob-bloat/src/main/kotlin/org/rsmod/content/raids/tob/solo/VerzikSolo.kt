@@ -90,7 +90,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     /** P2: damage thrown at her that hasn't landed yet (a hit counts against the hitpoints she had when it was thrown). */
     private var summoning = -1
     private var athanatos: Npc? = null
-    private var athanatosNext = 0
+    private var athanatosHealFrom = 0
+    private var purplePopAt = -1
 
     /* P3 */
     private var special = 0
@@ -151,6 +152,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         tornadoAt = -1
         yellow = null
         athanatos = null
+        purplePopAt = -1
         crawlers.clear()
         redCrabs.clear()
         redHeals.clear()
@@ -237,9 +239,10 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (npc === athanatos) {
             if (poisoned(hit)) {
                 npc.hitpoints = 0
-                verzik?.let { v ->
-                    v.hitpoints = (v.hitpoints - rand(60, 70)).coerceAtLeast(2)
-                    v.spotanim("spotanim.verzik_phase2_poisonaura")
+                if (purplePopAt < 0) {
+                    var n = nextAttack
+                    while (n < t) n += P2_EVERY
+                    purplePopAt = n
                 }
                 return 0
             }
@@ -253,7 +256,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (dead >= 0 || phase == 0 || phase == 12 || phase == 23) return 0
         if (phase == 1) {
             val dawn = hit.righthandType()?.id == DAWNBRINGER.asRSCM(dev.openrune.rscm.RSCMType.OBJ)
-            if (dawn && hit.damage >= DAWN_SPEC_MIN) return hit.damage
+            if (dawn) return max(1, hit.damage)
             return when (hit.type) {
                 HitType.Melee -> minOf(hit.damage, P1_MELEE_CAP)
                 HitType.Typeless -> hit.damage
@@ -431,7 +434,14 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         p.loc?.let { delLoc(it) }
         p.loc = null
         val wide = CoordGrid(p.x - 1, p.y - 1, 0)
-        spawn(COLLAPSING_PILLAR, wide, null, walk = false).anim("seq.verzik_pillar_collapse")
+        val rubble = spawn(COLLAPSING_PILLAR, wide, null, walk = false).also { it.anim("seq.verzik_pillar_collapse") }
+        later(PILLAR_FADE_TICKS + 1) {
+            if (rubble.isSlotAssigned) {
+                transmog(rubble, FADING_RUBBLE)
+                rubble.anim("seq.verzik_pillar_fade")
+            }
+        }
+        later(PILLAR_RUBBLE_TICKS + 1) { if (rubble.isSlotAssigned) despawn(rubble) }
         val blockers = (0 until PILLAR_FALL_SIZE).flatMap { dx ->
             (0 until PILLAR_FALL_SIZE).map { dz -> loc(PILLAR_BLOCKER, CoordGrid(wide.x + dx, wide.z + dz, 0), shape = LocShape.CentrepieceStraight) }
         }
@@ -485,6 +495,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             v.anim("seq.verzik_phase2_death")
             athanatos?.let { despawn(it) }
             athanatos = null
+            purplePopAt = -1
             for (r in redCrabs) despawn(r)
             redCrabs.clear()
             return
@@ -562,8 +573,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         sound(P2_CAST_SOUND, center(v), P2_SOUND_RADIUS)
         // Blert's solos: its hit shows 2 ticks after her attack (122 of 236), as the spark arrives
         val ticks = p2Ticks(center(v), real(p.coords))
-        proj("spotanim.verzik_phase2_lightning", v, p, delay = P2_LAUNCH, speed = 0, offset = ticks * 30 - P2_LAUNCH, startHeight = P2_START_HEIGHT, endHeight = 96, angle = 12, progress = P2_START_OFFSET)
-        later(ticks - 1) {
+        val lands = proj("spotanim.verzik_phase2_lightning", v, p, delay = P2_LAUNCH, speed = 0, offset = ticks * 30 - P2_LAUNCH, startHeight = P2_START_HEIGHT, endHeight = 96, angle = 12, progress = P2_START_OFFSET)
+        later(lands) {
             val q = inside() ?: return@later
             val boots = q.worn[10]?.let { ServerCacheManager.getItem(it.id)?.name?.lowercase()?.contains("insulated") } == true
             hurt(q, rand(0, if (boots) ZAP_BOOTS else ZAP_MAX), source = v)
@@ -619,33 +630,41 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val tile = real(p.coords)
         val from = center(v)
         val dist = max(1, max(abs(from.x - tile.x), abs(from.z - tile.z)))
+        athanatosHealFrom = t + PURPLE_FIRST_HEAL
         // Blert: it always climbs out 6 ticks after the throw (with the crabs that come out at the throw)
         projTiles("spotanim.verzik_phase2_spawn_armouredtank_proj", from, tile, delay = 30, speed = (ATHANATOS_FLIGHT * 30 - 31) / dist, startHeight = P2_START_HEIGHT, endHeight = 5, angle = 0, start = P2_LAUNCH, progress = 64)
         later(ATHANATOS_FLIGHT) {
             if (phase != 2) return@later
             gfx("spotanim.verzik_phase2_spawning", tile)
             athanatos = spawn(ATHANATOS, tile, ATHANATOS_HP)
-            athanatosNext = t + ATHANATOS_EVERY
         }
         crawler(p)
     }
 
+    /**
+     * The purple and its poisoning go off at the start of her 4-tick cycle, the tick she'd attack (the sim's P2): it
+     * heals her 9-11 each cycle from 8 ticks after she threw it, and once a poisoned hit has gone in it never heals
+     * again and bursts on her for 65-75 at the start of her next cycle. Through her shield it idles.
+     */
     private fun athanatosTick(v: Npc) {
+        if (summoning >= 0 && t - summoning < SUMMON_TICKS) return
+        if (t < nextAttack) return
+        if (purplePopAt in 0..t) {
+            purplePopAt = -1
+            val d = rand(PURPLE_POP_MIN, PURPLE_POP_MAX)
+            v.hitpoints = (v.hitpoints - d).coerceAtLeast(2)
+            showDamage(v, d, v.hitpoints, p2Hp, hitmark = org.rsmod.api.config.refs.done.hitmark_groups.poison_damage)
+            v.spotanim("spotanim.verzik_phase2_poisonaura")
+            hud()
+        }
         val a = athanatos ?: return
         if (!a.isSlotAssigned || a.hitpoints <= 0) {
             athanatos = null
             return
         }
-        // through her shield it idles; it goes again at the start of her next cycle, her first attack after the summon
-        if (summoning >= 0 && t - summoning < SUMMON_TICKS) {
-            athanatosNext = summoning + SUMMON_TICKS
-            return
-        }
-        if (t >= athanatosNext) {
-            athanatosNext = t + ATHANATOS_EVERY
-            projTiles("spotanim.verzik_phase2_poisonglobule", real(a.coords), center(v), delay = GLOBULE_FLIGHT, speed = 0, startHeight = 20, endHeight = 280, angle = 2, start = 3)
-            healNpc(v, rand(9, 10))
-        }
+        if (t < athanatosHealFrom) return
+        projTiles("spotanim.verzik_phase2_poisonglobule", real(a.coords), center(v), delay = GLOBULE_FLIGHT, speed = 0, startHeight = 20, endHeight = 280, angle = 2, start = 3)
+        healNpc(v, rand(PURPLE_HEAL_MIN, PURPLE_HEAL_MAX))
     }
 
     private fun summonReds(v: Npc) {
@@ -906,6 +925,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             2 -> {
                 yellowAt = t
                 specialUntil = t + YELLOW_TICKS
+                v.resetFaceEntity()
                 v.anim("seq.verzik_phase3_attack_powerblast")
                 recordAttack(v, 23)
                 yellow = yellowTile(real(p.coords))
@@ -1382,13 +1402,15 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val P1_MAX = 137
         const val P1_MELEE_CAP = 10
         const val P1_RANGED_CAP = 3
-        const val DAWN_SPEC_MIN = 75
         const val PILLAR_HP = 600
         const val PILLAR_FALL_MIN = 30
         const val PILLAR_FALL_MAX = 60
         const val PILLAR_FALL_SIZE = 5
         const val PILLAR_BLOCKED_TICKS = 6
         const val COLLAPSING_PILLAR = "npc.verzik_collapsing_pillar_npc"
+        const val FADING_RUBBLE = "npc.verzik_fading_rubble_npc"
+        const val PILLAR_FADE_TICKS = 4
+        const val PILLAR_RUBBLE_TICKS = 6
         const val PILLAR_BLOCKER = "loc.invisible_type8_blocking"
         // Transition timings from Blert recordings, counted from the tick the room sees the phase die (one after the
         // killing hit lands): P1 sits dead 3 more ticks, her climb-down form lasts 13 and P2 attacks 3 ticks in; P2's
@@ -1444,7 +1466,11 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val MIN_PURPLE = 16
         const val ATHANATOS_HP = 50
         const val ATHANATOS_FLIGHT = 6
-        const val ATHANATOS_EVERY = 4
+        const val PURPLE_FIRST_HEAL = 8
+        const val PURPLE_HEAL_MIN = 9
+        const val PURPLE_HEAL_MAX = 11
+        const val PURPLE_POP_MIN = 65
+        const val PURPLE_POP_MAX = 75
         const val REDS_PCT = 35
         const val RED_CYCLE = 44
         const val REDS_LAST_ATTACK = 36

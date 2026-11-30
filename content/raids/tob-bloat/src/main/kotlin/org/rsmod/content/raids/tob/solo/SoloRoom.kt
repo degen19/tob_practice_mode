@@ -245,7 +245,7 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         return TobHud.bar(TobHud.FIGHT, boss.hitpoints, boss.baseHitpointsLvl)
     }
 
-    private fun hud() {
+    protected fun hud() {
         val members = listOf(owner) + helpers
         for (w in watchers) if (w.isSlotAssigned) {
             TobHud.update(w, progress(), members)
@@ -520,9 +520,15 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     }
 
     /** A damage hitsplat on [npc] without touching its hitpoints ([hp] of [max]: what it stands at after). */
-    fun showDamage(npc: Npc, damage: Int, hp: Int, max: Int) {
+    fun showDamage(
+        npc: Npc,
+        damage: Int,
+        hp: Int,
+        max: Int,
+        hitmark: dev.openrune.types.HitmarkTypeGroup = org.rsmod.api.config.refs.done.hitmark_groups.regular_damage,
+    ) {
         if (!npc.isSlotAssigned) return
-        val group = if (damage > 0) org.rsmod.api.config.refs.done.hitmark_groups.regular_damage else org.rsmod.api.config.refs.done.hitmark_groups.zero_damage
+        val group = if (damage > 0) hitmark else org.rsmod.api.config.refs.done.hitmark_groups.zero_damage
         val id = group.lit.asRSCM(RSCMType.HITMARK)
         val mark = org.rsmod.game.hit.Hitmark.fromNoSource(self = id, source = id, public = id, damage = damage, delay = 0)
         npc.showHitmark(mark)
