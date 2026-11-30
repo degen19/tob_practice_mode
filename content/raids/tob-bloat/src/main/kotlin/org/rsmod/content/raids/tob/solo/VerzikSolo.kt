@@ -357,6 +357,16 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         }
     }
 
+    /**
+     * Her P2 urn, lightning and blood: they arrive (and hit) 2 ticks after she throws them up to 4 tiles away, then a tick
+     * later every 2 tiles further (the raid recordings: 3 / 4 tiles 39 cycles in flight (1,047 of 1,059), 5 tiles 69,
+     * 6-7 99, 8 129, 10 159).
+     */
+    private fun p2Ticks(from: CoordGrid, to: CoordGrid): Int {
+        val d = max(abs(from.x - to.x), abs(from.z - to.z))
+        return if (d <= P2_NEAR_TILES) P2_NEAR_TICKS else P2_NEAR_TICKS + d / 2 - 1
+    }
+
     private fun center(n: Npc): CoordGrid = real(n.coords).let { CoordGrid(it.x + n.size / 2, it.z + n.size / 2, 0) }
 
     /** A pillar is between her and you when the line from her to you crosses it. */
@@ -474,8 +484,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         v.anim("seq.verzik_phase2_attack_magic")
         val tile = real(p.coords)
         // a real solo, frame by frame: it leaves her half a tick into her cast and bursts on the tile 2 ticks after it
-        projTiles("spotanim.verzik_phase2_ranged", center(v), tile, delay = URN_TICKS * 30, speed = 0, startHeight = 100, endHeight = 0, angle = 40, start = URN_LAUNCH)
-        urns += Urn(t + URN_TICKS, tile, rand(0, URN_MAX))
+        val ticks = p2Ticks(center(v), tile)
+        projTiles("spotanim.verzik_phase2_ranged", center(v), tile, delay = ticks * 30, speed = 0, startHeight = P2_START_HEIGHT, endHeight = 0, angle = 12, start = P2_LAUNCH, progress = P2_START_OFFSET)
+        urns += Urn(t + ticks, tile, rand(0, URN_MAX))
     }
 
     /**
@@ -499,8 +510,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         v.facePlayer(p)
         v.anim("seq.verzik_phase2_attack_magic")
         // Blert's solos: its hit shows 2 ticks after her attack (122 of 236), as the spark arrives
-        proj("spotanim.verzik_phase2_lightning", v, p, delay = 30, speed = 0, offset = ZAP_TICKS * 30 - 30, startHeight = 100)
-        later(ZAP_TICKS - 1) {
+        val ticks = p2Ticks(center(v), real(p.coords))
+        proj("spotanim.verzik_phase2_lightning", v, p, delay = P2_LAUNCH, speed = 0, offset = ticks * 30 - P2_LAUNCH, startHeight = P2_START_HEIGHT, endHeight = 96, angle = 12, progress = P2_START_OFFSET)
+        later(ticks - 1) {
             val q = inside() ?: return@later
             val boots = q.worn[10]?.let { ServerCacheManager.getItem(it.id)?.name?.lowercase()?.contains("insulated") } == true
             hurt(q, rand(0, if (boots) ZAP_BOOTS else ZAP_MAX), source = v)
@@ -518,20 +530,20 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         later(BOUNCE_LANDED + 1) { inside()?.takeIf { it === p }?.anim("seq.human_stunned") }
     }
 
-    /** Her P1 orb, from her midsection ([P1_ORB_OUT] in front of her middle) to a player or a pillar's tile. */
+    /** Her P1 orb, from the tile in front of her middle (115 recorded) to a player or a pillar's tile. */
     private fun orb(v: Npc, to: Player?, tile: CoordGrid?) {
         d.worldRepo.projAnim(
             ProjAnim(
                 spotanim = "spotanim.verzik_phase1_projectile".asRSCM(RSCMType.SPOTANIM),
                 startHeight = P1_START_HEIGHT,
-                endHeight = if (to != null) 31 else 60,
+                endHeight = P1_END_HEIGHT,
                 startTime = P1_LAUNCH,
                 endTime = P1_LAND_CYCLES,
-                angle = 16,
-                progress = P1_ORB_OUT,
+                angle = P1_SLOPE,
+                progress = 0,
                 sourceIndex = v.slotId + 1,
                 targetIndex = to?.let { -(it.slotId + 1) } ?: 0,
-                startCoord = v.coords.translate(v.size / 2, v.size / 2),
+                startCoord = v.coords.translate(v.size / 2, v.size / 2 - 1),
                 endCoord = to?.coords ?: at(tile!!),
             ),
         )
@@ -573,7 +585,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val from = center(v)
         val dist = max(1, max(abs(from.x - tile.x), abs(from.z - tile.z)))
         // Blert: it always climbs out 6 ticks after the throw (with the crabs that come out at the throw)
-        projTiles("spotanim.verzik_phase2_spawn_armouredtank_proj", from, tile, delay = 30, speed = (ATHANATOS_FLIGHT * 30 - 31) / dist, startHeight = 100, endHeight = 0, angle = 40)
+        projTiles("spotanim.verzik_phase2_spawn_armouredtank_proj", from, tile, delay = 30, speed = (ATHANATOS_FLIGHT * 30 - 31) / dist, startHeight = P2_START_HEIGHT, endHeight = 5, angle = 0, start = P2_LAUNCH, progress = 64)
         later(ATHANATOS_FLIGHT) {
             if (phase != 2) return@later
             gfx("spotanim.verzik_phase2_spawning", tile)
@@ -596,7 +608,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         }
         if (t >= athanatosNext) {
             athanatosNext = t + ATHANATOS_EVERY
-            projTiles("spotanim.verzik_phase2_poisonglobule", real(a.coords), center(v), speed = 6, startHeight = 20, endHeight = 80)
+            projTiles("spotanim.verzik_phase2_poisonglobule", real(a.coords), center(v), delay = GLOBULE_FLIGHT, speed = 0, startHeight = 20, endHeight = 280, angle = 2, start = 3)
             healNpc(v, rand(9, 10))
         }
     }
@@ -695,7 +707,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         recordAttack(v, 17)
         v.facePlayer(p)
         v.anim("seq.verzik_phase2_attack_magic")
-        val lands = proj("spotanim.verzik_phase2_bloodproj", v, p, delay = 20, speed = 8, startHeight = 100)
+        val ticks = p2Ticks(center(v), real(p.coords))
+        val lands = proj("spotanim.verzik_phase2_bloodproj", v, p, delay = P2_LAUNCH, speed = 0, offset = ticks * 30 - P2_LAUNCH, startHeight = P2_START_HEIGHT, endHeight = 96, angle = 8, progress = P2_START_OFFSET)
         val roll = rand(0, BLOOD_MAX)
         later(lands) {
             val q = inside() ?: return@later
@@ -1244,9 +1257,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val P2_EVERY = 4
         const val URN_MAX = 44
         const val ZAP_MAX = 48
-        const val URN_TICKS = 2
-        const val URN_LAUNCH = 15
-        const val ZAP_TICKS = 2
+        const val P2_NEAR_TICKS = 2
+        const val P2_NEAR_TILES = 4
         const val P3_BOLT_LEAVES = 2
         const val P3_BOLT_LANDS = 3
         const val T12_END_Y = 4312
@@ -1254,8 +1266,13 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         /** A real raid frame by frame: the orb leaves her midsection ~1.5 ticks into her attack and lands ~2.3 ticks in. */
         const val P1_LAUNCH = 45
         const val P1_LAND_CYCLES = 70
-        const val P1_START_HEIGHT = 110
-        const val P1_ORB_OUT = 128
+        const val P2_LAUNCH = 21
+        const val P2_START_HEIGHT = 280
+        const val P2_START_OFFSET = 128
+        const val GLOBULE_FLIGHT = 23
+        const val P1_START_HEIGHT = 400
+        const val P1_END_HEIGHT = 100
+        const val P1_SLOPE = 20
 
         /** Blert: her P1 blast hurts 2 ticks after her attack (537 of 566); [later] n runs n - 1 ticks on, its hit lands n on. */
         const val P1_HIT = 2
