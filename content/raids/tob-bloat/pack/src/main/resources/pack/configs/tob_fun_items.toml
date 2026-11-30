@@ -4,14 +4,14 @@
 id = "obj.tob_fun_smelling_salts"
 inherit = "obj.toa_supply_stats_2"
 name = "Smelling salts"
-interfaceOptions = ["Crush", "Hidden", "Hidden", "Hidden", "Drop"]
+interfaceOptions = ["Crush", "null", "null", "null", "Drop"]
 examine = "The Tombs of Amascut's smelling salts: they boost your combat stats to 125 at 99."
 
 [[item]]
 id = "obj.tob_fun_super_surge"
 inherit = "obj.4dosesurge"
 name = "Super surge potion"
-interfaceOptions = ["Drink", "Hidden", "Hidden", "Hidden", "Drop"]
+interfaceOptions = ["Drink", "null", "null", "null", "Drop"]
 originalColours = [61]
 modifiedColours = [9148]
 examine = "A quarter of your special attack energy back, as often as you like. It never runs out."
@@ -59,7 +59,7 @@ examine = "Needs no ammo, and every shot is a ruby bolt's Blood forfeit (as from
 id = "obj.tob_fun_santas_rune_sack"
 inherit = "obj.rcu_pouch_colossal"
 name = "Santa's rune sack"
-interfaceOptions = ["Hidden", "Hidden", "Hidden", "Hidden", "Hidden"]
+interfaceOptions = ["null", "null", "null", "null", "null"]
 originalColours = [185, 1327, 6430, 3365, 3377, 4529, 2700, 3144, 7465, 6798]
 modifiedColours = [936, 930, 22296, 22302, 22308, 22184, 782, 110, 100, 22286]
 examine = "Rocks"
