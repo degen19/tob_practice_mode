@@ -54,3 +54,9 @@ re-run and get `OK`. Heights are as sent (unscaled). Lead = ticks from the anima
   Recorded: sent 0 tick(s) after anim 8092 (100%), delay 109, heights 0→0, slope 0, offset 11, flight 10 per tile.
 - `1578` maiden_blood_proj (recorded n=3558): server differs in: delay 41->45; h [110, 0]->[163, 0]; slope 40->15; off 0->11; flight d3:19.0->45 d4:79->60 d5:64.0->60 d6:109->90 d11:184.0->165 d12:199->180.0.
   Recorded: sent 0 tick(s) after anim 8091 (100%), delay 45, heights 163→0, slope 15, offset 11, flight 15 per tile for 61%; the rest is a second population, split it before fixing.
+
+## Barrier hold (Admin, 29 Nov) - done in ad9d76f, live
+Your PASS_TICKS read was right and matches the raid recordings (640 of 790 crossings; Maiden 484/565). Players now
+hold 2 ticks (`SoloBarrier.pass`). Bots (`noAsk`) keep `BOT_PASS_TICKS = 1`, because with 2 your crew's first
+proc moved 36 -> 41 (their walk-in is tuned on the old hold). To finish: retune the crew's walk-in for a 2-tick
+hold, set `BOT_PASS_TICKS = 2` (or drop it), and check the bots stay on Blert's ticks 0-3 (3184 / 3184 / 3182 / 3180).
