@@ -178,3 +178,4 @@ tables and no attrs.
 Add a "Prepot" right-click option to the rotten potato. It should do what a player's pre-raid potting does (boost as the
 usual pre-raid potions would, e.g. divine super combat / ranging / magic and the like - confirm the set with the owner),
 for practice without carrying the potions.
+**Done by Admin 30 Nov (8c195774):** Prepot leads the potato's Settings (its five right-click slots are taken) and runs the gear rack's pre-pot for you alone.
