@@ -434,6 +434,8 @@ class MaidenCrew(
         // a step on the click or the swing costs the swing: one due waits while the blood is still ticks away
         if (p.actionDelay <= clock.cycle + 1 && (b.order != null || current(p) != null) && (room.bloodIn(here) ?: 0) >= BLOOD_SLACK) return false
         val beside = room.besideHer(here)
+        val onHer = b.order?.let { it.target === her && it.move.melee } ?: (upcoming(b) in HER_SWINGS)
+        if (quad && b.dps != null && !beside && p.actionDelay <= clock.cycle + 1 && onHer) return false
         val dinh = quad && dinhNext(b, upcoming(b))
         val spot = b.dinNext?.pos?.takeIf { dinh }
         val left = pending30s(b)
@@ -3017,14 +3019,15 @@ class MaidenCrew(
         if (!o.move.melee) return true
         val c = crabs.firstOrNull { it.npc === o.target } ?: return true
         val here = room.real(p.coords)
+        val offSouth = { at: CoordGrid -> o.move == Move.Dinh && c.id == "N2" && ROOM_Y - at.z < c.y + 2 }
         // the game's step to meet it is a tile: fine unless there's blood it could step them onto
-        if (besideAt(here, c) || (-1..1).none { dx -> (-1..1).any { dz -> room.bloody(CoordGrid(here.x + dx, here.z + dz, here.level)) } }) return true
+        if (!offSouth(here) && (besideAt(here, c) || (-1..1).none { dx -> (-1..1).any { dz -> room.bloody(CoordGrid(here.x + dx, here.z + dz, here.level)) } })) return true
         if (c.frozenTo < t + 1 && p.actionDelay >= clock.cycle - MEET_WAIT) {
             if (!waited) trace { "t$t ${b.role} waits for ${c.key} to meet it" }
             o.meeting = true
             return false
         }
-        return walkFor(b, o) { besideAt(it, c) && !(o.move == Move.Dinh && c.id == "N2" && ROOM_Y - it.z < c.y + 2) }
+        return walkFor(b, o) { besideAt(it, c) && !offSouth(it) }
     }
 
     private fun walkFor(b: Bot, o: Order, ok: (CoordGrid) -> Boolean): Boolean {
@@ -3233,6 +3236,8 @@ class MaidenCrew(
         const val RISK_Z = 0.674
         const val STAND_PCT = 1.5
         val SCYTHE_LINES = setOf("scythe", "tdps")
+        /** A four's DPS's melee swings on her: due now from off her side, the walk in takes it off the blood too. */
+        val HER_SWINGS = setOf("maul", "scythe", "tdps")
 
         /** Lines whose scythe goes on her unless a crab needs it: the trio's, and a four's after its stacks. */
         val ON_HER_LINES = SCYTHE_LINES + "qscy"
