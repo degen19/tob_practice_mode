@@ -106,6 +106,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private var tornadoAt = -1
     private var yellow: CoordGrid? = null
     private var orbAt = -1
+    private var throneNpc: Npc? = null
     private var orbRoll = 0
     private var yellowSafe = false
 
@@ -137,6 +138,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         yellowAt = -1
         webStart = -1
         orbAt = -1
+        throneNpc = null
         webSpinAt = -1
         underSince = -1
         clickedHer = false
@@ -169,7 +171,11 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if ((listOf(owner) + helpers).none { holdsDawnbringer(it) }) dropDawnbringer()
     }
 
-    /** The empty throne shows only from her climb-down till it opens (her seated forms are drawn in their own). */
+    /**
+     * The empty throne shows from her climb-down on (her seated forms are drawn in their own), and stays as its stairs
+     * open (the friend's raid recordings: the throne varbit goes to 1 7 ticks after her P1 death, 20 of 20, and only
+     * back to 0 when a room is reset, never at a kill).
+     */
     private fun showThrone(visible: Boolean) {
         for (p in listOf(owner) + helpers) if (p.isSlotAssigned) p.throneVisible = visible
     }
@@ -180,7 +186,6 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      */
     private fun openThrone() {
         val throne = findLocs(THRONE).firstOrNull()?.second ?: return logger.warn { "verzik: no throne in the room" }
-        showThrone(false)
         val at = real(throne.coords).translate(1, 0)
         val turning = loc(THRONE_TRANSFORMING, at, throne.angle, throne.shape)
         d.worldRepo.locAnim(turning, "seq.verzik_throne_transform")
@@ -425,6 +430,11 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (since == T12_AT) {
             despawn(v)
             verzik = spawn(T12, CoordGrid(P1_X, P1_Y, 0), null).also { it.walk(at(P1_X, T12_END_Y)) }
+            throneNpc = spawn(THRONE_NPC, CoordGrid(THRONE_NPC_X, THRONE_NPC_Y, 0), null, walk = false)
+        }
+        if (since == T12_AT + THRONE_NPC_TICKS) {
+            throneNpc?.let { despawn(it) }
+            throneNpc = null
             showThrone(true)
         }
         if (since == T12_TICKS) {
@@ -1264,6 +1274,12 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val WEB_LOOK = "loc.verzik_webspin_loc"
         const val TORNADO = "npc.tob_verzik_creeper"
         const val THRONE = "loc.tob_dungeon_verzik_throne_empty"
+
+        /** As she climbs down, the throne is an NPC for 3 ticks before the empty throne shows (the recordings: 20 of 20). */
+        const val THRONE_NPC = "npc.verzik_throne_npc"
+        const val THRONE_NPC_X = 3167
+        const val THRONE_NPC_Y = 4324
+        const val THRONE_NPC_TICKS = 3
         const val THRONE_TRANSFORMING = "loc.tob_dungeon_verzik_throne_transforming"
         const val THRONE_DOOR = "loc.tob_dungeon_verzik_throne_door_opened"
         const val THRONE_TRANSFORM_TICKS = 5
