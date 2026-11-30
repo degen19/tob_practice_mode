@@ -304,8 +304,16 @@ def grey(l, j=0):
     return hsl(0, 0, l + j)
 
 
+# Half the rubble fades away in Entry (the hall less ruined) and back in Normal: those pieces are drawn per zone, at
+# each of these face alphas (opaque first), so the lobby can step through them.
+RUBBLE_FADE = [0, 80, 150, 210]
+RUBBLE_FADE_SHARE = 0.5
+
+
 def rubble():
-    """Chips, heaps and drums in lobby tile coordinates, sorted into the tile each one's middle falls on."""
+    """Chips, heaps and drums in lobby tile coordinates. The ones that stay are sorted into the tile each one's middle
+    falls on; the half that fades in and out ([RUBBLE_FADE_SHARE], its own draw, so nothing moves) into the 8x8 zone
+    each one's middle falls on, relative to the zone's middle tile."""
     scale = RADIUS / 15.5
     bosses = [(npc_centre(ring_spot(deg, BOSS_RING), size), size) for _, deg, size, _ in BOSSES]
     pillars = [loc_centre(ring_spot(22.5 + 45 * k, PILLAR_RING), 3) for k in range(8)]
@@ -321,12 +329,23 @@ def rubble():
         return all(math.hypot(x - cx, z - cz) >= r + pad for cx, cz, r in keep_clear) and all(math.hypot(x - px, z - pz) >= 1.6 for px, pz in pillars)
 
     pieces = {}
+    fading = {}
+    fades = random.Random(2718281828)
+    fade_now = [False]
 
     def piece(x, z):
+        if fade_now[0]:
+            key = (int(math.floor(x)) // 8, int(math.floor(z)) // 8)
+            if key not in fading:
+                fading[key] = Model()
+            return fading[key], (key[0] * 8 + 4.5, key[1] * 8 + 4.5)
         key = (int(math.floor(x)), int(math.floor(z)))
         if key not in pieces:
             pieces[key] = Model()
         return pieces[key], (key[0] + 0.5, key[1] + 0.5)
+
+    def decide():
+        fade_now[0] = fades.random() < RUBBLE_FADE_SHARE
 
     def put_chip(x, z, rad, h, l, rnd, n=None):
         m, (tx, tz) = piece(x, z)
@@ -346,6 +365,7 @@ def rubble():
         if not all(clear(ex, ez, 0.6) for ex, ez in ends + [(x, z)]):
             continue
         l = 36 + int(rnd.random() * 10) - 5
+        decide()
         m, (tx, tz) = piece(x, z)
         drum(m, x - tx, z - tz, angle, length, (0.15 + rnd.random() * 0.1) * 1.3, grey(l, 6), grey(l, -8), grey(l))
         drums.append(ends)
@@ -357,6 +377,7 @@ def rubble():
             cx, cz = px + math.cos(a) * d, pz + math.sin(a) * d
             if math.hypot(cx - CENTRE, cz - CENTRE) > RADIUS - 0.5:
                 continue
+            decide()
             for _ in range(4 + int(rnd.random() * 4)):
                 b = rnd.random() * 2 * math.pi
                 e = rnd.random() * 0.6
@@ -367,6 +388,7 @@ def rubble():
             x, z = px + math.cos(a) * d, pz + math.sin(a) * d
             if math.hypot(x - CENTRE, z - CENTRE) > RADIUS - 0.4:
                 continue
+            decide()
             put_chip(x, z, 0.05 + rnd.random() * 0.15, 0.02 + rnd.random() * 0.08, rnd.choice([28, 34, 38]) + int(rnd.random() * 10) - 5, rnd)
     placed, tries = 0, 0
     while placed < 230 and tries < 20000:
@@ -391,9 +413,21 @@ def rubble():
             o, h = 0.05 + rnd.random() * 0.1, 0.02 + rnd.random() * 0.08
         else:
             o, h = 0.15 + rnd.random() * 0.2, 0.05 + rnd.random() * 0.15
+        decide()
         put_chip(x, z, o * 1.6, h, rnd.choice([28, 34, 38]) + int(rnd.random() * 10) - 5, rnd)
         placed += 1
-    return pieces
+    return pieces, fading
+
+
+def faded(m, alpha):
+    """[m] with every face at [alpha] (0 opaque, 255 gone)."""
+    out = Model()
+    out.verts = list(m.verts)
+    out.faces = [f[:4] + (max(f[4], alpha),) + f[5:] for f in m.faces]
+    for attr in ("skin", "vskins"):
+        if hasattr(m, attr):
+            setattr(out, attr, getattr(m, attr))
+    return out
 
 
 # ---- The floor: four facets a tile in slightly different shades (scim's glossy look), lit as above, with a thin seam.
@@ -697,7 +731,7 @@ def main():
         if f.startswith("tob_lobby_"):
             os.remove(os.path.join(OUT, f))
     models = {}
-    pieces = rubble()
+    pieces, fading = rubble()
     tiles = {}
     seen = {}
     for tx in range(SIZE):
@@ -710,6 +744,13 @@ def main():
                 models[seen[data]] = data
             tiles[(tx, tz)] = seen[data]
     models["tob_lobby_void"] = void_tile().encode()
+    rubble_steps = [{} for _ in RUBBLE_FADE]
+    for (zx, zz), m in sorted(fading.items()):
+        for step, alpha in enumerate(RUBBLE_FADE):
+            name = f"tob_lobby_rubble_{zx}_{zz}_{step}"
+            models[name] = faded(m, alpha).encode()
+            rubble_steps[step][zx * (SIZE // 8) + zz] = name
+    rubble_locs = [n for step in rubble_steps for n in step.values()]
     starry = {}
     for zx in range(SIZE // 8):
         for zz in range(SIZE // 8):
@@ -753,7 +794,7 @@ def main():
         f.write("# tools/lobby-models/gen.py.\n")
         for name in floors:
             f.write(f'\n[[object]]\nid = "loc.{name}"\nobjectModels = ["models.{name}"]\nobjectTypes = [22]\ninteractive = 0\nblockWalk = 0\nblockRange = false\n')
-        for name in scenery:
+        for name in scenery + rubble_locs:
             f.write(f'\n[[object]]\nid = "loc.{name}"\nobjectModels = ["models.{name}"]\ninteractive = 0\nblockWalk = 0\nblockRange = false\n')
         for name in pillars:
             f.write(f'\n[[object]]\nid = "loc.{name}"\ninherit = "loc.tob_dungeon_verzik_pillar"\nobjectModels = ["models.{name}"]\n')
@@ -776,11 +817,15 @@ def main():
         f.write('\n[[enum]]\nisServerOnly = true\nid = "enum.tob_lobby_tiles"\nkeyType = "INT"\nvalueType = "LOC"\n\n[enum.values]\n')
         for (x, z), name in sorted(tiles.items()):
             f.write(f'{x * TILE_KEY + z} = "loc.{name}"\n')
+        for step, zones in enumerate(rubble_steps):
+            f.write(f'\n[[enum]]\nisServerOnly = true\nid = "enum.tob_lobby_rubble_{step}"\nkeyType = "INT"\nvalueType = "LOC"\n\n[enum.values]\n')
+            for key, name in sorted(zones.items()):
+                f.write(f'{key} = "loc.{name}"\n')
         f.write('\n[[enum]]\nisServerOnly = true\nid = "enum.tob_lobby_void_stars"\nkeyType = "INT"\nvalueType = "LOC"\n\n[enum.values]\n')
         for key, name in sorted(starry.items()):
             f.write(f'{key} = "loc.{name}"\n')
     names = list(models)
-    locs = floors + scenery + pillars + EXTRA_LOCS + ["tob_lobby_pillar_falling"]
+    locs = floors + scenery + pillars + EXTRA_LOCS + ["tob_lobby_pillar_falling"] + rubble_locs
     with open(GAMEVALS) as f:
         text = f.read()
     for mark in (GAMEVALS_MARK, OLD_MARK):

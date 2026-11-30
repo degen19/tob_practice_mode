@@ -6,6 +6,7 @@ import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import jakarta.inject.Inject
 import org.rsmod.api.enums.TobLobbyEnums
+import org.rsmod.api.enums.TobLobbyRubbleEnums
 import org.rsmod.api.game.process.GameLifecycle
 import org.rsmod.api.instances.DEFAULT_INSTANCE_GRACE_TICKS
 import org.rsmod.api.instances.InstanceAccess
@@ -58,6 +59,12 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
     private class Pillar(val crumbled: String, var loc: LocInfo)
 
     private val pillars = ArrayList<Pillar>()
+
+    /** The rubble that fades: each zone's loc now, the fade step showing (0 solid .. [RUBBLE_STEPS] gone) and wanted. */
+    private val rubble = HashMap<Int, LocInfo>()
+    private var rubbleAt: CoordGrid? = null
+    private var rubbleStep = 0
+    private var rubbleWanted = 0
     private val pillarSettles = HashMap<Pillar, Pair<Int, String>>()
 
     override fun ScriptContext.startup() {
@@ -143,6 +150,11 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         solid(place(GEAR, at, GEAR_SPOT))
         pillars.clear()
         pillarSettles.clear()
+        rubble.clear()
+        rubbleAt = at
+        rubbleStep = 0
+        rubbleWanted = 0
+        showRubble()
         for ((pillar, deg) in PILLARS.zip(PILLAR_DEGREES)) {
             val spot = ring(deg, PILLAR_RING)
             val placed = loc(pillar, at, spot, facingMiddle(spot))
@@ -245,6 +257,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
      */
     private fun showMode(entry: Boolean) {
         crumblePillars(entry)
+        rubbleWanted = if (entry) RUBBLE_STEPS.size else 0
         for ((i, boss) in bosses.withIndex()) {
             val moving = if (entry) CALM[i] else RISING[i]
             val type = npcType(moving)
@@ -275,7 +288,29 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
 
     private fun locType(name: String) = checkNotNull(ServerCacheManager.getObject(name.asRSCM(RSCMType.LOC))) { "no loc $name" }
 
+    /**
+     * Half the rubble (gen.py's fading half, one loc per zone on its middle tile's wall-decoration layer, free in the
+     * lobby) fades out a step a tick toward Entry and back in toward Normal.
+     */
+    private fun fadeRubble() {
+        if (rubbleStep == rubbleWanted) return
+        rubbleStep += Integer.signum(rubbleWanted - rubbleStep)
+        showRubble()
+    }
+
+    private fun showRubble() {
+        val at = rubbleAt ?: return
+        for (loc in rubble.values) d.locRepo.del(loc, Int.MAX_VALUE)
+        rubble.clear()
+        val step = RUBBLE_STEPS.getOrNull(rubbleStep) ?: return
+        for ((zone, type) in step) {
+            val tile = at.translate((zone / SIZE_ZONES) * 8 + 4, (zone % SIZE_ZONES) * 8 + 4)
+            rubble[zone] = d.locRepo.add(tile, type?.internalName ?: continue, Int.MAX_VALUE, LocAngle.West, LocShape.WallDecorStraightNoOffset)
+        }
+    }
+
     private fun settle(cycle: Int) {
+        fadeRubble()
         for ((pillar, due) in pillarSettles.entries.toList()) {
             if (due.first > cycle) continue
             pillarSettles.remove(pillar)
@@ -396,6 +431,16 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         const val VOID = "loc.tob_lobby_void"
         const val STANDING = "loc.tob_dungeon_verzik_pillar"
         const val FALLING = "loc.tob_lobby_pillar_falling"
+
+        /** gen.py's fading rubble at each step of its fade, solid first (zone key -> loc). */
+        val RUBBLE_STEPS by lazy {
+            listOf(
+                TobLobbyRubbleEnums.tob_lobby_rubble_0,
+                TobLobbyRubbleEnums.tob_lobby_rubble_1,
+                TobLobbyRubbleEnums.tob_lobby_rubble_2,
+                TobLobbyRubbleEnums.tob_lobby_rubble_3,
+            )
+        }
 
         /** Each crumbling pillar's collapse to its frame, and back up from it. */
         val PILLAR_FALL =
