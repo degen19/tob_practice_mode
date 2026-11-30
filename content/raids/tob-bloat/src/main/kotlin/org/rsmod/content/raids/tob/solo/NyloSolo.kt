@@ -619,6 +619,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             mes("Boss Spawn: ${clock(bossAt)} | Spawn: ${seconds(bossAt - lastGoneAt)}")
             if (FATE_TRACE) for (o in npcs) if (o.isSlotAssigned && pillars.none { it.npc === o }) println("nyloleft ${owner.username} t$t ${o.visType.id} ${real(o.coords)} hp ${o.hitpoints}")
             val b = spawn(BOSS_SPAWNING, CoordGrid(BOSS_X, BOSS_Y, 0), hp(BOSS_HP, entryHp(1800)))
+            b.mode = null
             b.anim(NyloLooks.BOSS_SPAWN)
             boss = b
             bossStyle = '-'
@@ -653,10 +654,16 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             bossNext = if (bossStyle == 'M') t + MELEE_FIRST else maxOf(t + RANGED_FIRST, bossLast + RANGED_GAP)
         }
         if (bossStyle == '-') return
-        val p = bossTarget?.takeIf { it in party } ?: (if (party.isEmpty()) null else party[rand(party.size)])?.also { bossTarget = it } ?: return
         val here = real(b.coords)
+        fun reach(q: Player) = real(q.coords).let { c -> boxDist(c.x, c.z, here.x, here.z, here.x + BOSS_SIZE - 1, here.z + BOSS_SIZE - 1) }
+        // his melee form stays put on whoever is beside him (Blert: he holds his tile in most rooms) and only steps for
+        // the nearest one when nobody is
+        if (bossStyle == 'M' && bossTarget?.let { it !in party || reach(it) != 1 } != false) {
+            bossTarget = party.filter { reach(it) == 1 }.let { if (it.isEmpty()) null else it[rand(it.size)] } ?: party.minByOrNull { reach(it) }
+        }
+        val p = bossTarget?.takeIf { it in party } ?: (if (party.isEmpty()) null else party[rand(party.size)])?.also { bossTarget = it } ?: return
         val pc = real(p.coords)
-        val dist = boxDist(pc.x, pc.z, here.x, here.z, here.x + BOSS_SIZE - 1, here.z + BOSS_SIZE - 1)
+        val dist = reach(p)
         if (bossStyle == 'M' && (dist > 1 || dist == 0) && !frozen(b)) b.walk(at(stepToward(here, pc, BOSS_SIZE)))
         if (t != bossNext) return
         if (bossStyle == 'M' && dist != 1) {
@@ -687,6 +694,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             val i = p.interaction as? org.rsmod.game.interact.InteractionNpc ?: continue
             if (i.target === b) p.clearInteractionRoute()
         }
+        b.mode = null
         transmog(b, when (s) {
             'M' -> "npc.nylocas_boss_melee"
             'R' -> "npc.nylocas_boss_ranged"
@@ -821,7 +829,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val FLICK_1 = 5
         const val FLICK_2 = 7
         const val FLICK_3 = 26
-        const val LABEL_TICKS = 4
+        const val LABEL_TICKS = 3
         val LABEL_COLOURS = mapOf('M' to "ffffff", 'R' to "00ff00", 'G' to "00ffff")
         const val LANE_TICKS = 14
         const val PILLAR_NPC = "npc.tob_nylocas_support"
@@ -848,8 +856,8 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val PILLAR_FALL_MIN = 25
         const val PILLAR_FALL_MAX = 50
         const val BOSS_SPAWNING = "npc.nylocas_boss_spawning"
-        const val BOSS_X = 3293
-        const val BOSS_Y = 4246
+        const val BOSS_X = 3294
+        const val BOSS_Y = 4247
         const val BOSS_SIZE = 4
         const val TAG_RIGHT = 1
         const val TAG_WRONG = 2
