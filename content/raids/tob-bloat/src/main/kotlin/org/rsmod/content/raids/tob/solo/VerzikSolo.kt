@@ -373,8 +373,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     /**
      * Her P1 orb, sent [P1_SEND] ticks after her clap from her hands (the friend's raid recordings, 115 orbs): it
-     * leaves 20 cycles after the send and flies 15 cycles a tile; the hit lands on the tick it arrives, rounded down
-     * (2 tiles: 1 tick after the send, 3 after the clap). A pillar between her and you takes it instead.
+     * leaves 20 cycles after the send and flies 15 cycles a tile; the hit shows on the tick it arrives, rounded down
+     * (2 tiles: 1 tick after the send, 3 after the clap - 57 of 63; a queued hit shows a tick after it's queued). A pillar between her and you takes it instead.
      */
     private fun orb(v: Npc, roll: Int) {
         val p = inside() ?: return
@@ -411,7 +411,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         }
         p.spotanim("spotanim.verzik_phase1_impact", delay = end)
         sound(P1_IMPACT_SOUND, target, SOUND_RADIUS, delay = end)
-        later(hits) {
+        later(hits + 1) {
             val q = inside() ?: return@later
             hurt(q, if (prays(q, "magic")) roll / 2 else roll, source = v)
         }
@@ -532,10 +532,12 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (summoning >= 0 && t - summoning < SUMMON_TICKS) return
         if (t < nextAttack) return
         nextAttack = t + P2_EVERY
-        attacks++
         val here = real(p.coords)
         val vr = real(v.coords)
         val d = boxDist(here.x, here.z, vr.x, vr.z, vr.x + v.size - 1, vr.z + v.size - 1)
+        // out on the far east or west of the room she can't reach you: her cycle runs on, the attack is lost
+        if (d > P2_RANGE) return
+        attacks++
         if (d <= 1) {
             bounce(v, p, under = d == 0)
             return
@@ -591,7 +593,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         // Blert's solos: its hit shows 2 ticks after her attack (122 of 236), as the spark arrives
         val ticks = p2Ticks(center(v), real(p.coords))
         val lands = proj("spotanim.verzik_phase2_lightning", v, p, delay = P2_LAUNCH, speed = 0, offset = ticks * 30 - P2_LAUNCH, startHeight = P2_START_HEIGHT, endHeight = 96, angle = 12, progress = P2_START_OFFSET)
-        later(lands) {
+        later(lands + 1) {
             val q = inside() ?: return@later
             val roll = if (alivePlayers() <= 1) rand(ZAP_SOLO_MIN, ZAP_SOLO_MAX) else rand(0, ZAP_MAX)
             val boots = q.worn[FEET_SLOT]?.id == INSULATED_BOOTS.asRSCM(RSCMType.OBJ)
@@ -792,7 +794,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val ticks = p2Ticks(center(v), real(p.coords))
         val lands = proj("spotanim.verzik_phase2_bloodproj", v, p, delay = P2_LAUNCH, speed = 0, offset = ticks * 30 - P2_LAUNCH, startHeight = P2_START_HEIGHT, endHeight = 96, angle = 8, progress = P2_START_OFFSET)
         val roll = rand(0, BLOOD_MAX)
-        later(lands) {
+        later(lands + 1) {
             val q = inside() ?: return@later
             q.spotanim("spotanim.verzik_phase2_bloodimpact")
             val praying = prays(q, "magic")
@@ -897,7 +899,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val max = if (enraged) P3_MAX_ENRAGED else P3_MAX
         val roll = rand(0, max)
         val prayer = if (magic) "magic" else "missiles"
-        later(lands) {
+        later(lands + 1) {
             val q = inside() ?: return@later
             hurt(q, if (prays(q, prayer)) roll / 2 else roll, source = verzik)
         }
@@ -1257,8 +1259,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      * The chasing crabs, as the owner's crab sim has them (frame for frame): they stand for 3 ticks, then step a tile a
      * tick (diagonally when that doesn't put them on your tile) toward the tile you stood on last tick, waiting beside
      * you rather than stepping on. From 5 ticks old, the tick one is right beside you (not diagonally) it locks and never
-     * moves again; it pops the next tick, and the blast hurts you by where you stand a tick after that. Gone 3 ticks
-     * after the pop.
+     * moves again. It turns to you for a tick and goes off 2 ticks after locking - its own detonate animation, no extra
+     * spotanim (the raid recordings) - and the blast hurts you by where you stand once that tick has moved you. Gone 3
+     * ticks after.
      */
     private fun crawlersTick() {
         val p = inside()
@@ -1285,7 +1288,6 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
                 if ((pc != null && age >= CRAWLER_LOCK_AGE && besideCrab(here, pc)) || age >= CRAWLER_LIFE) c.lockAt = t
             }
             if (c.lockAt >= 0 && t - c.lockAt == CRAWLER_POP) {
-                gfx(NyloLooks.detonateGfx(c.style), here)
                 n.anim(NyloLooks.detonateSeq(c.style))
                 val at = here
                 // the blast is judged where you stand once the tick after the pop has moved you (the owner's sim)
@@ -1509,8 +1511,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val CRAWLER_POP_TICKS = 3
         const val CRAWLER_FIRST_STEP = 3
         const val CRAWLER_LOCK_AGE = 5
-        const val CRAWLER_POP = 1
-        const val CRAWLER_BLAST_TICKS = 3
+        const val CRAWLER_POP = 2
+        const val CRAWLER_BLAST_TICKS = 2
         val CRAWLER_RING_DAMAGE = listOf(46, 40, 23, 10)
         const val BOUNCE_MAX = 45
         const val STOMP_MAX = 82
@@ -1557,6 +1559,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         /** Her P2 sounds (the raid recordings: her cast 424 of 424, the bounce 16 of 16, the heal 25 of 25). */
         const val P2_CAST_SOUND = "synth.peak_winch"
         const val P2_SOUND_RADIUS = 10
+        /** Her P2 reach from her body (the raid recordings: attacks at 9 tiles; 10 assumed). */
+        const val P2_RANGE = 10
         const val BOUNCE_CAST_DELAY = 10
         const val BOUNCE_SOUND = "synth.100_cauldron_explodes"
         const val BOUNCE_SOUND_DELAY = 25
