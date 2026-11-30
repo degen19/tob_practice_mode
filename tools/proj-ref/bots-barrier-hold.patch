@@ -1,0 +1,65 @@
+diff --git a/content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/MaidenCrew.kt b/content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/MaidenCrew.kt
+index c3c7c23a..81dc5008 100644
+--- a/content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/MaidenCrew.kt
++++ b/content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/MaidenCrew.kt
+@@ -36,6 +36,9 @@ import kotlin.random.Random
+  * The melee also carries an Obligator, which the sim doesn't have: [MaidenCrewParams] switches on its uses and holds
+  * the values a search tunes.
+  */
++/** Ticks a bot's route waits for a click that hasn't moved it yet (a barrier holds you 2). */
++private const val ROUTE_HOLD_MAX = 2
++
+ class MaidenCrew(
+     override val room: MaidenSolo,
+     members: List<Pair<Player, NyloRole>>,
+@@ -91,6 +94,8 @@ class MaidenCrew(
+         var pileFor = -1
+         val route = ArrayDeque<CoordGrid>()
+         var routeAt: CoordGrid? = null
++        var routeFrom: CoordGrid? = null
++        var routeHeld = 0
+         var aimedFor = -1
+         var sw50 = 0
+         var dinPos: IntArray? = null
+@@ -2897,13 +2902,18 @@ class MaidenCrew(
+     private fun stepRoute(b: Bot) {
+         if (b.route.isEmpty()) return
+         val at = b.routeAt
+-        if (at != null && room.real(b.player.coords) != at) {
++        val here = room.real(b.player.coords)
++        if (at != null && here != at) {
++            // not moved at all since the click: held (a barrier's 2 ticks), so the click still stands, as a player's does
++            if (here == b.routeFrom && b.routeHeld++ < ROUTE_HOLD_MAX) return
+             b.route.clear()
+             return
+         }
++        b.routeHeld = 0
+         var end = b.route.removeFirst()
+         repeat(RUN - 1) { if (b.route.isNotEmpty()) end = b.route.removeFirst() }
+         b.routeAt = end
++        b.routeFrom = here
+         bots.walk(b.player, room.at(end))
+     }
+ 
+diff --git a/content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoloRaidScript.kt b/content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoloRaidScript.kt
+index 9bb810c2..94a3cb11 100644
+--- a/content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoloRaidScript.kt
++++ b/content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoloRaidScript.kt
+@@ -984,8 +984,7 @@ object SoloBarrier {
+             player.clearInteractionRoute()
+             anim(PASS_SEQ)
+             exactMove(p, dest, delay1 = 0, delay2 = PASS_CYCLES, dir = dir, teleportType = TeleportType.Exempt)
+-            // bots keep the old hold: their walk-ins are tuned on it to Blert's ticks (the Maiden agent's, 144 of 144)
+-            delay(if (player in noAsk) BOT_PASS_TICKS else PASS_TICKS)
++            delay(PASS_TICKS)
+         }
+     }
+ 
+@@ -1044,7 +1043,6 @@ object SoloBarrier {
+     private const val PASS_SEQ = "seq.human_walk_f"
+     private const val PASS_CYCLES = 60
+     private const val PASS_TICKS = 2
+-    private const val BOT_PASS_TICKS = 1
+ }
+ 
+ /** Names of locs by id, for the room's handlers. */

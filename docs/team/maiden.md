@@ -67,3 +67,11 @@ Blood: drawn as recorded (163, slope 15, offset 11, start 20 at players / 45 at 
 game the aimed blood arrives exactly 20 + 15 cycles a tile from her middle (1,767 throws); our splat ticks are
 `BLOOD_LAND + ceil(edge * 3 / 5)`, so the projectile and the splat can sit a tick apart. Note solo-room ticks run
 before movement and `later(n)` fires n-1 ticks on (docs/team/admin.md lessons) when you compare.
+
+## Bots cross barriers exactly as players - the owner, 29 Nov 22:11 ("they effectively need to be players")
+Required: bots get the player's 2-tick hold and animation (`SoloBarrier.pass`: drop `BOT_PASS_TICKS`; also
+`MaidenLiveRoom.PASS_TICKS = 1`), and still land on Blert's ticks. The Admin's start: `tools/proj-ref/bots-barrier-hold.patch`
+(hold 2 for everyone, and `stepRoute` keeps a click that a hold hasn't let move yet, up to 2 ticks, as a player's
+click is kept - before, the crew threw the route away on the next tick). Measured with it (solo trio, 2 rooms): the
+crew still first moves on room tick 9 (x 3184 until then), procs 36/61/86 -> 46-51/71/96, kill 118-122 -> 134. So the
+walk-in is tuned on the old hold somewhere; retune it so the crew keeps Blert's ticks with the 2-tick hold, then ship.
