@@ -411,8 +411,6 @@ def floor_tile(tx, tz, extra):
         if points:
             m.poly(points, y, colour)
 
-    if edge:
-        m.poly(square(-HALF, -HALF, HALF, HALF), -LIFT + 2, VOID)
     seam = hsl(hue, sat, l - 3)
     inner = HALF - 4
     for a, b in (((-HALF, -HALF), (HALF, -inner)), ((-HALF, inner), (HALF, HALF)), ((-HALF, -inner), (-inner, inner)), ((inner, -inner), (HALF, inner))):

@@ -6,3 +6,7 @@ from = "49_67_3_2"
 fromZones = 2
 to = "40_200_0_0"
 toZones = 6
+# Only the disc (TobLobby's DISC_CENTRE and DISC_RADIUS): off it there's no floor at all, so the void round it is the
+# client's true black, not a lit black square.
+keepCentre = 24.5
+keepRadius = 20.0
