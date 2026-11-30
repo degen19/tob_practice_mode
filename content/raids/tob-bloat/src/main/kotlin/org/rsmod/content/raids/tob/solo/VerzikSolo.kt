@@ -333,7 +333,6 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             phaseAt = t
             v.hitpoints = 0
             v.anim("seq.verzik_phase1_death")
-            for (p in pillars) collapse(p)
             for (p in party()) takeDawnbringer(p)
             dawnOnFloor?.let { d.objRepo.del(it) }
             dawnOnFloor = null
@@ -421,21 +420,22 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         return false
     }
 
+    /**
+     * A pillar falls (the friend's raid recordings, 14 rooms alike): the pillar goes and a collapsing-pillar NPC on its
+     * 5x5 plays the fall and stays as rubble for the rest of the room; the 5x5 is blocked for 6 ticks while it falls.
+     */
     private fun collapse(p: Pillar) {
         val npc = p.npc ?: return
         despawn(npc)
         p.npc = null
         p.loc?.let { delLoc(it) }
+        p.loc = null
         val wide = CoordGrid(p.x - 1, p.y - 1, 0)
-        val falling = loc("loc.tob_dungeon_verzik_pillar_collapse", wide, shape = LocShape.CentrepieceStraight)
-        d.worldRepo.locAnim(falling, "seq.verzik_pillar_collapse")
-        p.loc = falling
-        later(PILLAR_COLLAPSE_TICKS + 1) {
-            delLoc(falling)
-            p.loc = loc("loc.tob_dungeon_verzik_pillar_rubble", wide, shape = LocShape.CentrepieceStraight)
+        spawn(COLLAPSING_PILLAR, wide, null, walk = false).anim("seq.verzik_pillar_collapse")
+        val blockers = (0 until PILLAR_FALL_SIZE).flatMap { dx ->
+            (0 until PILLAR_FALL_SIZE).map { dz -> loc(PILLAR_BLOCKER, CoordGrid(wide.x + dx, wide.z + dz, 0), shape = LocShape.CentrepieceStraight) }
         }
-        later(PILLAR_FADE) { p.loc?.let { d.worldRepo.locAnim(it, "seq.verzik_pillar_fade") } }
-        later(PILLAR_FADE + PILLAR_FADE_TICKS) { p.loc?.let { delLoc(it) } }
+        later(PILLAR_BLOCKED_TICKS + 1) { for (b in blockers) delLoc(b) }
         val q = inside() ?: return
         val c = real(q.coords)
         if (boxDist(c.x, c.z, p.x, p.y, p.x + 2, p.y + 2) <= 1) {
@@ -448,6 +448,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private fun p1to2(v: Npc) {
         val since = t - phaseAt
         if (since == T12_AT) {
+            // the last pillars fall with her climb-down, not as she dies (the raid recordings: 4 ticks on, 14 of 14)
+            for (p in pillars) collapse(p)
             despawn(v)
             verzik = spawn(T12, CoordGrid(P1_X, P1_Y, 0), null).also { it.walk(at(P1_X, T12_END_Y)) }
             throneNpc = spawn(THRONE_NPC, CoordGrid(THRONE_NPC_X, THRONE_NPC_Y, 0), null, walk = false)
@@ -1377,14 +1379,10 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val PILLAR_HP = 600
         const val PILLAR_FALL_MIN = 30
         const val PILLAR_FALL_MAX = 60
-        const val PILLAR_FADE = 10
-
-        /**
-         * The fall (8052, the collapse loc's own animation) runs 124 cycles and holds its last frame: it's restarted as
-         * the loc appears (a loc's own animation can start part-way through) and the rubble replaces it once it's done.
-         */
-        const val PILLAR_COLLAPSE_TICKS = 5
-        const val PILLAR_FADE_TICKS = 2
+        const val PILLAR_FALL_SIZE = 5
+        const val PILLAR_BLOCKED_TICKS = 6
+        const val COLLAPSING_PILLAR = "npc.verzik_collapsing_pillar_npc"
+        const val PILLAR_BLOCKER = "loc.invisible_type8_blocking"
         // Transition timings from Blert recordings, counted from the tick the room sees the phase die (one after the
         // killing hit lands): P1 sits dead 3 more ticks, her climb-down form lasts 13 and P2 attacks 3 ticks in; P2's
         // body goes the tick after, the P2-to-P3 form lasts 4 and P3 attacks 6 ticks in
