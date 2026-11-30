@@ -173,3 +173,8 @@ tables and no attrs.
   - **Play with them:** pick a scale and setup/procedure, then either take a bot's seat and play it yourself, or
     **ghost** a seat: the bot still plays it, and you play alongside with animations and hitsplats, but your actions
     change nothing.
+
+## Rotten potato: "Prepot" (the owner, 29 Nov 23:09)
+Add a "Prepot" right-click option to the rotten potato. It should do what a player's pre-raid potting does (boost as the
+usual pre-raid potions would, e.g. divine super combat / ranging / magic and the like - confirm the set with the owner),
+for practice without carrying the potions.
