@@ -110,6 +110,11 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (npc !== maiden) return replayed
         if (dead >= 0) return 0
         val damage = replayed ?: hit.damage
+        if (freezeArmed && phase < PROC_PCT.size && attacker(hit) != null) {
+            freezeArmed = false
+            val proc = maiden.baseHitpointsLvl * PROC_PCT[phase] / 100
+            if (maiden.hitpoints - damage > proc) maiden.hitpoints = proc + damage
+        }
         if (TALLY) {
             val who = attacker(hit)?.username?.filter { it.isLetter() } ?: "other"
             tally.merge("$phase:$who:${hit.type}", damage, Int::plus)
@@ -189,8 +194,19 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         }
     }
 
+    /** The rotten tomato's freeze practice: crab sets as a party of this size gets (0: the party's own size). */
+    private var freezeScale = 0
+
+    /** The next hit from the party on her takes her to her next crab set. */
+    private var freezeArmed = false
+
+    fun freezePractice(scale: Int) {
+        freezeScale = scale
+        freezeArmed = true
+    }
+
     private fun spawnCrabs() {
-        val count = (CRABS_EACH * party().size).coerceIn(CRABS_EACH, CRAB_SPOTS.size)
+        val count = (CRABS_EACH * if (freezeScale > 0) freezeScale else party().size).coerceIn(CRABS_EACH, CRAB_SPOTS.size)
         val left = CRAB_SPOTS.indices.toMutableList()
         val forced = FORCED_SPAWNS?.getOrNull(phase - 1)
         repeat(forced?.size ?: count) { k ->

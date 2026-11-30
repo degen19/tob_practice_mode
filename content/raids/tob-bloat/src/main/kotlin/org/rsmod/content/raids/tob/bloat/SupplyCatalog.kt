@@ -163,6 +163,7 @@ object SupplyCatalog {
             "obj.vial_empty",
             "obj.slug2_crystal_ball",
             "obj.rotten_potato",
+            "obj.rotten_tomato",
         )
 
     private val FUN_ITEMS =

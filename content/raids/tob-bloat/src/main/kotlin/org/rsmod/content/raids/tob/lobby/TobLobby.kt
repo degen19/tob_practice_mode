@@ -207,6 +207,8 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         if (cycle % POTATO_CHECK == 0) {
             val tile = at.translate(POTATO_SPOT.first, POTATO_SPOT.second)
             if (d.objRepo.findAll(tile).none { it.type == POTATO.asRSCM(RSCMType.OBJ) }) d.objRepo.add(POTATO, tile, Int.MAX_VALUE)
+            val tomatoTile = at.translate(TOMATO_SPOT.first, TOMATO_SPOT.second)
+            if (d.objRepo.findAll(tomatoTile).none { it.type == TOMATO.asRSCM(RSCMType.OBJ) }) d.objRepo.add(TOMATO, tomatoTile, Int.MAX_VALUE)
         }
         for (bot in wanderers) {
             if (!bot.isSlotAssigned) continue
@@ -340,6 +342,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         const val PUN_EVERY = 25
         const val POTATO_CHECK = 10
         const val POTATO = "obj.rotten_potato"
+        const val TOMATO = "obj.rotten_tomato"
         const val TEACHER = "npc.tob_lobby_teacher"
 
         /** Mr. Mordaut as each player sees him (by their mode): his ops answer on these, not on [TEACHER]. */
@@ -459,6 +462,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         val BOARD_SPOT = ring(-STATION_DEGREES, STATION_RING)
         val GEAR_SPOT = ring(STATION_DEGREES, STATION_RING)
         val POTATO_SPOT = CENTRE.first + 3 to CENTRE.second - 4
+        val TOMATO_SPOT = POTATO_SPOT.first + 1 to POTATO_SPOT.second
 
         val BOT_NAMES = listOf("Tick Perfect", "Bloat Goat", "Nylo Ninja", "Sote Note", "Scythe Guy", "Verz Herder")
 

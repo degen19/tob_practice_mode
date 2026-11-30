@@ -153,6 +153,11 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
      * the next room.
      */
     private fun refresh(p: Player) {
+        topUp(p)
+        org.rsmod.api.player.SurgeCooldown.pause(p)
+    }
+
+    private fun topUp(p: Player) {
         for (type in ServerCacheManager.getStats().values) {
             val stat = dev.openrune.rscm.RSCM.getReverseMapping(RSCMType.STAT, type.id)
             if (p.stat(stat) < p.statBase(stat)) p.statRestore(stat)
@@ -160,7 +165,23 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         p.specialEnergy = org.rsmod.api.config.constants.sa_max_energy
         p.softTimer("timer.spec_regen", org.rsmod.api.config.constants.spec_regen_interval)
         p.runEnergy = org.rsmod.api.config.constants.run_max_energy
-        org.rsmod.api.player.SurgeCooldown.pause(p)
+    }
+
+    /**
+     * The rotten tomato's practice starts: the room starts over and its clock starts at once, with the owner on the first
+     * of [tiles] and the rest of the party on the others in turn, everyone topped up as after a room. The room then
+     * jumps its own state on to where the practice begins.
+     */
+    protected fun practiceStart(access: ProtectedAccess, tiles: List<CoordGrid>) {
+        val others = helpers.filter { it.isSlotAssigned && contains(it.coords) }
+        restartAt(access, tiles.first())
+        for ((i, p) in others.withIndex()) {
+            p.clearInteractionRoute()
+            p.frozen = false
+            jump(p, at(tiles[(i + 1) % tiles.size]))
+        }
+        for (p in listOf(owner) + others) topUp(p)
+        start()
     }
 
     /* ---- the recording: every tick of the room in Blert's shape (stage events), to set beside real raids */

@@ -197,3 +197,13 @@ for practice without carrying the potions.
   rooms (the ones with the supply chest) moved to `::simmaiden`, `::simbloat`, `::simsote[n]`, `::simverzik[n]` etc.
 - **Teleports:** `TobTeleportHook` turns any spell, tablet, scroll or item teleport from a room into a trip back to the
   lobby, and refuses them in the lobby. Room mechanics move players with exempt or direct teleports, which skip it.
+
+## Rotten tomato: practice starts (the owner, 30 Nov 15:27) - done by Admin
+`bloat/RottenTomatoScript.kt`; the tomato lies beside the potato in the lobby and is in the supplies list. Practice opens
+a menu by boss (the leader's room is built first if they're elsewhere; `SoloRoom.practiceStart` restarts the room, starts
+its clock, puts the party on the start tiles and tops everyone up):
+- Maiden: Solo freeze practice (scale 1-3: 2/4/6 crabs a set) - the party's next hit on her lands her on her next crab
+  set's threshold. Dinh's practice: "not available yet".
+- Nylocas: Boss spawn - party round the middle, all waves done, Vasilias on his usual cleanup-to-spawn delay.
+- Xarpus: Phase 2 - the last exhumed just up with the leader on it, the rest round it; he rises 20 ticks later.
+- Verzik: Phase 2 (below the throne, her P1 death playing) / Phase 3 (either side of P2, her P2 death after 4 ticks).

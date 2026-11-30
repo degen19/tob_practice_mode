@@ -94,7 +94,9 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     /** The room tick he rises on, once the first exhumed is up (-1 before). */
     val riseAt: Int
-        get() = if (firstExhumed < 0) -1 else firstExhumed + (scale.exhumeds - 1) * scale.exhumedGap + RISE_AFTER_LAST
+        get() = if (practiceRiseAt >= 0) practiceRiseAt else if (firstExhumed < 0) -1 else firstExhumed + (scale.exhumeds - 1) * scale.exhumedGap + RISE_AFTER_LAST
+
+    private var practiceRiseAt = -1
 
     /** The tick the next exhumed comes up (-1 before the first and after the last). */
     val nextExhumedAt: Int
@@ -134,6 +136,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         hp = hp(SOLO_HP, entryHp(ENTRY_FIVE_HP))
         exhumeds = 0
         firstExhumed = -1
+        practiceRiseAt = -1
         screechAt = -1
         heals = 0
         gaze = -1
@@ -273,6 +276,21 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             exhumedsUp += Exhumed(l, tile, t)
         }
         if (firstExhumed >= 0 && t >= riseAt) rise()
+    }
+
+    /** The rotten tomato's Phase 2: the last exhumed just up, the party's leader on it and the rest round it. */
+    fun practicePhase2(access: ProtectedAccess) {
+        val tile = exhumedTile()
+        val round = (-1..1).flatMap { dx -> (-1..1).map { dz -> CoordGrid(tile.x + dx, tile.z + dz, 1) } }
+            .filter { it != tile && boxDist(it.x, it.z, X, Y, X + 4, Y + 4) > 0 && !blocked(it) && inArena(it) }
+        practiceStart(access, listOf(tile) + round)
+        exhumeds = scale.exhumeds
+        firstExhumed = t
+        practiceRiseAt = t + RISE_AFTER_LAST
+        val l = loc("loc.tob_xarpus_exhumed", tile, shape = LocShape.GroundDecor)
+        d.worldRepo.locAnim(l, "seq.tob_xarpus_exhumed_start")
+        sound(EXHUMED_OPEN_SOUND, tile, SOUND_RADIUS)
+        exhumedsUp += Exhumed(l, tile, t)
     }
 
     private fun exhumedTile(): CoordGrid {

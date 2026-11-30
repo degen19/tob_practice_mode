@@ -1406,6 +1406,38 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         dropDawnbringer()
     }
 
+    /**
+     * The rotten tomato's phase starts. 2: the party below her throne as P1 ends, everyone topped up, her P1 death
+     * playing out into P2 as in a raid. 3: the party either side of her P2 form, which dies into P3 once they've had
+     * [PRACTICE_SETTLE_TICKS] to settle.
+     */
+    fun practicePhase(access: ProtectedAccess, to: Int) {
+        for (p in d.players) if (p.isSlotAssigned && contains(p.coords)) takeDawnbringer(p)
+        practiceStart(access, if (to == 2) P2_PRACTICE_TILES else P3_PRACTICE_TILES)
+        val v = verzik ?: return
+        if (to == 2) {
+            v.hitpoints = 1
+            return
+        }
+        for (pl in pillars) {
+            pl.npc?.let { despawn(it) }
+            pl.npc = null
+            pl.loc?.let { delLoc(it) }
+            pl.loc = null
+        }
+        dawnOnFloor?.let { d.objRepo.del(it) }
+        dawnOnFloor = null
+        despawn(v)
+        showThrone(true)
+        val nv = spawn(P2, CoordGrid(P2_X, P2_Y, 0), hp(P2_HP, entryHp(1600)))
+        p2Hp = nv.baseHitpointsLvl
+        verzik = nv
+        phase = 2
+        phaseAt = t
+        nextAttack = Int.MAX_VALUE
+        later(PRACTICE_SETTLE_TICKS) { if (phase == 2 && verzik === nv) p2Killed = true }
+    }
+
     /** The Dawnbringer on the tile the party hits her from in P1 (in the middle of her south side). */
     private fun dropDawnbringer() {
         dawnOnFloor?.let { d.objRepo.del(it) }
@@ -1474,6 +1506,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val DAWN_TILE = CoordGrid(P1_X + P1_SIZE / 2, P1_Y - 1, 0)
         const val P2_X = 3167
         const val P2_Y = 4313
+        const val PRACTICE_SETTLE_TICKS = 4
+        val P2_PRACTICE_TILES = listOf(CoordGrid(3168, 4322, 0), CoordGrid(3166, 4322, 0), CoordGrid(3170, 4322, 0), CoordGrid(3167, 4321, 0), CoordGrid(3169, 4321, 0))
+        val P3_PRACTICE_TILES = listOf(CoordGrid(3166, 4314, 0), CoordGrid(3170, 4314, 0), CoordGrid(3166, 4313, 0), CoordGrid(3170, 4313, 0), CoordGrid(3166, 4315, 0))
         const val P3_X = 3165
         const val P3_Y = 4311
         const val P1_HP = 1500
