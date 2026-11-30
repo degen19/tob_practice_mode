@@ -972,7 +972,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     /**
      * A volley of webs (the friend's raid recordings, 20 web phases, 1,584 webs): three, each on its own tile within
      * -3..+2 of yours on both axes (97.8% within 3 of where you stood), never under her; each lands 30 cycles per 2
-     * tiles from her middle (4-5 tiles: 60, 6-7: 90, 8-9: 120) and is a web from the tick it lands.
+     * tiles from her middle, rounded down (1,584 webs: 4-5 tiles 60, 6-7 90, 8-9 120) and is a web from the tick it
+     * lands.
      */
     private fun volley(v: Npc, p: Player) {
         val here = real(p.coords)
@@ -986,7 +987,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             if (!under && inArena(tile) && !blocked(tile)) tiles += tile
         }
         for (tile in tiles) {
-            val lands = (max(abs(tile.x - c.x), abs(tile.z - c.z)) + 1) / 2
+            val lands = max(abs(tile.x - c.x), abs(tile.z - c.z)) / 2
             projTiles("spotanim.verzik_p3_web_proj", c, tile, delay = lands * 30, speed = 0, startHeight = WEB_START_HEIGHT, endHeight = 0, angle = WEB_SLOPE, start = WEB_LAUNCH)
             later(lands + 1) { web(tile) }
         }
