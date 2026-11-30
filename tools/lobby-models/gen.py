@@ -36,6 +36,9 @@ BOSS_RING = 15
 PILLAR_RING = 18.2
 BOSSES = [("maiden", 45, 6, (0, 7)), ("bloat", 90, 5, (9, 6)), ("nylocas", 135, 3, (0, 0)), ("sotetseg", 225, 5, (0, 7)), ("xarpus", 270, 5, (20, 6)), ("verzik", 315, 7, (33, 7))]
 PILLARS = ["standing", "crumble_1", "standing", "crumble_3", "crumble_2", "standing", "crumble_1", "crumble_2"]
+# The collapse frame each crumbling pillar is frozen at (poses.py's pillars()): in Entry they stand whole, and a mode
+# switch plays the collapse to it (to Normal) or back from it (to Entry) on the falling pillar.
+CRUMBLE_FRAMES = {"crumble_1": 2, "crumble_2": 4, "crumble_3": 5}
 STATION_DEGREES = 34
 # The scales the bosses inherit from A Taste of Hope (128, the default, can't be set over them in the npc configs).
 FROZEN = 255
@@ -643,6 +646,18 @@ def transitions(data):
     return out
 
 
+def pillar_falls(fall):
+    """Each crumbling pillar's mode-switch runs of the collapse: "_fall" from whole to its frame, "_rise" back, each
+    holding its last frame (frameStep 1) until the frozen pillar replaces it."""
+    pairs = list(zip(fall["sequence"]["frames"], fall["sequence"]["delays"]))
+    out = {}
+    for name, last in CRUMBLE_FRAMES.items():
+        run = pairs[: last + 1]
+        out[f"tob_lobby_pillar_{name}_fall"] = ([f for f, _ in run], [d for _, d in run], 1)
+        out[f"tob_lobby_pillar_{name}_rise"] = ([f for f, _ in reversed(run)], [d for _, d in reversed(run)], 1)
+    return out
+
+
 def live_model(r, scale):
     """A pose held still (FROZEN) with some faces left live for its stand animation to move: Bloat's flies, Maiden's
     swirl, Verzik's ring, the lights an idle fades.
@@ -731,6 +746,7 @@ def main():
         with open(os.path.join(OUT, name + ".dat"), "wb") as f:
             f.write(data)
     animations = transitions(poses["transitions"])
+    animations.update(pillar_falls(poses["pillar_fall"]))
     floors = sorted({n for n in tiles.values() if n.startswith("tob_lobby_tile_")}, key=lambda n: int(n.rsplit("_", 1)[1])) + ["tob_lobby_void"]
     scenery = ["tob_lobby_symbol"] + lights + skies + list(starry.values())
     pillars = [f"tob_lobby_pillar_{n}" for n in ("crumble_1", "crumble_2", "crumble_3")]
@@ -743,6 +759,11 @@ def main():
             f.write(f'\n[[object]]\nid = "loc.{name}"\nobjectModels = ["models.{name}"]\ninteractive = 0\nblockWalk = 0\nblockRange = false\n')
         for name in pillars:
             f.write(f'\n[[object]]\nid = "loc.{name}"\ninherit = "loc.tob_dungeon_verzik_pillar"\nobjectModels = ["models.{name}"]\n')
+        recolour = poses["pillar_fall"]["recolour"]
+        f.write("\n# Verzik's collapsing pillar at the standing pillar's size, coloured as the crumble models: the mode switch\n")
+        f.write('# plays the collapse (or the rebuild) on it, then the pillar settles on the frozen model.\n')
+        f.write(f'[[object]]\nid = "loc.tob_lobby_pillar_falling"\ninherit = "loc.tob_dungeon_verzik_pillar_collapse"\nsizeX = 3\nsizeY = 3\nanimationId = -1\n')
+        f.write(f'originalColours = {[int(k) for k in recolour]}\nmodifiedColours = {list(recolour.values())}\n')
         for name, (frames, delays, step) in animations.items():
             f.write(f'\n[[animation]]\nid = "seq.{name}"\nframeIDs = {frames}\nframeDelays = {delays}\nframeStep = {step}\nmaxLoops = 99\n')
         f.write('\n[[enum]]\nisServerOnly = true\nid = "enum.tob_lobby_settle_ticks"\nkeyType = "NPC"\nvalueType = "INT"\n\n[enum.values]\n')
@@ -750,6 +771,10 @@ def main():
             if name.endswith("_rising") or name.replace("_calm", "") in (f"tob_lobby_{n}" for n in poses["rests"]):
                 # a tick over the animation, so the held pose is on screen before the frozen model replaces it
                 f.write(f'"npc.{name}" = {-(-sum(delays) // CYCLES_PER_TICK) + 1}\n')
+        f.write('\n[[enum]]\nisServerOnly = true\nid = "enum.tob_lobby_pillar_ticks"\nkeyType = "LOC"\nvalueType = "INT"\n\n[enum.values]\n')
+        for name in CRUMBLE_FRAMES:
+            delays = animations[f"tob_lobby_pillar_{name}_fall"][1]
+            f.write(f'"loc.tob_lobby_pillar_{name}" = {-(-sum(delays) // CYCLES_PER_TICK) + 1}\n')
         f.write('\n[[enum]]\nisServerOnly = true\nid = "enum.tob_lobby_tiles"\nkeyType = "INT"\nvalueType = "LOC"\n\n[enum.values]\n')
         for (x, z), name in sorted(tiles.items()):
             f.write(f'{x * TILE_KEY + z} = "loc.{name}"\n')
@@ -757,7 +782,7 @@ def main():
         for key, name in sorted(starry.items()):
             f.write(f'{key} = "loc.{name}"\n')
     names = list(models)
-    locs = floors + scenery + pillars + EXTRA_LOCS
+    locs = floors + scenery + pillars + EXTRA_LOCS + ["tob_lobby_pillar_falling"]
     with open(GAMEVALS) as f:
         text = f.read()
     for mark in (GAMEVALS_MARK, OLD_MARK):

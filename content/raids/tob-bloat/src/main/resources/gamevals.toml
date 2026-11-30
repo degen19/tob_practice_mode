@@ -40,6 +40,7 @@ combo_rune_aether = 65408
 tob_lobby_tiles = 64200
 tob_lobby_void_stars = 64201
 tob_lobby_settle_ticks = 64202
+tob_lobby_pillar_ticks = 64203
 
 [gamevals.dbtable]
 tob_xarpus_scales = 63000
@@ -2942,6 +2943,7 @@ tob_lobby_pillar_crumble_1 = 64893
 tob_lobby_pillar_crumble_2 = 64894
 tob_lobby_pillar_crumble_3 = 64895
 tob_lobby_trapdoor = 64896
+tob_lobby_pillar_falling = 64897
 
 [gamevals.seq]
 tob_lobby_maiden_calm = 15400
@@ -2956,3 +2958,9 @@ tob_lobby_xarpus_calm = 15408
 tob_lobby_xarpus_rising = 15409
 tob_lobby_verzik_calm = 15410
 tob_lobby_verzik_rising = 15411
+tob_lobby_pillar_crumble_1_fall = 15412
+tob_lobby_pillar_crumble_1_rise = 15413
+tob_lobby_pillar_crumble_2_fall = 15414
+tob_lobby_pillar_crumble_2_rise = 15415
+tob_lobby_pillar_crumble_3_fall = 15416
+tob_lobby_pillar_crumble_3_rise = 15417

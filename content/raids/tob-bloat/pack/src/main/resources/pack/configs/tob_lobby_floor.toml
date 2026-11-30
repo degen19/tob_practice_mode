@@ -11114,6 +11114,17 @@ id = "loc.tob_lobby_pillar_crumble_3"
 inherit = "loc.tob_dungeon_verzik_pillar"
 objectModels = ["models.tob_lobby_pillar_crumble_3"]
 
+# Verzik's collapsing pillar at the standing pillar's size, coloured as the crumble models: the mode switch
+# plays the collapse (or the rebuild) on it, then the pillar settles on the frozen model.
+[[object]]
+id = "loc.tob_lobby_pillar_falling"
+inherit = "loc.tob_dungeon_verzik_pillar_collapse"
+sizeX = 3
+sizeY = 3
+animationId = -1
+originalColours = [5157, 5285]
+modifiedColours = [5276, 5276]
+
 [[animation]]
 id = "seq.tob_lobby_maiden_calm"
 frameIDs = [141099025, 141099026, 141099027, 141099028, 141099029, 141099030, 141099031, 141099032, 141099033, 141099034, 141099035, 141099036, 141099037, 141099038, 141099039, 141099040, 141295617]
@@ -11198,6 +11209,48 @@ frameDelays = [4, 4, 4, 4, 4, 4, 4, 5, 4, 4, 4, 3, 3]
 frameStep = 1
 maxLoops = 99
 
+[[animation]]
+id = "seq.tob_lobby_pillar_crumble_1_fall"
+frameIDs = [673447937, 673447944, 673447945]
+frameDelays = [15, 13, 6]
+frameStep = 1
+maxLoops = 99
+
+[[animation]]
+id = "seq.tob_lobby_pillar_crumble_1_rise"
+frameIDs = [673447945, 673447944, 673447937]
+frameDelays = [6, 13, 15]
+frameStep = 1
+maxLoops = 99
+
+[[animation]]
+id = "seq.tob_lobby_pillar_crumble_2_fall"
+frameIDs = [673447937, 673447944, 673447945, 673447954, 673447938]
+frameDelays = [15, 13, 6, 5, 5]
+frameStep = 1
+maxLoops = 99
+
+[[animation]]
+id = "seq.tob_lobby_pillar_crumble_2_rise"
+frameIDs = [673447938, 673447954, 673447945, 673447944, 673447937]
+frameDelays = [5, 5, 6, 13, 15]
+frameStep = 1
+maxLoops = 99
+
+[[animation]]
+id = "seq.tob_lobby_pillar_crumble_3_fall"
+frameIDs = [673447937, 673447944, 673447945, 673447954, 673447938, 673447946]
+frameDelays = [15, 13, 6, 5, 5, 5]
+frameStep = 1
+maxLoops = 99
+
+[[animation]]
+id = "seq.tob_lobby_pillar_crumble_3_rise"
+frameIDs = [673447946, 673447938, 673447954, 673447945, 673447944, 673447937]
+frameDelays = [5, 5, 5, 6, 13, 15]
+frameStep = 1
+maxLoops = 99
+
 [[enum]]
 isServerOnly = true
 id = "enum.tob_lobby_settle_ticks"
@@ -11217,6 +11270,17 @@ valueType = "INT"
 "npc.tob_lobby_xarpus_rising" = 4
 "npc.tob_lobby_verzik_calm" = 3
 "npc.tob_lobby_verzik_rising" = 3
+
+[[enum]]
+isServerOnly = true
+id = "enum.tob_lobby_pillar_ticks"
+keyType = "LOC"
+valueType = "INT"
+
+[enum.values]
+"loc.tob_lobby_pillar_crumble_1" = 3
+"loc.tob_lobby_pillar_crumble_2" = 3
+"loc.tob_lobby_pillar_crumble_3" = 3
 
 [[enum]]
 isServerOnly = true

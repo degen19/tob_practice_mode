@@ -26,6 +26,7 @@ import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.util.PathingEntityCommon
 import org.rsmod.game.loc.LocAngle
+import org.rsmod.game.loc.LocInfo
 import org.rsmod.game.loc.LocShape
 import org.rsmod.game.map.Direction
 import org.rsmod.map.CoordGrid
@@ -52,6 +53,12 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
     private val trails = HashMap<String, ArrayDeque<CoordGrid>>()
     private val bosses = ArrayList<Npc>()
     private val settles = HashMap<Npc, Pair<Int, String?>>()
+
+    /** A pillar that crumbles in Normal: its frozen crumble, and the loc standing there now. */
+    private class Pillar(val crumbled: String, var loc: LocInfo)
+
+    private val pillars = ArrayList<Pillar>()
+    private val pillarSettles = HashMap<Pillar, Pair<Int, String>>()
 
     override fun ScriptContext.startup() {
         onEvent<GameLifecycle.LateCycle> { if (base != null) follow() }
@@ -134,9 +141,12 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         place(TM19, at, TM19_SPOT)
         solid(place(BOARD, at, BOARD_SPOT))
         solid(place(GEAR, at, GEAR_SPOT))
+        pillars.clear()
+        pillarSettles.clear()
         for ((pillar, deg) in PILLARS.zip(PILLAR_DEGREES)) {
             val spot = ring(deg, PILLAR_RING)
-            loc(pillar, at, spot, facingMiddle(spot))
+            val placed = loc(pillar, at, spot, facingMiddle(spot))
+            if (pillar != STANDING) pillars += Pillar(pillar, placed)
         }
         loc(TRAPDOOR, at, TRAPDOOR_SPOT, LocAngle.West)
         for ((i, sky) in SKY.withIndex()) loc(sky, at, ring(360.0 / SKY.size * (i + 0.5), SKY_RING), LocAngle.West)
@@ -180,12 +190,12 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         return npc
     }
 
-    private fun loc(type: String, at: CoordGrid, spot: Pair<Int, Int>, angle: LocAngle) {
+    private fun loc(type: String, at: CoordGrid, spot: Pair<Int, Int>, angle: LocAngle): LocInfo {
         val def = ServerCacheManager.getObject(type.asRSCM(RSCMType.LOC))
         val turned = angle == LocAngle.North || angle == LocAngle.South
         val w = (if (turned) def?.length else def?.width) ?: 1
         val l = (if (turned) def?.width else def?.length) ?: 1
-        d.locRepo.add(at.translate(spot.first - w / 2, spot.second - l / 2), type, Int.MAX_VALUE, angle, LocShape.CentrepieceStraight)
+        return d.locRepo.add(at.translate(spot.first - w / 2, spot.second - l / 2), type, Int.MAX_VALUE, angle, LocShape.CentrepieceStraight)
     }
 
     /** The quarter turn that points a loc's front (south at angle 0) most nearly at the middle. */
@@ -231,6 +241,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
      * the npc comes back into view, which would replay the switch.
      */
     private fun showMode(entry: Boolean) {
+        crumblePillars(entry)
         for ((i, boss) in bosses.withIndex()) {
             val moving = if (entry) CALM[i] else RISING[i]
             val type = npcType(moving)
@@ -240,7 +251,33 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         }
     }
 
+    /**
+     * Entry's pillars stand whole and Normal's crumble: each crumbling pillar becomes the falling pillar and plays the
+     * collapse to its frame (to Normal) or back up from it (to Entry), for everyone, then settles on its frozen model.
+     */
+    private fun crumblePillars(entry: Boolean) {
+        for (pillar in pillars) {
+            swap(pillar, FALLING)
+            d.worldRepo.locAnim(pillar.loc, (if (entry) PILLAR_RISE else PILLAR_FALL).getValue(pillar.crumbled))
+            val ticks = TobLobbyEnums.tob_lobby_pillar_ticks.getOrNull(locType(pillar.crumbled)) ?: 1
+            pillarSettles[pillar] = d.mapClock.cycle + ticks to if (entry) STANDING else pillar.crumbled
+        }
+    }
+
+    private fun swap(pillar: Pillar, type: String) {
+        val loc = pillar.loc
+        d.locRepo.del(loc, Int.MAX_VALUE)
+        pillar.loc = d.locRepo.add(loc.coords, type, Int.MAX_VALUE, loc.angle, loc.shape)
+    }
+
+    private fun locType(name: String) = checkNotNull(ServerCacheManager.getObject(name.asRSCM(RSCMType.LOC))) { "no loc $name" }
+
     private fun settle(cycle: Int) {
+        for ((pillar, due) in pillarSettles.entries.toList()) {
+            if (due.first > cycle) continue
+            pillarSettles.remove(pillar)
+            swap(pillar, due.second)
+        }
         for ((boss, due) in settles.entries.toList()) {
             if (due.first > cycle) continue
             settles.remove(boss)
@@ -355,6 +392,21 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         const val SYMBOL = "loc.tob_lobby_symbol"
         const val VOID = "loc.tob_lobby_void"
         const val STANDING = "loc.tob_dungeon_verzik_pillar"
+        const val FALLING = "loc.tob_lobby_pillar_falling"
+
+        /** Each crumbling pillar's collapse to its frame, and back up from it. */
+        val PILLAR_FALL =
+            mapOf(
+                "loc.tob_lobby_pillar_crumble_1" to "seq.tob_lobby_pillar_crumble_1_fall",
+                "loc.tob_lobby_pillar_crumble_2" to "seq.tob_lobby_pillar_crumble_2_fall",
+                "loc.tob_lobby_pillar_crumble_3" to "seq.tob_lobby_pillar_crumble_3_fall",
+            )
+        val PILLAR_RISE =
+            mapOf(
+                "loc.tob_lobby_pillar_crumble_1" to "seq.tob_lobby_pillar_crumble_1_rise",
+                "loc.tob_lobby_pillar_crumble_2" to "seq.tob_lobby_pillar_crumble_2_rise",
+                "loc.tob_lobby_pillar_crumble_3" to "seq.tob_lobby_pillar_crumble_3_rise",
+            )
 
         /** Round from north-east, standing pillars between ones starting to crumble (gen.py's PILLARS, in the same order). */
         val PILLARS =
