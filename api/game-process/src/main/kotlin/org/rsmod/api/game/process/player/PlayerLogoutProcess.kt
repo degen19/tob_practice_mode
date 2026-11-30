@@ -25,8 +25,10 @@ constructor(
     private val engineQueues: PlayerEngineQueueProcessor,
 ) {
     public fun process() {
-        processPendingLogouts()
+        // remove last cycle's saved logouts first: a save that completes this cycle must leave the player listed
+        // through this cycle's post-tick, which sends their logout (closeClient) before they go
         accountRegistry.handleLogouts()
+        processPendingLogouts()
     }
 
     private fun processPendingLogouts() {
