@@ -342,12 +342,12 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     /**
      * He rears two ticks before he spits (the owner's): the throw's sound comes a tick into the rear's animation, so the
-     * tick before the spit, as players click to step back. Not at someone he'd trample: no rear, no sound.
+     * tick before the spit, as players click to step back. Not at someone he'd trample: no rear, no sound. He turns only
+     * as he spits, to the tile it's thrown at, and holds that way (the owner's).
      */
     private fun rear() {
         val p = nextSpitAt() ?: return
         if (spitless(real(p.coords))) return
-        xarpus.facePlayer(p)
         xarpus.anim("seq.tob_xarpus_attack_ranged")
         rearedAt = t
     }
@@ -368,7 +368,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         lastSpitTarget = p
         recordAttack(xarpus, 10)
         if (spitless(tile)) return
-        xarpus.facePlayer(p)
+        xarpus.faceSquare(tile)
         if (rearedAt != t - REAR_AHEAD) xarpus.anim("seq.tob_xarpus_attack_ranged")
         val next = (1 until order.size).map { real(order[(k + it) % order.size].coords) }
         val bounces = rand(1, MAX_BOUNCES)
