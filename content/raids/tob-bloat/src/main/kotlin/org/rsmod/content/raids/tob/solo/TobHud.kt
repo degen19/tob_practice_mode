@@ -37,6 +37,8 @@ object TobHud {
         update(player, null, listOf(player))
     }
 
+    fun isOpen(player: Player): Boolean = player.ui.containsOverlay(HUD)
+
     fun close(player: Player, eventBus: EventBus) {
         NyloCount.close(player, eventBus)
         InstanceTimer.close(player, eventBus)

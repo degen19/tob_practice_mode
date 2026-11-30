@@ -252,16 +252,19 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
             hudFor(w)
             timer(w)
         }
+        if (owner.isSlotAssigned && contains(owner.coords)) timer(owner)
+        for (h in helpers) if (h.isSlotAssigned && contains(h.coords) && TobHud.isOpen(h)) timer(h)
+        // the HUD stays up for the player at 0 HP (no-deaths) as the timer does
         val p = owner.takeIf { contains(it.coords) && it.isSlotAssigned } ?: return
         TobHud.update(p, progress(), members)
         hudFor(p)
-        timer(p)
     }
 
-    /** The instance timer box, in the timed rooms until the boss is dead. */
+    /** The instance timer box, in the timed rooms until the boss is dead: every tick, for everyone in the room, dead or alive. */
     private fun timer(viewer: Player) {
         if (id !in TIMED_ROOMS || cleared) return InstanceTimer.close(viewer, d.eventBus)
         InstanceTimer.show(viewer, if (instanceTick == 0) INSTANCE_CYCLE else instanceTick, d.eventBus)
+        if (System.getenv("TOB_TIMER_TRACE") != null) println("tobtimer ${owner.username} ${viewer.username} clock ${d.mapClock.cycle} t $t shows ${if (instanceTick == 0) INSTANCE_CYCLE else instanceTick} open ${viewer.ui.containsOverlay("interface.tob_instance_timer")}")
     }
 
     /** Each tick, for each player seeing this room's HUD: anything the room shows on top of it. */
