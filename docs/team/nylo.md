@@ -222,3 +222,18 @@ re-run and get `OK`. Heights are as sent (unscaled). Lead = ticks from the anima
   Recorded: sent 0 tick(s) after anim 7999 (100%), delay 39, heights 32→64, slope 16, offset 48, flight 10 per tile.
 - `1559` tob_nylocas_rangedprojectile_size1 (recorded n=182): server differs in: delay 20->39; h [40, 31]->[32, 64]; off 64->48; flight d1:5.0->10.0 d2:10->20.0.
   Recorded: sent 0 tick(s) after anim 7999 (100%), delay 39, heights 32→64, slope 16, offset 48, flight 10 per tile.
+
+## Nylo boss attack timing - the owner, 29 Nov 22:16 (Admin's first look; yours to finish)
+The owner: our boss attacks on the same ticks after every form change (unless a solo player stands under him and
+he has no target he can see), but Blert suggests it isn't always so - find out why and match it.
+Blert (80 rooms with the boss, 1,528 attacks; `tools/blert`, `/home/claude/blert/blert-top/trio` + `data/raids/**/12.json`):
+- Within a form: every 4 ticks (664 of 701 gaps); 5-7 now and then.
+- First attack after a form change (Blert ticks): melee 1 (57) 2 (111) 3 (75) 4 (59) 5 (7); mage 2 (108) 3 (92)
+  4 (15) 5 (38); ranged 2 (91) 3 (126) 4 (10) 5 (35). Not fixed.
+- Change minus his last attack before it: 3 (248) 4 (308), 1-2 (100), 5+ (90); first attack after minus the last
+  before: 5 (170) 6 (236) 7 (202), 9-10 (78). So it isn't one 4-tick clock running through the change either.
+- Pairs (change - last, first - change), most common: M->G (4,3) (3,3) (4,2); G->R (3,2) (4,2) (4,3) (5,5);
+  R->M (3,2) (4,2) (3,3) (5,4); M->R (4,3) ... The (5,5)/(5,4) cluster looks like a change landing late in his cycle.
+Leads: whether the change point itself moves (his HP thresholds vs a timer), targeting/line of sight on the change
+tick, melee walking into range, and Blert's tick for the change (the id change is seen by the client a tick late?).
+The friend's recordings have his anims and npc_change events on client ticks to settle it.
