@@ -217,14 +217,11 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         lastSetAt = -1
     }
 
-    /**
-     * The bot's barrage on one of its side's crabs: cast when Blert's 4s freezers most often cast on that spot, and
-     * frozen as it lands [BOT_BARRAGE_FLIGHT] later.
-     */
+    /** The bot's barrage on one of its crabs, cast when Blert's 4s freezers most often cast on that spot: it holds on the cast. */
     private fun botFreeze(c: Crab) {
         val spot = SPOT_NAMES[c.spot]
         val cast = BOT_FREEZE_TICKS[spot] ?: return
-        later(cast + BOT_BARRAGE_FLIGHT) {
+        later(cast) {
             val n = c.npc
             if (!n.isSlotAssigned || n.hitpoints <= 0 || c.arrived || c.leakedAt >= 0) return@later
             org.rsmod.api.combat.commons.CombatEffects.freeze(n, BARRAGE_FREEZE_TICKS)
@@ -235,8 +232,8 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     /**
      * Freeze practice: hits on the party show but take no hitpoints, and once the last set is past P16 (the last tick a
-     * freeze stops its 4s from reaching her) the party's next hit brings the next one. After her 30% set she's put back
-     * to full, so the sets keep coming.
+     * freeze stops its 4s from reaching her) she's back to full hitpoints and the party's next hit brings the next set.
+     * After her 30% set she's back to her 70% set, so the sets keep coming.
      */
     private fun rearmFreeze() {
         if (freezeScale <= 0) return
@@ -247,6 +244,8 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         }
         if (freezeArmed || phase == 0 || rearmedFor == lastSetAt || t - lastSetAt < FREEZE_DEADLINE) return
         rearmedFor = lastSetAt
+        // back to full each time, so she can't be killed here by accident
+        maiden.hitpoints = maiden.baseHitpointsLvl
         if (phase == PROC_PCT.size) {
             phase = 0
             transmog(maiden, PHASES[0])
@@ -650,9 +649,8 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
         /** 4s freeze practice: the tick after a set comes in that Blert's 4s freezers most often barrage each spot. */
         val BOT_FREEZE_TICKS = mapOf("N1" to 1, "N2" to 2, "N3" to 7, "N4a" to 6, "N4b" to 11, "S1" to 11, "S2" to 16, "S3" to 16, "S4a" to 16, "S4b" to 16)
-        val BOT_SIDE_N1 = setOf("N1", "S2", "S3", "S4a", "S4b")
-        val BOT_SIDE_S1 = setOf("S1", "N2", "N3", "N4a", "N4b")
-        const val BOT_BARRAGE_FLIGHT = 2
+        val BOT_FREEZES_FOR_N1_S2 = setOf("S1", "N2", "N3", "S3", "N4a", "N4b", "S4a", "S4b")
+        val BOT_FREEZES_FOR_S1_N2 = setOf("N1", "S2", "N3", "S3", "N4a", "N4b", "S4a", "S4b")
         const val BARRAGE_FREEZE_TICKS = 32
         const val BOT_SOUND_RADIUS = 10
         const val THRALL_SLACK = 3
