@@ -1239,7 +1239,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     /**
      * A pop's damage by ring around the 2x2 crab: under it, then each ring out, to three tiles away. The south-east
-     * corner tile of each ring (and of the crab) counts as the next ring out.
+     * corner tile of each ring (and of the crab) counts as the next ring out. The friend's raid recordings, normal
+     * mode, positions as the pop went off: a tile out 40, two out 24 (4 of 5), three out 7 (28 of 29), four out
+     * nothing (56 of 58).
      */
     private fun crabDamage(sw: CoordGrid, target: CoordGrid): Int? {
         val dx = target.x - sw.x
@@ -1412,7 +1414,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val CRAWLER_FIRST_STEP = 3
         const val CRAWLER_LOCK_AGE = 3
         const val CRAWLER_POP = 2
-        val CRAWLER_RING_DAMAGE = listOf(46, 31, 17, 7)
+        val CRAWLER_RING_DAMAGE = listOf(46, 40, 24, 7)
         const val ZAP_BOOTS = 25
         const val BOUNCE_MAX = 45
         const val STOMP_MAX = 82
