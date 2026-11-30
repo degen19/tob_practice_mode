@@ -321,7 +321,9 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             phase = 3
             screechAt = t
             recordEvent(140, "\"xarpusPhase\":2")
-            xarpus.anim("seq.tob_xarpus_fly_up")
+            // no animation, and he holds the way he faced his last spit until his first turn (the raid recordings)
+            xarpus.resetFaceEntity()
+            sound(SCREECH_SOUND, real(xarpus.coords), SOUND_RADIUS)
             xarpus.say("Screeeeech!")
             mes("Xarpus begins to stare intently.")
             gazeAt = t
@@ -330,7 +332,11 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val party = party()
         for (p in party) poison(p)
         for (p in party) trample(p)
-        if (phase == 2 && party.isNotEmpty() && t >= nextSpit) spit()
+        // the 4-tick rhythm never shifts: a spit with nobody to aim at is skipped, not delayed
+        if (phase == 2 && t >= nextSpit) {
+            while (nextSpit <= t) nextSpit += SPIT_EVERY
+            if (party.isNotEmpty()) spit()
+        }
         if (phase == 3 && t - gazeAt >= GAZE_TICKS) turn()
     }
 
@@ -342,7 +348,6 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private fun corner(c: CoordGrid): Boolean = (c.x - X == 0 || c.x - X == 4) && (c.z - Y == 0 || c.z - Y == 4)
 
     private fun spit() {
-        nextSpit = t + SPIT_EVERY
         val order = order()
         val k = Math.floorMod(spitTurn, order.size)
         spitTurn = k + 1
@@ -551,6 +556,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val SWALLOW_SOUND = "synth.tob_xarpus_swollowing_health"
         const val ACID_FLOOR_SOUND = "synth.tob_xarpus_acid_floor_hit"
         const val ACID_BURN_SOUND = "synth.tob_xarpus_player_acid_burn"
+        const val SCREECH_SOUND = "synth.tob_xarpus_damaged_screech"
 
         /** How far his sounds carry: his attack animation's sound reach in the cache. */
         const val SOUND_RADIUS = 7
