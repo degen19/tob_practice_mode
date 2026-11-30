@@ -286,3 +286,18 @@ npc 8374, the rest entry 10835). Recorder ticks: an event is listed on the tick 
    thinks, from how her web targeting works. Rebuild it from the recordings and Blert: the web projectiles (1601)
    - their target tiles, flight and landing ticks - and the tick a player is first held (their position stops
    changing while they're clicking) against the landing tick on their tile; never before it lands.
+
+### Pillars at the end of P1 (the owner, 23:51: "still collapse too fast") - measured by the Admin, all 14 raids identical
+
+Counted from her P1 death animation (seq 8111) on the client:
+- **+4**: the six pillars become **npc.verzik_collapsing_pillar_npc (8377)** playing **seq.verzik_pillar_collapse
+  (8052)** - NPCs, not locs - with the throne NPC (8380) and her P1-to-P2 form spawning the same tick; and 150
+  **loc 26209 (invisible_type8_blocking)** spawn (25 per pillar: its 5x5), so nothing walks through the falling
+  pillars.
+- **+7**: the throne NPC goes. In the normal-mode raids the collapsing-pillar NPCs are last seen on +7 (4 ticks).
+- **+10**: the 150 blockers go (6 ticks).
+- Two of the normal raids show a 10 hit on the player at +7 / +8 (a falling pillar?) - check who stood next to one.
+
+Ours (p1() -> collapse()): the collapse loc and its animation start on her death tick itself, 4 ticks early, as
+locs, with no blockers. Match the above (and check pillars that fall mid-P1 from HP the same way: the npc swap and
+blockers, timed from the pillar's death).
