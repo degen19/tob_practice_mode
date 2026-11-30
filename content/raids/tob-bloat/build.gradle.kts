@@ -14,6 +14,7 @@ dependencies {
     implementation(projects.content.other.bots)
     implementation(projects.content.other.specialWeapons)
     implementation(projects.content.other.consumables)
+    implementation(projects.api.mechanics.toxins)
     implementation(libs.rsprot.api)
 }
 

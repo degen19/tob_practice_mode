@@ -110,6 +110,25 @@ public object PlayerPoison {
         return true
     }
 
+    /**
+     * Raises [player]'s poison to [severity] with no hit of its own (acid underfoot: Xarpus's pools and spits). The
+     * next poison hit comes on the running timer, or [TICK_INTERVAL] from now if they weren't poisoned; never lowers
+     * it, and immunity, venom and worn immunity stop it as [tryPoison]'s do.
+     */
+    public fun raiseSeverity(player: Player, severity: Int): Boolean {
+        if (severity <= 0 || PlayerVenom.isEnvenomed(player) || ToxinImmunity.hasPoisonImmunity(player)) return false
+        if (hasWornPoisonEnvenomImmunity(player)) return false
+        val current = player.vars["varp.poison_severity"]
+        if (current >= severity) return false
+        VarPlayerIntMapSetter.set(player, "varp.poison_severity", severity)
+        if (current <= 0) {
+            player.timer("timer.player_poison", TICK_INTERVAL)
+            player.mes("You have been poisoned!", ChatType.Spam)
+        }
+        Toxin.syncStatusOrbs(player)
+        return true
+    }
+
     public fun hasWornPoisonEnvenomImmunity(player: Player): Boolean {
         for (obj in player.worn) {
             if (obj == null) continue

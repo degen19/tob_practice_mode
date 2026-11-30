@@ -437,13 +437,13 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     }
 
     /** A projectile between two tiles (real coords), e.g. a split off a player; returns ticks to land. */
-    fun projTiles(spot: String, fromReal: CoordGrid, toReal: CoordGrid, delay: Int = 0, speed: Int = 10, startHeight: Int = 40, endHeight: Int = 0, angle: Int = 16, target: Player? = null, start: Int? = null): Int {
+    fun projTiles(spot: String, fromReal: CoordGrid, toReal: CoordGrid, delay: Int = 0, speed: Int = 10, startHeight: Int = 40, endHeight: Int = 0, angle: Int = 16, target: Player? = null, start: Int? = null, progress: Int = 0): Int {
         val src = at(fromReal)
         val dst = target?.coords ?: at(toReal)
         val dist = max(abs(src.x - dst.x), abs(src.z - dst.z))
         val end = delay + speed * max(1, dist)
         // [start]: when it leaves, if not at [delay] (the landing still counts from [delay])
-        val p = ProjAnim(spot.asRSCM(RSCMType.SPOTANIM), startHeight, endHeight, start ?: delay, end, angle, 0, 0, target?.let { -(it.slotId + 1) } ?: 0, src, dst)
+        val p = ProjAnim(spot.asRSCM(RSCMType.SPOTANIM), startHeight, endHeight, start ?: delay, end, angle, progress, 0, target?.let { -(it.slotId + 1) } ?: 0, src, dst)
         d.worldRepo.projAnim(p)
         return (end + 29) / 30
     }
@@ -453,12 +453,20 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
      * keeps off (1.0 blocks it all, 0.5 halves it). The damage is worked out here, so the hit goes in typeless.
      */
     /** Queues a hit on [p] ([delay] ticks); returns the damage it will deal (after Entry mode and prayer). */
-    fun hurt(p: Player, damage: Int, prayer: String? = null, blocks: Double = 1.0, source: Npc? = null, delay: Int = 1): Int {
+    fun hurt(
+        p: Player,
+        damage: Int,
+        prayer: String? = null,
+        blocks: Double = 1.0,
+        source: Npc? = null,
+        delay: Int = 1,
+        hitmark: dev.openrune.types.HitmarkTypeGroup = org.rsmod.api.config.refs.done.hitmark_groups.regular_damage,
+    ): Int {
         var dmg = if (entryMode) damage / 2 else damage
         if (prayer != null && p.vars[protectVarbit(prayer)] == 1) dmg = (dmg * (1.0 - blocks)).toInt()
         dmg = dmg.coerceAtLeast(0)
         val delay = delay.coerceAtLeast(1)
-        if (source != null && source.isSlotAssigned) p.queueHit(source, delay, HitType.Typeless, dmg, d.playerHits) else p.queueHit(delay, HitType.Typeless, dmg, d.playerHits)
+        if (source != null && source.isSlotAssigned) p.queueHit(source, delay, HitType.Typeless, dmg, d.playerHits, hitmark) else p.queueHit(delay, HitType.Typeless, dmg, d.playerHits, hitmark)
         return dmg
     }
 

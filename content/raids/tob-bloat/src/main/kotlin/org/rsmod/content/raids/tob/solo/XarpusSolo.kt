@@ -1,7 +1,11 @@
 package org.rsmod.content.raids.tob.solo
 
 import dev.openrune.rscm.RSCM.asRSCM
+import kotlin.math.abs
+import kotlin.math.max
+import org.rsmod.api.config.refs.done.hitmark_groups
 import org.rsmod.api.instances.InstanceSession
+import org.rsmod.api.mechanics.toxins.impl.PlayerPoison
 import org.rsmod.api.invtx.invAdd
 import org.rsmod.api.player.output.soundSynth
 import org.rsmod.api.player.protect.ProtectedAccess
@@ -25,8 +29,9 @@ import org.rsmod.map.CoordGrid
  * - Phase 2: every 4 ticks he spits poison at the next player in turn; it leaves 2 ticks later, lands on the tile they
  *   stood on and leaves a pool, then bounces once or twice: to the tiles the next players in turn stood on when he
  *   spat, or random tiles once there's nobody left. Stand under him on the tick he spits and he throws nothing. Under
- *   him he tramples you every tick (two hits of up to 8; not on his corner tiles, nor while he screeches). Standing in
- *   a pool poisons you harder the longer you stay.
+ *   him he tramples you every tick (two hits of up to 8; not on his corner tiles, nor while he screeches). Acid is
+ *   poison (the raid recordings; Blert): a spit landing on you is a 4-9 poison splat, each tick in a pool 4-8 two ticks
+ *   on, and either poisons you (severity 10: 2 every 30 ticks).
  * - At 25% of his hitpoints after the heals (wiki; Blert), on his next 4-tick cycle, he screeches: no more spitting. 8 ticks later he starts staring at one quarter of
  *   the room and turns to another every 8 ticks (never the same one twice; Blert: none of it before the first turn);
  *   attack him from the quarter he's looking at and he spits back for 50-80.
@@ -60,7 +65,6 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     var nextSpit = 0
         private set
     private var spitTurn = 0
-    private val poolTicks = HashMap<Player, Int>()
 
     /** What each player has taken from him (acid, poison, trampling, spit-backs). */
     val taken = HashMap<Player, Int>()
@@ -141,7 +145,6 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         spitTurn = 0
         lastSpitAt = -1
         lastSpitTarget = null
-        poolTicks.clear()
         taken.clear()
         exhumedsUp.clear()
         pools.clear()
@@ -329,7 +332,6 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         }
         val party = party()
         for (p in party) poison(p)
-        poolTicks.keys.retainAll(party.toSet())
         for (p in party) trample(p)
         if (phase == 2 && party.isNotEmpty() && t == nextSpit - REAR_AHEAD) rear()
         if (phase == 2 && party.isNotEmpty() && t >= nextSpit) spit()
@@ -370,9 +372,10 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (rearedAt != t - REAR_AHEAD) xarpus.anim("seq.tob_xarpus_attack_ranged")
         val next = (1 until order.size).map { real(order[(k + it) % order.size].coords) }
         val bounces = rand(1, MAX_BOUNCES)
-        // Blert: the spit leaves 2 ticks after his attack and lands a tick per tile from his centre; the projectile
-        // arrives the tick the acid lands (the owner's)
-        val lands = projTiles("spotanim.tob_xarpus_acidspit", CoordGrid(X + 2, Y + 2, 1), tile, delay = 0, speed = 30, startHeight = 90, endHeight = 0, start = 60) + 1
+        // the raid recordings (417 spits): it leaves 3 ticks after the tile is read, with the throw's sound, and lands
+        // (the projectile arriving with the acid) a tick per tile from his centre plus one
+        val dist = max(abs(tile.x - (X + 2)), abs(tile.z - (Y + 2)))
+        val lands = projTiles("spotanim.tob_xarpus_acidspit", CoordGrid(X + 2, Y + 2, 1), tile, delay = SPIT_FLIGHT_BASE, speed = 30, startHeight = 400, endHeight = 0, start = SPIT_START, progress = SPIT_START_OFFSET, angle = 16).let { if (dist < MIN_SPIT_DIST) it + MIN_SPIT_DIST - dist else it }
         val from = t + SPIT_LEAVES
         later(lands) { splat(tile, bounceTo(next, bounces), from) }
     }
@@ -396,7 +399,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             d.worldRepo.locAnim(pool, "seq.tob_xarpus_acid_splat_start")
             later(1) { if (pools[tile] === pool) d.worldRepo.locAnim(pool, "seq.tob_xarpus_acid_splat_loop") }
         }
-        for (p in party()) if (real(p.coords) == tile) harm(p, rand(SPLAT_MIN, SPLAT_MAX))
+        for (p in party()) if (real(p.coords) == tile) acid(p, rand(SPLAT_MIN, SPLAT_MAX))
         val targets = ArrayList<CoordGrid>(to.size)
         for (c in to) {
             if (c != null) {
@@ -412,8 +415,8 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             }
         }
         for (c in targets) {
-            // Blert: a bounce leaves as the spit lands and lands a tick per tile plus one; the projectile arrives with it
-            val lands = projTiles("spotanim.tob_xarpus_acidspit", tile, c, delay = 0, speed = 30, startHeight = 0, endHeight = 0, angle = 40, start = 0) + 1
+            // a bounce leaves as the spit lands and lands a tick per tile plus one, the projectile with it (recordings: 263)
+            val lands = projTiles("spotanim.tob_xarpus_acidspit", tile, c, delay = SPIT_FLIGHT_BASE, speed = 30, startHeight = 0, endHeight = 0, angle = BOUNCE_SLOPE, start = BOUNCE_START, progress = SPIT_START_OFFSET)
             val leaves = t
             later(lands) { splat(c, from = leaves, bounced = tile) }
         }
@@ -440,16 +443,21 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         taken.merge(p, hurt(p, damage, source = xarpus, delay = delay), Int::plus)
     }
 
-    /** Standing in a pool: poison that grows the longer you stay (2 up to 8 a tick). */
+    /** Standing in a pool: 4-8 a tick, two ticks on (the recordings: 48 of 48), and poisoned. */
     private fun poison(p: Player) {
-        if (real(p.coords) in pools) {
-            val n = (poolTicks[p] ?: 0) + 1
-            poolTicks[p] = n
-            p.soundSynth(ACID_BURN_SOUND)
-            harm(p, minOf(POISON_MAX, POISON_START + n / 2))
-        } else {
-            poolTicks.remove(p)
-        }
+        if (real(p.coords) !in pools) return
+        p.soundSynth(ACID_BURN_SOUND)
+        acid(p, rand(POOL_MIN, POOL_MAX))
+    }
+
+    /**
+     * Acid on a player (a pool underfoot, or a spit landing on them): a poison splat, and poison at
+     * [POISON_SEVERITY] (the recordings: the poison varp to 10, then 2 every 30 ticks; acid again puts it back to 10
+     * on the same timer).
+     */
+    private fun acid(p: Player, damage: Int) {
+        taken.merge(p, hurt(p, damage, source = xarpus, hitmark = hitmark_groups.poison_damage), Int::plus)
+        PlayerPoison.raiseSeverity(p, POISON_SEVERITY)
     }
 
     /**
@@ -569,6 +577,12 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val FIRST_SPIT = 7
         const val SPIT_EVERY = 4
         const val SPIT_LEAVES = 2
+        const val SPIT_START = 90
+        const val SPIT_FLIGHT_BASE = 30
+        const val SPIT_START_OFFSET = 32
+        const val MIN_SPIT_DIST = 3
+        const val BOUNCE_START = 15
+        const val BOUNCE_SLOPE = 45
         const val DAWNBRINGER = "obj.verzik_special_weapon"
         const val TRAMPLE_MAX = 8
         const val TRAMPLE_DELAY = 2
@@ -576,10 +590,11 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val ARENA_MAX_X = 3177
         const val ARENA_MIN_Y = 4380
         const val ARENA_MAX_Y = 4394
-        const val SPLAT_MIN = 6
-        const val SPLAT_MAX = 12
-        const val POISON_START = 2
-        const val POISON_MAX = 8
+        const val SPLAT_MIN = 4
+        const val SPLAT_MAX = 9
+        const val POOL_MIN = 4
+        const val POOL_MAX = 8
+        const val POISON_SEVERITY = 10
         const val SCREECH_PCT = 25
         const val REAR_AHEAD = 2
 
