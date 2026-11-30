@@ -1177,8 +1177,8 @@ class MaidenCrew(
 
     /**
      * A four's melee scythe on a crab it can't get beside by the swing tick goes on her instead when she's nearer: the
-     * crab waits a swing, and the tick isn't lost (or less of one). The S1 stack only while it stays frozen for both
-     * its swings after.
+     * crab waits a swing, and the tick isn't lost (or less of one). The S1 stack only while both its swings after
+     * still land before it reaches her.
      */
     private fun inReach(b: Bot, a: String, tt: Int): String {
         if (!quad || b.role != NyloRole.Melee) return a
@@ -1186,7 +1186,7 @@ class MaidenCrew(
         if (k != "scyk" && k != "scys") return a
         val c = crabRef(a.split(':')[1]) ?: return a
         if (canHit(b, c, tt)) return a
-        if (upcoming(b) == "qs1" && c.frozenTo < tt + 2 * SWING) return a
+        if (upcoming(b) == "qs1" && reachOf(c) <= tt + 2 * SWING + 1) return a
         val here = room.real(b.player.coords)
         val (x, y) = crabAt(c, tt)
         val mx = here.x - ROOM_X
