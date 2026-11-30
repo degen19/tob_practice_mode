@@ -69,6 +69,9 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     /** The player is in this room's copy and alive. */
     fun player(): Player? = owner.takeIf { contains(it.coords) && it.hitpoints > 0 && it.isSlotAssigned }
 
+    /** The player, if in this room's copy, at any HP (at 0 with no-deaths they're still here: the HUD, the maze). */
+    fun present(): Player? = owner.takeIf { contains(it.coords) && it.isSlotAssigned }
+
     /** The player, if inside the arena (past the entry barrier). */
     fun inside(): Player? = player()?.takeIf { inArena(real(it.coords)) }
 

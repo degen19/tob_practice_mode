@@ -299,7 +299,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     private fun mazeTick() {
         val m = maze ?: return
         val since = now - mazeAt
-        val p = player()
+        val p = present()
         if (since == TELEPORT && p != null) {
             under = true
             p.clearQueue("queue.hit")
@@ -327,7 +327,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         // every tick on a wrong tile: the sim's maze hit for your hitpoints, never more than you have (so it can be tick-eaten)
         if (onMaze && !m[x][y]) {
             p.soundSynth(TILE_SOUND)
-            hurt(p, minOf(org.rsmod.content.raids.tob.bloat.sote.SoteEngine.mazeDmg(p.hitpoints), p.hitpoints))
+            hurt(p, minOf(org.rsmod.content.raids.tob.bloat.sote.SoteEngine.mazeDmg(p.hitpoints), p.hitpoints.coerceAtLeast(1)))
         }
         tornadoTick(p, onMaze && y >= TORNADO_ROW)
         if (crossed >= 0) {
