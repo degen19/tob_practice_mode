@@ -67,7 +67,10 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     }
 
     /** The player is in this room's copy and alive. */
-    fun player(): Player? = owner.takeIf { contains(it.coords) && it.hitpoints > 0 && it.isSlotAssigned }
+    fun player(): Player? = owner.takeIf { contains(it.coords) && standing(it) && it.isSlotAssigned }
+
+    /** With deaths off a killing hit leaves you on 0 hitpoints until the death hook puts you back on 1: still standing. */
+    private fun standing(p: Player): Boolean = p.hitpoints > 0 || org.rsmod.api.player.PracticeSettings.noDeaths
 
     /** The player, if inside the arena (past the entry barrier). */
     fun inside(): Player? = player()?.takeIf { inArena(real(it.coords)) }
@@ -77,7 +80,7 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
 
     /** Everyone in the arena, the owner first. */
     fun party(): List<Player> =
-        (listOf(owner) + helpers).filter { it.isSlotAssigned && it.hitpoints > 0 && contains(it.coords) && inArena(real(it.coords)) }
+        (listOf(owner) + helpers).filter { it.isSlotAssigned && standing(it) && contains(it.coords) && inArena(real(it.coords)) }
 
     abstract fun inArena(c: CoordGrid): Boolean
 
