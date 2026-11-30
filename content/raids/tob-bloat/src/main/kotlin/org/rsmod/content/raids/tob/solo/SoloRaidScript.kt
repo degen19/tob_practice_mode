@@ -974,12 +974,13 @@ object SoloBarrier {
                     dest.z > p.z -> constants.em_face_north
                     else -> constants.em_face_south
                 }
-            // as the game's barrier: you're on the far side from the next tick, the walk through drawn over two, and
-            // nothing clicked before or during it acts until you're through (Blert: a swing 2 ticks after coming in)
+            // as the game's barrier: you're on the far side from this tick, the walk through drawn over two, and you
+            // can't move again until two ticks on, whatever you click (recordings: 640 of 790 crossings; Blert agrees)
             player.clearInteractionRoute()
             anim(PASS_SEQ)
             exactMove(p, dest, delay1 = 0, delay2 = PASS_CYCLES, dir = dir, teleportType = TeleportType.Exempt)
-            delay(PASS_TICKS)
+            // bots keep the old hold: their walk-ins are tuned on it to Blert's ticks (the Maiden agent's, 144 of 144)
+            delay(if (player in noAsk) BOT_PASS_TICKS else PASS_TICKS)
         }
     }
 
@@ -1037,7 +1038,8 @@ object SoloBarrier {
     private const val CROSS_GRACE = 2
     private const val PASS_SEQ = "seq.human_walk_f"
     private const val PASS_CYCLES = 60
-    private const val PASS_TICKS = 1
+    private const val PASS_TICKS = 2
+    private const val BOT_PASS_TICKS = 1
 }
 
 /** Names of locs by id, for the room's handlers. */

@@ -1,5 +1,6 @@
 package org.rsmod.content.raids.tob.bloat
 
+import org.rsmod.api.player.clearInteractionRoute
 import org.rsmod.api.player.PracticeSettings
 import com.github.michaelbull.logging.InlineLogger
 import dev.openrune.types.MoveRestrict
@@ -293,9 +294,9 @@ constructor(
     /**
      * The room's barriers (east x 24, west x 7; the other rooms' run east-west): Pass carries you straight through - from the tile in
      * front of it to the tile past it - walking through, as in the game. Your true tile is on the other
-     * side the tick after your click goes in; the walk itself is drawn over two ticks.
+     * side the tick after your click goes in; the walk itself is drawn over two ticks, and you can't move again for two.
      */
-    private fun ProtectedAccess.passBarrier(barrier: CoordGrid) {
+    private suspend fun ProtectedAccess.passBarrier(barrier: CoordGrid) {
         val dx = barrier.x - player.coords.x
         val dz = barrier.z - player.coords.z
         if (dx == 0 && dz == 0) return
@@ -308,8 +309,10 @@ constructor(
                 val step = if (dz > 0) 1 else -1
                 CoordGrid(player.coords.x, barrier.z + step, player.coords.level) to (if (step > 0) constants.em_face_north else constants.em_face_south)
             }
+        player.clearInteractionRoute()
         anim(WALK_SEQ)
         exactMove(player.coords, dest, delay1 = 0, delay2 = BARRIER_CYCLES, dir = dir, teleportType = TeleportType.Exempt)
+        delay(BARRIER_TICKS)
     }
 
     private fun tickRooms() {
@@ -391,6 +394,7 @@ constructor(
         const val BARRIER = "loc.tob_arena_barrier"
         const val WALK_SEQ = "seq.human_walk_f"
         const val BARRIER_CYCLES = 60
+        const val BARRIER_TICKS = 2
         val BARRIER_ID by lazy { BARRIER.asRSCM(RSCMType.LOC) }
         const val SELF_TEST = "selftest"
         const val NPC_VIEW_DISTANCE = 32
