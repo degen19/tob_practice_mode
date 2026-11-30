@@ -161,15 +161,18 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         System.getenv("TOB_LOBBY_DUMP")?.let { dump(at) }
     }
 
-    /** The disc tile by tile, each its own piece of floor, black off it (and no walking there). */
+    /**
+     * The disc tile by tile, each its own piece of floor. Off it there's nothing (no floor in the map square either:
+     * the copy in .data/raw-cache/map/copies/tob_lobby.toml keeps only the disc), so the void is the client's true
+     * black, and nobody walks there.
+     */
     private fun lay(at: CoordGrid) {
         val tiles = TobLobbyEnums.tob_lobby_tiles
         for (x in 0 until SIZE) {
             for (z in 0 until SIZE) {
                 val out = Math.hypot(x + 0.5 - DISC_CENTRE, z + 0.5 - DISC_CENTRE)
                 val tile = at.translate(x, z)
-                val type = tiles.getOrNull(x * TILE_KEY + z)?.internalName ?: VOID
-                d.locRepo.add(tile, type, Int.MAX_VALUE, LocAngle.West, LocShape.GroundDecor)
+                tiles.getOrNull(x * TILE_KEY + z)?.let { d.locRepo.add(tile, it.internalName, Int.MAX_VALUE, LocAngle.West, LocShape.GroundDecor) }
                 if (out > DISC_RADIUS - WALK_MARGIN) d.collision.add(tile.x, tile.z, tile.level, CollisionFlag.BLOCK_WALK)
             }
         }

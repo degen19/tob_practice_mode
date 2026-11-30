@@ -23,6 +23,8 @@ import kotlin.io.path.isRegularFile
  * looks like an existing area while every zone keeps its own source chunk (client tile markers are
  * keyed by source chunk). Each `[[copy]]` fills a [to_zones] x [to_zones] block of an otherwise
  * empty square by repeating a [from_zones] x [from_zones] block of level-0 terrain and locs.
+ * With `keepRadius`, only tiles lying wholly within that many tiles of `keepCentre` (block tile coordinates, tile
+ * centres at x + 0.5; the block's middle by default) are copied: the rest stay empty, drawn as nothing at all.
  */
 public class MapZoneCopyPacker : CacheTask() {
     override val priority: TaskPriority
@@ -40,7 +42,18 @@ public class MapZoneCopyPacker : CacheTask() {
         val fromZones: Int,
         val to: String,
         val toZones: Int,
-    )
+        val keepRadius: Double? = null,
+        val keepCentre: Double? = null,
+    ) {
+        /** Whether the block's tile ([x], [z]) lies wholly within [keepRadius] (always, without one). */
+        fun keeps(x: Int, z: Int): Boolean {
+            val radius = keepRadius ?: return true
+            val centre = keepCentre ?: (toZones * ZONE / 2.0)
+            val dx = kotlin.math.abs(x + 0.5 - centre) + 0.5
+            val dz = kotlin.math.abs(z + 0.5 - centre) + 0.5
+            return kotlin.math.hypot(dx, dz) <= radius
+        }
+    }
 
     private class Origin(val squareX: Int, val squareZ: Int, val zoneX: Int, val zoneZ: Int) {
         val group: Int
@@ -78,6 +91,7 @@ public class MapZoneCopyPacker : CacheTask() {
                 val dstZoneZ = to.zoneZ + zz
                 for (dx in 0 until ZONE) {
                     for (dz in 0 until ZONE) {
+                        if (!copy.keeps(zx * ZONE + dx, zz * ZONE + dz)) continue
                         tiles[index(0, dstZoneX * ZONE + dx, dstZoneZ * ZONE + dz)] =
                             srcTiles[index(0, srcZoneX * ZONE + dx, srcZoneZ * ZONE + dz)]
                     }
@@ -86,6 +100,7 @@ public class MapZoneCopyPacker : CacheTask() {
                 while (it.hasNext()) {
                     val loc = MapLocDefinition(it.nextLong())
                     if (loc.level != 0 || loc.localX / ZONE != srcZoneX || loc.localZ / ZONE != srcZoneZ) continue
+                    if (!copy.keeps(zx * ZONE + loc.localX % ZONE, zz * ZONE + loc.localZ % ZONE)) continue
                     locs +=
                         MapLocDefinition(
                             loc.id,
