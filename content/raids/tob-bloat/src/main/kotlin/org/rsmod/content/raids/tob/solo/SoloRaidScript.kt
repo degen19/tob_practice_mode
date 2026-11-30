@@ -5,6 +5,7 @@ import dev.openrune.rscm.RSCM
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import jakarta.inject.Inject
+import org.rsmod.api.player.stat.baseHitpointsLvl
 import org.rsmod.api.config.constants
 import org.rsmod.api.game.process.GameLifecycle
 import org.rsmod.api.instances.DEFAULT_EMPTY_INSTANCE_RECLAIM_TICKS
@@ -149,6 +150,18 @@ constructor(
             desc = "Theatre of Blood, solo: ::tob maiden | bloat | nylo | sote | xarpus | verzik | stop"
             invalidArgs = "Usage: ::tob <room> | stop"
             cheat { tob() }
+        }
+        onCommand("sethp") {
+            desc = "Sotetseg Maze practice only: set your hitpoints for practising shark skips - ::sethp 40"
+            invalidArgs = "Usage: ::sethp <hitpoints>, e.g. ::sethp 40"
+            cheat {
+                val room = raids.byOwner.values.firstOrNull { it.contains(player.coords) && (it as? SoteSolo)?.mazePractice == true }
+                    ?: return@cheat player.mes("::sethp only works in the tomato's Sotetseg Maze practice.")
+                val hp = args[0].toInt().coerceIn(1, player.baseHitpointsLvl)
+                player.statMap.setCurrentLevel("stat.hitpoints", hp.toByte())
+                player.mes("Hitpoints set to $hp.")
+                logger.info { "sote maze practice: ${player.username} set hitpoints to $hp in ${room.owner.username}'s room" }
+            }
         }
         for (name in ROOM_COMMANDS) {
             onCommand(name) {

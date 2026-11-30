@@ -96,6 +96,9 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
     fun holdsShark(obj: org.rsmod.game.obj.Obj): Boolean = obj === practiceShark
 
+    val mazePractice: Boolean
+        get() = crossPractice
+
     fun practiceMaze(access: ProtectedAccess) {
         practiceStart(access, MAZE_PRACTICE_TILES) {
             crossPractice = true
