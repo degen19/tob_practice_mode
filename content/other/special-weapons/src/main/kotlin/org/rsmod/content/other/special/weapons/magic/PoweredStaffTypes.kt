@@ -251,6 +251,7 @@ object PoweredStaffTypes {
                         projectile = "spotanim.vfx_zorya_tome_proj",
                         impact = "spotanim.vfx_zorya_tome_impact",
                         projanim = "projanim.zoryas_tome",
+                        castSound = "synth.tfa_zaryas_tome_book_standard_attack_projectile_01",
                     ),
                 maxHit = { max(0, it / 3 - 10) },
                 charged = listOf("obj.zoryas_tome"),
