@@ -151,6 +151,9 @@ class SoloRaids {
     /** Set by [org.rsmod.content.raids.tob.bloat.SupplyChest]: its supplies list (the potato's Gear opens it). */
     var supplies: (suspend (ProtectedAccess) -> Unit)? = null
 
+    /** Set by [org.rsmod.content.raids.tob.lobby.GearRack]: its Pre-pot for you alone (the potato's Prepot). */
+    var prePot: ((ProtectedAccess) -> Unit)? = null
+
     /** Set by [org.rsmod.content.raids.tob.bloat.SupplyChest]: the same list without the mode switch (the lobby's gear stand). */
     var gearStand: (suspend (ProtectedAccess) -> Unit)? = null
 

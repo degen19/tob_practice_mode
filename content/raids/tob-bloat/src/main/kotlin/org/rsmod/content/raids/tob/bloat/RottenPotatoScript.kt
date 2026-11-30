@@ -14,7 +14,8 @@ import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
 /**
- * The rotten potato: the practice switches ([PracticeSettings]) on its right-click. Settings lists them all (deaths,
+ * The rotten potato: the practice switches ([PracticeSettings]) on its right-click. Settings starts with Prepot (the
+ * lobby gear rack's pre-pot, for you alone) and lists the switches (deaths,
  * NPC hitpoints, supplies, infinite prayer, always max hit, infinite special attack, Nylo wave numbers and death
  * indicators, and five-crab Verzik waves) and stays open while you flip
  * them; Toggle deaths flips that straight away (any time, mid-fight too). Gear opens the supplies, mode switch included
@@ -43,6 +44,7 @@ class RottenPotatoScript @Inject constructor(private val solo: SoloRaids) : Plug
             val choice =
                 menu(
                     "Practice settings",
+                    "Prepot: 121 Hitpoints and the pre-raid boosts",
                     "Player deaths: ${onOff(!s.noDeaths)}",
                     "NPC hitpoints: ${if (s.infiniteHp) "<col=00ff00>infinite</col>" else "normal"}",
                     "Supplies: ${if (s.infiniteSupplies) "<col=00ff00>infinite</col>" else "normal"}",
@@ -55,15 +57,20 @@ class RottenPotatoScript @Inject constructor(private val solo: SoloRaids) : Plug
                     "Done",
                 )
             when (choice) {
-                0 -> s.noDeaths = !s.noDeaths
-                1 -> s.infiniteHp = !s.infiniteHp
-                2 -> s.infiniteSupplies = !s.infiniteSupplies
-                3 -> s.infinitePrayer = !s.infinitePrayer
-                4 -> s.alwaysMaxHit = !s.alwaysMaxHit
-                5 -> s.infiniteSpec = !s.infiniteSpec
-                6 -> s.nyloWaveLabels = !s.nyloWaveLabels
-                7 -> s.nyloDeathIndicators = !s.nyloDeathIndicators
-                8 -> s.maxVerzikCrabs = !s.maxVerzikCrabs
+                0 -> {
+                    ifClose()
+                    solo.prePot?.invoke(this) ?: mes("Pre-potting isn't ready yet.")
+                    return
+                }
+                1 -> s.noDeaths = !s.noDeaths
+                2 -> s.infiniteHp = !s.infiniteHp
+                3 -> s.infiniteSupplies = !s.infiniteSupplies
+                4 -> s.infinitePrayer = !s.infinitePrayer
+                5 -> s.alwaysMaxHit = !s.alwaysMaxHit
+                6 -> s.infiniteSpec = !s.infiniteSpec
+                7 -> s.nyloWaveLabels = !s.nyloWaveLabels
+                8 -> s.nyloDeathIndicators = !s.nyloDeathIndicators
+                9 -> s.maxVerzikCrabs = !s.maxVerzikCrabs
                 else -> {
                     ifClose()
                     return
