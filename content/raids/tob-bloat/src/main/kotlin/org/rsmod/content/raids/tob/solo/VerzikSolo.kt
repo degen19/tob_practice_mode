@@ -241,13 +241,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     override fun land(npc: Npc, hit: Hit): Int? {
         if (pillars.any { it.npc === npc }) return 0
         if (npc === athanatos) {
-            if (poisoned(hit)) {
+            if (hit.queueTag == POISON_QUEUED || poisoned(hit.righthandType()?.name)) {
                 npc.hitpoints = 0
-                if (purplePopAt < 0) {
-                    var n = nextAttack
-                    while (n < t) n += P2_EVERY
-                    purplePopAt = n
-                }
+                if (purplePopAt < 0) poisonPurple(npc)
                 return 0
             }
             return hit.damage
@@ -295,8 +291,26 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     private fun shielded(): Boolean = summoning >= 0 && t - 1 - summoning in 1..SHIELD_TICKS
 
-        private fun poisoned(hit: Hit): Boolean {
-        val name = hit.righthandType()?.name?.lowercase() ?: return false
+    /**
+     * A poisoned hit thrown at the purple: the poison cloud shows on it as the attack goes, it never heals her again,
+     * and the poison bursts on her at the start of her next cycle - from the throw, not when the hit lands (the raid
+     * recordings: the cloud on the attack tick, her poison splat with the globule the next cycle; the sim's P2).
+     */
+    override fun queued(npc: Npc, hit: org.rsmod.game.hit.HitBuilder) {
+        if (npc !== athanatos || purplePopAt >= 0 || hit.damage <= 0 || !poisoned(hit.righthandType()?.name)) return
+        hit.queueTag = POISON_QUEUED
+        poisonPurple(npc)
+    }
+
+    private fun poisonPurple(crab: Npc) {
+        crab.spotanim("spotanim.verzik_phase2_poisonaura", height = POISON_AURA_HEIGHT)
+        var n = nextAttack
+        while (n < t) n += P2_EVERY
+        purplePopAt = n
+    }
+
+    private fun poisoned(weapon: String?): Boolean {
+        val name = weapon?.lowercase() ?: return false
         return name.contains("(p") || name.contains("toxic") || name.contains("serpentine") || name.contains("blowpipe")
     }
 
@@ -582,6 +596,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             val q = inside() ?: return@later
             val boots = q.worn[10]?.let { ServerCacheManager.getItem(it.id)?.name?.lowercase()?.contains("insulated") } == true
             hurt(q, rand(0, if (boots) ZAP_BOOTS else ZAP_MAX), source = v)
+            q.spotanim(ZAP_SHOCK)
+            sound(ZAP_SOUND, real(q.coords), P2_SOUND_RADIUS)
         }
     }
 
@@ -653,22 +669,28 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private fun athanatosTick(v: Npc) {
         if (summoning >= 0 && t - summoning < SUMMON_TICKS) return
         if (t < nextAttack) return
+        val a = athanatos
         if (purplePopAt in 0..t) {
             purplePopAt = -1
+            a?.takeIf { it.isSlotAssigned }?.let { globule(it, v) }
             val d = rand(PURPLE_POP_MIN, PURPLE_POP_MAX)
             v.hitpoints = (v.hitpoints - d).coerceAtLeast(2)
             showDamage(v, d, v.hitpoints, p2Hp, hitmark = org.rsmod.api.config.refs.done.hitmark_groups.poison_damage)
-            v.spotanim("spotanim.verzik_phase2_poisonaura")
             hud()
+            return
         }
-        val a = athanatos ?: return
+        if (a == null) return
         if (!a.isSlotAssigned || a.hitpoints <= 0) {
             athanatos = null
             return
         }
         if (t < athanatosHealFrom) return
-        projTiles("spotanim.verzik_phase2_poisonglobule", real(a.coords), center(v), delay = GLOBULE_FLIGHT, speed = 0, startHeight = 20, endHeight = 280, angle = 2, start = 3)
+        globule(a, v)
         healNpc(v, rand(PURPLE_HEAL_MIN, PURPLE_HEAL_MAX))
+    }
+
+    private fun globule(crab: Npc, v: Npc) {
+        projTiles("spotanim.verzik_phase2_poisonglobule", real(crab.coords), center(v), delay = GLOBULE_FLIGHT, speed = 0, startHeight = 20, endHeight = 280, angle = 2, start = 3)
     }
 
     private fun summonReds(v: Npc) {
@@ -1438,6 +1460,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val P2_EVERY = 4
         const val URN_MAX = 44
         const val ZAP_MAX = 48
+        const val ZAP_SHOCK = "spotanim.skeleton_killerwatt_electricshock"
+        const val ZAP_SOUND = "synth.killerwatt_electrocute"
         const val P2_NEAR_TICKS = 2
         const val P2_NEAR_TILES = 4
         const val P2_LAUNCH = 21
@@ -1484,6 +1508,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val ATHANATOS_HP = 50
         const val ATHANATOS_FLIGHT = 6
         const val PURPLE_FIRST_HEAL = 8
+        const val POISON_QUEUED = 1
+        const val POISON_AURA_HEIGHT = 64
         const val PURPLE_HEAL_MIN = 9
         const val PURPLE_HEAL_MAX = 11
         const val PURPLE_POP_MIN = 65
