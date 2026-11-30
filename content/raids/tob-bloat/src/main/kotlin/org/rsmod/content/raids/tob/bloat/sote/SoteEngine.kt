@@ -41,7 +41,7 @@ class SoteEngine(
         fun stallOut(t: Int, p: P, hits: List<Int>, pneck: Boolean) {}
 
         /** An orb landing on [from] splits to [to], landing on [lands]. */
-        fun orbSplit(t: Int, from: P, to: P, style: String, lands: Int) {}
+        fun orbSplit(t: Int, from: P, to: P, style: String, lands: Int, flight: Int) {}
 
         /** The death ball lands on [on] (all of them when shared). */
         fun ballLands(t: Int, on: List<P>) {}
@@ -1094,18 +1094,21 @@ class SoteEngine(
                 }
             }
             if (hitHere) p.prayOffUntil = t + PRAYER_OFF + 1
-            if (mazes.size != mz0) break
-            for (o in mine.filter { !it.split }) {
-                val others = alive().filter { it !== p }.toMutableList().also { shuffle(it) }.take(2)
-                val styles = if (rng.random() < 0.5) listOf("range", "mage") else listOf("mage", "range")
-                others.forEachIndexed { j, q ->
-                    orbs += Orb(t + ORB_DELAY, q, styles[j], true)
-                    events.orbSplit(t, p, q, styles[j], t + ORB_DELAY)
-                }
-                if (others.isNotEmpty()) L("t$t orb splits -> ${others.withIndex().joinToString { (j, q) -> "${q.name} (${styles[j]})" }}, landing t${t + ORB_DELAY}")
-            }
         }
         orbs = ArrayList(orbs.filter { it.t != t })
+        if (kill != null || blocked) return
+        for (o in orbs.filter { it.t == t + 1 && !it.split && !it.p.dead }) {
+            val p = o.p
+            val others = alive().filter { it !== p }.toMutableList().also { shuffle(it) }.take(2)
+            val styles = if (rng.random() < 0.5) listOf("range", "mage") else listOf("mage", "range")
+            val flights = others.mapIndexed { j, q -> splitFlight(team, p.i, q.i, styles[j]) }
+            val lands = flights.map { splitLands(t, it) }
+            others.forEachIndexed { j, q ->
+                orbs += Orb(lands[j], q, styles[j], true)
+                events.orbSplit(t, p, q, styles[j], lands[j], flights[j])
+            }
+            if (others.isNotEmpty()) L("t$t orb splits -> ${others.withIndex().joinToString { (j, q) -> "${q.name} (${styles[j]}, landing t${lands[j]})" }}")
+        }
     }
 
     private fun ballShare(n: Int): Pair<Int, Int> {
@@ -1320,6 +1323,29 @@ class SoteEngine(
         const val FIRST_ATTACK = 6
         const val ATTACK_EVERY = 5
         const val ORB_DELAY = 7
+
+        /**
+         * An orb splits on its last tick in the air (the tick before it lands - when the game sends the splits), from the
+         * player it's about to hit to up to 2 others: each starts [SPLIT_DELAY] cycles in and lands on the tick it arrives
+         * (rounded up). Ranged flies 201 cycles (8 ticks: the orb's cast + 14); Magic 21 + 30 a tile between the two (at
+         * least 3): 5 tiles + 13, 6 + 14, 7 + 15 (the raid recordings: 160 of 196 Ranged, 163 of 203 Magic), tiles from
+         * [SoteRules.SPOTS].
+         */
+        const val SPLIT_DELAY = 15
+        const val SPLIT_RANGE_FLIGHT = 201
+        const val SPLIT_MAGE_BASE = 21
+        const val SPLIT_MAGE_TILE = 30
+        const val SPLIT_MAGE_MIN = 3
+
+        fun splitFlight(team: Int, a: Int, b: Int, style: String): Int {
+            if (style == "range") return SPLIT_RANGE_FLIGHT
+            val (x0, y0) = SoteRules.SPOTS.getValue(team)[a]
+            val (x1, y1) = SoteRules.SPOTS.getValue(team)[b]
+            val tiles = maxOf(SPLIT_MAGE_MIN, kotlin.math.abs(x0 - x1), kotlin.math.abs(y0 - y1))
+            return SPLIT_MAGE_BASE + SPLIT_MAGE_TILE * tiles
+        }
+
+        fun splitLands(t: Int, flight: Int): Int = t + (SPLIT_DELAY + flight + 29) / 30
         const val PRAYER_OFF = 4
         const val MELEE_MAX = 45
         const val ORB_MAX = 50

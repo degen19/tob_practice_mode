@@ -121,14 +121,19 @@ object SoteRules {
      * A projectile's look and flight: heights (as sent: the packet carries them unscaled, the same units the recordings
      * show), client cycles from the tick it's sent, slope and start offset.
      */
-    class Proj(val startHeight: Int, val endHeight: Int, val delay: Int, val end: Int, val angle: Int, val progress: Int)
+    class Proj(val startHeight: Int, val endHeight: Int, val delay: Int, val end: Int, val angle: Int, val progress: Int) {
+        fun flying(flight: Int) = Proj(startHeight, endHeight, delay, delay + flight, angle, progress)
+    }
 
     /** Hers as the game sends them (the raid recordings): an orb flies 180 cycles from cycle 23, the ball 457. */
     val ORB_PROJ = Proj(106, 124, 23, 203, 16, 64)
     val BALL_PROJ = Proj(106, 124, 23, 480, 40, 64)
 
-    /** A split leaves the hit player on the orb's last tick (15, 201 in the game); sent on the landing, a tick on. */
-    val SPLIT_PROJ = Proj(124, 96, 0, 186, 8, 0)
+    /** A split, from the hit player on the orb's last tick; its flight is [SoteEngine.splitFlight]. */
+    val SPLIT_PROJ = Proj(124, 96, SoteEngine.SPLIT_DELAY, SoteEngine.SPLIT_DELAY, 8, 0)
+
+    /** A projectile's source index for one fired from a tile (hers: the recordings show no source). */
+    const val TILE_FIRED = 0
 
     /** NPC Contact (the stall): its cast animation and graphic, by id. */
     const val CONTACT_SEQ = 4413
