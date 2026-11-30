@@ -75,3 +75,7 @@ Required: bots get the player's 2-tick hold and animation (`SoloBarrier.pass`: d
 click is kept - before, the crew threw the route away on the next tick). Measured with it (solo trio, 2 rooms): the
 crew still first moves on room tick 9 (x 3184 until then), procs 36/61/86 -> 46-51/71/96, kill 118-122 -> 134. So the
 walk-in is tuned on the old hold somewhere; retune it so the crew keeps Blert's ticks with the 2-tick hold, then ship.
+
+## From the owner (30 Nov 17:43, via Admin): stalls hold movement at Maiden too
+SBS (and the other stalls: NPC Contact, commorb, humidify, hunter kit) now stop you moving in Maiden's room as at
+Bloat (`SoloRaidScript.STALL_ROOMS`, `StallRules`). Check your bots' SBS barrage pathing still works with that.

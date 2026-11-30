@@ -79,8 +79,8 @@ constructor(
     private val logger = InlineLogger()
 
     override fun ScriptContext.startup() {
-        // of the Theatre's rooms only Bloat stops you moving through a stall (the owner)
-        org.rsmod.game.entity.StallRules.holdIn { p -> raids.byOwner.values.any { it.id == TobRoom.BLOAT && it.contains(p.coords) } }
+        // of the Theatre's rooms only Bloat and Maiden stop you moving through a stall (the owner)
+        org.rsmod.game.entity.StallRules.holdIn { p -> raids.byOwner.values.any { it.id in STALL_ROOMS && it.contains(p.coords) } }
         // Hide/Show on the nylocas counter and the instance timer is the client's own (tob_nylo_count_toggle); nothing to do here
         onIfOverlayButton("component.tob_nylo_count:box") {}
         onIfOverlayButton(InstanceTimer.BOX) {}
@@ -888,6 +888,7 @@ constructor(
         const val VIEW_DISTANCE = 45
         const val SELF_TEST_AT = 30
         const val XARPUS_MAX = 5
+        val STALL_ROOMS = setOf(TobRoom.BLOAT, TobRoom.MAIDEN)
         val ROOM_COMMANDS = listOf("maiden", "bloat", "nylo", "sote", "xarpus", "verzik")
         val WATCH_ROOMS = listOf("maiden" to TobRoom.MAIDEN, "bloat" to TobRoom.BLOAT, "nylo" to TobRoom.NYLOCAS, "xarpus" to TobRoom.XARPUS)
         val WATCH_SIZES = mapOf(TobRoom.MAIDEN to 3..4, TobRoom.BLOAT to 1..5, TobRoom.NYLOCAS to 1..5, TobRoom.XARPUS to 1..XARPUS_MAX)
