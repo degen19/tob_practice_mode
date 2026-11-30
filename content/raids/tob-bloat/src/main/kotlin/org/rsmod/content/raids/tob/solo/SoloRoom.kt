@@ -252,7 +252,7 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
             hudFor(w)
             timer(w)
         }
-        val p = player() ?: return
+        val p = owner.takeIf { contains(it.coords) && it.isSlotAssigned } ?: return
         TobHud.update(p, progress(), members)
         hudFor(p)
         timer(p)
