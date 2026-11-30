@@ -414,6 +414,7 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         val npc = Npc(type, at(real))
         d.npcRepo.add(npc, Int.MAX_VALUE)
         npc.respawns = false
+        npc.survivesErrors = true
         npc.ignoreCombatInteractions = true
         npc.moveRestrict = MoveRestrict.PassThru
         npc.defaultMoveSpeed = MoveSpeed.Walk

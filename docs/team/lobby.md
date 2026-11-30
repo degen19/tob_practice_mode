@@ -206,6 +206,10 @@ its clock, puts the party on the start tiles and tops everyone up):
   set's threshold. Dinh's practice: "not available yet".
 - Nylocas: Boss spawn - party round the middle, all waves done, Vasilias on his usual cleanup-to-spawn delay.
 - Xarpus: Phase 2 - the last exhumed just up with the leader on it, the rest round it; he rises 20 ticks later.
-- Verzik: Phase 2 (below the throne, her P1 death playing) / Phase 3 (either side of P2, her P2 death after 4 ticks).
+  Phase 3 - risen, a hitpoint over his screech, no spits until the party's first hit.
+- Verzik: Phase 2 (below the throne, her P1 death playing) / Phase 3 (either side of P2 on 2 hitpoints, idle until the
+  party's first hit, which kills her into P3).
+- Maiden freeze practice re-arms itself once the set is all frozen, dead or into her (through the 30% set).
+- Menu also has Gear; right-click: Practice, Reset, Prepot, Toggle deaths, Return to lobby.
 - Every start but Maiden's waits for a 3-2-1 over the leader's head before the room's clock starts. Reset (the
   tomato's second op) runs the room's last practice start again (`SoloRoom.practice`); Maiden's restarts her room and re-arms.

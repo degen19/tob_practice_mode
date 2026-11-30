@@ -173,6 +173,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (party.isNotEmpty() && t >= FIRST_ATTACK && (t - FIRST_ATTACK) % ATTACK_EVERY == 0) attack(target(party))
         flicks.clear()
         crabs()
+        rearmFreeze()
         splats(party)
         bloodSpawns()
     }
@@ -200,8 +201,21 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     /** The next hit from the party on her takes her to her next crab set. */
     private var freezeArmed = false
 
+    /** The phase whose crab set already armed the next one. */
+    private var rearmedFor = -1
+
     fun freezePractice(scale: Int) {
         freezeScale = scale
+        freezeArmed = true
+        rearmedFor = -1
+    }
+
+    /** Freeze practice: once the set is all frozen, dead or into her, the party's next hit brings the next set. */
+    private fun rearmFreeze() {
+        if (freezeScale <= 0 || freezeArmed || phase !in 1 until PROC_PCT.size || rearmedFor == phase) return
+        val set = crabs.filter { it.wave == PROC_PCT[phase - 1] }
+        if (set.any { it.leakedAt < 0 && !it.arrived && it.npc.isSlotAssigned && it.npc.hitpoints > 0 && !frozen(it.npc) }) return
+        rearmedFor = phase
         freezeArmed = true
     }
 

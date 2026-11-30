@@ -102,6 +102,9 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     var nulls = 0
         private set
     private var bossAt = -1
+
+    /** The tomato's Boss spawn: Vasilias comes [PRACTICE_BOSS_CYCLES_SAVED] cycles sooner than after a real cleanup. */
+    private var quickBoss = false
     private var boss: Npc? = null
 
     /** Who Vasilias goes for: one of the party, picked the moment his drop-in finishes (he never wanders). */
@@ -125,6 +128,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         nulls = 0
         lastWaveAt = 0
         bossAt = -1
+        quickBoss = false
         boss = null
         bossTarget = null
         bossDead = -1
@@ -151,6 +155,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         practiceStart(access, BOSS_PRACTICE_TILES) {
             wave = WAVES.size
             nextWaveAt = Int.MAX_VALUE
+            quickBoss = true
         }
     }
 
@@ -255,7 +260,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     private fun cleanupEnd() {
         if (wave < WAVES.size || bossAt >= 0 || roomCount() > 0 || Int.MAX_VALUE in dying) return
         recordEvent(122, "\"nyloWave\":{\"wave\":$wave,\"nylosAlive\":0,\"roomCap\":$CAP_LATE}")
-        bossAt = t + Math.floorMod(WAVE_TICK - instanceTick, CYCLE) + CYCLE * (BOSS_CYCLES - 1)
+        bossAt = t + Math.floorMod(WAVE_TICK - instanceTick, CYCLE) + CYCLE * (BOSS_CYCLES - 1 - if (quickBoss) PRACTICE_BOSS_CYCLES_SAVED else 0)
         lastGoneAt = t
         logger.info { "nylocas: last one gone at t$t, Vasilias at t$bossAt" }
     }
@@ -673,7 +678,11 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         }
         if (t == bossAt + BOSS_DROP) {
             form('M')
-            bossNext = t + MELEE_FIRST
+            // his first swing is the tick after his drop-in ends, at whoever's nearest (Blert: 38 of 50 trios at spawn +3,
+            // the rest at +6, every one at the closest player)
+            bossNext = t + SPAWN_MELEE_FIRST
+            val bc = real(b.coords)
+            bossTarget = party.minByOrNull { q -> real(q.coords).let { boxDist(it.x, it.z, bc.x, bc.z, bc.x + BOSS_SIZE - 1, bc.z + BOSS_SIZE - 1) } }
         } else if (bossStyle != '-' && t - formAt == FORM_TICKS) {
             form("MRG".filter { it != bossStyle }[rand(2)])
             bossNext = if (bossStyle == 'M') t + MELEE_FIRST else maxOf(t + RANGED_FIRST, bossLast + RANGED_GAP)
@@ -697,9 +706,10 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val delay = if (bossStyle == 'M') 1 else shot(if (bossStyle == 'R') "spotanim.tob_nylocas_rangedprojectile_size2" else BOSS_MAGE_PROJ, b, p, magic = bossStyle != 'R', fromTile = true)
         val roll = rand(0, BOSS_MAX)
         val prayer = prayerFor(bossStyle)
+        val melee = bossStyle == 'M'
         later(delay) {
             if (p !in party()) return@later
-            hurt(p, if (prays(p, prayer)) roll / 4 else roll, source = b)
+            hurt(p, if (!prays(p, prayer)) roll else if (melee) 0 else roll / 4, source = b)
         }
     }
 
@@ -883,6 +893,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val BOSS_X = 3293
         const val BOSS_Y = 4246
         const val BOSS_SIZE = 4
+        const val PRACTICE_BOSS_CYCLES_SAVED = 2
         val BOSS_PRACTICE_TILES = listOf(CoordGrid(3294, 4243, 0), CoordGrid(3292, 4243, 0), CoordGrid(3297, 4243, 0), CoordGrid(3291, 4245, 0), CoordGrid(3298, 4245, 0))
         const val TAG_RIGHT = 1
         const val TAG_WRONG = 2
@@ -897,6 +908,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val BOSS_DROP = 2
         const val FORM_TICKS = 10
         const val MELEE_FIRST = 4
+        const val SPAWN_MELEE_FIRST = 1
         const val MELEE_GAP = 4
         const val RANGED_FIRST = 5
         const val RANGED_GAP = 8

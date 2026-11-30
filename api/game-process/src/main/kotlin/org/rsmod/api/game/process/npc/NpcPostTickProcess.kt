@@ -175,10 +175,10 @@ constructor(
         try {
             block(this)
         } catch (e: Exception) {
-            registry.del(this)
+            if (!survivesErrors) registry.del(this)
             exceptionHandler.handle(e) { "Error processing post-tick for npc: $this." }
         } catch (e: NotImplementedError) {
-            registry.del(this)
+            if (!survivesErrors) registry.del(this)
             exceptionHandler.handle(e) { "Error processing post-tick for npc: $this." }
         }
 }

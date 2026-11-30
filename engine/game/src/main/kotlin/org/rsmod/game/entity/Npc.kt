@@ -88,6 +88,9 @@ public class Npc(
     public var respawnDir: Direction = type.respawnDir
     public var respawns: Boolean = false
 
+    /** Kept in the world when its cycle throws (the error is still logged), for NPCs a script manages itself. */
+    public var survivesErrors: Boolean = false
+
     public var mode: NpcMode? = type.defaultMode
 
     /**

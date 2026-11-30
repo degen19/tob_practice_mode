@@ -133,6 +133,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     override fun build() {
         showThrone(false)
         phase = 0
+        practiceHold = false
         dead = -1
         attacks = 0
         zaps = 0
@@ -238,6 +239,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         }
 
     override fun land(npc: Npc, hit: Hit): Int? {
+        if (npc === verzik && practiceHold && attacker(hit) != null) practiceHold = false
         if (pillars.any { it.npc === npc }) return 0
         if (npc === athanatos) {
             if (hit.queueTag == POISON_QUEUED || poisoned(hit.righthandType()?.name)) {
@@ -520,6 +522,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             redCrabs.clear()
             return
         }
+        if (practiceHold) return
         athanatosTick(v)
         redsTick(v)
         val p = inside() ?: return
@@ -1408,8 +1411,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     /**
      * The rotten tomato's phase starts. 2: the party below her throne as P1 ends, everyone topped up, her P1 death
-     * playing out into P2 as in a raid. 3: the party either side of her P2 form, which dies into P3 once they've had
-     * [PRACTICE_SETTLE_TICKS] to settle.
+     * playing out into P2 as in a raid. 3: the party either side of her P2 form on her last hitpoints, doing nothing
+     * until the party's first hit, which kills her into P3.
      */
     fun practicePhase(access: ProtectedAccess, to: Int) {
         for (p in d.players) if (p.isSlotAssigned && contains(p.coords)) takeDawnbringer(p)
@@ -1437,9 +1440,14 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         verzik = nv
         phase = 2
         phaseAt = t
+        nv.hitpoints = PRACTICE_LAST_HP
+        reds = true
         nextAttack = Int.MAX_VALUE
-        later(PRACTICE_SETTLE_TICKS) { if (phase == 2 && verzik === nv) p2Killed = true }
+        practiceHold = true
     }
+
+    /** The tomato's Phase 3: she stands still on her last hitpoints until the party's first hit lands. */
+    private var practiceHold = false
 
     /** The Dawnbringer on the tile the party hits her from in P1 (in the middle of her south side). */
     private fun dropDawnbringer() {
@@ -1509,7 +1517,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val DAWN_TILE = CoordGrid(P1_X + P1_SIZE / 2, P1_Y - 1, 0)
         const val P2_X = 3167
         const val P2_Y = 4313
-        const val PRACTICE_SETTLE_TICKS = 4
+        const val PRACTICE_LAST_HP = 2
         val P2_PRACTICE_TILES = listOf(CoordGrid(3168, 4322, 0), CoordGrid(3166, 4322, 0), CoordGrid(3170, 4322, 0), CoordGrid(3167, 4321, 0), CoordGrid(3169, 4321, 0))
         val P3_PRACTICE_TILES = listOf(CoordGrid(3166, 4314, 0), CoordGrid(3170, 4314, 0), CoordGrid(3166, 4313, 0), CoordGrid(3170, 4313, 0), CoordGrid(3166, 4315, 0))
         const val P3_X = 3165

@@ -137,6 +137,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         exhumeds = 0
         firstExhumed = -1
         practiceRiseAt = -1
+        practiceHold = false
         screechAt = -1
         heals = 0
         gaze = -1
@@ -181,6 +182,10 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     override fun land(npc: Npc, hit: Hit): Int? {
         if (npc !== xarpus) return null
         if (phase == 0 || dead >= 0) return 0
+        if (practiceHold && attacker(hit) != null) {
+            practiceHold = false
+            nextSpit = t + SPIT_EVERY
+        }
         // every hitsplat from the quarter he's staring at comes back: 50-75, raised by 40% of the boost his exhumed
         // heals gave him (wiki), so a scythe's three splats are three spits back
         if (phase == 3 && hit.isFromPlayer) {
@@ -294,6 +299,24 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         }
     }
 
+    /**
+     * The rotten tomato's Phase 3: he's risen and a hitpoint over his screech, and stays put without spitting until the
+     * party's first hit (the one that should push him under it).
+     */
+    fun practicePhase3(access: ProtectedAccess) {
+        practiceStart(access, P3_PRACTICE_TILES) {
+            exhumeds = scale.exhumeds
+            firstExhumed = t
+            practiceRiseAt = t
+            rise()
+            xarpus.hitpoints = hp * SCREECH_PCT / 100 + 1
+            practiceHold = true
+        }
+    }
+
+    /** Phase 3 practice: no spits until the party's first hit on him lands. */
+    private var practiceHold = false
+
     private fun exhumedTile(): CoordGrid {
         repeat(60) {
             val c = CoordGrid(rand(ARENA_MIN_X, ARENA_MAX_X), rand(ARENA_MIN_Y, ARENA_MAX_Y), 1)
@@ -354,7 +377,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         for (p in party) poison(p)
         for (p in party) trample(p)
         // the 4-tick rhythm never shifts: a spit with nobody to aim at is skipped, not delayed
-        if (phase == 2 && t >= nextSpit) {
+        if (phase == 2 && t >= nextSpit && !practiceHold) {
             while (nextSpit <= t) nextSpit += SPIT_EVERY
             if (party.isNotEmpty()) spit()
         }
@@ -618,6 +641,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val POOL_MAX = 8
         const val POISON_SEVERITY = 10
         const val SCREECH_PCT = 25
+        val P3_PRACTICE_TILES = listOf(CoordGrid(3170, 4383, 1), CoordGrid(3168, 4383, 1), CoordGrid(3172, 4383, 1), CoordGrid(3166, 4387, 1), CoordGrid(3174, 4387, 1))
         const val THROW_AFTER = 2
 
         /** The middle of his pool: solid while he's in it (the owner's). */

@@ -237,3 +237,12 @@ Blert (80 rooms with the boss, 1,528 attacks; `tools/blert`, `/home/claude/blert
 Leads: whether the change point itself moves (his HP thresholds vs a timer), targeting/line of sight on the change
 tick, melee walking into range, and Blert's tick for the change (the id change is seen by the client a tick late?).
 The friend's recordings have his anims and npc_change events on client ticks to settle it.
+
+## Admin, 30 Nov 16:40 (the owner's notes): Vasilias's first swing and Protect from Melee
+- First attack after the spawn: Blert's 50 trios have him melee 2 ticks after the spawn (as ours), then his first swing
+  at spawn +3 in 38 and +6 in 12, always at the closest player (beside him). Ours waited until +6 and picked at random:
+  now `SPAWN_MELEE_FIRST = 1` after the drop and the target is the nearest. The +6 cases mostly had someone under him at
+  spawn +2 - not modelled beyond his usual walk-out-and-retry; yours to refine.
+- Protect from Melee now blocks his melee fully (the owner: it hit through); ranged and magic still take a quarter
+  through prayer - check against the recordings.
+- The tomato's Boss spawn practice brings him 2 cycles sooner (`PRACTICE_BOSS_CYCLES_SAVED`); a real cleanup is unchanged.

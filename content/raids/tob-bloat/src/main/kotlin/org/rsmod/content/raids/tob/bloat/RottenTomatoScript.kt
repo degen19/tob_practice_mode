@@ -5,6 +5,10 @@ import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.script.onOpHeld1
 import org.rsmod.api.script.onOpHeld2
+import org.rsmod.api.script.onOpHeld3
+import org.rsmod.api.script.onOpHeld4
+import org.rsmod.api.script.onOpHeld5
+import org.rsmod.api.player.PracticeSettings
 import org.rsmod.content.raids.tob.solo.MaidenSolo
 import org.rsmod.content.raids.tob.solo.NyloSolo
 import org.rsmod.content.raids.tob.solo.SoloRaids
@@ -18,12 +22,19 @@ import org.rsmod.plugin.scripts.ScriptContext
 /**
  * The rotten tomato. Practice: a boss, then where in its fight to start (the room is built first if you're elsewhere).
  * Maiden's freeze practice restarts her room with the next crab set armed; every other start puts the party at that
- * point of the fight after a 3-2-1. Reset runs the room's last practice start again.
+ * point of the fight after a 3-2-1. Reset runs the room's last practice start again. Gear (in the menu), Prepot, player
+ * deaths and Return to lobby are the potato's own.
  */
 class RottenTomatoScript @Inject constructor(private val solo: SoloRaids) : PluginScript() {
     override fun ScriptContext.startup() {
         onOpHeld1(TOMATO) { practice() }
         onOpHeld2(TOMATO) { reset() }
+        onOpHeld3(TOMATO) { solo.prePot?.invoke(this) ?: mes("Pre-potting isn't ready yet.") }
+        onOpHeld4(TOMATO) {
+            PracticeSettings.noDeaths = !PracticeSettings.noDeaths
+            mes("Player deaths: ${if (PracticeSettings.noDeaths) "<col=ff0000>off</col>" else "<col=00ff00>on</col>"}.")
+        }
+        onOpHeld5(TOMATO) { solo.returnToLobby?.invoke(this) }
     }
 
     private fun ProtectedAccess.reset() {
@@ -33,16 +44,25 @@ class RottenTomatoScript @Inject constructor(private val solo: SoloRaids) : Plug
     }
 
     private suspend fun ProtectedAccess.practice() {
-        when (menu("Theatre practice", MAIDEN, NYLOCAS, XARPUS, VERZIK, "Cancel")) {
+        when (menu("Theatre practice", MAIDEN, NYLOCAS, XARPUS, VERZIK, "Gear", "Cancel")) {
             0 -> maiden()
             1 -> if (menu(NYLOCAS, "Boss spawn", "Back") == 0) remember(room<NyloSolo>(TobRoom.NYLOCAS)) { a -> practiceBossSpawn(a) } else practice()
-            2 -> if (menu(XARPUS, "Phase 2", "Back") == 0) remember(room<XarpusSolo>(TobRoom.XARPUS)) { a -> practicePhase2(a) } else practice()
+            2 ->
+                when (menu(XARPUS, "Phase 2", "Phase 3", "Back")) {
+                    0 -> remember(room<XarpusSolo>(TobRoom.XARPUS)) { a -> practicePhase2(a) }
+                    1 -> remember(room<XarpusSolo>(TobRoom.XARPUS)) { a -> practicePhase3(a) }
+                    else -> practice()
+                }
             3 ->
                 when (menu("$VERZIK: choose phase", "Phase 2", "Phase 3", "Back")) {
                     0 -> remember(room<VerzikSolo>(TobRoom.VERZIK)) { a -> practicePhase(a, 2) }
                     1 -> remember(room<VerzikSolo>(TobRoom.VERZIK)) { a -> practicePhase(a, 3) }
                     else -> practice()
                 }
+            4 -> {
+                ifClose()
+                solo.gearStand?.invoke(this) ?: mes("The supplies aren't ready yet.")
+            }
             else -> ifClose()
         }
     }
