@@ -2,7 +2,6 @@ package org.rsmod.content.raids.tob.solo
 
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
-import org.rsmod.api.combat.commons.player.combatPlayDefendAnim
 import org.rsmod.api.instances.InstanceSession
 import org.rsmod.api.invtx.invAdd
 import org.rsmod.api.player.PracticeSettings
@@ -603,8 +602,6 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             val boots = q.worn[FEET_SLOT]?.id == INSULATED_BOOTS.asRSCM(RSCMType.OBJ)
             hurt(q, if (boots) roll * (100 - ZAP_BOOTS_PERCENT) / 100 else roll, source = v)
             q.spotanim(ZAP_SHOCK)
-            // the jolt: your block animation as it lands, as any NPC hit plays it (an attack animation outranks it)
-            q.combatPlayDefendAnim()
             sound(ZAP_SOUND, real(q.coords), P2_SOUND_RADIUS)
         }
     }
