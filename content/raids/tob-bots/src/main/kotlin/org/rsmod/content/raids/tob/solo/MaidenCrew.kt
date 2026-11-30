@@ -289,7 +289,7 @@ class MaidenCrew(
         val bots = crew.associateBy { it.player }
         val near = party.withIndex().map { (i, p) -> Triple(p, room.centreDist(room.real(p.coords)), i) }.sortedWith(compareBy({ it.second }, { it.third }))
         var target = near.first().first
-        val flinching = HashSet<Player>()
+        val flinching = HashMap<Player, Int>()
         val safe = { p: Player -> p.hitpoints > room.autoMax / 2 + TANK_MARGIN }
         val tanks = near.indices.filter { near[it].first.vars["varbit.vengeance_rebound"] == 1 && safe(near[it].first) } + near.indices.filter { safe(near[it].first) }
         for (k in tanks) {
@@ -297,29 +297,32 @@ class MaidenCrew(
             val q = near[k]
             val before = near.subList(0, k)
             if (before.any { b -> b.first !in bots || b.first.actionDelay <= clock.cycle || !(q.second < b.second + FLINCH || (q.second == b.second + FLINCH && q.third < b.third)) }) continue
-            before.forEach { flinching += it.first }
+            for (b in before) flinching[b.first] = (1..FLINCH).first { n -> q.second < b.second + n || (q.second == b.second + n && q.third < b.third) }
             target = q.first
             break
         }
-        for (p in flinching) flinch(p)
+        for ((p, n) in flinching) flinch(p, n)
         val tank = bots[target]
         if (tank != null) {
             room.flicks += tank.player
             if (tank.player.actionDelay > clock.cycle) flick(tank.player)
         }
         for (b in crew) b.predodgeAt = t + 1
-        trace { "t$t her attack: ${tank?.role ?: target.username}, flinching ${flinching.mapNotNull { bots[it]?.role }} ${near.joinToString { "${bots[it.first]?.role}:${it.second}" }}" }
-        return flinching
+        trace { "t$t her attack: ${tank?.role ?: target.username}, flinching ${flinching.entries.mapNotNull { (p, n) -> bots[p]?.let { "${it.role} $n" } }} ${near.joinToString { "${bots[it.first]?.role}:${it.second}" }}" }
+        return flinching.keys
     }
 
-    /** Two tiles out from her centre, never onto her blood: straight out first, else the nearest clean tile as far. */
-    private fun flinch(p: Player) {
+    /**
+     * [by] tiles out from her centre (one when that's enough to put the tank in front), never onto her blood: straight
+     * out first, else the nearest clean tile as far.
+     */
+    private fun flinch(p: Player, by: Int) {
         val here = room.real(p.coords)
         val dx = Integer.signum(here.x - room.centre.x).takeIf { it != 0 } ?: 1
         val dz = Integer.signum(here.z - room.centre.z)
-        val out = room.centreDist(here) + FLINCH
-        val ring = (-FLINCH..FLINCH).flatMap { ax -> (-FLINCH..FLINCH).map { az -> CoordGrid(here.x + ax, here.z + az, here.level) } }
-        val dest = (listOf(CoordGrid(here.x + dx * FLINCH, here.z + dz * FLINCH, here.level)) + ring.sortedBy { maxOf(abs(it.x - here.x - dx * FLINCH), abs(it.z - here.z - dz * FLINCH)) })
+        val out = room.centreDist(here) + by
+        val ring = (-by..by).flatMap { ax -> (-by..by).map { az -> CoordGrid(here.x + ax, here.z + az, here.level) } }
+        val dest = (listOf(CoordGrid(here.x + dx * by, here.z + dz * by, here.level)) + ring.sortedBy { maxOf(abs(it.x - here.x - dx * by), abs(it.z - here.z - dz * by)) })
             .firstOrNull { room.centreDist(it) >= out && room.inArena(it) && !room.blocked(it) && !room.bloody(it) } ?: return
         VarPlayerIntMapSetter.set(p, "varp.option_run", 1)
         bots.walk(p, room.at(dest))
@@ -352,12 +355,14 @@ class MaidenCrew(
         val far = party.maxByOrNull { room.gapToHer(it) }
         val struck = { c: CoordGrid -> c in party || (far != null && far != here && maxOf(abs(c.x - far.x), abs(c.z - far.z)) <= 1) }
         val left = pending30s(b)
+        val lure = b.dinNext?.takeIf { quad && dinhNext(b, upcoming(b)) && crabRef(it.key)?.id == "N2" }?.pos?.let { CoordGrid(it[0] + ROOM_X, ROOM_Y - it[1], here.level) }
         val to =
             (-FLINCH..FLINCH).flatMap { dx -> (-FLINCH..FLINCH).map { dz -> CoordGrid(here.x + dx, here.z + dz, here.level) } }
                 .filter { maxOf(abs(it.x - here.x), abs(it.z - here.z)) == FLINCH }
-                .filter { room.inArena(it) && !room.under(it) && !room.bloody(it) && !struck(it) && if (beside) room.besideHer(it) else room.gapToHer(it) in gap - 1..gap }
+                .filter { room.inArena(it) && !room.under(it) && !room.bloody(it) && !struck(it) && (it == lure || if (beside) room.besideHer(it) else room.gapToHer(it) in gap - 1..gap) }
                 .minWithOrNull(
                     compareBy(
+                        { if (it == lure) 0 else 1 },
                         { if ((awaits30s(b) || waits30s(b)) && !covers(it)) 1 else 0 },
                         { if (reaches(it, left)) 0 else 1 },
                         { if (b.dps != null) room.gapToHer(it) else abs(room.gapToHer(it) - gap) },
@@ -648,7 +653,7 @@ class MaidenCrew(
      */
     private fun dinhSpot(b: Bot): IntArray? {
         val next = upcoming(b)
-        if (!b.dinDone && (next in DINH_LINES || (quad && next == "qs1"))) return b.dinNext?.pos
+        if (!b.dinDone && (next in DINH_LINES || (quad && next == "qs1"))) return b.dinNext?.let { lureFrom(it) }
         val surge = if (!b.surged && "surge" in b.seq.drop(b.step)) SURGE_SPEC else 0
         val second = next == "tdin2" && b.dinDone && !b.din2Done && b.spec + surge >= DINH_COST
         if (!second) return null
@@ -660,7 +665,19 @@ class MaidenCrew(
             b.dinNext = dinPick(0, inflightKeys(curT, false), b, RUN * max(1, curT - t))?.takeIf { it.n >= params.secondDinhMin }
             curT = keep
         }
-        return b.dinNext?.pos
+        return b.dinNext?.let { lureFrom(it) }
+    }
+
+    /**
+     * The tile the melee waits on for its Dinh's: for one on an N2, [LURE] tiles south of its spot (the owner) - clicked
+     * off its cooldown the game runs it in and it swings on the tick, and her blood aimed at it lands behind it; else the
+     * spot itself.
+     */
+    private fun lureFrom(o: DinOpt): IntArray {
+        if (crabRef(o.key)?.id != "N2") return o.pos
+        val at = CoordGrid(o.pos[0] + ROOM_X, ROOM_Y - o.pos[1] - LURE, 0)
+        if (!room.inArena(at) || room.under(at) || room.blocked(at) || room.bloody(at) || !notSouth(at) || underCrab(at, curT)) return o.pos
+        return intArrayOf(o.pos[0], o.pos[1] + LURE)
     }
 
     /**
@@ -3020,6 +3037,8 @@ class MaidenCrew(
         val c = crabs.firstOrNull { it.npc === o.target } ?: return true
         val here = room.real(p.coords)
         val offSouth = { at: CoordGrid -> o.move == Move.Dinh && c.id == "N2" && ROOM_Y - at.z < c.y + 2 }
+        val run = { at: CoordGrid -> CoordGrid(at.x, at.z + (ROOM_Y - at.z - c.y - 2), at.level) }
+        if (o.move == Move.Dinh && c.id == "N2" && !offSouth(here) && (here.x - ROOM_X) in c.x..c.x + 1 && (ROOM_Y - here.z) - (c.y + 2) in 1..RUN && !room.bloody(run(here))) return true
         // the game's step to meet it is a tile: fine unless there's blood it could step them onto
         if (!offSouth(here) && (besideAt(here, c) || (-1..1).none { dx -> (-1..1).any { dz -> room.bloody(CoordGrid(here.x + dx, here.z + dz, here.level)) } })) return true
         if (c.frozenTo < t + 1 && p.actionDelay >= clock.cycle - MEET_WAIT) {
@@ -3194,6 +3213,7 @@ class MaidenCrew(
         const val W_OUT = 1.2
         const val ORDER_TICKS = 6
         const val FLINCH = 2
+        const val LURE = 2
         /** Hitpoints over a prayed max hit that a tank keeps for the blood under it. */
         const val TANK_MARGIN = 5
         const val PREDODGE_TICKS = 2
