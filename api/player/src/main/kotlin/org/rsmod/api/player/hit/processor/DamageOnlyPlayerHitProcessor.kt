@@ -3,6 +3,7 @@ package org.rsmod.api.player.hit.processor
 import jakarta.inject.Inject
 import kotlin.math.min
 import org.rsmod.api.player.cheat.adminGodMode
+import org.rsmod.api.player.cheat.hitpointsKept
 import org.rsmod.api.player.death.recordDeathCause
 import org.rsmod.api.player.death.resolveDeathCause
 import org.rsmod.api.player.events.PlayerHitEvents
@@ -33,7 +34,7 @@ constructor(
         }
 
         val oldHitpoints = hitpoints
-        val damage = min(oldHitpoints, hit.damage)
+        val damage = if (hitpointsKept) 0 else min(oldHitpoints, hit.damage)
         if (damage > 0) {
             statSub("stat.hitpoints", constant = damage, percent = 0)
             hit.recordDamageOn(this, damage, playerList, npcList)

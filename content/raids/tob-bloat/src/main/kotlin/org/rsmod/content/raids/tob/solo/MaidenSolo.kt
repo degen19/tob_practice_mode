@@ -1,8 +1,10 @@
 package org.rsmod.content.raids.tob.solo
 
 import org.rsmod.api.instances.InstanceSession
+import org.rsmod.api.player.cheat.hitpointsKeptUntil
 import org.rsmod.api.player.output.soundSynth
 import org.rsmod.api.player.stat.statSub
+import org.rsmod.api.player.stat.baseHitpointsLvl
 import org.rsmod.api.player.stat.hitpoints
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
@@ -201,25 +203,44 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     /** The next hit from the party on her takes her to her next crab set. */
     private var freezeArmed = false
 
-    /** The phase whose crab set already armed the next one. */
+    /** The crab set (by the tick it came in) that already armed the next one. */
     private var rearmedFor = -1
 
     fun freezePractice(scale: Int) {
         freezeScale = scale
         freezeArmed = true
         rearmedFor = -1
+        lastSetAt = -1
     }
 
-    /** Freeze practice: once the set is all frozen, dead or into her, the party's next hit brings the next set. */
+    /**
+     * Freeze practice: hits on the party show but take no hitpoints, and once the last set is all frozen, dead or into
+     * her the party's next hit brings the next one. After her 30% set she's put back to full, so the sets keep coming.
+     */
     private fun rearmFreeze() {
-        if (freezeScale <= 0 || freezeArmed || phase !in 1 until PROC_PCT.size || rearmedFor == phase) return
-        val set = crabs.filter { it.wave == PROC_PCT[phase - 1] }
+        if (freezeScale <= 0) return
+        for (p in listOf(owner) + helpers) {
+            if (!p.isSlotAssigned || !contains(p.coords)) continue
+            p.hitpointsKeptUntil = d.mapClock.cycle + 1
+            if (p.hitpoints < p.baseHitpointsLvl) p.statMap.setCurrentLevel("stat.hitpoints", p.baseHitpointsLvl.toByte())
+        }
+        if (freezeArmed || phase == 0 || rearmedFor == lastSetAt) return
+        val set = crabs.filter { it.born == lastSetAt }
         if (set.any { it.leakedAt < 0 && !it.arrived && it.npc.isSlotAssigned && it.npc.hitpoints > 0 && !frozen(it.npc) }) return
-        rearmedFor = phase
+        rearmedFor = lastSetAt
+        if (phase == PROC_PCT.size) {
+            phase = 0
+            transmog(maiden, PHASES[0])
+            maiden.hitpoints = maiden.baseHitpointsLvl
+        }
         freezeArmed = true
     }
 
+    /** The room tick the latest crab set came in on. */
+    private var lastSetAt = -1
+
     private fun spawnCrabs() {
+        lastSetAt = t
         val count = (CRABS_EACH * if (freezeScale > 0) freezeScale else party().size).coerceIn(CRABS_EACH, CRAB_SPOTS.size)
         val left = CRAB_SPOTS.indices.toMutableList()
         val forced = FORCED_SPAWNS?.getOrNull(phase - 1)

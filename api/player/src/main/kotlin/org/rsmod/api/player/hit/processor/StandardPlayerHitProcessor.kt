@@ -1,5 +1,6 @@
 package org.rsmod.api.player.hit.processor
 
+import org.rsmod.api.player.cheat.hitpointsKept
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import dev.openrune.types.ItemServerType
@@ -42,7 +43,7 @@ public object StandardPlayerHitProcessor : QueuedPlayerHitProcessor {
         // TODO(combat): Process degradation, ring of recoil, retribution, etc.
 
         val oldHitpoints = player.hitpoints
-        val damage = min(oldHitpoints, hit.damage)
+        val damage = if (player.hitpointsKept) 0 else min(oldHitpoints, hit.damage)
         if (damage > 0) {
             statSub("stat.hitpoints", constant = damage, percent = 0)
             recordHitDamage(player, hit, damage)
