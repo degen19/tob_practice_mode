@@ -453,12 +453,20 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
      * keeps off (1.0 blocks it all, 0.5 halves it). The damage is worked out here, so the hit goes in typeless.
      */
     /** Queues a hit on [p] ([delay] ticks); returns the damage it will deal (after Entry mode and prayer). */
-    fun hurt(p: Player, damage: Int, prayer: String? = null, blocks: Double = 1.0, source: Npc? = null, delay: Int = 1): Int {
+    fun hurt(
+        p: Player,
+        damage: Int,
+        prayer: String? = null,
+        blocks: Double = 1.0,
+        source: Npc? = null,
+        delay: Int = 1,
+        hitmark: dev.openrune.types.HitmarkTypeGroup = org.rsmod.api.config.refs.done.hitmark_groups.regular_damage,
+    ): Int {
         var dmg = if (entryMode) damage / 2 else damage
         if (prayer != null && p.vars[protectVarbit(prayer)] == 1) dmg = (dmg * (1.0 - blocks)).toInt()
         dmg = dmg.coerceAtLeast(0)
         val delay = delay.coerceAtLeast(1)
-        if (source != null && source.isSlotAssigned) p.queueHit(source, delay, HitType.Typeless, dmg, d.playerHits) else p.queueHit(delay, HitType.Typeless, dmg, d.playerHits)
+        if (source != null && source.isSlotAssigned) p.queueHit(source, delay, HitType.Typeless, dmg, d.playerHits, hitmark) else p.queueHit(delay, HitType.Typeless, dmg, d.playerHits, hitmark)
         return dmg
     }
 
