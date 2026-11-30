@@ -1254,11 +1254,11 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     }
 
     /**
-     * The chasing crabs stand for 3 ticks, then step at you a tile a tick (diagonally when that doesn't put them on your
-     * tile), waiting beside you rather than stepping on. From 5 ticks old, the first tick one is right beside you (not
-     * diagonally) it locks: it never moves again and pops 2 ticks later, gone 3 ticks after that, wherever you've gone.
-     * One that reaches you on its first step still waits for 5 ticks old. The raid recordings' solo crabs: 18 of 19
-     * pop on that tick, from the same path.
+     * The chasing crabs, as the owner's crab sim has them (frame for frame): they stand for 3 ticks, then step a tile a
+     * tick (diagonally when that doesn't put them on your tile) toward the tile you stood on last tick, waiting beside
+     * you rather than stepping on. From 5 ticks old, the tick one is right beside you (not diagonally) it locks and never
+     * moves again; it pops the next tick, and the blast hurts you by where you stand a tick after that. Gone 3 ticks
+     * after the pop.
      */
     private fun crawlersTick() {
         val p = inside()
@@ -1287,8 +1287,13 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             if (c.lockAt >= 0 && t - c.lockAt == CRAWLER_POP) {
                 gfx(NyloLooks.detonateGfx(c.style), here)
                 n.anim(NyloLooks.detonateSeq(c.style))
-                val dmg = p?.let { q -> crabDamage(here, real(q.coords))?.let { hurt(q, it, source = n) } }
-                logger.info { "verzik crab popped at age $age (stopped at ${c.lockAt - c.born}) at $here, player ${p?.let { real(it.coords) }}, damage $dmg" }
+                val at = here
+                // the blast is judged where you stand once the tick after the pop has moved you (the owner's sim)
+                later(CRAWLER_BLAST_TICKS) {
+                    val q = inside() ?: return@later
+                    val dmg = crabDamage(at, real(q.coords))?.let { hurt(q, it, source = n) }
+                    logger.info { "verzik crab blast from $at, player ${real(q.coords)}, damage $dmg" }
+                }
                 n.hitpoints = 0
                 later(CRAWLER_POP_TICKS) { if (n.isSlotAssigned) despawn(n) }
             }
@@ -1321,10 +1326,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     }
 
     /**
-     * A pop's damage by ring around the 2x2 crab: under it, then each ring out, to three tiles away. The south-east
-     * corner tile of each ring (and of the crab) counts as the next ring out. The friend's raid recordings, normal
-     * mode, positions as the pop went off: a tile out 40, two out 24 (4 of 5), three out 7 (28 of 29), four out
-     * nothing (56 of 58).
+     * A pop's damage by severity ring around the 2x2 crab: under it 46, then 40, 23 and 10 a ring out, to three tiles
+     * away. The south-east corner tile of each ring (and of the crab) counts as the next ring out. 23 and 10 are the
+     * owner's sim; 40 and 46 aren't in it (40 from a recorded trio pop, 46 a guess).
      */
     private fun crabDamage(sw: CoordGrid, target: CoordGrid): Int? {
         val dx = target.x - sw.x
@@ -1505,8 +1509,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val CRAWLER_POP_TICKS = 3
         const val CRAWLER_FIRST_STEP = 3
         const val CRAWLER_LOCK_AGE = 5
-        const val CRAWLER_POP = 2
-        val CRAWLER_RING_DAMAGE = listOf(46, 40, 24, 7)
+        const val CRAWLER_POP = 1
+        const val CRAWLER_BLAST_TICKS = 3
+        val CRAWLER_RING_DAMAGE = listOf(46, 40, 23, 10)
         const val BOUNCE_MAX = 45
         const val STOMP_MAX = 82
         const val BOUNCE_TILES = 3
