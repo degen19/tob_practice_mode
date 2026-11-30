@@ -144,7 +144,8 @@ constructor(
         hearts.activate(access, HeartType.Saturated)
         for (row in afterHeart) potions.apply(access, row.effect)
         setHitpoints(player)
-        player.mes("You're pre-potted: 121 Hitpoints, and a menaphite remedy, divine ranging, divine super combat, saturated heart, stamina and extended anti-venom+.")
+        player.statMap.setCurrentLevel(PRAYER, access.statBase(PRAYER).toByte())
+        player.mes("You're pre-potted: 121 Hitpoints, full prayer, and a menaphite remedy, divine ranging, divine super combat, saturated heart, stamina and extended anti-venom+.")
     }
 
     private fun potion(obj: String): PotionRow {
@@ -167,6 +168,7 @@ constructor(
 
     private companion object {
         const val HITPOINTS = "stat.hitpoints"
+        const val PRAYER = "stat.prayer"
         const val PRE_POT_HITPOINTS = 121
         val BEFORE_HEART = listOf("obj.4dosestatrenewal", "obj.4dosedivinerange", "obj.4dosedivinecombat")
         val AFTER_HEART = listOf("obj.4dosestamina", "obj.extended_antivenom+4")
