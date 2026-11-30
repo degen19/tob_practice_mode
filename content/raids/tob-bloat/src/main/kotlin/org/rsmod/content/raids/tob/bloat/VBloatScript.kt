@@ -131,6 +131,7 @@ constructor(
     private val logger = InlineLogger()
 
     override fun ScriptContext.startup() {
+        org.rsmod.game.entity.StallRules.holdIn { p -> rooms.forPlayer(p) != null }
         onEvent<GameLifecycle.StartCycle> { tickRooms() }
         onOpLoc1(BARRIER) { barrier(it.loc) }
         if (System.getenv("TOB_BARRIERS") != null) onEvent<GameLifecycle.StartCycle> { if (mapClock.cycle == 5) scanBarriers() }

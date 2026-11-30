@@ -75,6 +75,8 @@ constructor(
     private val logger = InlineLogger()
 
     override fun ScriptContext.startup() {
+        // of the Theatre's rooms only Bloat stops you moving through a stall (the owner)
+        org.rsmod.game.entity.StallRules.holdIn { p -> raids.byOwner.values.any { it.id == TobRoom.BLOAT && it.contains(p.coords) } }
         // Hide/Show on the nylocas counter and the instance timer is the client's own (tob_nylo_count_toggle); nothing to do here
         onIfOverlayButton("component.tob_nylo_count:box") {}
         onIfOverlayButton(InstanceTimer.BOX) {}
@@ -948,8 +950,8 @@ object SoloBarrier {
             val here = room.real(player.coords)
             val inside = room.inArena(here)
             val watching = player in room.watchers
-            if (!inside) {
-                if (room.cleared) return mes("The room is clear: head on.")
+            // a cleared room's barrier lets you through either way, as often as you like (the owner)
+            if (!inside && !room.cleared) {
                 if (watching && room.t < 0 && room.passAt != player.currentMapClock) return mes("Your party's leader goes in first.")
                 if (room.t < 0 && player !in noAsk && !watching) {
                     val missing = partyOf?.invoke(player).orEmpty().filter { !room.contains(it.coords) }
