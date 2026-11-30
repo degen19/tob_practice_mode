@@ -1,0 +1,16 @@
+# Verzik's throne takes you back to the lobby before her fight (her seated self, either form) and after it (the way
+# into the treasure room); her room has no vyrewatch.
+[[npc]]
+id = "npc.verzik_initial_base"
+inherit = "npc.verzik_initial_base"
+actions = { ops = [{ text = "Talk-to" }, { text = "Return to lobby" }] }
+
+[[npc]]
+id = "npc.verzik_initial_quickstart"
+inherit = "npc.verzik_initial_quickstart"
+actions = { ops = [{ text = "Talk-to" }, { text = "Return to lobby" }, { text = "Quick-start" }] }
+
+[[object]]
+id = "loc.tob_dungeon_verzik_throne_door_opened"
+inherit = "loc.tob_dungeon_verzik_throne_door_opened"
+actions = { ops = [{ text = "Enter" }, { text = "Return to lobby" }] }
