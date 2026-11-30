@@ -1,6 +1,8 @@
 package org.rsmod.content.raids.tob.solo
 
 import dev.openrune.rscm.RSCM.asRSCM
+import kotlin.math.abs
+import kotlin.math.max
 import org.rsmod.api.instances.InstanceSession
 import org.rsmod.api.invtx.invAdd
 import org.rsmod.api.player.output.soundSynth
@@ -370,9 +372,10 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (rearedAt != t - REAR_AHEAD) xarpus.anim("seq.tob_xarpus_attack_ranged")
         val next = (1 until order.size).map { real(order[(k + it) % order.size].coords) }
         val bounces = rand(1, MAX_BOUNCES)
-        // Blert: the spit leaves 2 ticks after his attack and lands a tick per tile from his centre; the projectile
-        // arrives the tick the acid lands (the owner's)
-        val lands = projTiles("spotanim.tob_xarpus_acidspit", CoordGrid(X + 2, Y + 2, 1), tile, delay = 0, speed = 30, startHeight = 90, endHeight = 0, start = 60) + 1
+        // the raid recordings (417 spits): it leaves 3 ticks after the tile is read, with the throw's sound, and lands
+        // (the projectile arriving with the acid) a tick per tile from his centre plus one
+        val dist = max(abs(tile.x - (X + 2)), abs(tile.z - (Y + 2)))
+        val lands = projTiles("spotanim.tob_xarpus_acidspit", CoordGrid(X + 2, Y + 2, 1), tile, delay = SPIT_FLIGHT_BASE, speed = 30, startHeight = 400, endHeight = 0, start = SPIT_START, progress = SPIT_START_OFFSET, angle = 16).let { if (dist < MIN_SPIT_DIST) it + MIN_SPIT_DIST - dist else it }
         val from = t + SPIT_LEAVES
         later(lands) { splat(tile, bounceTo(next, bounces), from) }
     }
@@ -412,8 +415,8 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             }
         }
         for (c in targets) {
-            // Blert: a bounce leaves as the spit lands and lands a tick per tile plus one; the projectile arrives with it
-            val lands = projTiles("spotanim.tob_xarpus_acidspit", tile, c, delay = 0, speed = 30, startHeight = 0, endHeight = 0, angle = 40, start = 0) + 1
+            // a bounce leaves as the spit lands and lands a tick per tile plus one, the projectile with it (recordings: 263)
+            val lands = projTiles("spotanim.tob_xarpus_acidspit", tile, c, delay = SPIT_FLIGHT_BASE, speed = 30, startHeight = 0, endHeight = 0, angle = BOUNCE_SLOPE, start = BOUNCE_START, progress = SPIT_START_OFFSET)
             val leaves = t
             later(lands) { splat(c, from = leaves, bounced = tile) }
         }
@@ -569,6 +572,12 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val FIRST_SPIT = 7
         const val SPIT_EVERY = 4
         const val SPIT_LEAVES = 2
+        const val SPIT_START = 90
+        const val SPIT_FLIGHT_BASE = 30
+        const val SPIT_START_OFFSET = 32
+        const val MIN_SPIT_DIST = 3
+        const val BOUNCE_START = 15
+        const val BOUNCE_SLOPE = 45
         const val DAWNBRINGER = "obj.verzik_special_weapon"
         const val TRAMPLE_MAX = 8
         const val TRAMPLE_DELAY = 2
