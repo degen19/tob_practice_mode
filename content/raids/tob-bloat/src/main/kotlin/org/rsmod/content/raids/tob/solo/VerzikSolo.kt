@@ -35,7 +35,7 @@ import kotlin.math.sign
  *   she throws a blast for up to 137 (Protect from Magic halves it); a pillar between you and her takes it instead, and
  *   collapses when it's taken enough. When her shield breaks she climbs down to the middle - the last pillars fall.
  * - P2: every 4 ticks: an urn bomb at your tile (44, 22 on Protect from Missiles - move off it), and every 5th attack a
- *   lightning bolt (11-14). Stand next to her or under her and she bounces you back 3 tiles and
+ *   lightning bolt (0-48, 11-14 alone; insulated boots take 40% off). Stand next to her or under her and she bounces you back 3 tiles and
  *   stuns you instead. Nylocas come with a purple crab (the Athanatos) that heals her until it's killed - a poisoned
  *   weapon kills it outright and the poison hurts her. At 35% the reds: she stops to summon a Nylocas Matomenos that
  *   walks to her and heals her its hitpoints (hits on her heal her while her shield is up), then seven attacks - mostly a
@@ -593,7 +593,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val lands = proj("spotanim.verzik_phase2_lightning", v, p, delay = P2_LAUNCH, speed = 0, offset = ticks * 30 - P2_LAUNCH, startHeight = P2_START_HEIGHT, endHeight = 96, angle = 12, progress = P2_START_OFFSET)
         later(lands) {
             val q = inside() ?: return@later
-            hurt(q, rand(ZAP_SOLO_MIN, ZAP_SOLO_MAX), source = v)
+            val roll = if (alivePlayers() <= 1) rand(ZAP_SOLO_MIN, ZAP_SOLO_MAX) else rand(0, ZAP_MAX)
+            val boots = q.worn[FEET_SLOT]?.id == INSULATED_BOOTS.asRSCM(RSCMType.OBJ)
+            hurt(q, if (boots) roll * (100 - ZAP_BOOTS_PERCENT) / 100 else roll, source = v)
             q.spotanim(ZAP_SHOCK)
             sound(ZAP_SOUND, real(q.coords), P2_SOUND_RADIUS)
         }
@@ -1252,11 +1254,11 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     }
 
     /**
-     * Blert's solo crabs: they stand for 3 ticks, then step at you a tile a tick (diagonally when that doesn't put them
-     * on your tile). The first tick a step leaves one right beside you (not diagonally), from its first step on, it stops
-     * for good and pops 2 ticks later, gone 3 ticks after that, wherever you've gone. The friend's raid recordings, 54
-     * crabs: 40 stopped beside where you stood as they stepped, 6 of them on their first step or the next (ages 3-4);
-     * 41 popped 2 ticks on; our step was theirs 233 times of 256.
+     * The chasing crabs stand for 3 ticks, then step at you a tile a tick (diagonally when that doesn't put them on your
+     * tile), waiting beside you rather than stepping on. From 5 ticks old, the first tick one is right beside you (not
+     * diagonally) it locks: it never moves again and pops 2 ticks later, gone 3 ticks after that, wherever you've gone.
+     * One that reaches you on its first step still waits for 5 ticks old. The raid recordings' solo crabs: 18 of 19
+     * pop on that tick, from the same path.
      */
     private fun crawlersTick() {
         val p = inside()
@@ -1457,9 +1459,16 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val P2_FIRST = 3
         const val P2_EVERY = 4
         const val URN_MAX = 44
-        /** P2 lightning on the last player standing: 11-14 (the owner's sim, his pick over the recordings' 6-8). */
+        /**
+         * P2 lightning: 0-48 with two or more alive, 11-14 on the last player standing (the owner's sim; one of the few
+         * things that scale to a solo). Insulated boots take 40% off either (the wiki: unless it passes through her).
+         */
+        const val ZAP_MAX = 48
         const val ZAP_SOLO_MIN = 11
         const val ZAP_SOLO_MAX = 14
+        const val ZAP_BOOTS_PERCENT = 40
+        const val INSULATED_BOOTS = "obj.slayer_boots"
+        const val FEET_SLOT = 10
         const val ZAP_SHOCK = "spotanim.skeleton_killerwatt_electricshock"
         const val ZAP_SOUND = "synth.killerwatt_electrocute"
         const val P2_NEAR_TICKS = 2
@@ -1495,7 +1504,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val SOUND_RADIUS = 15
         const val CRAWLER_POP_TICKS = 3
         const val CRAWLER_FIRST_STEP = 3
-        const val CRAWLER_LOCK_AGE = 3
+        const val CRAWLER_LOCK_AGE = 5
         const val CRAWLER_POP = 2
         val CRAWLER_RING_DAMAGE = listOf(46, 40, 24, 7)
         const val BOUNCE_MAX = 45
