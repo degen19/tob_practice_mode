@@ -253,3 +253,6 @@ Blert, measured in client ticks (docs/team/admin.md lessons: solo rooms tick bef
    trigger radius against Blert and the recordings).
 7. **Webs:** you get stuck the moment it's thrown, before it lands; in the game only once it's down (recordings:
    "The sticky web grips your ankles." against each web's landing).
+   - Check while you're there: `volley` lands a web in `(tiles + 1) / 2` ticks from `center(v)`, but your notes and the
+     Admin's count (end cycles 60 at 4 AND 5 tiles from the recorded start tile, 90 at 6-7) say `tiles / 2` - unless
+     your distance is measured from a tile one closer than the recorded one.
