@@ -64,9 +64,10 @@ object ConsumableDelayState {
     /**
      * Records a successful consumption.
      *
-     * Combat delays are additive. Example: regular food with a three-tick
-     * delay followed by a karambwan with a two-tick delay produces a five-tick
-     * attack lock. Potions normally configure a zero combat delay and therefore
+     * Combat delays are additive and count from when the next attack was due (not
+     * from now): regular food with a three-tick delay followed by a karambwan with
+     * a two-tick delay pushes it back five ticks, and long after the last attack
+     * neither holds the next one up. Potions normally configure a zero combat delay and therefore
      * do not extend that lock.
      */
     fun recordConsumption(
@@ -94,13 +95,13 @@ object ConsumableDelayState {
                 val currentConsumableDelay =
                     player.attr.getOrDefault(
                         key = combatUntil,
-                        default = mapClock,
+                        default = actionDelay,
                     )
 
                 val expiresAt =
                     maxOf(
                         currentConsumableDelay,
-                        mapClock,
+                        actionDelay,
                     ) + combatDelay
 
                 player.attr[combatUntil] = expiresAt
