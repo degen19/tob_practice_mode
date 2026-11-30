@@ -60,3 +60,10 @@ Your PASS_TICKS read was right and matches the raid recordings (640 of 790 cross
 hold 2 ticks (`SoloBarrier.pass`). Bots (`noAsk`) keep `BOT_PASS_TICKS = 1`, because with 2 your crew's first
 proc moved 36 -> 41 (their walk-in is tuned on the old hold). To finish: retune the crew's walk-in for a 2-tick
 hold, set `BOT_PASS_TICKS = 2` (or drop it), and check the bots stay on Blert's ticks 0-3 (3184 / 3184 / 3182 / 3180).
+
+## Projectiles vs the raid recordings - Admin, 29 Nov (f782aff, live)
+Shadow: done (109 cycles on, 10 a tile from her middle; its arrival rounded down is your Blert hit tick already).
+Blood: drawn as recorded (163, slope 15, offset 11, start 20 at players / 45 at extra tiles). **Open for you:** in the
+game the aimed blood arrives exactly 20 + 15 cycles a tile from her middle (1,767 throws); our splat ticks are
+`BLOOD_LAND + ceil(edge * 3 / 5)`, so the projectile and the splat can sit a tick apart. Note solo-room ticks run
+before movement and `later(n)` fires n-1 ticks on (docs/team/admin.md lessons) when you compare.

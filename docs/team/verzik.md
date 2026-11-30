@@ -223,3 +223,12 @@ re-run and get `OK`. Heights are as sent (unscaled). Lead = ticks from the anima
   Recorded: sent 2 tick(s) after anim 8109 (97%), delay 20, heights 400→100, slope 20, offset 0, flight 15 per tile.
 - `1586` verzik_phase2_spawn_armouredtank_proj (recorded n=25): server differs in: delay 30->21; h [100, 0]->[280, 5]; slope 40->0; off 0->64.
   Recorded: sent 0 tick(s) after anim 8114 (100%), delay 21, heights 280→5, slope 0, offset 64, flight 159 fixed.
+
+## Projectiles vs the raid recordings - Admin, 29 Nov (f690490 + c36f59b, live)
+Done: P2 urn/lightning/blood/tank/globule looks; P2 arrival and hit 2 ticks up to 4 tiles, +1 every 2 tiles further
+(`p2Ticks`); webs land floor(tiles / 2) ticks after the throw (1,575 recorded; replaces the flat 3). Mirror in verzikSim.
+**Open for you (changes play, and the sim):**
+- P1 orb: the game sends it 2 ticks after her cast (115/115), 20 cycles on, 15 a tile from the tile in front of her
+  middle; hits show 3 ticks after her cast at 2 tiles (19/19) and 6 at 7 tiles. Ours: sent on the cast, fixed 70
+  cycles, hit 2 ticks on (P1_HIT).
+- Globule (1588): sent on her attack tick in the game (lead 0), ours 2 ticks after.
