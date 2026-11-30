@@ -57,6 +57,7 @@ class MaidenCrew(
         Zcb(NyloLoadout.ZCB, 1, 750, NyloLoadout.RUBY_BOLTS),
         Scythe(NyloLoadout.SCYTHE, 1),
         Obligator(NyloLoadout.OBLIGATOR, 0),
+        Smash(NyloLoadout.OBLIGATOR, 2),
         Dinh(NyloLoadout.DINH, 0, 500),
         Claws(NyloLoadout.CLAWS, 1, 500),
         ClawsHit(NyloLoadout.CLAWS, 1),
@@ -70,7 +71,7 @@ class MaidenCrew(
             get() = cost > 0
 
         val melee: Boolean
-            get() = this == Scythe || this == Obligator || this == Dinh || this == Claws || this == ClawsHit || this == Maul
+            get() = this == Scythe || this == Obligator || this == Smash || this == Dinh || this == Claws || this == ClawsHit || this == Maul
     }
 
     /** A line's attack: its speed (ticks to the next), style, whether it goes at a crab, and its spec cost (in %). */
@@ -289,6 +290,7 @@ class MaidenCrew(
         val bots = crew.associateBy { it.player }
         val near = party.withIndex().map { (i, p) -> Triple(p, room.centreDist(room.real(p.coords)), i) }.sortedWith(compareBy({ it.second }, { it.third }))
         var target = near.first().first
+        herAt = t
         val flinching = HashMap<Player, Int>()
         val safe = { p: Player -> p.hitpoints > room.autoMax / 2 + TANK_MARGIN }
         val tanks = near.indices.filter { near[it].first.vars["varbit.vengeance_rebound"] == 1 && safe(near[it].first) } + near.indices.filter { safe(near[it].first) }
@@ -1081,7 +1083,7 @@ class MaidenCrew(
         val tt = b.next
         curT = tt
         if (runsIn(b)) return
-        if (offTick(b, tt)) return
+        if (offTick(b, tt) || offBeat(b, tt)) return
         // a four's mage rapid-bows on through (its freezes go a tick after the melee freeze's)
         val stand = if (b.role.freezes && b.force == null && !(quad && b.role == NyloRole.Mage && room.phase != WAVES.size - 1)) standFor(b, tt) else null
         val a = onTime(b, stand ?: obligate(b, nextAct(b, tt), tt), tt)
@@ -1135,6 +1137,30 @@ class MaidenCrew(
             else -> null
         }
     }
+
+    /**
+     * A four's melee swings 2 ticks after her attacks (Blert's 16, 21, 26). One that slipped off that beat (a walk, a
+     * dodge) hits its way back on rather than waiting: a tick late, a 4-tick claw hit; more, a 3-tick Obligator smash.
+     * Not with its Dinh's next (its own timing) or with nothing beside it to hit.
+     */
+    private fun offBeat(b: Bot, tt: Int): Boolean {
+        if (!quad || b.role != NyloRole.Melee || b.force != null) return false
+        val at = herAt ?: return false
+        val next = upcoming(b)
+        if (next !in BEAT_LINES || dinhNext(b, next)) return false
+        val lost = Math.floorMod(tt - at - BEAT_AFTER, SWING)
+        if (lost == 0) return false
+        val here = room.real(b.player.coords)
+        val crab = crabs.filter { besideAt(here, it) && it.npc.hitpoints > 0 }.maxByOrNull { it.hp }?.key
+        if (crab == null && !room.besideHer(here)) return false
+        val fill = (if (lost == 1 && b.owns("claws")) "claw4" else "smash") + (crab?.let { ":$it" } ?: "")
+        trace { "t$tt ${b.role} is $lost off her beat: $fill" }
+        perform(b, fill, tt)
+        return true
+    }
+
+    /** The tick her last attack was decided on. */
+    private var herAt: Int? = null
 
     /** The tick (mod a swing) the ranger and melee last swung on together. */
     private var teamTick: Int? = null
@@ -2839,6 +2865,7 @@ class MaidenCrew(
             }
             "claws" -> act(b, Move.Claws, her)
             "claw4" -> act(b, Move.ClawsHit, crab?.npc ?: her)
+            "smash" -> act(b, Move.Smash, crab?.npc ?: her)
             "bp3" -> act(b, Move.BlowpipeAcc, crab?.npc ?: her)
             "scyk", "scyc", "scys" -> crab?.let { act(b, Move.Scythe, it.npc) } ?: hold(b)
             "ibs" -> crab?.let { act(b, Move.Barrage, it.npc) } ?: hold(b)
@@ -3213,6 +3240,8 @@ class MaidenCrew(
         const val W_OUT = 1.2
         const val ORDER_TICKS = 6
         const val FLINCH = 2
+        const val BEAT_AFTER = 2
+        val BEAT_LINES = setOf("scythe", "tdps", "qscy", "scyk")
         const val LURE = 2
         /** Hitpoints over a prayed max hit that a tank keeps for the blood under it. */
         const val TANK_MARGIN = 5
@@ -3380,7 +3409,7 @@ class MaidenCrew(
         val WEAPON =
             mapOf(
                 "tbr" to "tbow", "tba" to "tbow", "maul" to "maul", "chin" to "chins", "china" to "chins", "bp" to "bp", "ax" to "xbows", "ralos" to "ralos", "zcbs" to "zcb", "claws" to "claws", "scythe" to "scythe", "scyk" to "scythe",
-                "scyc" to "scythe", "scys" to "scythe", "tdps" to "scythe", "tdin" to "scythe", "tdin2" to "scythe", "dinhs" to "dinh", "claw4" to "claws", "bp3" to "bp",
+                "scyc" to "scythe", "scys" to "scythe", "tdps" to "scythe", "tdin" to "scythe", "tdin2" to "scythe", "dinhs" to "dinh", "claw4" to "claws", "bp3" to "bp", "smash" to "obligator",
             )
 
         /** Style: r ranged, m melee, f a freeze, g magic, - no attack. */
@@ -3392,10 +3421,10 @@ class MaidenCrew(
                 "scythe" to Atk(5, 'm'), "scyk" to Atk(5, 'm', true), "scyc" to Atk(5, 'm', true), "scys" to Atk(5, 'm', true),
                 "tdps" to Atk(5, 'm', true), "tdin" to Atk(5, 'm'), "tdin2" to Atk(5, 'm'), "dinhs" to Atk(5, 'm', true, 50), "obl" to Atk(5, 'm', true),
                 "tfz" to Atk(5, 'f', true), "ibs" to Atk(5, 'f', true), "ir" to Atk(5, 'f', true), "aya" to Atk(3, 'g', true),
-                "tpile" to Atk(5, 'r'), "claw4" to Atk(4, 'm'), "bp3" to Atk(3, 'r'), "wait" to Atk(1, '-'), "surge" to Atk(0, '-'),
+                "tpile" to Atk(5, 'r'), "claw4" to Atk(4, 'm'), "smash" to Atk(3, 'm'), "bp3" to Atk(3, 'r'), "wait" to Atk(1, '-'), "surge" to Atk(0, '-'),
             )
 
-        val LAND_DELAY = mapOf(Move.Tbow to 3, Move.TbowAcc to 3, Move.Maul to 1, Move.Chins to 2, Move.ChinsAcc to 2, Move.Blowpipe to 2, Move.Crossbows to 2, Move.Zcb to 3, Move.Ralos to 3, Move.Scythe to 1, Move.Obligator to 1, Move.Dinh to 1, Move.Claws to 1, Move.Barrage to 2)
+        val LAND_DELAY = mapOf(Move.Tbow to 3, Move.TbowAcc to 3, Move.Maul to 1, Move.Chins to 2, Move.ChinsAcc to 2, Move.Blowpipe to 2, Move.Crossbows to 2, Move.Zcb to 3, Move.Ralos to 3, Move.Scythe to 1, Move.Obligator to 1, Move.Smash to 1, Move.Dinh to 1, Move.Claws to 1, Move.Barrage to 2)
         val MEAN_HIT = mapOf(Move.Tbow to (TBOW_MEAN to TBOW_SD), Move.Scythe to (SCYTHE_MEAN to SCYTHE_SD), Move.Blowpipe to (16.1 to 9.8), Move.Crossbows to (16.1 to 9.8), Move.Claws to (CLAW_MEAN to CLAW_SD))
     }
 }
