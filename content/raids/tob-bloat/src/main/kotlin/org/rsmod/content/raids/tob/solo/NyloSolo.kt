@@ -13,6 +13,7 @@ import org.rsmod.game.loc.LocInfo
 import org.rsmod.game.loc.LocShape
 import org.rsmod.map.CoordGrid
 import kotlin.math.abs
+import kotlin.math.max
 
 /**
  * The Nylocas, solo: the 31 waves (Blert's table - lanes, sizes, styles, aggros and flickers, and which pillar each
@@ -471,6 +472,22 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         }
     }
 
+    /**
+     * A nylocas's (or the boss's) ranged or magic attack as the raid recordings show it: sent from its south-west tile
+     * (the boss's from its middle tile), 10 cycles a tile, and the hit lands on the tick the projectile arrives (rounded down).
+     */
+    private fun shot(spot: String, from: Npc, p: Player, magic: Boolean, fromTile: Boolean = false): Int {
+        val delay = if (magic) MAGE_PROJ_DELAY else RANGED_PROJ_DELAY
+        if (magic) {
+            proj(spot, from, p, delay = delay, speed = PROJ_SPEED, startHeight = 50, endHeight = 64, angle = 24, progress = 24, fromTile = fromTile, fromSw = !fromTile)
+        } else {
+            proj(spot, from, p, delay = delay, speed = PROJ_SPEED, startHeight = 32, endHeight = 64, angle = 16, progress = 48, fromTile = fromTile, fromSw = !fromTile)
+        }
+        val src = if (fromTile) from.coords.translate(from.size / 2, from.size / 2) else from.coords
+        val dist = max(abs(src.x - p.coords.x), abs(src.z - p.coords.z))
+        return max(1, (delay + PROJ_SPEED * dist) / 30)
+    }
+
     private fun attackSeq(s: Char, close: Boolean): String = if (close) NyloLooks.meleeAttack(s) else NyloLooks.attack(s)
 
     private fun attackPlayer(n: Nylo, p: Player) {
@@ -482,8 +499,8 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val delay =
             when (n.style) {
                 'M' -> 1
-                'R' -> proj(if (n.big) "spotanim.tob_nylocas_rangedprojectile_size2" else "spotanim.tob_nylocas_rangedprojectile_size1", n.npc, p, delay = 20, speed = 5, startHeight = 40)
-                else -> 2
+                'R' -> shot(if (n.big) "spotanim.tob_nylocas_rangedprojectile_sizemid" else "spotanim.tob_nylocas_rangedprojectile_size1", n.npc, p, magic = false)
+                else -> shot(if (n.big) BIG_MAGE_PROJ else SMALL_MAGE_PROJ, n.npc, p, magic = true)
             }
         val prayer = prayerFor(n.style)
         later(delay) { if (p in party()) hurt(p, roll, prayer = prayer, source = n.npc).also { if (FATE_TRACE) println("nylobite ${p.username} t$t w${n.wave}${n.style} $it") } }
@@ -664,7 +681,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         b.facePlayer(p)
         b.anim(NyloLooks.attack(bossStyle))
         recordAttack(b, when (bossStyle) { 'M' -> 4; 'R' -> 5; else -> 6 })
-        val delay = if (bossStyle == 'M') 1 else proj(if (bossStyle == 'R') "spotanim.tob_nylocas_rangedprojectile_size2" else "spotanim.tob_nylocas_rangedprojectile_sizemid", b, p, delay = 30, speed = 5, startHeight = 60)
+        val delay = if (bossStyle == 'M') 1 else shot(if (bossStyle == 'R') "spotanim.tob_nylocas_rangedprojectile_size2" else BOSS_MAGE_PROJ, b, p, magic = bossStyle != 'R', fromTile = true)
         val roll = rand(0, BOSS_MAX)
         val prayer = prayerFor(bossStyle)
         later(delay) {
@@ -779,6 +796,12 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     override fun debug(): String = nylos.take(4).joinToString(" ") { "${real(it.npc.coords).x - OX},${real(it.npc.coords).z - OY}${it.style}" } + " wave $wave nylos ${nylos.size} (${nylos.count { it.aggro }} aggro) pillars ${pillars.map { it.hp }} boss ${boss?.hitpoints} $bossStyle"
 
     private companion object {
+        const val RANGED_PROJ_DELAY = 39
+        const val MAGE_PROJ_DELAY = 25
+        const val PROJ_SPEED = 10
+        const val SMALL_MAGE_PROJ = "spotanim.inferno_babysplitter_mage"
+        const val BIG_MAGE_PROJ = "spotanim.inferno_babysplitter_mage_big"
+        const val BOSS_MAGE_PROJ = "spotanim.inferno_babysplitter_mage_biggest"
         const val STYLES = "MRG"
         const val MAGE_COL = "0000ff"
         const val RANGE_COL = "008000"

@@ -413,9 +413,9 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     }
 
     /** A projectile from [from] to a player ([homing]) or a tile; returns the ticks until it lands. */
-    fun proj(spot: String, from: Npc, to: Player?, toTile: CoordGrid? = null, delay: Int = 30, speed: Int = 10, startHeight: Int = 85, endHeight: Int = 31, angle: Int = 16, offset: Int = 0): Int {
+    fun proj(spot: String, from: Npc, to: Player?, toTile: CoordGrid? = null, delay: Int = 30, speed: Int = 10, startHeight: Int = 85, endHeight: Int = 31, angle: Int = 16, offset: Int = 0, progress: Int = from.size * 64, fromTile: Boolean = false, fromSw: Boolean = false): Int {
         val target = to?.coords ?: at(toTile!!)
-        val src = from.coords.translate(from.size / 2, from.size / 2)
+        val src = if (fromSw) from.coords else from.coords.translate(from.size / 2, from.size / 2)
         val dist = max(abs(src.x - target.x), abs(src.z - target.z))
         val end = delay + offset + speed * dist
         val p =
@@ -426,8 +426,8 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
                 startTime = delay,
                 endTime = end,
                 angle = angle,
-                progress = from.size * 64,
-                sourceIndex = from.slotId + 1,
+                progress = progress,
+                sourceIndex = if (fromTile) 0 else from.slotId + 1,
                 targetIndex = to?.let { -(it.slotId + 1) } ?: 0,
                 startCoord = src,
                 endCoord = target,
