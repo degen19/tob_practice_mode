@@ -256,3 +256,33 @@ Blert, measured in client ticks (docs/team/admin.md lessons: solo rooms tick bef
    - Check while you're there: `volley` lands a web in `(tiles + 1) / 2` ticks from `center(v)`, but your notes and the
      Admin's count (end cycles 60 at 4 AND 5 tiles from the recorded start tile, 90 at 6-7) say `tiles / 2` - unless
      your distance is measured from a tile one closer than the recorded one.
+
+## The owner's Verzik list - 29 Nov 23:46 (clips to the Admin; on top of the 22:34 list, whose 6 and 7 are still open)
+
+Measured by the Admin from the friend's raid recordings (data/tob-recorder; Verzik rooms: 14 raids, 2 normal mode
+npc 8374, the rest entry 10835). Recorder ticks: an event is listed on the tick the client saw it.
+
+1. **Her melee lands instantly.** The recordings: P2 melee (seq 8116, the bounce) - the player's hitsplat 1 tick
+   after her animation (14 of 16; 2 once, 1 and 3 once). P3 melee (seq 8123) - 2 ticks after (2 of 3, the third had
+   no hit). Ours: `bounce()` hurts with `delay = 1`, the P3 melee `later(1)` - the owner sees both land on the swing.
+   Check with ANIMLOG and the hitsplat tick in a selftest, then make them 1 (P2) and 2 (P3) after her animation as
+   the client sees it (remember: the room ticks before movement; `later(n)` fires n-1 ticks on).
+2. **The green ball** (projectile 1598, spotanim.verzik_acidbomb_projanim) - all 7 in the recordings agree:
+   - She plays **seq 8125 (verzik_phase3_attack_ranged)** on the launch tick - ours plays the magic one, and the
+     owner sees no launch animation at all (the ordinary attack that follows it overwrites it: in the game the green
+     ball **replaces** her attack, it doesn't come with one - see the cooldown).
+   - The projectile: sent the same tick, delay 62 cycles, flight 180 cycles **whatever the distance** (3-5 tiles
+     here), heights 400 -> 120, slope 20, start offset (startPos) 100. Ours: delay 30, 10 per tile, start 120.
+     It lands on the client's tick 8-9 after the launch.
+   - **Her cooldown**: her next attack is 12 ticks after the launch (6 of 7; 11 once), whatever her rhythm was before
+     (the attacks before it were 5 or 7 apart). Ours sets the ordinary P3_EVERY.
+3. **Crab pop radius still wrong** (22:34 item 6, still open): the owner's clip shows a crab not popping on him at the
+   range it does in the game for his tanking method. Measure from the recordings: the crab's tile vs every player's
+   tile (the tick before) on the tick it explodes, and who takes its hit.
+4. **She should step when you're on her corner** (a diagonal tile, out of melee reach): as NPCs do, she moves to get
+   you beside her, **east/west first** (the owner). His clip: he stood on her corner and she stayed put. Check it in
+   the recordings too: P3 Verzik's position change on the tick after a player stands diagonal to her.
+5. **Webs still stick him wrongly** (22:34 item 7): stuck before the web has landed on the tile, and in part, he
+   thinks, from how her web targeting works. Rebuild it from the recordings and Blert: the web projectiles (1601)
+   - their target tiles, flight and landing ticks - and the tick a player is first held (their position stops
+   changing while they're clicking) against the landing tick on their tile; never before it lands.
