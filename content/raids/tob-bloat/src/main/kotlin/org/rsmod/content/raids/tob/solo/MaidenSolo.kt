@@ -214,8 +214,9 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     }
 
     /**
-     * Freeze practice: hits on the party show but take no hitpoints, and once the last set is all frozen, dead or into
-     * her the party's next hit brings the next one. After her 30% set she's put back to full, so the sets keep coming.
+     * Freeze practice: hits on the party show but take no hitpoints, and once the last set is past P16 (the last tick a
+     * freeze stops its 4s from reaching her) the party's next hit brings the next one. After her 30% set she's put back
+     * to full, so the sets keep coming.
      */
     private fun rearmFreeze() {
         if (freezeScale <= 0) return
@@ -224,9 +225,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             p.hitpointsKeptUntil = d.mapClock.cycle + 1
             if (p.hitpoints < p.baseHitpointsLvl) p.statMap.setCurrentLevel("stat.hitpoints", p.baseHitpointsLvl.toByte())
         }
-        if (freezeArmed || phase == 0 || rearmedFor == lastSetAt) return
-        val set = crabs.filter { it.born == lastSetAt }
-        if (set.any { it.leakedAt < 0 && !it.arrived && it.npc.isSlotAssigned && it.npc.hitpoints > 0 && !frozen(it.npc) }) return
+        if (freezeArmed || phase == 0 || rearmedFor == lastSetAt || t - lastSetAt < FREEZE_DEADLINE) return
         rearmedFor = lastSetAt
         if (phase == PROC_PCT.size) {
             phase = 0
@@ -623,6 +622,9 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val SIZE = 6
         const val CENTRE = 3
         val PROC_PCT = listOf(70, 50, 30)
+
+        /** Room ticks after a set comes in until a freeze can no longer stop its 4s (the 17th step reaches her): P16. */
+        const val FREEZE_DEADLINE = 16
         const val THRALL_SLACK = 3
         const val REPLAY_SLACK = 2
         const val HP = 2625

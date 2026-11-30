@@ -213,8 +213,8 @@ its clock, puts the party on the start tiles and tops everyone up):
   Phase 3 - risen, a hitpoint over his screech, no spits until the party's first hit.
 - Verzik: Phase 2 (below the throne, her P1 death playing) / Phase 3 (either side of P2 on 2 hitpoints, idle until the
   party's first hit, which kills her into P3).
-- Maiden freeze practice re-arms itself once the set is all frozen, dead or into her; after the 30% set she's put back
-  to full so the sets keep coming. Hits on the party still show but take no hitpoints there (`Player.hitpointsKeptUntil`,
+- Maiden freeze practice: any hit from P16 of a set (the last tick a freeze stops its 4s) procs the next; after the 30% set she's put back
+  to full so the sets keep coming. Each set arms the next from P16 (FREEZE_DEADLINE). Hits on the party still show but take no hitpoints there (`Player.hitpointsKeptUntil`,
   renewed each tick by the room so it lapses once you leave).
 - Menu also has Gear; right-click: Practice, Reset, Prepot, Toggle deaths, Return to lobby.
 - Every start but Maiden's waits for a 3-2-1 over the leader's head before the room's clock starts. Reset (the
