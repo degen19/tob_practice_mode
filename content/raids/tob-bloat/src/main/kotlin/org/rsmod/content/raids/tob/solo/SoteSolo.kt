@@ -208,7 +208,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         }
     }
 
-    /** A projectile at [p] drawn as [proj]; it lands in [ticks] ticks. */
+    /** A projectile from her centre tile (the game fires hers from the tile, not from her) at [p], drawn as [proj]. */
     private fun projLanding(spot: String, p: Player, ticks: Int, proj: SoteRules.Proj): Int {
         val src = sote.coords.translate(SIZE / 2, SIZE / 2)
         val pa = org.rsmod.game.proj.ProjAnim(
@@ -219,7 +219,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             endTime = proj.end,
             angle = proj.angle,
             progress = proj.progress,
-            sourceIndex = sote.slotId + 1,
+            sourceIndex = SoteRules.TILE_FIRED,
             targetIndex = -(p.slotId + 1),
             startCoord = src,
             endCoord = p.coords,

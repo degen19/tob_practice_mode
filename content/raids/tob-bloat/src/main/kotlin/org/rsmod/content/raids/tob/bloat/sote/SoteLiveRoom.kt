@@ -325,7 +325,7 @@ class SoteLiveRoom(
         paintFloor(PLAIN)
     }
 
-    /** A projectile from [from] (her, or a player an orb split from) to [to], drawn as [proj]. */
+    /** A projectile from [from] (her centre tile - the game fires hers from the tile - or the player an orb split from) to [to], drawn as [proj]. */
     private fun proj(spot: String, from: Any, to: Player, proj: SoteRules.Proj) {
         val src = if (from is Npc) from.coords.translate(SoteRules.SIZE / 2, SoteRules.SIZE / 2) else (from as Player).coords
         val pa =
@@ -337,7 +337,7 @@ class SoteLiveRoom(
                 endTime = proj.end,
                 angle = proj.angle,
                 progress = proj.progress,
-                sourceIndex = if (from is Npc) from.slotId + 1 else -((from as Player).slotId + 1),
+                sourceIndex = if (from is Npc) SoteRules.TILE_FIRED else -((from as Player).slotId + 1),
                 targetIndex = -(to.slotId + 1),
                 startCoord = src,
                 endCoord = to.coords,
@@ -397,10 +397,10 @@ class SoteLiveRoom(
             if (kind == "ball") proj(SoteRules.BALL, sote, bot, SoteRules.BALL_PROJ) else proj(SoteRules.ORB, sote, bot, SoteRules.ORB_PROJ)
         }
 
-        override fun orbSplit(t: Int, from: SoteEngine.P, to: SoteEngine.P, style: String, lands: Int) {
+        override fun orbSplit(t: Int, from: SoteEngine.P, to: SoteEngine.P, style: String, lands: Int, flight: Int) {
             val a = botOf(from) ?: return
             val b = botOf(to) ?: return
-            proj(if (style == "range") SoteRules.ORB_RANGE else SoteRules.ORB, a, b, SoteRules.SPLIT_PROJ)
+            proj(if (style == "range") SoteRules.ORB_RANGE else SoteRules.ORB, a, b, SoteRules.SPLIT_PROJ.flying(flight))
         }
 
         override fun orbLands(t: Int, p: SoteEngine.P, style: String, d: Int, prayed: Boolean) {
