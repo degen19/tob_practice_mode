@@ -301,3 +301,7 @@ Counted from her P1 death animation (seq 8111) on the client:
 Ours (p1() -> collapse()): the collapse loc and its animation start on her death tick itself, 4 ticks early, as
 locs, with no blockers. Match the above (and check pillars that fall mid-P1 from HP the same way: the npc swap and
 blockers, timed from the pillar's death).
+
+**Admin, 30 Nov 00:15: I'm taking the P3 items above (green ball, P3 melee, webs, crab pops, corner stepping, the
+end-of-P1 pillars) tonight on main - the owner wants them by morning and room/verzik has been quiet since 21:47. If
+you pick up again, `git pull` main first and work from there; leave these unless I note one as handed back.**
