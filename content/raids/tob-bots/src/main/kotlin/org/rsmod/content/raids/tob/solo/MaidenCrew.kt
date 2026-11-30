@@ -298,7 +298,7 @@ class MaidenCrew(
             if (k == 0) break
             val q = near[k]
             val before = near.subList(0, k)
-            if (before.any { b -> b.first !in bots || b.first.actionDelay <= clock.cycle || !(q.second < b.second + FLINCH || (q.second == b.second + FLINCH && q.third < b.third)) }) continue
+            if (before.any { b -> b.first !in bots || b.first.actionDelay <= clock.cycle || walksToSwing(b.first) || !(q.second < b.second + FLINCH || (q.second == b.second + FLINCH && q.third < b.third)) }) continue
             for (b in before) flinching[b.first] = (1..FLINCH).first { n -> q.second < b.second + n || (q.second == b.second + n && q.third < b.third) }
             target = q.first
             break
@@ -314,9 +314,12 @@ class MaidenCrew(
         return flinching.keys
     }
 
+    /** A four's melee on its way to the tile its next swing goes from: a flinch would cost it the swing's tick. */
+    private fun walksToSwing(p: Player): Boolean = crew.firstOrNull { it.player === p }?.let { quad && it.role == NyloRole.Melee && (p.routeDestination.isNotEmpty() || it.route.isNotEmpty() || it.routeAt?.let { at -> at != room.real(p.coords) } == true) } == true
+
     /**
-     * [by] tiles out from her centre (one when that's enough to put the tank in front), never onto her blood: straight
-     * out first, else the nearest clean tile as far.
+     * [by] tiles out from her centre (one when that's enough to put the tank in front), never onto her blood: on its way
+     * to where it's walking, else straight out first, else the nearest clean tile as far.
      */
     private fun flinch(p: Player, by: Int) {
         val here = room.real(p.coords)
@@ -324,8 +327,9 @@ class MaidenCrew(
         val dz = Integer.signum(here.z - room.centre.z)
         val out = room.centreDist(here) + by
         val ring = (-by..by).flatMap { ax -> (-by..by).map { az -> CoordGrid(here.x + ax, here.z + az, here.level) } }
-        val dest = (listOf(CoordGrid(here.x + dx * by, here.z + dz * by, here.level)) + ring.sortedBy { maxOf(abs(it.x - here.x - dx * by), abs(it.z - here.z - dz * by)) })
-            .firstOrNull { room.centreDist(it) >= out && room.inArena(it) && !room.blocked(it) && !room.bloody(it) } ?: return
+        val goal = p.routeDestination.lastOrNull()?.let { room.real(it) }
+        val order = if (goal != null) ring.sortedBy { maxOf(abs(it.x - goal.x), abs(it.z - goal.z)) } else listOf(CoordGrid(here.x + dx * by, here.z + dz * by, here.level)) + ring.sortedBy { maxOf(abs(it.x - here.x - dx * by), abs(it.z - here.z - dz * by)) }
+        val dest = order.firstOrNull { room.centreDist(it) >= out && room.inArena(it) && !room.blocked(it) && !room.bloody(it) } ?: return
         VarPlayerIntMapSetter.set(p, "varp.option_run", 1)
         bots.walk(p, room.at(dest))
     }
@@ -358,6 +362,7 @@ class MaidenCrew(
         val struck = { c: CoordGrid -> c in party || (far != null && far != here && maxOf(abs(c.x - far.x), abs(c.z - far.z)) <= 1) }
         val left = pending30s(b)
         val lure = b.dinNext?.takeIf { quad && dinhNext(b, upcoming(b)) && crabRef(it.key)?.id == "N2" }?.pos?.let { CoordGrid(it[0] + ROOM_X, ROOM_Y - it[1], here.level) }
+        val din = b.dinNext?.takeIf { quad && dinhNext(b, upcoming(b)) }?.let { lureFrom(it) }?.let { CoordGrid(it[0] + ROOM_X, ROOM_Y - it[1], here.level) }
         val to =
             (-FLINCH..FLINCH).flatMap { dx -> (-FLINCH..FLINCH).map { dz -> CoordGrid(here.x + dx, here.z + dz, here.level) } }
                 .filter { maxOf(abs(it.x - here.x), abs(it.z - here.z)) == FLINCH }
@@ -365,6 +370,7 @@ class MaidenCrew(
                 .minWithOrNull(
                     compareBy(
                         { if (it == lure) 0 else 1 },
+                        { din?.let { d -> maxOf(abs(it.x - d.x), abs(it.z - d.z)) } ?: 0 },
                         { if ((awaits30s(b) || waits30s(b)) && !covers(it)) 1 else 0 },
                         { if (reaches(it, left)) 0 else 1 },
                         { if (b.dps != null) room.gapToHer(it) else abs(room.gapToHer(it) - gap) },
@@ -438,6 +444,9 @@ class MaidenCrew(
         val p = b.player
         val here = room.real(p.coords)
         if (!room.bloody(here) || b.order?.walkTo?.let { !room.bloody(it) } == true || p.routeDestination.isNotEmpty()) return false
+        // on its own route already, its step this tick is off the blood: on it goes
+        if (b.routeAt?.let { it != here && !room.bloody(it) } == true) return false
+        val goal = b.route.lastOrNull() ?: b.routeAt
         // a step on the click or the swing costs the swing: one due waits while the blood is still ticks away
         if (p.actionDelay <= clock.cycle + 1 && (b.order != null || current(p) != null) && (room.bloodIn(here) ?: 0) >= BLOOD_SLACK) return false
         val beside = room.besideHer(here)
@@ -450,7 +459,7 @@ class MaidenCrew(
         val to =
             (-DODGE..DODGE).flatMap { dx -> (-DODGE..DODGE).map { dz -> CoordGrid(here.x + dx, here.z + dz, here.level) } }
                 .filter { it != here && room.inArena(it) && !room.under(it) && !room.bloody(it) && (!beside || room.besideHer(it)) && (!dinh || notSouth(it)) }
-                .minWithOrNull(compareBy({ c: CoordGrid -> spot?.let { maxOf(abs(it[0] - (c.x - ROOM_X)), abs(it[1] - (ROOM_Y - c.z))) } ?: 0 }, { if (reaches(it, left)) 0 else 1 }, { if (cover && !covers(it)) 1 else 0 }, { if (room.gapToHer(it) - 1 <= RUN) 0 else 1 }, { if (b.dps != null && !room.besideHer(it)) 1 else 0 }, { if (b.dps != null) fromPost(b, it) else 0 }, { maxOf(abs(it.x - here.x), abs(it.z - here.z)) })) ?: return false
+                .minWithOrNull(compareBy({ c: CoordGrid -> spot?.let { maxOf(abs(it[0] - (c.x - ROOM_X)), abs(it[1] - (ROOM_Y - c.z))) } ?: 0 }, { c: CoordGrid -> goal?.let { maxOf(abs(it.x - c.x), abs(it.z - c.z)) } ?: 0 }, { if (reaches(it, left)) 0 else 1 }, { if (cover && !covers(it)) 1 else 0 }, { if (room.gapToHer(it) - 1 <= RUN) 0 else 1 }, { if (b.dps != null && !room.besideHer(it)) 1 else 0 }, { if (b.dps != null) fromPost(b, it) else 0 }, { maxOf(abs(it.x - here.x), abs(it.z - here.z)) })) ?: return false
         trace { "t$t ${b.role} steps off blood to ${to.x - ROOM_X},${ROOM_Y - to.z}" }
         val o = b.order
         if (o != null) {
@@ -473,7 +482,7 @@ class MaidenCrew(
         if (due <= t) return
         val stack = if (!quad) null else when (upcoming(b)) {
             "qn12" -> stackCrab(N12, due)
-            "qs1" -> stackCrab(S1S, due)
+            "qs1" -> stackCrab(S1S, due) ?: crabs.firstOrNull { it.base == "S1" && it.wave == latestWave() && it.npc.hitpoints > 0 }
             else -> null
         }
         val own = if (stack != null) null else ownCrab(b, due)
@@ -589,11 +598,18 @@ class MaidenCrew(
 
     /**
      * Tiles from the bot's post: the ranger north of her by her north-east corner, where the north spawns walk in; the
-     * melee on her east side (in a four mid-way down it, a step from an S1, N1 or N2), room to line up its Dinh's
-     * without losing a swing.
+     * melee on her east side (in a four mid-way down it, a step from an S1, N1 or N2; its south-east corner with the S1
+     * stack next), room to line up its Dinh's without losing a swing.
      */
+    /**
+     * A four's melee with the S1 stack next, or first after the 50s with that proc likely within two swings: it keeps
+     * to her south-east corner (and dodges toward it), so the run to the stack fits between two swings.
+     */
+    private fun stackNext(b: Bot): Boolean =
+        quad && b.role == NyloRole.Melee && (upcoming(b) == "qs1" || room.phase == 1 && b.lists[2].firstOrNull() == "qs1" && procRisk(t, b.next + SWING))
+
     private fun fromPost(b: Bot, c: CoordGrid): Int {
-        val (px, py) = if (b.dps == MELEE_DPS) MX1 + 1 to if (quad) MELEE_POST_Y else MT_Y + 1 else MX1 to MT_Y - 1
+        val (px, py) = if (b.dps == MELEE_DPS) MX1 + 1 to if (quad) (if (stackNext(b)) MY1 else MELEE_POST_Y) else MT_Y + 1 else MX1 to MT_Y - 1
         return maxOf(abs(c.x - ROOM_X - px), abs(ROOM_Y - c.z - py))
     }
 
@@ -1086,7 +1102,7 @@ class MaidenCrew(
         if (offTick(b, tt) || offBeat(b, tt)) return
         // a four's mage rapid-bows on through (its freezes go a tick after the melee freeze's)
         val stand = if (b.role.freezes && b.force == null && !(quad && b.role == NyloRole.Mage && room.phase != WAVES.size - 1)) standFor(b, tt) else null
-        val a = onTime(b, stand ?: obligate(b, nextAct(b, tt), tt), tt)
+        val a = inReach(b, onTime(b, stand ?: obligate(b, nextAct(b, tt), tt), tt), tt)
         planDinh(b, a, tt)
         b.walkedFor = null
         trace { "t$tt ${b.role}@${room.real(b.player.coords).let { "${it.x - ROOM_X},${ROOM_Y - it.z}" }} $a${if (a.startsWith("dinhs")) " from ${b.dinPos?.joinToString(",")}" else ""}" }
@@ -1157,6 +1173,27 @@ class MaidenCrew(
         trace { "t$tt ${b.role} is $lost off her beat: $fill" }
         perform(b, fill, tt)
         return true
+    }
+
+    /**
+     * A four's melee scythe on a crab it can't get beside by the swing tick goes on her instead when she's nearer: the
+     * crab waits a swing, and the tick isn't lost (or less of one). The S1 stack only while it stays frozen for both
+     * its swings after.
+     */
+    private fun inReach(b: Bot, a: String, tt: Int): String {
+        if (!quad || b.role != NyloRole.Melee) return a
+        val k = a.substringBefore(':')
+        if (k != "scyk" && k != "scys") return a
+        val c = crabRef(a.split(':')[1]) ?: return a
+        if (canHit(b, c, tt)) return a
+        if (upcoming(b) == "qs1" && c.frozenTo < tt + 2 * SWING) return a
+        val here = room.real(b.player.coords)
+        val (x, y) = crabAt(c, tt)
+        val mx = here.x - ROOM_X
+        val my = ROOM_Y - here.z
+        if (room.gapToHer(here) >= maxOf(x - mx, mx - (x + 1), y - my, my - (y + 1), 0)) return a
+        trace { "t$tt ${b.role} can't get beside ${c.key} by its swing: her first" }
+        return "scythe"
     }
 
     /** The tick her last attack was decided on. */
@@ -2944,7 +2981,9 @@ class MaidenCrew(
         if (b.route.isEmpty()) return
         val at = b.routeAt
         if (at != null && room.real(b.player.coords) != at) {
+            val dest = b.route.lastOrNull() ?: at
             b.route.clear()
+            if (room.real(b.player.coords) != dest) walk(b, dest)
             return
         }
         var end = b.route.removeFirst()
@@ -3007,15 +3046,27 @@ class MaidenCrew(
         if (dest == null) fire(b, o) else walk(b, dest)
     }
 
+    /**
+     * A four's melee whose Dinh's has nothing it may go on beside it (only her south side, say): the swing due goes as a
+     * scythe on her instead, and the Dinh's spec is kept.
+     */
+    private fun scytheOnTick(b: Bot, o: Order, here: CoordGrid) {
+        if (!quad || b.role != NyloRole.Melee || o.move != Move.Dinh) return
+        if (!room.besideHer(here)) return
+        trace { "t$t ${b.role} keeps its tick: a scythe on her, its Dinh's kept" }
+        b.order = null
+        act(b, Move.Scythe, her)
+    }
+
     private fun fire(b: Bot, o: Order) {
         val p = b.player
         var target = o.target
         if (!within(b, o)) {
-            // a trio DPS swing due now never waits or walks: it goes on what it reaches from where it stands
-            if (quad || b.dps == null || !o.move.melee || p.actionDelay > clock.cycle) return
+            // a trio DPS's (a four's melee's) swing due now never waits or walks: it goes on what it reaches from where it stands
+            if ((quad && b.role != NyloRole.Melee) || b.dps == null || !o.move.melee || p.actionDelay > clock.cycle) return
             val here = room.real(p.coords)
             target = crabs.filter { besideAt(here, it) && it.npc.hitpoints > 0 && !(o.move == Move.Dinh && it.id == "N2" && ROOM_Y - here.z < it.y + 2) }
-                .maxByOrNull { it.hp }?.npc ?: her.takeIf { room.besideHer(here) } ?: return
+                .maxByOrNull { it.hp }?.npc ?: her.takeIf { room.besideHer(here) && (o.move != Move.Dinh || notSouth(here)) } ?: return scytheOnTick(b, o, here)
             trace { "t$t ${b.role} keeps its tick: its ${o.move} goes on ${crabs.firstOrNull { it.npc === target }?.key ?: "her"}" }
             b.order = null
         }
@@ -3068,12 +3119,20 @@ class MaidenCrew(
         if (o.move == Move.Dinh && c.id == "N2" && !offSouth(here) && (here.x - ROOM_X) in c.x..c.x + 1 && (ROOM_Y - here.z) - (c.y + 2) in 1..RUN && !room.bloody(run(here))) return true
         // the game's step to meet it is a tile: fine unless there's blood it could step them onto
         if (!offSouth(here) && (besideAt(here, c) || (-1..1).none { dx -> (-1..1).any { dz -> room.bloody(CoordGrid(here.x + dx, here.z + dz, here.level)) } })) return true
-        if (c.frozenTo < t + 1 && p.actionDelay >= clock.cycle - MEET_WAIT) {
+        if (c.frozenTo < t + 1 && p.actionDelay >= clock.cycle - MEET_WAIT && meetsNext(here, c)) {
             if (!waited) trace { "t$t ${b.role} waits for ${c.key} to meet it" }
             o.meeting = true
             return false
         }
         return walkFor(b, o) { besideAt(it, c) && !offSouth(it) }
+    }
+
+    /** Whether [c]'s next step puts it beside [at] (a real tile): worth waiting a tick for it. */
+    private fun meetsNext(at: CoordGrid, c: Crab): Boolean {
+        val (x, y) = crabAt(c, t + 1)
+        val mx = at.x - ROOM_X
+        val my = ROOM_Y - at.z
+        return maxOf(x - mx, mx - (x + 1), y - my, my - (y + 1), 0) == 1 && (mx in x..x + 1 || my in y..y + 1)
     }
 
     private fun walkFor(b: Bot, o: Order, ok: (CoordGrid) -> Boolean): Boolean {
