@@ -25,6 +25,7 @@ import org.rsmod.game.proj.ProjAnim
 import org.rsmod.map.CoordGrid
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.sign
 
 /**
  * Verzik Vitur, solo (P1 1500 hitpoints, P2 and P3 2625 each), every phase and the transitions between them.
@@ -964,8 +965,16 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val vr = real(v.coords)
         val dist = boxDist(here.x, here.z, vr.x, vr.z, vr.x + v.size - 1, vr.z + v.size - 1)
         if (dist != 0) underSince = -1 else if (underSince < 0) underSince = t
-        if (v.vars["varn.freeze_end_clock"] > d.mapClock.cycle) return dist
+        val corner = dist == 1 && here.x !in vr.x until vr.x + v.size && here.z !in vr.z until vr.z + v.size
+        if (v.vars["varn.freeze_end_clock"] > d.mapClock.cycle) return if (corner) 2 else dist
         if (dist > 1) stepToward(v, here.x, here.z)
+        if (corner) {
+            // on her corner: she steps to have you beside her, east or west first (the owner; recorded twice) - and
+            // can't melee you from the diagonal if she can't
+            val dx = sign(here.x - vr.x)
+            val dz = sign(here.z - vr.z)
+            return if (stepToward(v, vr.x + dx, vr.z) || stepToward(v, vr.x, vr.z + dz)) 1 else 2
+        }
         if (dist == 0 && t > underSince && !clickedHer) {
             for ((x, z) in OUT_STEPS.shuffled()) if (stepToward(v, vr.x + x, vr.z + z)) break
         }
