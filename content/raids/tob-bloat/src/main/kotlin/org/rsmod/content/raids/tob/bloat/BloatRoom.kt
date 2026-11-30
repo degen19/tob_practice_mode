@@ -23,6 +23,8 @@ import org.rsmod.game.entity.util.PathingEntityCommon
 import org.rsmod.game.hit.HitType
 import org.rsmod.game.movement.MoveSpeed
 import org.rsmod.map.CoordGrid
+import kotlin.math.abs
+import kotlin.math.sign
 import org.rsmod.routefinder.collision.CollisionFlagMap
 
 /**
@@ -362,8 +364,7 @@ class BloatRoom(
                 logger.info { "bloat flies t$t on ${p.username} at $px,$py from B$bx,$by (sight ${inSight[p]} ticks)" }
                 val roll = random.of(1, if (entry) ENTRY_MAX_FLIES else BloatRules.MAX_FLIES)
                 val dmg = if (p.overheadIcon == Constants.overhead_protect_from_missiles) roll * 3 / 4 else roll
-                val src = npc.coords.translate(2, 2)
-                // the swarm drifts across the floor upright, like Maiden's shadow: no climb or drop, no arc
+                // the swarm drifts across the floor upright from his side facing you, sent from that tile (recordings)
                 worldRepo.projAnim(
                     org.rsmod.game.proj.ProjAnim(
                         FLIES_PROJ.asRSCM(RSCMType.SPOTANIM),
@@ -372,10 +373,10 @@ class BloatRoom(
                         0,
                         FLY_TICKS * 30,
                         0,
-                        64 * 5,
-                        npc.slotId + 1,
+                        FLIES_START_OFFSET,
+                        0,
                         -(p.slotId + 1),
-                        src,
+                        fliesFrom(npc.coords, p.coords),
                         p.coords,
                     ),
                 )
@@ -473,6 +474,20 @@ class BloatRoom(
         return dealt
     }
 
+    /**
+     * Where his flies leave from (the raid recordings, 1,519 swarms): his side facing [target] - the one across the
+     * longer way from his middle - at its middle tile, one tile toward [target] along that side.
+     */
+    private fun fliesFrom(sw: CoordGrid, target: CoordGrid): CoordGrid {
+        val dx = target.x - (sw.x + 2)
+        val dz = target.z - (sw.z + 2)
+        return if (abs(dx) > abs(dz)) {
+            sw.translate(if (dx > 0) 4 else 0, 2 + dz.sign)
+        } else {
+            sw.translate(2 + dx.sign, if (dz > 0) 4 else 0)
+        }
+    }
+
     private companion object {
         const val DOWN_SEQ = "seq.tob_bloat_sleep"
         const val FLIES_SPOT = "spotanim.tob_bloat_flies_small"
@@ -487,6 +502,7 @@ class BloatRoom(
             )
         const val FLIES_SOUND_RADIUS = 10
         const val FLIES_PROJ = "spotanim.tob_bloat_flies_large"
+        const val FLIES_START_OFFSET = 12
         const val FLY_TICKS = 1
         const val ENTRY_MAX_FLIES = 8
         const val SHAKE_RANDOM = 12
