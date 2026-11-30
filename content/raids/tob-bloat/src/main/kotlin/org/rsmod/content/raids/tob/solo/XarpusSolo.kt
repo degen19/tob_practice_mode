@@ -232,7 +232,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     /* ---- the exhumeds */
 
     private fun exhumedPhase() {
-        val stood = party().map { real(it.coords) }.toSet()
+        val stood = (listOf(owner) + helpers).filter { it.isSlotAssigned && contains(it.coords) && inArena(real(it.coords)) }.map { real(it.coords) }.toSet()
         val up = exhumedsUp.iterator()
         while (up.hasNext()) {
             val e = up.next()
