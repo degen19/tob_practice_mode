@@ -11,7 +11,9 @@ import org.rsmod.game.loc.LocAngle
 import org.rsmod.game.loc.LocInfo
 import org.rsmod.game.loc.LocShape
 import org.rsmod.map.CoordGrid
+import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.max
 import kotlin.math.min
 
 /**
@@ -360,22 +362,40 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             val c = CoordGrid(at.x + rand(-1, 1), at.z + rand(-1, 1), 0)
             if (inArena(c) && boxDist(c.x, c.z, X, Y, X + SIZE - 1, Y + SIZE - 1) > 0 && !blocked(c) && tiles.add(c)) extra++
         }
+        val middle = CoordGrid(X + SIZE / 2, Y + SIZE / 2, 0)
         for ((i, tile) in tiles.withIndex()) {
-            val gap = boxDist(tile.x, tile.z, X, Y, X + SIZE - 1, Y + SIZE - 1)
-            val ticks = BLOOD_LAND + (gap * BLOOD_PER_5 + 4) / 5 + if (i >= spots) 1 else 0
-            // as recorded: from 163, slope 15, leaving 20 cycles on at a player and 45 at the extra tiles (3,558)
-            val lands = projTiles(BLOOD_PROJ, CoordGrid(X + SIZE / 2, Y + SIZE / 2, 0), tile, delay = ticks * 30, speed = 0, startHeight = BLOOD_START_HEIGHT, endHeight = 0, angle = BLOOD_SLOPE, start = if (i < spots) BLOOD_START_AIMED else BLOOD_START_EXTRA, progress = PROJ_START_OFFSET)
+            val aimed = i < spots
+            val arrives = bloodArrives(max(abs(tile.x - middle.x), abs(tile.z - middle.z)), aimed)
+            val lands = projTiles(BLOOD_PROJ, middle, tile, delay = arrives, speed = 0, startHeight = BLOOD_START_HEIGHT, endHeight = 0, angle = BLOOD_SLOPE, start = if (aimed) BLOOD_START_AIMED else BLOOD_START_EXTRA, progress = PROJ_START_OFFSET)
+            // the game sends the splash and its sound with the throw, starting as it lands
+            gfx(SPLAT_GFX, tile, delay = arrives)
+            sound(SPLAT_SOUND, tile, SOUND_RADIUS, delay = arrives)
             incoming.merge(tile, 1, Int::plus)
             landing.merge(tile, t + lands, ::minOf)
             later(lands) {
                 incoming.computeIfPresent(tile) { _, n -> (n - 1).takeIf { it > 0 } }
                 if (tile !in incoming) landing.remove(tile)
-                gfx(SPLAT_GFX[rand(SPLAT_GFX.size)], tile)
-                sound(SPLAT_SOUND, tile, SOUND_RADIUS)
                 splats += Splat(tile, t + SPLAT_TICKS)
             }
         }
     }
+
+    /**
+     * When a thrown blood lands, in cycles from the throw, by its tiles from her middle (the raid recordings: aimed at a
+     * player 20 + 15 a tile, 2,400 of them; the extra tiles by their own steps, 1,790).
+     */
+    private fun bloodArrives(tiles: Int, aimed: Boolean): Int =
+        if (aimed) {
+            BLOOD_START_AIMED + BLOOD_PER_TILE * tiles
+        } else {
+            when {
+                tiles <= 5 -> 90
+                tiles <= 7 -> 120
+                tiles == 8 -> 135
+                tiles == 9 -> 150
+                else -> 225
+            }
+        }
 
     private fun splats(party: List<Player>) {
         val here = party.associateWith { real(it.coords) }
@@ -608,8 +628,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val BLOOD_START_EXTRA = 45
         const val AUTO_DELAY = 4
         /** A spot on a player lands 2 ticks after the throw beside her, 4 at 5 tiles, 7 at 10 (a tick per 5/3 tiles). */
-        const val BLOOD_LAND = 1
-        const val BLOOD_PER_5 = 3
+        const val BLOOD_PER_TILE = 15
         const val CRAB_DEATH = "seq.elemental_death"
         const val THROW_SOUND = "synth.tob_maiden_blood_attack"
         const val SPLAT_SOUND = "synth.tob_maiden_blood_impact"
@@ -617,7 +636,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
         /** How far her sounds carry: the reach her own animations' sounds have in the cache. */
         const val SOUND_RADIUS = 15
-        val SPLAT_GFX = listOf("spotanim.maiden_lingering_blood", "spotanim.maiden_lingering_blood_sw", "spotanim.maiden_lingering_blood_nw", "spotanim.maiden_lingering_blood_ne")
+        const val SPLAT_GFX = "spotanim.maiden_lingering_blood"
         const val TRAIL = "loc.tob_maiden_blood"
 
         /** Blert's ten crab spawns (N1-N4 outer, S1-S4 outer), and how often each came in Blert's 50 fastest trios. */
