@@ -1,6 +1,5 @@
 package org.rsmod.content.raids.tob.solo
 
-import dev.openrune.ServerCacheManager
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import org.rsmod.api.instances.InstanceSession
@@ -36,7 +35,7 @@ import kotlin.math.sign
  *   she throws a blast for up to 137 (Protect from Magic halves it); a pillar between you and her takes it instead, and
  *   collapses when it's taken enough. When her shield breaks she climbs down to the middle - the last pillars fall.
  * - P2: every 4 ticks: an urn bomb at your tile (44, 22 on Protect from Missiles - move off it), and every 5th attack a
- *   lightning bolt (48, 25 in insulated boots). Stand next to her or under her and she bounces you back 3 tiles and
+ *   lightning bolt (11-14). Stand next to her or under her and she bounces you back 3 tiles and
  *   stuns you instead. Nylocas come with a purple crab (the Athanatos) that heals her until it's killed - a poisoned
  *   weapon kills it outright and the poison hurts her. At 35% the reds: she stops to summon a Nylocas Matomenos that
  *   walks to her and heals her its hitpoints (hits on her heal her while her shield is up), then seven attacks - mostly a
@@ -594,8 +593,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val lands = proj("spotanim.verzik_phase2_lightning", v, p, delay = P2_LAUNCH, speed = 0, offset = ticks * 30 - P2_LAUNCH, startHeight = P2_START_HEIGHT, endHeight = 96, angle = 12, progress = P2_START_OFFSET)
         later(lands) {
             val q = inside() ?: return@later
-            val boots = q.worn[10]?.let { ServerCacheManager.getItem(it.id)?.name?.lowercase()?.contains("insulated") } == true
-            hurt(q, rand(0, if (boots) ZAP_BOOTS else ZAP_MAX), source = v)
+            hurt(q, rand(ZAP_SOLO_MIN, ZAP_SOLO_MAX), source = v)
             q.spotanim(ZAP_SHOCK)
             sound(ZAP_SOUND, real(q.coords), P2_SOUND_RADIUS)
         }
@@ -1459,7 +1457,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val P2_FIRST = 3
         const val P2_EVERY = 4
         const val URN_MAX = 44
-        const val ZAP_MAX = 48
+        /** P2 lightning on the last player standing: 11-14 (the owner's sim, his pick over the recordings' 6-8). */
+        const val ZAP_SOLO_MIN = 11
+        const val ZAP_SOLO_MAX = 14
         const val ZAP_SHOCK = "spotanim.skeleton_killerwatt_electricshock"
         const val ZAP_SOUND = "synth.killerwatt_electrocute"
         const val P2_NEAR_TICKS = 2
@@ -1498,7 +1498,6 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val CRAWLER_LOCK_AGE = 3
         const val CRAWLER_POP = 2
         val CRAWLER_RING_DAMAGE = listOf(46, 40, 24, 7)
-        const val ZAP_BOOTS = 25
         const val BOUNCE_MAX = 45
         const val STOMP_MAX = 82
         const val BOUNCE_TILES = 3
