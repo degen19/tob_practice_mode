@@ -1,8 +1,6 @@
 package org.rsmod.content.raids.tob.solo
 
 import dev.openrune.rscm.RSCM.asRSCM
-import kotlin.math.abs
-import kotlin.math.max
 import org.rsmod.api.config.refs.done.hitmark_groups
 import org.rsmod.api.instances.InstanceSession
 import org.rsmod.api.mechanics.toxins.impl.PlayerPoison
@@ -53,7 +51,6 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private var firstExhumed = -1
     var screechAt = -1
 
-    private var rearedAt = -1
         private set
     var heals = 0
         private set
@@ -137,7 +134,6 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         exhumeds = 0
         firstExhumed = -1
         screechAt = -1
-        rearedAt = -1
         heals = 0
         gaze = -1
         nextGaze = -1
@@ -333,24 +329,11 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val party = party()
         for (p in party) poison(p)
         for (p in party) trample(p)
-        if (phase == 2 && party.isNotEmpty() && t == nextSpit - REAR_AHEAD) rear()
         if (phase == 2 && party.isNotEmpty() && t >= nextSpit) spit()
         if (phase == 3 && t - gazeAt >= GAZE_TICKS) turn()
     }
 
     fun under(c: CoordGrid): Boolean = boxDist(c.x, c.z, X, Y, X + 4, Y + 4) == 0
-
-    /**
-     * He rears two ticks before he spits (the owner's): the throw's sound comes a tick into the rear's animation, so the
-     * tick before the spit, as players click to step back. Not at someone he'd trample: no rear, no sound.
-     */
-    private fun rear() {
-        val p = nextSpitAt() ?: return
-        if (spitless(real(p.coords))) return
-        xarpus.facePlayer(p)
-        xarpus.anim("seq.tob_xarpus_attack_ranged")
-        rearedAt = t
-    }
 
     /** Under him off his corners he tramples instead of spitting (on a corner tile he spits at you as anywhere). */
     private fun spitless(c: CoordGrid): Boolean = under(c) && !corner(c)
@@ -369,13 +352,15 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         recordAttack(xarpus, 10)
         if (spitless(tile)) return
         xarpus.facePlayer(p)
-        if (rearedAt != t - REAR_AHEAD) xarpus.anim("seq.tob_xarpus_attack_ranged")
+        // his throw, once a spit, on the tick you see it sent (the queue runs a tick sooner than it's told); its sound is
+        // the animation's, a tick in, the tick before the next read (432 recorded spit sounds; the owner's)
+        later(THROW_AFTER) { if (phase == 2 && xarpus.isSlotAssigned) xarpus.anim("seq.tob_xarpus_attack_ranged") }
         val next = (1 until order.size).map { real(order[(k + it) % order.size].coords) }
         val bounces = rand(1, MAX_BOUNCES)
-        // the raid recordings (417 spits): it leaves 3 ticks after the tile is read, with the throw's sound, and lands
-        // (the projectile arriving with the acid) a tick per tile from his centre plus one
-        val dist = max(abs(tile.x - (X + 2)), abs(tile.z - (Y + 2)))
-        val lands = projTiles("spotanim.tob_xarpus_acidspit", CoordGrid(X + 2, Y + 2, 1), tile, delay = SPIT_FLIGHT_BASE, speed = 30, startHeight = 400, endHeight = 0, start = SPIT_START, progress = SPIT_START_OFFSET, angle = 16).let { if (dist < MIN_SPIT_DIST) it + MIN_SPIT_DIST - dist else it }
+        // the raid recordings (417 spits): aimed at the tile you stood on 2 ticks before you see it, it leaves the tick
+        // after his throw (with its sound) and arrives with the acid, a tick per tile from his centre (the tile is read
+        // before this tick's movement, so sent now it shows on the game's ticks)
+        val lands = projTiles("spotanim.tob_xarpus_acidspit", CoordGrid(X + 2, Y + 2, 1), tile, delay = 0, speed = 30, startHeight = 400, endHeight = 0, start = SPIT_START, progress = SPIT_START_OFFSET, angle = 16) + 1
         val from = t + SPIT_LEAVES
         later(lands) { splat(tile, bounceTo(next, bounces), from) }
     }
@@ -415,8 +400,9 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             }
         }
         for (c in targets) {
-            // a bounce leaves as the spit lands and lands a tick per tile plus one, the projectile with it (recordings: 263)
-            val lands = projTiles("spotanim.tob_xarpus_acidspit", tile, c, delay = SPIT_FLIGHT_BASE, speed = 30, startHeight = 0, endHeight = 0, angle = BOUNCE_SLOPE, start = BOUNCE_START, progress = SPIT_START_OFFSET)
+            // a bounce goes out on its spit's splash and splashes as it arrives, a tick per tile plus one later
+            // (recordings: 314 of 386 sent on the splash; 263 timed)
+            val lands = projTiles("spotanim.tob_xarpus_acidspit", tile, c, delay = BOUNCE_FLIGHT_BASE, speed = 30, startHeight = 0, endHeight = 0, angle = BOUNCE_SLOPE, start = BOUNCE_START, progress = SPIT_START_OFFSET) + 1
             val leaves = t
             later(lands) { splat(c, from = leaves, bounced = tile) }
         }
@@ -574,13 +560,12 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val MAX_BOUNCES = 2
         const val CYCLE_TICK = 1
         const val CYCLE = 4
-        const val FIRST_SPIT = 7
+        const val FIRST_SPIT = 8
         const val SPIT_EVERY = 4
         const val SPIT_LEAVES = 2
-        const val SPIT_START = 90
-        const val SPIT_FLIGHT_BASE = 30
+        const val SPIT_START = 60
+        const val BOUNCE_FLIGHT_BASE = 30
         const val SPIT_START_OFFSET = 32
-        const val MIN_SPIT_DIST = 3
         const val BOUNCE_START = 15
         const val BOUNCE_SLOPE = 45
         const val DAWNBRINGER = "obj.verzik_special_weapon"
@@ -596,7 +581,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val POOL_MAX = 8
         const val POISON_SEVERITY = 10
         const val SCREECH_PCT = 25
-        const val REAR_AHEAD = 2
+        const val THROW_AFTER = 2
 
         /** The middle of his pool: solid while he's in it (the owner's). */
         val CENTRE = CoordGrid(X + 2, Y + 2, 1)
