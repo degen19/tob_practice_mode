@@ -245,7 +245,8 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             } else if (age >= HEAL_FROM && e.tile !in stood) {
                 e.heals += t
                 heals++
-                val lands = projTiles("spotanim.tob_xarpus_exhumed_energyorb", e.tile, CoordGrid(X + 2, Y + 2, 1), speed = 4, startHeight = 0, endHeight = 80)
+                // as recorded (141): 10 cycles a tile, 0 to 270 at slope 50; the heal shows as it arrives
+                val lands = projTiles("spotanim.tob_xarpus_exhumed_energyorb", e.tile, CoordGrid(X + 2, Y + 2, 1), speed = ORB_SPEED, startHeight = 0, endHeight = ORB_END_HEIGHT, angle = ORB_SLOPE) + 1
                 sound(HEAL_SHOT_SOUND, e.tile, SOUND_RADIUS)
                 xarpus.anim("seq.tob_xarpus_absorb")
                 // his max rises with each heal, and the heal shows as a hitsplat on him when the orb reaches him
@@ -561,6 +562,9 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val CYCLE_TICK = 1
         const val CYCLE = 4
         const val FIRST_SPIT = 8
+        const val ORB_SPEED = 10
+        const val ORB_END_HEIGHT = 270
+        const val ORB_SLOPE = 50
         const val SPIT_EVERY = 4
         const val SPIT_LEAVES = 2
         const val SPIT_START = 60
