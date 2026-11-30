@@ -107,6 +107,10 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private var tornado: Npc? = null
     private var tornadoAt = -1
     private var yellow: CoordGrid? = null
+    private var orbAt = -1
+    private var throneNpc: Npc? = null
+    private var orbRoll = 0
+    private var yellowSafe = false
 
     private inner class Crawler(val npc: Npc, val style: Char, val born: Int) {
         var lockAt = -1
@@ -135,6 +139,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         specialUntil = -1
         yellowAt = -1
         webStart = -1
+        orbAt = -1
+        throneNpc = null
         webSpinAt = -1
         underSince = -1
         clickedHer = false
@@ -167,7 +173,11 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if ((listOf(owner) + helpers).none { holdsDawnbringer(it) }) dropDawnbringer()
     }
 
-    /** The empty throne shows only from her climb-down till it opens (her seated forms are drawn in their own). */
+    /**
+     * The empty throne shows from her climb-down on (her seated forms are drawn in their own), and stays as its stairs
+     * open (the friend's raid recordings: the throne varbit goes to 1 7 ticks after her P1 death, 20 of 20, and only
+     * back to 0 when a room is reset, never at a kill).
+     */
     private fun showThrone(visible: Boolean) {
         for (p in listOf(owner) + helpers) if (p.isSlotAssigned) p.throneVisible = visible
     }
@@ -178,7 +188,6 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      */
     private fun openThrone() {
         val throne = findLocs(THRONE).firstOrNull()?.second ?: return logger.warn { "verzik: no throne in the room" }
-        showThrone(false)
         val at = real(throne.coords).translate(1, 0)
         val turning = loc(THRONE_TRANSFORMING, at, throne.angle, throne.shape)
         d.worldRepo.locAnim(turning, "seq.verzik_throne_transform")
@@ -269,6 +278,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     override fun attackable(npc: Npc): Boolean =
         !(npc === verzik && (yellowAt >= 0 && t - 1 in yellowAt + 1..yellowAt + YELLOW_TICKS || walkingToWebs()))
 
+    /** Held in a web you can't attack (the friend's raid recordings: 16 attack clicks in 4 holds, 1 hit). */
+    override fun attackable(npc: Npc, by: Player): Boolean = attackable(npc) && !(by.frozen && webs.any { it.holding })
+
     private fun walkingToWebs(): Boolean = specialUntil >= 0 && webStart >= 0 && webSpinAt < webStart
 
     override fun healedByHits(npc: Npc, hit: Hit): Boolean = npc === verzik && phase == 2 && shielded()
@@ -329,30 +341,58 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         }
         val p = inside() ?: return
         for (pl in pillars) if (pl.up) pl.npc?.hitpoints = pl.hp.coerceIn(1, PILLAR_HP)
+        if (t == orbAt) orb(v, orbRoll)
         if (t < nextAttack) return
         nextAttack = t + P1_EVERY
         v.anim("seq.verzik_phase1_attack_magic")
         recordAttack(v, 12)
+        val roll = rand(0, P1_MAX)
+        orbAt = t + P1_SEND
+        orbRoll = roll
+    }
+
+    /**
+     * Her P1 orb, sent [P1_SEND] ticks after her clap from her hands (the friend's raid recordings, 115 orbs): it
+     * leaves 20 cycles after the send and flies 15 cycles a tile; the hit lands on the tick it arrives, rounded down
+     * (2 tiles: 1 tick after the send, 3 after the clap). A pillar between her and you takes it instead.
+     */
+    private fun orb(v: Npc, roll: Int) {
+        val p = inside() ?: return
+        val from = real(v.coords).translate(P1_FROM_X, P1_FROM_Y)
         val target = real(p.coords)
         val pillar = pillars.firstOrNull { it.up && blocks(it, center(v), target) }
+        val tile = pillar?.let { CoordGrid(it.x + 1, it.y + 1, 0) } ?: target
+        val end = P1_LAUNCH + P1_PER_TILE * max(abs(tile.x - from.x), abs(tile.z - from.z))
+        val hits = end / 30
+        d.worldRepo.projAnim(
+            ProjAnim(
+                spotanim = "spotanim.verzik_phase1_projectile".asRSCM(RSCMType.SPOTANIM),
+                startHeight = P1_START_HEIGHT,
+                endHeight = if (pillar != null) P1_PILLAR_END_HEIGHT else P1_END_HEIGHT,
+                startTime = P1_LAUNCH,
+                endTime = end,
+                angle = P1_SLOPE,
+                progress = 0,
+                sourceIndex = 0,
+                targetIndex = if (pillar != null) 0 else -(p.slotId + 1),
+                startCoord = at(from),
+                endCoord = if (pillar != null) at(tile) else p.coords,
+            ),
+        )
         if (pillar != null) {
-            orb(v, null, CoordGrid(pillar.x + 1, pillar.y + 1, 0))
-            val dmg = rand(0, P1_MAX)
-            later(P1_HIT + 1) {
-                gfx("spotanim.verzik_phase1_impactpillar", CoordGrid(pillar.x + 1, pillar.y + 1, 0), height = 60, delay = P1_LAND_CYCLES - P1_HIT * 30)
-                sound(PILLAR_HIT_SOUND, CoordGrid(pillar.x + 1, pillar.y + 1, 0), SOUND_RADIUS, delay = P1_LAND_CYCLES - P1_HIT * 30)
-                pillar.hp -= dmg
-                pillar.npc?.let { showDamage(it, dmg, pillar.hp, PILLAR_HP) }
+            gfx("spotanim.verzik_phase1_impactpillar", tile, height = 60, delay = end)
+            sound(PILLAR_HIT_SOUND, tile, SOUND_RADIUS, delay = end)
+            later(hits + 1) {
+                pillar.hp -= roll
+                pillar.npc?.let { showDamage(it, roll, pillar.hp, PILLAR_HP) }
                 if (pillar.hp <= 0) collapse(pillar)
             }
             return
         }
-        orb(v, p, null)
-        val roll = rand(0, P1_MAX)
-        later(P1_HIT) {
+        p.spotanim("spotanim.verzik_phase1_impact", delay = end)
+        sound(P1_IMPACT_SOUND, target, SOUND_RADIUS, delay = end)
+        later(hits) {
             val q = inside() ?: return@later
-            q.spotanim("spotanim.verzik_phase1_impact", delay = P1_LAND_CYCLES - (P1_HIT - 1) * 30)
-            sound(P1_IMPACT_SOUND, real(q.coords), SOUND_RADIUS, delay = P1_LAND_CYCLES - (P1_HIT - 1) * 30)
             hurt(q, if (prays(q, "magic")) roll / 2 else roll, source = v)
         }
     }
@@ -387,8 +427,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         p.loc?.let { delLoc(it) }
         val wide = CoordGrid(p.x - 1, p.y - 1, 0)
         val falling = loc("loc.tob_dungeon_verzik_pillar_collapse", wide, shape = LocShape.CentrepieceStraight)
+        d.worldRepo.locAnim(falling, "seq.verzik_pillar_collapse")
         p.loc = falling
-        later(PILLAR_COLLAPSE_TICKS) {
+        later(PILLAR_COLLAPSE_TICKS + 1) {
             delLoc(falling)
             p.loc = loc("loc.tob_dungeon_verzik_pillar_rubble", wide, shape = LocShape.CentrepieceStraight)
         }
@@ -408,6 +449,11 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (since == T12_AT) {
             despawn(v)
             verzik = spawn(T12, CoordGrid(P1_X, P1_Y, 0), null).also { it.walk(at(P1_X, T12_END_Y)) }
+            throneNpc = spawn(THRONE_NPC, CoordGrid(THRONE_NPC_X, THRONE_NPC_Y, 0), null, walk = false)
+        }
+        if (since == T12_AT + THRONE_NPC_TICKS) {
+            throneNpc?.let { despawn(it) }
+            throneNpc = null
             showThrone(true)
         }
         if (since == T12_TICKS) {
@@ -528,25 +574,6 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         p.spotanim("spotanim.stunned_thieving")
         p.delay = p.currentMapClock + STUN
         later(BOUNCE_LANDED + 1) { inside()?.takeIf { it === p }?.anim("seq.human_stunned") }
-    }
-
-    /** Her P1 orb, from the tile in front of her middle (115 recorded) to a player or a pillar's tile. */
-    private fun orb(v: Npc, to: Player?, tile: CoordGrid?) {
-        d.worldRepo.projAnim(
-            ProjAnim(
-                spotanim = "spotanim.verzik_phase1_projectile".asRSCM(RSCMType.SPOTANIM),
-                startHeight = P1_START_HEIGHT,
-                endHeight = P1_END_HEIGHT,
-                startTime = P1_LAUNCH,
-                endTime = P1_LAND_CYCLES,
-                angle = P1_SLOPE,
-                progress = 0,
-                sourceIndex = v.slotId + 1,
-                targetIndex = to?.let { -(it.slotId + 1) } ?: 0,
-                startCoord = v.coords.translate(v.size / 2, v.size / 2 - 1),
-                endCoord = to?.coords ?: at(tile!!),
-            ),
-        )
     }
 
     /** Pushes [p] away from [v] by up to [tiles] free tiles. */
@@ -808,10 +835,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val magic = chance(0.5)
         v.anim(if (magic) "seq.verzik_phase3_attack_magic" else "seq.verzik_phase3_attack_ranged")
         recordAttack(v, if (magic) 21 else 20)
-        // a real solo: the bolt leaves her 2 ticks into her cast and reaches you on the 3rd; the hit shows on the 4th
-        // (Blert's solos: 628 of 1,311 hits 4 ticks after her attack)
-        proj(if (magic) "spotanim.verzik_phase3_mageproj" else "spotanim.verzik_phase3_rangeproj", v, p, delay = P3_BOLT_LEAVES * 30, speed = 0, offset = (P3_BOLT_LANDS - P3_BOLT_LEAVES) * 30, startHeight = 120)
-        val lands = P3_BOLT_LANDS
+        val lands = bolt(v, p, magic)
         val max = if (enraged) P3_MAX_ENRAGED else P3_MAX
         val roll = rand(0, max)
         val prayer = if (magic) "magic" else "missiles"
@@ -819,6 +843,34 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             val q = inside() ?: return@later
             hurt(q, if (prays(q, prayer)) roll / 2 else roll, source = verzik)
         }
+    }
+
+    /**
+     * Her P3 bolt (the friend's raid recordings, 491): sent on her attack tick from her middle, 400 high and 100 out,
+     * leaving 62 cycles on (ranged) or 53 (magic) and flying 15 cycles a tile; it hurts on the tick it arrives, rounded
+     * up (3-4 tiles: 4-5 ticks after her attack). Returns the ticks until it hurts.
+     */
+    private fun bolt(v: Npc, p: Player, magic: Boolean): Int {
+        val c = center(v)
+        val to = real(p.coords)
+        val leaves = if (magic) P3_MAGE_LEAVES else P3_RANGE_LEAVES
+        val end = leaves + P3_BOLT_PER_TILE * max(abs(to.x - c.x), abs(to.z - c.z))
+        d.worldRepo.projAnim(
+            ProjAnim(
+                spotanim = (if (magic) "spotanim.verzik_phase3_mageproj" else "spotanim.verzik_phase3_rangeproj").asRSCM(RSCMType.SPOTANIM),
+                startHeight = P3_BOLT_START_HEIGHT,
+                endHeight = P3_BOLT_END_HEIGHT,
+                startTime = leaves,
+                endTime = end,
+                angle = P3_BOLT_SLOPE,
+                progress = P3_BOLT_OUT,
+                sourceIndex = 0,
+                targetIndex = -(p.slotId + 1),
+                startCoord = at(c),
+                endCoord = p.coords,
+            ),
+        )
+        return (end + 29) / 30
     }
 
     private fun startSpecial(v: Npc, p: Player) {
@@ -832,7 +884,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             1 -> {
                 webStart = t
                 webSpinAt = -1
-                specialUntil = t + WEB_LAST
+                specialUntil = t + WEB_WALK_MAX + WEB_LAST
                 v.routeDestination.clear()
                 v.walk(at(WEB_X, WEB_Y))
                 recordAttack(v, 22)
@@ -845,6 +897,21 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
                 recordAttack(v, 23)
                 yellow = yellowTile(real(p.coords))
                 gfx("spotanim.verzik_powerblast_safezone", yellow!!)
+                d.worldRepo.projAnim(
+                    ProjAnim(
+                        spotanim = "spotanim.verzik_powerblast_projanim_down".asRSCM(RSCMType.SPOTANIM),
+                        startHeight = YELLOW_ORB_START_HEIGHT,
+                        endHeight = YELLOW_ORB_END_HEIGHT,
+                        startTime = YELLOW_ORB_LEAVES,
+                        endTime = YELLOW_ORB_LANDS,
+                        angle = YELLOW_ORB_SLOPE,
+                        progress = 0,
+                        sourceIndex = 0,
+                        targetIndex = -(p.slotId + 1),
+                        startCoord = at(center(v)),
+                        endCoord = p.coords,
+                    ),
+                )
             }
             else -> greenBall(v, p)
         }
@@ -862,33 +929,21 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val left = specialUntil - t
         if (yellow != null) {
             val y = yellow!!
-            // the pool stays lit as she charges
-            if (left % 4 == 0 && left > 0) gfx("spotanim.verzik_powerblast_safezone", y)
-            if (left == 0) {
-                val safe = real(p.coords) == y
-                projTiles("spotanim.verzik_powerblast_projanim_down", real(p.coords), real(p.coords), delay = 0, speed = 30, startHeight = 400, endHeight = 0, target = p)
-                if (safe) p.spotanim("spotanim.verzik_powerblast_protection") else hurt(p, rand(YELLOW_MIN, YELLOW_MAX), source = v, delay = 1)
+            val since = YELLOW_TICKS - left
+            if (since in YELLOW_POOL_AGAIN) gfx("spotanim.verzik_powerblast_safezone", y)
+            if (left == 1) yellowSafe = real(p.coords) == y
+            if (left == 1 && !yellowSafe) hurt(p, rand(YELLOW_MIN, YELLOW_MAX), source = v, delay = 1)
+            if (left <= 0) {
+                if (yellowSafe) p.spotanim("spotanim.verzik_powerblast_protection")
                 yellow = null
                 endSpecial(YELLOW_AFTER)
             }
             return
         }
         if (webSpinAt < 0) spinWhenThere(v, p)
-        // webs: three at a time every other tick, one on your tile, landing half their distance in ticks after they're
-        // thrown (the raid recordings, 1,575 webs: 4-5 tiles 2 ticks, 6-7 3, 8-9 4), the web appearing as it lands
-        if (webSpinAt >= 0 && t - webStart < WEB_THROWS && (t - webSpinAt) % 2 == 0) {
-            val here = real(p.coords)
-            for (i in 0 until 3) {
-                val tile = if (i == 0) here else CoordGrid(here.x + rand(-3, 3), here.z + rand(-3, 3), 0)
-                if (!inArena(tile) || blocked(tile)) continue
-                val from = center(v)
-                val flight = max(1, max(abs(from.x - tile.x), abs(from.z - tile.z)) / 2)
-                projTiles("spotanim.verzik_p3_web_proj", from, tile, delay = flight * 30, speed = 0, startHeight = WEB_START_HEIGHT, endHeight = 0, angle = WEB_SLOPE, start = WEB_LAUNCH)
-                later(flight + 1) { web(tile) }
-            }
-        }
+        if (webSpinAt >= 0 && t - webSpinAt in WEB_FIRST_VOLLEY..WEB_LAST_VOLLEY) volley(v, p)
         // her last web tick: she moves again from here, and attacks 8 ticks on - 5 if the 20% procs on this tick
-        if (left == 0) endSpecial(if (enragedAt == t) P3_EVERY_ENRAGED else POST_WEBS_GAP)
+        if (left <= 0) endSpecial(if (enragedAt == t) P3_EVERY_ENRAGED else POST_WEBS_GAP)
     }
 
     /**
@@ -912,14 +967,39 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     }
 
     /**
+     * A volley of webs (the friend's raid recordings, 20 web phases, 1,584 webs): three, each on its own tile within
+     * -3..+2 of yours on both axes (97.8% within 3 of where you stood), never under her; each lands 30 cycles per 2
+     * tiles from her middle (4-5 tiles: 60, 6-7: 90, 8-9: 120) and is a web from the tick it lands.
+     */
+    private fun volley(v: Npc, p: Player) {
+        val here = real(p.coords)
+        val vr = real(v.coords)
+        val c = center(v)
+        val tiles = HashSet<CoordGrid>()
+        repeat(30) {
+            if (tiles.size == WEB_PER_VOLLEY) return@repeat
+            val tile = CoordGrid(here.x + rand(WEB_SPREAD_MIN, WEB_SPREAD_MAX), here.z + rand(WEB_SPREAD_MIN, WEB_SPREAD_MAX), 0)
+            val under = boxDist(tile.x, tile.z, vr.x, vr.z, vr.x + v.size - 1, vr.z + v.size - 1) == 0
+            if (!under && inArena(tile) && !blocked(tile)) tiles += tile
+        }
+        for (tile in tiles) {
+            val lands = (max(abs(tile.x - c.x), abs(tile.z - c.z)) + 1) / 2
+            projTiles("spotanim.verzik_p3_web_proj", c, tile, delay = lands * 30, speed = 0, startHeight = WEB_START_HEIGHT, endHeight = 0, angle = WEB_SLOPE, start = WEB_LAUNCH)
+            later(lands + 1) { web(tile) }
+        }
+    }
+
+    /**
      * Webs: she walks to the middle first (Blert: always to 3165,4309, 0-4 steps from the attack tick; no player hits
      * her on the way) and can't be attacked until she's there. Then she spins and her tiles block players: whoever is
-     * under her is pushed out, no one beside her. Her last web tick stays 35 from the attack, however long the walk.
+     * under her is pushed out, no one beside her. She spins the tick after she gets there (the recordings: 19 of 20),
+     * throws from 4 ticks in to 29, and attacks again 40 ticks in (11 of 13 whole web phases).
      */
     private fun spinWhenThere(v: Npc, p: Player) {
         val vr = real(v.coords)
         if (vr != CoordGrid(WEB_X, WEB_Y, 0) && t - webStart < WEB_WALK_MAX) return
         webSpinAt = t
+        specialUntil = t + WEB_LAST
         v.routeDestination.clear()
         v.anim("seq.verzik_phase3_attack_webspin")
         webBlock = v.size
@@ -968,7 +1048,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (holding && q != null) {
             q.frozen = true
             q.routeDestination.clear()
-            mes("You're stuck in the web!")
+            mes("The sticky web grips your ankles.")
         }
     }
 
@@ -984,6 +1064,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
                     if (!gone) {
                         // not broken in time: it snaps
                         inside()?.let { hurt(it, rand(WEB_SNAP_MIN, WEB_SNAP_MAX)) }
+                        mes("The webs grate against your skin as they snap against your ankles.")
                     }
                 }
                 if (n.isSlotAssigned) despawn(n)
@@ -1064,9 +1145,11 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     }
 
     /**
-     * Blert's solo crabs, every one: they stand for 3 ticks, then step at you a tile a tick (diagonally when that
-     * doesn't put them on your tile). From 5 ticks old, the first tick they end up right beside you (not diagonally)
-     * they stop for good and pop 2 ticks later, gone 3 ticks after that, wherever you've gone.
+     * Blert's solo crabs: they stand for 3 ticks, then step at you a tile a tick (diagonally when that doesn't put them
+     * on your tile). The first tick a step leaves one right beside you (not diagonally), from its first step on, it stops
+     * for good and pops 2 ticks later, gone 3 ticks after that, wherever you've gone. The friend's raid recordings, 54
+     * crabs: 40 stopped beside where you stood as they stepped, 6 of them on their first step or the next (ages 3-4);
+     * 41 popped 2 ticks on; our step was theirs 233 times of 256.
      */
     private fun crawlersTick() {
         val p = inside()
@@ -1216,6 +1299,12 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val WEB_LOOK = "loc.verzik_webspin_loc"
         const val TORNADO = "npc.tob_verzik_creeper"
         const val THRONE = "loc.tob_dungeon_verzik_throne_empty"
+
+        /** As she climbs down, the throne is an NPC for 3 ticks before the empty throne shows (the recordings: 20 of 20). */
+        const val THRONE_NPC = "npc.verzik_throne_npc"
+        const val THRONE_NPC_X = 3167
+        const val THRONE_NPC_Y = 4324
+        const val THRONE_NPC_TICKS = 3
         const val THRONE_TRANSFORMING = "loc.tob_dungeon_verzik_throne_transforming"
         const val THRONE_DOOR = "loc.tob_dungeon_verzik_throne_door_opened"
         const val THRONE_TRANSFORM_TICKS = 5
@@ -1246,7 +1335,12 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val PILLAR_FALL_MIN = 30
         const val PILLAR_FALL_MAX = 60
         const val PILLAR_FADE = 10
-        const val PILLAR_COLLAPSE_TICKS = 4
+
+        /**
+         * The fall (8052, the collapse loc's own animation) runs 124 cycles and holds its last frame: it's restarted as
+         * the loc appears (a loc's own animation can start part-way through) and the rubble replaces it once it's done.
+         */
+        const val PILLAR_COLLAPSE_TICKS = 5
         const val PILLAR_FADE_TICKS = 2
         // Transition timings from Blert recordings, counted from the tick the room sees the phase die (one after the
         // killing hit lands): P1 sits dead 3 more ticks, her climb-down form lasts 13 and P2 attacks 3 ticks in; P2's
@@ -1259,23 +1353,29 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val ZAP_MAX = 48
         const val P2_NEAR_TICKS = 2
         const val P2_NEAR_TILES = 4
-        const val P3_BOLT_LEAVES = 2
-        const val P3_BOLT_LANDS = 3
-        const val T12_END_Y = 4312
-
-        /** A real raid frame by frame: the orb leaves her midsection ~1.5 ticks into her attack and lands ~2.3 ticks in. */
-        const val P1_LAUNCH = 45
-        const val P1_LAND_CYCLES = 70
         const val P2_LAUNCH = 21
         const val P2_START_HEIGHT = 280
         const val P2_START_OFFSET = 128
         const val GLOBULE_FLIGHT = 23
+        const val P3_RANGE_LEAVES = 62
+        const val P3_MAGE_LEAVES = 53
+        const val P3_BOLT_PER_TILE = 15
+        const val P3_BOLT_START_HEIGHT = 400
+        const val P3_BOLT_END_HEIGHT = 100
+        const val P3_BOLT_SLOPE = 20
+        const val P3_BOLT_OUT = 100
+        const val T12_END_Y = 4312
+
+        /** The friend's raid recordings (115 orbs): sent 2 ticks after the clap (112), from her south-west tile + (2, 1). */
+        const val P1_SEND = 2
+        const val P1_FROM_X = 2
+        const val P1_FROM_Y = 1
+        const val P1_LAUNCH = 20
+        const val P1_PER_TILE = 15
         const val P1_START_HEIGHT = 400
         const val P1_END_HEIGHT = 100
+        const val P1_PILLAR_END_HEIGHT = 150
         const val P1_SLOPE = 20
-
-        /** Blert: her P1 blast hurts 2 ticks after her attack (537 of 566); [later] n runs n - 1 ticks on, its hit lands n on. */
-        const val P1_HIT = 2
         const val PILLAR_HIT_SOUND = "synth.tob_pillar_hit"
         const val P1_IMPACT_SOUND = "synth.tob_verzik_spark_2"
         const val P3_DEATH_SOUND = "synth.tob_verzik_spider_death_1"
@@ -1284,7 +1384,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val SOUND_RADIUS = 15
         const val CRAWLER_POP_TICKS = 3
         const val CRAWLER_FIRST_STEP = 3
-        const val CRAWLER_LOCK_AGE = 5
+        const val CRAWLER_LOCK_AGE = 3
         const val CRAWLER_POP = 2
         val CRAWLER_RING_DAMAGE = listOf(46, 31, 17, 7)
         const val ZAP_BOOTS = 25
@@ -1329,9 +1429,13 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val WEB_X = 3165
         const val WEB_Y = 4309
         const val WEB_WALK_MAX = 6
-        const val WEB_LAST = 35
-        const val WEB_THROWS = 30
-        const val WEB_LAUNCH = 10
+        const val WEB_LAST = 32
+        const val WEB_FIRST_VOLLEY = 4
+        const val WEB_LAST_VOLLEY = 29
+        const val WEB_PER_VOLLEY = 3
+        const val WEB_SPREAD_MIN = -3
+        const val WEB_SPREAD_MAX = 2
+        const val WEB_LAUNCH = 5
         const val WEB_START_HEIGHT = 350
         const val WEB_SLOPE = 15
         const val POST_WEBS_GAP = 8
@@ -1341,7 +1445,17 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val WEB_SNAP = 6
         const val WEB_SNAP_MIN = 40
         const val WEB_SNAP_MAX = 60
+        /**
+         * Yellows (the friend's raid recordings, 14): the orb is thrown at you as she starts, 1000 high, leaving 261
+         * cycles on and landing at 405, as the protection shows on you (tick 14); the pool is lit at 0, 2, 5, 8 and 11.
+         */
         const val YELLOW_TICKS = 14
+        const val YELLOW_ORB_LEAVES = 261
+        const val YELLOW_ORB_LANDS = 405
+        const val YELLOW_ORB_START_HEIGHT = 1000
+        const val YELLOW_ORB_END_HEIGHT = 120
+        const val YELLOW_ORB_SLOPE = 50
+        private val YELLOW_POOL_AGAIN = setOf(2, 5, 8, 11)
         const val YELLOW_AFTER = 7
         const val YELLOW_MIN = 40
         const val YELLOW_MAX = 80

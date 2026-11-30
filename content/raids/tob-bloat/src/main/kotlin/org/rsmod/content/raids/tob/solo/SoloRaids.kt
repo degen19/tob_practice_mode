@@ -184,7 +184,7 @@ class SoloLand @Inject constructor(private val raids: SoloRaids) : NpcHitLandHoo
 /** A room's NPC that can't be attacked right now isn't a target: no swing, no message. */
 class SoloAttackable @Inject constructor(private val raids: SoloRaids) : org.rsmod.api.death.NpcAttackValidateHook {
     override fun validate(player: Player, npc: Npc): org.rsmod.api.death.NpcAttackValidateResult =
-        if (raids.forNpc(npc)?.attackable(npc) == false) org.rsmod.api.death.NpcAttackValidateResult.Deny("")
+        if (raids.forNpc(npc)?.attackable(npc, player) == false) org.rsmod.api.death.NpcAttackValidateResult.Deny("")
         else org.rsmod.api.death.NpcAttackValidateResult.Pass
 }
 

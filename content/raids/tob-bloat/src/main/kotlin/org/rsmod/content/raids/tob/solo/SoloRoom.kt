@@ -284,6 +284,9 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     /** Whether one of this room's NPCs can be attacked right now. */
     open fun attackable(npc: Npc): Boolean = true
 
+    /** Whether [by] can attack one of this room's NPCs right now. */
+    open fun attackable(npc: Npc, by: Player): Boolean = attackable(npc)
+
     /**
      * A hit on one of this room's NPCs is being queued: a room can note how things stand now in [hit]'s queue tag, for
      * [land]/[healedByHits] to go by when it lands (what counts is the moment it was thrown, not when it lands).

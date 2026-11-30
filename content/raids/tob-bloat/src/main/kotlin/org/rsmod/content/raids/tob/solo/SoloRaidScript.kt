@@ -156,7 +156,8 @@ constructor(
         }
         onOpNpc2(VYREWATCH) { returnToLobby(player, this) }
         onOpNpc1("npc.verzik_initial") { (raids.forPlayer(player) as? VerzikSolo)?.begin(this) }
-        onOpNpc2("npc.verzik_initial") { (raids.forPlayer(player) as? VerzikSolo)?.begin(this) }
+        onOpNpc2("npc.verzik_initial") { returnToLobby(player, this) }
+        onOpLoc2(VERZIK_TREASURE_ENTRY) { returnToLobby(player, this) }
         onOpNpc3("npc.verzik_initial") { (raids.forPlayer(player) as? VerzikSolo)?.begin(this) }
     }
 
@@ -258,16 +259,19 @@ constructor(
         logger.info { "tob $room: instance cycle from clock ${solo.anchor} (built ${solo.builtAt})" }
         solo.build()
         if (System.getenv("TOB_MAPDUMP") != null) dumpMap(solo)
-        val guard = Npc(VYREWATCH, solo.at(solo.chest.first))
-        d.npcRepo.add(guard, Int.MAX_VALUE)
-        guard.respawns = false
-        d.instances.attachNpc(session.id, guard)
+        if (room != TobRoom.VERZIK) {
+            val guard = Npc(VYREWATCH, solo.at(solo.chest.first))
+            d.npcRepo.add(guard, Int.MAX_VALUE)
+            guard.respawns = false
+            d.instances.attachNpc(session.id, guard)
+        }
         player.npcViewDistance = VIEW_DISTANCE
         player.playerViewDistance = VIEW_DISTANCE
         TobHud.open(player, d.eventBus)
         val dest = solo.at(solo.entry)
         if (access != null) access.telejump(dest, TeleportType.Exempt) else protectedAccess.launch(player) { telejump(dest, TeleportType.Exempt) }
-        player.mes("${room.label}. Pass the barrier when you're ready: the potato's Gear has your supplies, and the vyrewatch takes you back to the lobby.")
+        val back = if (room == TobRoom.VERZIK) "Verzik's throne" else "the vyrewatch"
+        player.mes("${room.label}. Pass the barrier when you're ready: the potato's Gear has your supplies, and $back takes you back to the lobby.")
         logger.info { "tob solo: ${player.username} -> $room (instance ${session.id})" }
     }
 
@@ -846,6 +850,7 @@ constructor(
 
     companion object {
         const val VYREWATCH = "npc.tob_lobby_vyrewatch"
+        const val VERZIK_TREASURE_ENTRY = "loc.tob_dungeon_verzik_throne_door_opened"
 
         /** The team sizes each room's bots play beside people (rooms not here have no bots for it yet). */
         val BOT_TEAM_SIZES = mapOf(TobRoom.MAIDEN to 3..4, TobRoom.NYLOCAS to 3..3)
