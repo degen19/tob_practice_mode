@@ -531,6 +531,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         recordAttack(v, 14)
         v.facePlayer(p)
         v.anim("seq.verzik_phase2_attack_magic")
+        sound(P2_CAST_SOUND, center(v), P2_SOUND_RADIUS)
         val tile = real(p.coords)
         // a real solo, frame by frame: it leaves her half a tick into her cast and bursts on the tile 2 ticks after it
         val ticks = p2Ticks(center(v), tile)
@@ -558,6 +559,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         zaps++
         v.facePlayer(p)
         v.anim("seq.verzik_phase2_attack_magic")
+        sound(P2_CAST_SOUND, center(v), P2_SOUND_RADIUS)
         // Blert's solos: its hit shows 2 ticks after her attack (122 of 236), as the spark arrives
         val ticks = p2Ticks(center(v), real(p.coords))
         proj("spotanim.verzik_phase2_lightning", v, p, delay = P2_LAUNCH, speed = 0, offset = ticks * 30 - P2_LAUNCH, startHeight = P2_START_HEIGHT, endHeight = 96, angle = 12, progress = P2_START_OFFSET)
@@ -572,6 +574,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         recordAttack(v, 13)
         v.facePlayer(p)
         v.anim("seq.verzik_phase2_attack_melee")
+        sound(P2_CAST_SOUND, center(v), P2_SOUND_RADIUS, delay = BOUNCE_CAST_DELAY)
+        sound(BOUNCE_SOUND, center(v), P2_SOUND_RADIUS, delay = BOUNCE_SOUND_DELAY)
         hurt(p, rand(0, if (under) STOMP_MAX else BOUNCE_MAX), source = v, delay = 1)
         knock(v, p, BOUNCE_TILES, slide = true)
         p.spotanim("spotanim.stunned_thieving")
@@ -610,6 +614,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private fun purple(v: Npc, p: Player) {
         recordAttack(v, 16)
         v.anim("seq.verzik_phase2_attack_magic")
+        sound(P2_CAST_SOUND, center(v), P2_SOUND_RADIUS)
         // it's thrown at the tile the player she's attacking stood on, and climbs out where it lands
         val tile = real(p.coords)
         val from = center(v)
@@ -647,6 +652,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         summoning = t
         nextAttack = t + SUMMON_TICKS
         v.anim("seq.verzik_phase2_heal")
+        sound(HEAL_SOUND, center(v), HEAL_SOUND_RADIUS, delay = HEAL_SOUND_DELAY)
         // one red a cycle in a solo (west); with two or more players alive, one west and one east (Blert's tiles)
         val tiles = listOf(CoordGrid(P2_X - 4, P2_Y + 1, 0), CoordGrid(P2_X + 4, P2_Y + 1, 0))
         for (tile in tiles.take(if (alivePlayers() >= 2) 2 else 1)) {
@@ -737,6 +743,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         recordAttack(v, 17)
         v.facePlayer(p)
         v.anim("seq.verzik_phase2_attack_magic")
+        sound(P2_CAST_SOUND, center(v), P2_SOUND_RADIUS)
         val ticks = p2Ticks(center(v), real(p.coords))
         val lands = proj("spotanim.verzik_phase2_bloodproj", v, p, delay = P2_LAUNCH, speed = 0, offset = ticks * 30 - P2_LAUNCH, startHeight = P2_START_HEIGHT, endHeight = 96, angle = 8, progress = P2_START_OFFSET)
         val roll = rand(0, BLOOD_MAX)
@@ -1464,6 +1471,16 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val P3_EVERY = 7
         const val P3_EVERY_ENRAGED = 5
         const val GREEN_BALL_GAP = 12
+
+        /** Her P2 sounds (the raid recordings: her cast 424 of 424, the bounce 16 of 16, the heal 25 of 25). */
+        const val P2_CAST_SOUND = "synth.peak_winch"
+        const val P2_SOUND_RADIUS = 10
+        const val BOUNCE_CAST_DELAY = 10
+        const val BOUNCE_SOUND = "synth.100_cauldron_explodes"
+        const val BOUNCE_SOUND_DELAY = 25
+        const val HEAL_SOUND = "synth.penance_spawn_spawn"
+        const val HEAL_SOUND_RADIUS = 7
+        const val HEAL_SOUND_DELAY = 10
         const val P3_MELEE_HITS = 2
         const val GREEN_BALL_LEAVES = 62
         const val GREEN_BALL_FLIGHT = 180

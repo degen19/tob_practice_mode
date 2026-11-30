@@ -204,6 +204,11 @@ constructor(
         thrall.nextAttack = now + ATTACK_SPEED
         npc.faceNpc(target)
         npc.anim(thrall.kind.attackAnim)
+        when (thrall.kind.style) {
+            Style.Magic -> worldRepo.soundArea(npc, GHOST_ATTACK_SOUND, radius = GHOST_ATTACK_RADIUS)
+            Style.Melee -> worldRepo.soundArea(npc, ZOMBIE_ATTACK_SOUND, radius = ZOMBIE_ATTACK_RADIUS)
+            Style.Ranged -> {}
+        }
         val damage = random.of(0, thrall.kind.maxHit)
         val delay =
             when (thrall.kind.style) {
@@ -305,6 +310,12 @@ constructor(
         const val BOOK = "obj.book_of_the_dead"
         const val CAST_ANIM = "seq.human_spellcast_resurrect"
         const val GHOST_CAST = "spotanim.resurrect_ghost_cast_spotanim"
+
+        /** Their attacks' sounds (the raid recordings: greater ghosts 15,399 of 15,400, greater zombies 1,205 of 1,205). */
+        const val GHOST_ATTACK_SOUND = "synth.waterstrike_cast_and_fire"
+        const val GHOST_ATTACK_RADIUS = 1
+        const val ZOMBIE_ATTACK_SOUND = "synth.zombie_attack"
+        const val ZOMBIE_ATTACK_RADIUS = 11
         const val SKELETON_CAST = "spotanim.resurrect_skeleton_cast_spotanim"
         const val ZOMBIE_CAST = "spotanim.resurrect_zombie_cast_spotanim"
         const val COOLDOWN_TICKS = 17

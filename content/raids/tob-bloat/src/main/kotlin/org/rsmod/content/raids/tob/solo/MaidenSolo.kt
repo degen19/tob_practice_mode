@@ -348,7 +348,6 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      */
     private fun throwBlood(p: Player) {
         maiden.anim(THROW_SEQ)
-        sound(THROW_SOUND, centre, SOUND_RADIUS)
         recordAttack(maiden, 2)
         val party = party()
         val tiles = LinkedHashSet<CoordGrid>()
@@ -630,7 +629,6 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         /** A spot on a player lands 2 ticks after the throw beside her, 4 at 5 tiles, 7 at 10 (a tick per 5/3 tiles). */
         const val BLOOD_PER_TILE = 15
         const val CRAB_DEATH = "seq.elemental_death"
-        const val THROW_SOUND = "synth.tob_maiden_blood_attack"
         const val SPLAT_SOUND = "synth.tob_maiden_blood_impact"
         const val BLEED_SOUND = "synth.tob_maiden_blood_hit"
 

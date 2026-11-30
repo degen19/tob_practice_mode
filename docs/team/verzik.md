@@ -305,3 +305,20 @@ blockers, timed from the pillar's death).
 **Admin, 30 Nov 00:15: I'm taking the P3 items above (green ball, P3 melee, webs, crab pops, corner stepping, the
 end-of-P1 pillars) tonight on main - the owner wants them by morning and room/verzik has been quiet since 21:47. If
 you pick up again, `git pull` main first and work from there; leave these unless I note one as handed back.**
+
+### Admin overnight, 30 Nov - done (deploy148 live 00:58; more in deploy149)
+- Green ball: replaces her attack; seq 8125; projectile 62 + 180 cycles fixed, 400 -> 120, slope 20, 100 out; hit 8 ticks
+  on; next attack 12 on; "Verzik Vitur fires a powerful projectile..." and bk_explosion (r8) on landing. Bounces:
+  none in the 7 recorded throws - not built (asked the owner for the rule).
+- P3 melee hits 2 ticks after seq 8123 (11 of 11).
+- Webs: land distance/2 ticks (rounded down) from her middle; the web loc goes at 14 ticks, its NPC at 16 (were 30).
+  Aim already matched (-3..+2 of your tile as she throws, 98%). **Still open: "stuck before it lands"** - not
+  reproduced: every web appears as its projectile lands and holds only whoever's on the tile then (ours reads the tile
+  before that tick's movement, as NPCs act before players); the recordings have no web holds at all (no web messages).
+  Need a precise clip from the owner.
+- Crab pops: 40 one tile out, 24 two out, 7 three out, none at four (was 31/17). Trigger (stop beside you, pop 2 on)
+  already matched. P2 "crab popping" - asked the owner which crabs he means.
+- Corner: she steps east/west first (then north/south) when you're on her diagonal; no melee from the diagonal.
+- Yellow safe message. End-of-P1 pillars: +4 ticks after her death, collapsing-pillar NPCs + 5x5 blockers for 6 ticks.
+- P2 sounds: peak_winch (r10) with every cast, the bounce's 100_cauldron_explodes at 25 + peak_winch at 10, the heal's
+  penance_spawn_spawn (r7) at 10. P1 hit: tob_verzik_human_defend.
