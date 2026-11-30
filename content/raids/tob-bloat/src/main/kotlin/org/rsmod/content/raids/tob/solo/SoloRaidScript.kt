@@ -32,6 +32,7 @@ import org.rsmod.api.script.onCommand
 import org.rsmod.api.script.onEvent
 import org.rsmod.api.script.onOpLoc1
 import org.rsmod.api.script.onOpLoc2
+import org.rsmod.api.script.onApNpc1
 import org.rsmod.api.script.onOpNpc1
 import org.rsmod.api.script.onOpNpc2
 import org.rsmod.api.script.onOpNpc3
@@ -157,7 +158,8 @@ constructor(
             }
         }
         onOpNpc2(VYREWATCH) { returnToLobby(player, this) }
-        onOpNpc1("npc.verzik_initial") { (raids.forPlayer(player) as? VerzikSolo)?.begin(this) }
+        // Talk-to from where you stand once she's in range (10 tiles), not walked up to her (the main game)
+        onApNpc1("npc.verzik_initial") { (raids.forPlayer(player) as? VerzikSolo)?.begin(this) }
         onOpNpc2("npc.verzik_initial") { returnToLobby(player, this) }
         onOpLoc2(VERZIK_TREASURE_ENTRY) { returnToLobby(player, this) }
         onOpNpc3("npc.verzik_initial") { (raids.forPlayer(player) as? VerzikSolo)?.begin(this) }

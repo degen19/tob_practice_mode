@@ -287,6 +287,9 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     /** Whether one of this room's NPCs can be attacked right now. */
     open fun attackable(npc: Npc): Boolean = true
 
+    /** Whether clicking one of this room's NPCs while it can't be attacked leaves you standing (facing it) instead of walking up. */
+    open fun holdsApproach(npc: Npc): Boolean = false
+
     /** Whether [by] can attack one of this room's NPCs right now. */
     open fun attackable(npc: Npc, by: Player): Boolean = attackable(npc)
 
@@ -511,11 +514,11 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     }
 
     /** Marks [size]x[size] tiles from [realSw] as solid to players (a boss you can't walk under), or clears them. */
-    fun blockPlayers(realSw: CoordGrid, size: Int, block: Boolean) {
+    fun blockPlayers(realSw: CoordGrid, size: Int, block: Boolean, flag: Int = org.rsmod.routefinder.flag.CollisionFlag.BLOCK_PLAYERS) {
         val sw = at(realSw)
         for (x in 0 until size) for (z in 0 until size) {
-            if (block) d.collision.add(sw.x + x, sw.z + z, sw.level, org.rsmod.routefinder.flag.CollisionFlag.BLOCK_PLAYERS)
-            else d.collision.remove(sw.x + x, sw.z + z, sw.level, org.rsmod.routefinder.flag.CollisionFlag.BLOCK_PLAYERS)
+            if (block) d.collision.add(sw.x + x, sw.z + z, sw.level, flag)
+            else d.collision.remove(sw.x + x, sw.z + z, sw.level, flag)
         }
     }
 
@@ -532,6 +535,10 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         val id = group.lit.asRSCM(RSCMType.HITMARK)
         val mark = org.rsmod.game.hit.Hitmark.fromNoSource(self = id, source = id, public = id, damage = damage, delay = 0)
         npc.showHitmark(mark)
+        // its health bar with it, as any NPC hit shows (the client lets it fade when the hits stop)
+        val bar = runCatching { npc.visHeadbar(org.rsmod.api.config.refs.params.headbar) }.getOrNull() ?: return
+        val fill = (bar.segments * hp.coerceAtLeast(0) / max.coerceAtLeast(1)).coerceIn(0, bar.segments)
+        npc.showHeadbar(org.rsmod.game.headbar.Headbar.fromNoSource(bar.id, bar.id, fill, fill, 0, 0))
     }
 
     /** Heals [npc] by [amount] (capped at its max), with the heal hitsplat, and updates the HUD's bar. */

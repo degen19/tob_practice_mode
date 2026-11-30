@@ -2,6 +2,7 @@ package org.rsmod.content.raids.tob.solo
 
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
+import org.rsmod.api.combat.commons.player.combatPlayDefendAnim
 import org.rsmod.api.instances.InstanceSession
 import org.rsmod.api.invtx.invAdd
 import org.rsmod.api.player.PracticeSettings
@@ -280,6 +281,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      */
     override fun attackable(npc: Npc): Boolean =
         !(npc === verzik && (yellowAt >= 0 && t - 1 in yellowAt + 1..yellowAt + YELLOW_TICKS || walkingToWebs()))
+
+    /** Clicking her on her way to the webs or through her yellows: you turn to her and stay put (the main game). */
+    override fun holdsApproach(npc: Npc): Boolean = npc === verzik
 
     /** Held in a web you can't attack (the friend's raid recordings: 16 attack clicks in 4 holds, 1 hit). */
     override fun attackable(npc: Npc, by: Player): Boolean = attackable(npc) && !(by.frozen && webs.any { it.holding })
@@ -599,6 +603,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             val boots = q.worn[FEET_SLOT]?.id == INSULATED_BOOTS.asRSCM(RSCMType.OBJ)
             hurt(q, if (boots) roll * (100 - ZAP_BOOTS_PERCENT) / 100 else roll, source = v)
             q.spotanim(ZAP_SHOCK)
+            // the jolt: your block animation as it lands, as any NPC hit plays it (an attack animation outranks it)
+            q.combatPlayDefendAnim()
             sound(ZAP_SOUND, real(q.coords), P2_SOUND_RADIUS)
         }
     }
@@ -946,6 +952,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
                 webSpinAt = -1
                 specialUntil = t + WEB_WALK_MAX + WEB_LAST
                 v.routeDestination.clear()
+                v.resetFaceEntity()
                 v.walk(at(WEB_X, WEB_Y))
                 recordAttack(v, 22)
                 spinWhenThere(v, p)
@@ -1077,7 +1084,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         v.anim("seq.verzik_phase3_attack_webspin")
         webBlock = v.size
         webBlockAt = vr
-        blockPlayers(vr, v.size, true)
+        // as a wall, not BLOCK_PLAYERS: routes are found without that flag, so a click past her would run you into her
+        // and stop you; as a wall you're pathed round her like an object (the main game)
+        blockPlayers(vr, v.size, true, WEB_SPIN_BLOCK)
         val here = real(p.coords)
         if (boxDist(here.x, here.z, vr.x, vr.z, vr.x + v.size - 1, vr.z + v.size - 1) == 0) pushOut(v, p)
     }
@@ -1101,7 +1110,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     /** While she spins webs in the middle no one can stand under her. */
     private fun unblockWebs() {
-        webBlockAt?.let { if (webBlock > 0) blockPlayers(it, webBlock, false) }
+        webBlockAt?.let { if (webBlock > 0) blockPlayers(it, webBlock, false, WEB_SPIN_BLOCK) }
         webBlock = 0
         webBlockAt = null
     }
@@ -1435,6 +1444,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val RED = "npc.tob_verzik_phase2_bloodnylocas"
         const val WEB = "npc.verzik_web_npc"
         const val WEB_LOOK = "loc.verzik_webspin_loc"
+        const val WEB_SPIN_BLOCK = org.rsmod.routefinder.flag.CollisionFlag.LOC
         const val TORNADO = "npc.tob_verzik_creeper"
         const val THRONE = "loc.tob_dungeon_verzik_throne_empty"
 
