@@ -16,6 +16,7 @@ import org.rsmod.game.loc.LocAngle
 import org.rsmod.game.loc.LocInfo
 import org.rsmod.game.loc.LocShape
 import org.rsmod.map.CoordGrid
+import kotlin.math.abs
 
 /**
  * Xarpus, for the party that came in (Blert's 50 fastest rooms of each scale: [TobXarpusScalesRow]).
@@ -28,7 +29,7 @@ import org.rsmod.map.CoordGrid
  *   stood on and leaves a pool, then bounces once or twice: to the tiles the next players in turn stood on when he
  *   spat, or random tiles once there's nobody left. Stand under him on the tick he spits and he throws nothing. Under
  *   him he tramples you every tick (two hits of up to 8; not on his corner tiles, nor while he screeches). Acid is
- *   poison (the raid recordings; Blert): a spit landing on you is a 4-9 poison splat, each tick in a pool 4-8 two ticks
+ *   poison (the raid recordings; Blert): a spit landing on or beside you is a 4-9 poison splat, each tick in a pool 4-8 two ticks
  *   on, and either poisons you (severity 10: 2 every 30 ticks).
  * - At 25% of his hitpoints after the heals (wiki; Blert), on his next 4-tick cycle, he screeches: no more spitting. 8 ticks later he starts staring at one quarter of
  *   the room and turns to another every 8 ticks (never the same one twice; Blert: none of it before the first turn);
@@ -390,7 +391,11 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             d.worldRepo.locAnim(pool, "seq.tob_xarpus_acid_splat_start")
             later(1) { if (pools[tile] === pool) d.worldRepo.locAnim(pool, "seq.tob_xarpus_acid_splat_loop") }
         }
-        for (p in party()) if (real(p.coords) == tile) acid(p, rand(SPLAT_MIN, SPLAT_MAX))
+        // the 3x3 around where it lands (the raid recordings: 10 of 10 on the tile, 50 of 50 beside it)
+        for (p in party()) {
+            val at = real(p.coords)
+            if (maxOf(abs(at.x - tile.x), abs(at.z - tile.z)) <= 1) acid(p, rand(SPLAT_MIN, SPLAT_MAX))
+        }
         val targets = ArrayList<CoordGrid>(to.size)
         for (c in to) {
             if (c != null) {
