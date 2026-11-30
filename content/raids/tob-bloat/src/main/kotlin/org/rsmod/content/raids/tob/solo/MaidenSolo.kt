@@ -206,11 +206,31 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     /** The crab set (by the tick it came in) that already armed the next one. */
     private var rearmedFor = -1
 
-    fun freezePractice(scale: Int) {
+    /** 4s freeze practice: the spots a bot freezes for you, the other side of the split. */
+    private var botSide: Set<String> = emptySet()
+
+    fun freezePractice(scale: Int, botFreezes: Set<String> = emptySet()) {
         freezeScale = scale
+        botSide = botFreezes
         freezeArmed = true
         rearmedFor = -1
         lastSetAt = -1
+    }
+
+    /**
+     * The bot's barrage on one of its side's crabs: cast when Blert's 4s freezers most often cast on that spot, and
+     * frozen as it lands [BOT_BARRAGE_FLIGHT] later.
+     */
+    private fun botFreeze(c: Crab) {
+        val spot = SPOT_NAMES[c.spot]
+        val cast = BOT_FREEZE_TICKS[spot] ?: return
+        later(cast + BOT_BARRAGE_FLIGHT) {
+            val n = c.npc
+            if (!n.isSlotAssigned || n.hitpoints <= 0 || c.arrived || c.leakedAt >= 0) return@later
+            org.rsmod.api.combat.commons.CombatEffects.freeze(n, BARRAGE_FREEZE_TICKS)
+            n.spotanim("spotanim.ice_barrage_impact")
+            sound("synth.ice_barrage_impact", real(n.coords), BOT_SOUND_RADIUS)
+        }
     }
 
     /**
@@ -252,7 +272,9 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             val crab = spawn(CRAB, CoordGrid(x, y, 0), hp(crabHp, ENTRY_CRAB_HP))
             // the Nylocas Matomenos wiki: a freeze can't miss them from an accurate enough caster
             crab.vars["varn.freeze_guaranteed"] = FREEZE_SURE_ON_ROLL
-            crabs += Crab(crab, spot, t, PROC_PCT[phase - 1])
+            val c = Crab(crab, spot, t, PROC_PCT[phase - 1])
+            crabs += c
+            if (SPOT_NAMES[spot] in botSide) botFreeze(c)
         }
     }
 
@@ -616,7 +638,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     override fun debug(): String = "maiden ${maiden.hitpoints} phase $phase crabs ${crabs.joinToString(",") { c -> real(c.npc.coords).let { "${it.x}/${it.z}:${c.npc.hitpoints}" } }} leaks $leaks splats ${splats.size} spawns ${spawns.size} trails ${trails.size} dead $dead"
 
-    private companion object {
+    companion object {
         const val X = 3162
         const val Y = 4444
         const val SIZE = 6
@@ -625,6 +647,14 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
         /** Room ticks after a set comes in until a freeze can no longer stop its 4s (the 17th step reaches her): P16. */
         const val FREEZE_DEADLINE = 16
+
+        /** 4s freeze practice: the tick after a set comes in that Blert's 4s freezers most often barrage each spot. */
+        val BOT_FREEZE_TICKS = mapOf("N1" to 1, "N2" to 2, "N3" to 7, "N4a" to 6, "N4b" to 11, "S1" to 11, "S2" to 16, "S3" to 16, "S4a" to 16, "S4b" to 16)
+        val BOT_SIDE_N1 = setOf("N1", "S2", "S3", "S4a", "S4b")
+        val BOT_SIDE_S1 = setOf("S1", "N2", "N3", "N4a", "N4b")
+        const val BOT_BARRAGE_FLIGHT = 2
+        const val BARRAGE_FREEZE_TICKS = 32
+        const val BOT_SOUND_RADIUS = 10
         const val THRALL_SLACK = 3
         const val REPLAY_SLACK = 2
         const val HP = 2625

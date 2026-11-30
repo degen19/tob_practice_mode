@@ -83,6 +83,14 @@ constructor(
             }
         }
 
+        if (!interacted && interaction != null && player.isAccessProtected && player.holdsInApRange(interaction)) {
+            // a delay (a stall) pauses the interaction, not the route to it: already in attack range, stay put
+            // instead of walking on toward the target's op range
+            player.abortRoute()
+            player.clearFinishedInteraction()
+            return
+        }
+
         if (!interacted) {
             val reroute = interaction != null && player.routeDestination.size <= 1
             if (reroute) {
@@ -122,6 +130,13 @@ constructor(
         // cleared if the local reference has "completed."
         player.clearFinishedInteraction()
     }
+
+    private fun Player.holdsInApRange(interaction: Interaction): Boolean =
+        when (interaction) {
+            is InteractionNpc -> interaction.apRange > 0 && isWithinApRange(interaction)
+            is InteractionPlayer -> interaction.apRange > 0 && isWithinApRange(interaction)
+            else -> false
+        }
 
     private fun Player.preMovementInteraction(interaction: Interaction): Unit =
         with(interaction) {

@@ -72,11 +72,21 @@ class RottenTomatoScript @Inject constructor(private val solo: SoloRaids) : Plug
     private suspend fun ProtectedAccess.maiden() {
         when (menu(MAIDEN, "Solo freeze practice", "Dinh's practice", "Back")) {
             0 -> {
-                val scale = menu("Freeze practice: which scale?", "Solo (2 crabs a set)", "Duo (4 crabs a set)", "Trio (6 crabs a set)", "Back")
-                if (scale !in 0..2) return maiden()
+                val scale = menu("Freeze practice: which scale?", "Solo (2 crabs a set)", "Duo (4 crabs a set)", "Trio (6 crabs a set)", "4s (8 crabs a set, a bot freezes half)", "Back")
+                if (scale !in 0..3) return maiden()
+                val bot =
+                    if (scale < 3) {
+                        emptySet()
+                    } else {
+                        when (menu("4s: which crabs do you freeze?", "S1 and N2-4 (the bot: N1 and S2-4)", "N1 and S2-4 (the bot: S1 and N2-4)", "Back")) {
+                            0 -> MaidenSolo.BOT_SIDE_N1
+                            1 -> MaidenSolo.BOT_SIDE_S1
+                            else -> return maiden()
+                        }
+                    }
                 remember(room<MaidenSolo>(TobRoom.MAIDEN)) { a ->
                     restart(a)
-                    freezePractice(scale + 1)
+                    freezePractice(scale + 1, bot)
                     a.mes("Freeze practice: your next hit on the Maiden takes her to her next blood set, with ${2 * (scale + 1)} crabs.")
                 }
             }
