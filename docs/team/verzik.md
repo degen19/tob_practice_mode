@@ -232,3 +232,24 @@ Done: P2 urn/lightning/blood/tank/globule looks; P2 arrival and hit 2 ticks up t
   middle; hits show 3 ticks after her cast at 2 tiles (19/19) and 6 at 7 tiles. Ours: sent on the cast, fixed 70
   cycles, hit 2 ticks on (P1_HIT).
 - Globule (1588): sent on her attack tick in the game (lead 0), ours 2 ticks after.
+
+## The owner's Verzik list - 29 Nov 22:34 (after deploy142; clips sent to the Admin) - in this order
+Parity is all that matters before player access opens. Settle each from the raid recordings (data/tob-recorder) and
+Blert, measured in client ticks (docs/team/admin.md lessons: solo rooms tick before movement; `later(n)` = n-1 ticks).
+1. **P1 autos beside her still look like 2 ticks.** The recordings: hit 3 ticks after her clap at 2 tiles (19/19), 6
+   at 7. Our code schedules clap + 2 send, then `later(end / 30)` + hurt's 1 - check it live (dev tools
+   `get_effect_history` / hitsplats) beside her, not only in the self-test.
+2. **Pillars may collapse too fast** (the owner isn't sure): pillar HP loss and the collapse's start/rubble against
+   the recordings (pillar npc hitpoints and the loc changes are in them).
+3. **P2 lightning:** it doesn't hit or show the shock on the player. It must bounce between players as in the game
+   (recordings; the sim has a reference, maybe not 1:1), and if it passes through her it damages her.
+4. **Purple crab:** popped with a poison weapon it should hit her for 65-75 at the start of her next cycle with the
+   proper animation and a green (poison) hitsplat - the damage seems to land but the hitsplat doesn't show. Its heals
+   (9-11) also land at the start of each cycle and need to show; a poison in the queue replaces that cycle's heal
+   (she takes the damage but can't be poisoned).
+5. **P3, going to webs:** she keeps looking at the tank instead of turning and walking to the start (recordings show
+   her facing and path).
+6. **Exploding crabs (P3):** they don't pop at the right range for the current tanking method (owner's clip; check the
+   trigger radius against Blert and the recordings).
+7. **Webs:** you get stuck the moment it's thrown, before it lands; in the game only once it's down (recordings:
+   "The sticky web grips your ankles." against each web's landing).
