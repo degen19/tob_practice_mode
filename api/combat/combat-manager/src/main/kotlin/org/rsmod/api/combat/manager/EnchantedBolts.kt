@@ -9,6 +9,7 @@ import org.rsmod.api.combat.commons.CombatAttack
 import org.rsmod.api.config.refs.params
 import org.rsmod.api.player.hit.modifier.NoopPlayerHitModifier
 import org.rsmod.api.player.hit.queueHit
+import org.rsmod.api.player.output.soundSynth
 import org.rsmod.api.player.righthand
 import org.rsmod.api.player.stat.hitpoints
 import org.rsmod.api.player.stat.rangedLvl
@@ -127,7 +128,12 @@ constructor(private val manager: PlayerAttackManager, private val random: GameRa
             }
 
         target.spotanim(effect.spotanim, delay = clientDelay)
-        manager.soundArea(target.coords, effect.synth, delay = clientDelay, loops = 1, radius = 5, size = 0)
+        // the ruby's is the shooter's, on the shot (the raid recordings: 125 of 125); the others' aren't recorded
+        if (effect == Effect.Ruby) {
+            player.soundSynth(effect.synth, delay = RUBY_SOUND_DELAY)
+        } else {
+            manager.soundArea(target.coords, effect.synth, delay = clientDelay, loops = 1, radius = 5, size = 0)
+        }
         return Shot(damage, effect)
     }
 
@@ -221,3 +227,5 @@ constructor(private val manager: PlayerAttackManager, private val random: GameRa
             )
     }
 }
+
+private const val RUBY_SOUND_DELAY = 2

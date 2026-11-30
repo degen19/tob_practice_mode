@@ -60,7 +60,7 @@ constructor(
             return
         }
         anim(CAST_ANIM)
-        spotanim(CAST_SPOTANIM, height = 92)
+        spotanim(CAST_SPOTANIM, height = CAST_SPOTANIM_HEIGHT)
         val stamp = clock.cycle
         swappedAt[player] = stamp
         val caster = player
@@ -83,6 +83,7 @@ constructor(
         const val SPELL_OBJ = "obj.96_spellbook_swap"
         const val CAST_ANIM = "seq.dream_player_spellbook_swap"
         const val CAST_SPOTANIM = "spotanim.dream_spellbook_spotanim"
+        const val CAST_SPOTANIM_HEIGHT = 10
         const val DURATION_TICKS = 200
     }
 }

@@ -73,6 +73,7 @@ constructor(private val spells: MagicSpellRegistry, private val runes: MagicRune
         statAdvance("stat.magic", spell.castXp)
         anim("seq.human_cast_selfimbue")
         spotanim(if (upgraded) UPGRADED_CAST_SPOTANIM else CAST_SPOTANIM)
+        soundSynth(CAST_SOUND)
         mes("Upon the death of your next foe, some of your special attack energy will be restored.")
 
         player.deathChargeCharges = if (upgraded) UPGRADED_CHARGES else BASE_CHARGES
@@ -111,6 +112,7 @@ constructor(private val spells: MagicSpellRegistry, private val runes: MagicRune
         const val RITE_OBJ = "obj.death_charge_scroll"
         const val EXPIRE_QUEUE = "queue.death_charge_expire"
         const val CAST_SPOTANIM = "spotanim.death_charge_cast_spotanim"
+        const val CAST_SOUND = "synth.death_charge_cast"
         const val UPGRADED_CAST_SPOTANIM = "spotanim.death_charge_upgrade_cast_spotanim"
         const val END_SPOTANIM = "spotanim.death_charge_end_spotanim"
         const val UPGRADED_END_SPOTANIM = "spotanim.death_charge_end_upgrade_spotanim"

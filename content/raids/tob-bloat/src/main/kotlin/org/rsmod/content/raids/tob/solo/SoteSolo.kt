@@ -190,7 +190,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             return
         }
         recordAttack(sote, 8)
-        sound(ORB_SOUND, real(sote.coords), SOUND_RADIUS)
+        sound(ORB_SOUND, real(sote.coords), ORB_SOUND_RADIUS, delay = ORB_SOUND_DELAY)
         // her main orb at the player she's attacking is always magic (the ranged orbs go to the rest of a team)
         val magic = true
         val lands = projLanding(if (magic) "spotanim.tob_sotetseg_maging" else "spotanim.tob_sotetseg_ranging", p, ORB_TICKS, SoteRules.ORB_PROJ)
@@ -496,6 +496,10 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val DEATH_SEQ = "seq.tob_sotetseg_death"
         const val DEATH_SOUND = "synth.tob_sotetseg_death"
         const val ORB_SOUND = "synth.tob_sotetseg_attack_ranged"
+
+        /** The raid recordings: 404 of 438 orbs. */
+        const val ORB_SOUND_RADIUS = 10
+        const val ORB_SOUND_DELAY = 10
         const val ORB_HIT_SOUND = "synth.tob_sotetseg_fireball_player_hit"
         const val DEATH_BALL_SOUND = "synth.tob_sotetseg_large_attack_ranged"
         const val DEATH_BALL_HIT_SOUND = "synth.tob_sotetseg_large_fireball_player_hit"

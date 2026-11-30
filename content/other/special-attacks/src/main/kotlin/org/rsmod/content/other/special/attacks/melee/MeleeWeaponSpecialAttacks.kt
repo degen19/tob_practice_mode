@@ -297,6 +297,8 @@ class MeleeWeaponSpecialAttacks @Inject constructor(private val areaTargets: Are
             attack: CombatAttack.Melee,
         ): Boolean {
             anim("seq.human_dinhs_bulwark_bash")
+            spotanim(BASH_SPOTANIM)
+            manager.soundArea(player, BASH_SOUND, radius = BASH_SOUND_RADIUS)
             bash(target, attack)
             bash(target, attack, drain = false)
             if (mapMultiway()) {
@@ -315,6 +317,8 @@ class MeleeWeaponSpecialAttacks @Inject constructor(private val areaTargets: Are
             attack: CombatAttack.Melee,
         ): Boolean {
             anim("seq.human_dinhs_bulwark_bash")
+            spotanim(BASH_SPOTANIM)
+            manager.soundArea(player, BASH_SOUND, radius = BASH_SOUND_RADIUS)
             bash(target, attack)
             manager.continueCombat(this, target)
             return true
@@ -361,3 +365,8 @@ class MeleeWeaponSpecialAttacks @Inject constructor(private val areaTargets: Are
         }
     }
 }
+
+/** Every Shield Bash (the raid recordings: 146 of 146). */
+private const val BASH_SPOTANIM = "spotanim.dinhs_bulwark_glow_idle"
+private const val BASH_SOUND = "synth.brain_anchor_attack"
+private const val BASH_SOUND_RADIUS = 5

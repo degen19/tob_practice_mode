@@ -90,6 +90,7 @@ constructor(
             val bolt = loadedAmmo(manager, ammunition, attack) ?: return false
             anim(weaponAnim(attack))
             val proj = manager.spawnProjectile(this, target, "spotanim.zcb_specialattack", "projanim.zaryte_crossbow_spec")
+            soundSynth(EVOKE_SOUND, delay = EVOKE_SOUND_DELAY)
             val (serverDelay, clientDelay) = proj.durations
             ammunition.useQuiverAmmo(player, bolt, target.coords, serverDelay)
             val shot =
@@ -341,6 +342,7 @@ constructor(
             anim(if (charged) CHARGED_SPECIAL else UNCHARGED_SPECIAL)
             val launch = if (charged) CHARGED_LAUNCH else UNCHARGED_LAUNCH
             spotanim(launch, height = 0, slot = constants.spotanim_slot_combat)
+            soundSynth(THROW_SOUND)
             val glaives = if (charged) GLAIVES else GLAIVES.take(1)
             var total = 0
             for (travel in glaives) {
@@ -371,6 +373,7 @@ constructor(
 
         private companion object {
             const val CHARGED_SPECIAL = "seq.human_glaive_ralos01_charged_special"
+            const val THROW_SOUND = "synth.throwingaxe"
             const val UNCHARGED_SPECIAL = "seq.human_glaive_ralos01_uncharged_special"
             const val CHARGED_LAUNCH = "spotanim.vfx_glaive_charged_special"
             const val UNCHARGED_LAUNCH = "spotanim.vfx_glaive_uncharged_special"
@@ -412,3 +415,6 @@ private fun weaponAnim(attack: CombatAttack.Ranged): String {
     val anim = getInvObj(attack.weapon).paramOrNull(params.attack_anim_stance1)
     return anim?.let { RSCM.getReverseMapping(RSCMType.SEQ, it.id) } ?: "seq.xbows_human_fire_and_reload"
 }
+
+private const val EVOKE_SOUND = "synth.godwars_armadyl_spec"
+private const val EVOKE_SOUND_DELAY = 20

@@ -120,6 +120,7 @@ constructor(private val worldRepo: WorldRepository, private val npcList: NpcList
 
         private fun ProtectedAccess.playSweep(target: PathingEntity): CoordGrid {
             anim("seq.dragon_halberd_special_attack")
+            soundSynth(SWEEP_SOUND)
             val direction = Direction.cardinalBetween(player.bounds(), target.bounds())
             val anchor =
                 if (target.size == 1) {
@@ -140,6 +141,7 @@ constructor(private val worldRepo: WorldRepository, private val npcList: NpcList
 
     private companion object {
         val CRYSTAL_HALBERDS = listOf("obj.crystal_halberd", "obj.crystal_halberd_2500")
+        const val SWEEP_SOUND = "synth.halberd_swipe"
     }
 }
 

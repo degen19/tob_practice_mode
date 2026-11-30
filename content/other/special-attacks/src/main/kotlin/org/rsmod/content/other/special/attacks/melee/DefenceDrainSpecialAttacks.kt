@@ -47,6 +47,8 @@ class DefenceDrainSpecialAttacks : SpecialAttackMap {
                 accuracy = 1.25,
                 damage = 1.0,
                 drainPercent = 35,
+                sound = "synth.elder_maul_special_attack_composite_01",
+                soundDelay = 2,
             ),
         )
     }
@@ -59,6 +61,8 @@ class DefenceDrainSpecialAttacks : SpecialAttackMap {
         private val accuracy: Double,
         private val damage: Double,
         private val drainPercent: Int,
+        private val sound: String? = null,
+        private val soundDelay: Int = 0,
     ) : MeleeSpecialAttack {
         override suspend fun ProtectedAccess.attack(
             target: Npc,
@@ -90,6 +94,7 @@ class DefenceDrainSpecialAttacks : SpecialAttackMap {
         private fun ProtectedAccess.strike(target: PathingEntity, attack: CombatAttack.Melee): Int {
             anim(seq)
             spotanim(spot, slot = constants.spotanim_slot_combat, height = 0)
+            if (sound != null) soundSynth(sound, delay = soundDelay)
             if (targetSpot != null) {
                 target.spotanim(targetSpot, height = 0, delay = 30)
             }

@@ -309,6 +309,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             dead = t
             xarpus.hitpoints = 0
             xarpus.anim("seq.tob_xarpus_death_a")
+            sound(DEATH_SOUND, real(xarpus.coords), DEATH_SOUND_RADIUS)
             for ((c, l) in pools) {
                 delLoc(l)
                 gfx(POOL_END[rand(POOL_END.size)], c)
@@ -562,6 +563,8 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val ACID_FLOOR_SOUND = "synth.tob_xarpus_acid_floor_hit"
         const val ACID_BURN_SOUND = "synth.tob_xarpus_player_acid_burn"
         const val SCREECH_SOUND = "synth.tob_xarpus_damaged_screech"
+        const val DEATH_SOUND = "synth.tob_xarpus_death_screech"
+        const val DEATH_SOUND_RADIUS = 10
 
         /** How far his sounds carry: his attack animation's sound reach in the cache. */
         const val SOUND_RADIUS = 7

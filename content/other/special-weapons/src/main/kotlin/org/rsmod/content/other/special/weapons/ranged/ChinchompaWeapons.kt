@@ -136,7 +136,7 @@ constructor(private val areaTargets: AreaTargets, private val eventBus: EventBus
         }
 
         private companion object {
-            const val THROW_SOUND = "synth.chinchompa_attack"
+            const val THROW_SOUND = "synth.throwingaxe"
             const val EXPLODE_SOUND = "synth.chinchompa_explode"
             const val EXPLODE_RADIUS = 5
             const val EXPLODE_SPOT = "spotanim.firewave_impact"
