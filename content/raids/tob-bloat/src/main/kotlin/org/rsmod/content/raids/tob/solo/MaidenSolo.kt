@@ -13,9 +13,7 @@ import org.rsmod.game.loc.LocAngle
 import org.rsmod.game.loc.LocInfo
 import org.rsmod.game.loc.LocShape
 import org.rsmod.map.CoordGrid
-import kotlin.math.abs
 import kotlin.math.floor
-import kotlin.math.max
 import kotlin.math.min
 
 /**
@@ -436,14 +434,14 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             val c = CoordGrid(at.x + rand(-1, 1), at.z + rand(-1, 1), 0)
             if (inArena(c) && boxDist(c.x, c.z, X, Y, X + SIZE - 1, Y + SIZE - 1) > 0 && !blocked(c) && tiles.add(c)) extra++
         }
-        val middle = CoordGrid(X + SIZE / 2, Y + SIZE / 2, 0)
+        val farArrives = BLOOD_START_EXTRA + BLOOD_FLIGHT * centreDist(at)
         for ((i, tile) in tiles.withIndex()) {
             val aimed = i < spots
-            val arrives = bloodArrives(max(abs(tile.x - middle.x), abs(tile.z - middle.z)), aimed)
-            val lands = projTiles(BLOOD_PROJ, middle, tile, delay = arrives, speed = 0, startHeight = BLOOD_START_HEIGHT, endHeight = 0, angle = BLOOD_SLOPE, start = if (aimed) BLOOD_START_AIMED else BLOOD_START_EXTRA, progress = PROJ_START_OFFSET)
-            // the game sends the splash and its sound with the throw, starting as it lands
+            val arrives = if (aimed) BLOOD_START_AIMED + BLOOD_FLIGHT * centreDist(tile) else farArrives
+            projTiles(BLOOD_PROJ, centre, tile, delay = arrives, speed = 0, startHeight = BLOOD_START_HEIGHT, endHeight = 0, angle = BLOOD_SLOPE, start = if (aimed) BLOOD_START_AIMED else BLOOD_START_EXTRA, progress = PROJ_START_OFFSET)
             gfx(SPLAT_GFX, tile, delay = arrives)
             sound(SPLAT_SOUND, tile, SOUND_RADIUS, delay = arrives)
+            val lands = arrives / 30
             incoming.merge(tile, 1, Int::plus)
             landing.merge(tile, t + lands, ::minOf)
             later(lands) {
@@ -453,23 +451,6 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             }
         }
     }
-
-    /**
-     * When a thrown blood lands, in cycles from the throw, by its tiles from her middle (the raid recordings: aimed at a
-     * player 20 + 15 a tile, 2,400 of them; the extra tiles by their own steps, 1,790).
-     */
-    private fun bloodArrives(tiles: Int, aimed: Boolean): Int =
-        if (aimed) {
-            BLOOD_START_AIMED + BLOOD_PER_TILE * tiles
-        } else {
-            when {
-                tiles <= 5 -> 90
-                tiles <= 7 -> 120
-                tiles == 8 -> 135
-                tiles == 9 -> 150
-                else -> 225
-            }
-        }
 
     private fun splats(party: List<Player>) {
         val here = party.associateWith { real(it.coords) }
@@ -711,8 +692,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val BLOOD_START_AIMED = 20
         const val BLOOD_START_EXTRA = 45
         const val AUTO_DELAY = 4
-        /** A spot on a player lands 2 ticks after the throw beside her, 4 at 5 tiles, 7 at 10 (a tick per 5/3 tiles). */
-        const val BLOOD_PER_TILE = 15
+        const val BLOOD_FLIGHT = 15
         const val CRAB_DEATH = "seq.elemental_death"
         const val SPLAT_SOUND = "synth.tob_maiden_blood_impact"
         const val BLEED_SOUND = "synth.tob_maiden_blood_hit"
