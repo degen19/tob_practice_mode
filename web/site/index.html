@@ -73,6 +73,11 @@
   .notes li { margin-bottom: 8px; }
   .notes span { color: var(--orange); }
 
+  .todo { margin: 8px 0 14px; }
+  .todo h3 { margin: 4px 0 4px; font: 700 20px/1.2 "RuneScape", system-ui, sans-serif; color: var(--orange); }
+  .todo ol { margin: 0; padding-left: 26px; }
+  .todo li { margin-bottom: 6px; }
+
   .foot { padding: 10px 22px 14px; border-top: 2px solid var(--edge-dark); box-shadow: inset 0 1px 0 var(--edge-light); font-size: 18px; color: var(--grey); }
   .foot p { margin: 0 0 4px; }
   .credit { font-size: 16px; opacity: .8; }
@@ -85,7 +90,8 @@
   <div class="title-bar">
     <div class="title-left">
       <h1>Theater Of Blood Practice Server</h1>
-      <span class="wip">Bot behavior and animation parity with the main game is a WIP.</span>
+      <span class="wip">Bot behavior parity with the main game is a WIP.<br>
+        Animation parity is a WIP. The mechanics themselves are already 1:1 or within noise.</span>
     </div>
     <a href="https://github.com/degen19/tob_practice_mode">GitHub</a>
   </div>
@@ -100,7 +106,7 @@
         <h2>Browser</h2>
         <p>Nothing to install, it loads straight into the game. Uses its own plugins, which may not match RuneLite
           1:1.</p>
-        <span class="stone off">Coming soon</span>
+        <a class="stone off" id="play" aria-disabled="true">Coming soon</a>
       </div>
       <div class="well">
         <h2>Launcher</h2>
@@ -121,6 +127,33 @@
       <li>The launcher isn't signed, so Windows asks once on first launch: "More info", then "Run anyway".
         On a Mac: System Settings, Privacy &amp; Security, "Open Anyway".</li>
     </ul>
+
+    <div class="well todo">
+      <h2>To-do</h2>
+      <h3>General</h3>
+      <ol>
+        <li>1:1 Animation and Sound Parity</li>
+        <li>Public release of in-server bots (starting with default behaviors) - and ability to name your bots, so you
+          can build lifelong friendships</li>
+        <li>Build tob-critical plugins to browser client in order to reduce reliance on launcher downloads (I don't give
+          a fuck about your data and its not viewable/stored in any accessible capacity even to myself, but still - I
+          understand not wanting to download things off the internet even if it is open source, so if I can reduce
+          reliance on that to keep things in-browser, I'll do so. That said, the launcher is objectively the easiest way
+          to get immediate access to your own plugins/plugin settings)</li>
+        <li>Modernized UI for building bot behavior and setups (Saved Files)</li>
+        <li>Expanded Play-With-Bot functionality (Replace a bot's role in a team, play as a 'ghost' player along side a
+          same-role bot, Bots filling missing team roles with multiple players, trading with bots using user-built
+          trade procedures, to allow for realistic room-by-room runs/practice with complete parity)</li>
+        <li>Room-specific trainings (Maiden trio freezing/dinhs optimization, Nylo boss preswitching/cross praying and
+          spec sequences, etc)</li>
+        <li>Fully ported Sim to in-server interface, rather than a separate website, for quick-run simulation data with
+          the ability to port those configs over to bot behavior and watch them live in-server. Including updated UI,
+          greater controls and configs, and 1:1 backend behavior handling</li>
+        <li>Loot room (lol)</li>
+        <li>Game modes: True entry mode (not just entry mode stats) and Hard mode TOB</li>
+        <li>For-fun custom challenges with global scorecards</li>
+      </ol>
+    </div>
   </div>
 
   <div class="foot">
@@ -128,5 +161,15 @@
     <p class="credit">All game assets are property of Jagex Ltd.</p>
   </div>
 </div>
+<script>
+  fetch("play/", { method: "HEAD" }).then((r) => {
+    if (!r.ok) return;
+    const play = document.getElementById("play");
+    play.href = "play/";
+    play.className = "stone";
+    play.removeAttribute("aria-disabled");
+    play.textContent = "Play in browser";
+  }).catch(() => {});
+</script>
 </body>
 </html>

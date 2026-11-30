@@ -24,9 +24,10 @@ import org.rsmod.map.CoordGrid
  *   every tick nobody stands on it (20 / 16 / 12 / 9 / 8 hitpoints). 20 ticks after the last one comes up he rises.
  * - Phase 2: every 4 ticks he spits poison at the next player in turn; it leaves 2 ticks later, lands on the tile they
  *   stood on and leaves a pool, then bounces once or twice: to the tiles the next players in turn stood on when he
- *   spat, or random tiles once there's nobody left. Stand under him on the tick he spits and he tramples you (two hits
- *   of up to 8) instead of throwing it. Standing in a pool poisons you harder the longer you stay.
- * - At 33% (on his next 4-tick cycle) he screeches: no more spitting. 8 ticks later he starts staring at one quarter of
+ *   spat, or random tiles once there's nobody left. Stand under him on the tick he spits and he throws nothing. Under
+ *   him he tramples you every tick (two hits of up to 8; not on his corner tiles, nor while he screeches). Standing in
+ *   a pool poisons you harder the longer you stay.
+ * - At 25% of his hitpoints after the heals (wiki; Blert), on his next 4-tick cycle, he screeches: no more spitting. 8 ticks later he starts staring at one quarter of
  *   the room and turns to another every 8 ticks (never the same one twice; Blert: none of it before the first turn);
  *   attack him from the quarter he's looking at and he spits back for 50-80.
  */
@@ -54,6 +55,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     var gaze = -1
         private set
     private var gazeAt = 0
+    private var nextGaze = -1
     private var lastSpitBack = -100
     var nextSpit = 0
         private set
@@ -104,8 +106,15 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     val firstTurnAt: Int
         get() = if (screechAt < 0) -1 else screechAt + GAZE_TICKS
 
+    /** The tick of the turn after his next one (-1 before phase 3). */
+    val turnAfterNext: Int
+        get() = if (phase == 3) gazeAt + 2 * GAZE_TICKS else -1
+
+    /** The tick of his first turn once the screech is due (-1 till then). */
+    fun firstTurnDue(): Int = screechDue().let { if (it < 0) -1 else it + GAZE_TICKS }
+
     /**
-     * The tick he'll screech on, once he's at or under 33% in phase 2 (-1 till then): the next instance tick 1. Asked
+     * The tick he'll screech on, once he's at or under 25% in phase 2 (-1 till then): the next instance tick 1. Asked
      * between steps, when [t] is the next one and [instanceTick] still the last one's.
      */
     fun screechDue(): Int {
@@ -127,6 +136,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         rearedAt = -1
         heals = 0
         gaze = -1
+        nextGaze = -1
         dead = -1
         spitTurn = 0
         lastSpitAt = -1
@@ -137,6 +147,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         pools.clear()
         xarpus = spawn(COMBAT, CoordGrid(X + 1, Y + 1, 1), hp)
         transmog(xarpus, STATIC)
+        blockPlayers(CENTRE, 1, true)
     }
 
     /**
@@ -171,7 +182,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         // heals gave him (wiki), so a scythe's three splats are three spits back
         if (phase == 3 && hit.isFromPlayer) {
             val p = attacker(hit) ?: inside()
-            val seen = if (hit.queueTag == 0) p != null && quarter(real(p.coords)) == gaze else hit.queueTag == SEEN
+            val seen = if (hit.queueTag == 0) p != null && gaze in quarters(real(p.coords)) else hit.queueTag == SEEN
             if (p != null && seen) {
                 lastSpitBack = t
                 val boost = (hp - scale.hitpoints).coerceAtLeast(0).toDouble() / scale.hitpoints
@@ -182,11 +193,16 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         return hit.damage
     }
 
-    /** An attack thrown while he isn't looking the thrower's way doesn't come back, even if he turns before it lands. */
+    /**
+     * An attack thrown while he isn't looking the thrower's way doesn't come back, even if he turns before it lands. One
+     * thrown on a turn's tick is judged on where he turns to (the turn comes first; rooms step before players do, so
+     * his step for that tick is still to come).
+     */
     override fun queued(npc: Npc, hit: org.rsmod.game.hit.HitBuilder) {
         if (npc !== xarpus || phase != 3) return
         val p = attacker(hit) ?: return
-        hit.queueTag = if (quarter(real(p.coords)) == gaze) SEEN else UNSEEN
+        val looking = if (t - gazeAt >= GAZE_TICKS) nextGaze else gaze
+        hit.queueTag = if (looking in quarters(real(p.coords))) SEEN else UNSEEN
     }
 
     override fun step() {
@@ -276,6 +292,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         }
         exhumedsUp.clear()
         recordEvent(140, "\"xarpusPhase\":1")
+        blockPlayers(CENTRE, 1, false)
         phase = 2
         xarpus.resetTransmog()
         xarpus.telejump(d.collision, at(X, Y, 1))
@@ -299,7 +316,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             mes("Xarpus is dead.")
             return
         }
-        // the screech, on his next cycle at or under 33%
+        // the screech, on his next cycle at or under 25% (of his hitpoints after the heals)
         if (phase == 2 && xarpus.hitpoints <= hp * SCREECH_PCT / 100 && instanceTick == CYCLE_TICK) {
             phase = 3
             screechAt = t
@@ -308,12 +325,13 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             xarpus.say("Screeeeech!")
             mes("Xarpus begins to stare intently.")
             gazeAt = t
+            nextGaze = rand(4)
         }
         val party = party()
         for (p in party) poison(p)
         poolTicks.keys.retainAll(party.toSet())
         for (p in party) trample(p)
-        if (phase == 2 && party.isNotEmpty() && t == nextSpit - 1) rear()
+        if (phase == 2 && party.isNotEmpty() && t == nextSpit - REAR_AHEAD) rear()
         if (phase == 2 && party.isNotEmpty() && t >= nextSpit) spit()
         if (phase == 3 && t - gazeAt >= GAZE_TICKS) turn()
     }
@@ -321,18 +339,21 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     fun under(c: CoordGrid): Boolean = boxDist(c.x, c.z, X, Y, X + 4, Y + 4) == 0
 
     /**
-     * His spit at the next player in turn. Under him on the tick, they're trampled instead: he still rears to spit
-     * (Blert logs the attack) but throws nothing. Where the others in turn stand now is where it bounces to.
-     */
-    /**
-     * He rears the tick before he spits: the throw's sound is in the rear's animation, so it comes as players click to
-     * step back, and the spit takes the tile they stood on the tick after.
+     * He rears two ticks before he spits (the owner's): the throw's sound comes a tick into the rear's animation, so the
+     * tick before the spit, as players click to step back. Not at someone he'd trample: no rear, no sound.
      */
     private fun rear() {
-        xarpus.facePlayer(nextSpitAt() ?: return)
+        val p = nextSpitAt() ?: return
+        if (spitless(real(p.coords))) return
+        xarpus.facePlayer(p)
         xarpus.anim("seq.tob_xarpus_attack_ranged")
         rearedAt = t
     }
+
+    /** Under him off his corners he tramples instead of spitting (on a corner tile he spits at you as anywhere). */
+    private fun spitless(c: CoordGrid): Boolean = under(c) && !corner(c)
+
+    private fun corner(c: CoordGrid): Boolean = (c.x - X == 0 || c.x - X == 4) && (c.z - Y == 0 || c.z - Y == 4)
 
     private fun spit() {
         nextSpit = t + SPIT_EVERY
@@ -343,14 +364,15 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val tile = real(p.coords)
         lastSpitAt = t
         lastSpitTarget = p
-        xarpus.facePlayer(p)
-        if (rearedAt != t - 1) xarpus.anim("seq.tob_xarpus_attack_ranged")
         recordAttack(xarpus, 10)
-        if (under(tile)) return
+        if (spitless(tile)) return
+        xarpus.facePlayer(p)
+        if (rearedAt != t - REAR_AHEAD) xarpus.anim("seq.tob_xarpus_attack_ranged")
         val next = (1 until order.size).map { real(order[(k + it) % order.size].coords) }
         val bounces = rand(1, MAX_BOUNCES)
-        // Blert: the spit leaves 2 ticks after his attack and flies a tick per tile less one (from his centre)
-        val lands = projTiles("spotanim.tob_xarpus_acidspit", CoordGrid(X + 2, Y + 2, 1), tile, delay = 30, speed = 30, startHeight = 90, endHeight = 0, start = 60)
+        // Blert: the spit leaves 2 ticks after his attack and lands a tick per tile from his centre; the projectile
+        // arrives the tick the acid lands (the owner's)
+        val lands = projTiles("spotanim.tob_xarpus_acidspit", CoordGrid(X + 2, Y + 2, 1), tile, delay = 0, speed = 30, startHeight = 90, endHeight = 0, start = 60) + 1
         val from = t + SPIT_LEAVES
         later(lands) { splat(tile, bounceTo(next, bounces), from) }
     }
@@ -390,8 +412,8 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             }
         }
         for (c in targets) {
-            // Blert: a bounce leaves as the spit lands and flies a tick per tile plus one
-            val lands = projTiles("spotanim.tob_xarpus_acidspit", tile, c, delay = 30, speed = 30, startHeight = 0, endHeight = 0, angle = 40, start = 0)
+            // Blert: a bounce leaves as the spit lands and lands a tick per tile plus one; the projectile arrives with it
+            val lands = projTiles("spotanim.tob_xarpus_acidspit", tile, c, delay = 0, speed = 30, startHeight = 0, endHeight = 0, angle = 40, start = 0) + 1
             val leaves = t
             later(lands) { splat(c, from = leaves, bounced = tile) }
         }
@@ -399,8 +421,19 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     /** Under him once he's up (spitting or staring): trampled every tick, two hits of up to 8, two ticks later. */
     private fun trample(p: Player) {
-        if (phase < 2 || !under(real(p.coords))) return
+        if (!tramples(real(p.coords))) return
         repeat(2) { harm(p, rand(0, TRAMPLE_MAX), TRAMPLE_DELAY) }
+    }
+
+    /**
+     * Whether standing on a tile gets you trampled this tick (the owner's, and Blert's): anywhere under him from phase 2
+     * on but his four corner tiles, and not while he screeches (his wings-up, seq.tob_xarpus_fly_up, 3 ticks).
+     */
+    fun tramples(c: CoordGrid): Boolean {
+        if (phase < 2 || !under(c) || (screechAt >= 0 && t - screechAt < SCREECH_TICKS)) return false
+        val dx = c.x - X
+        val dz = c.z - Y
+        return !((dx == 0 || dx == 4) && (dz == 0 || dz == 4))
     }
 
     private fun harm(p: Player, damage: Int, delay: Int = 1) {
@@ -419,6 +452,16 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         }
     }
 
+    /**
+     * The quarters a tile is in: one, or two on the middle line of a side (the owner's: from the middle tile beside him
+     * he sees you whichever of the two he looks at).
+     */
+    fun quarters(c: CoordGrid): Set<Int> {
+        val xs = if (c.x == X + 2) listOf(true, false) else listOf(c.x > X + 2)
+        val zs = if (c.z == Y + 2) listOf(true, false) else listOf(c.z > Y + 2)
+        return xs.flatMap { e -> zs.map { n -> if (e && n) 0 else if (e) 1 else if (!n) 2 else 3 } }.toSet()
+    }
+
     /** P3: which quarter of the room he's looking at (0 NE, 1 SE, 2 SW, 3 NW). */
     fun quarter(c: CoordGrid): Int {
         val east = c.x > X + 2
@@ -432,8 +475,9 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     }
 
     private fun turn() {
-        val next = (0..3).filter { it != gaze }.let { it[rand(it.size)] }
+        val next = nextGaze
         gaze = next
+        nextGaze = (0..3).filter { it != next }.let { it[rand(it.size)] }
         gazeAt = t
         recordAttack(xarpus, 25 + next)
         val (dx, dy) = when (next) {
@@ -475,6 +519,10 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             }
         }
         return false
+    }
+
+    override fun onCleanup() {
+        blockPlayers(CENTRE, 1, false)
     }
 
     override fun autoTarget(): Npc? = if (phase > 0) xarpus else null
@@ -532,8 +580,13 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val SPLAT_MAX = 12
         const val POISON_START = 2
         const val POISON_MAX = 8
-        const val SCREECH_PCT = 33
+        const val SCREECH_PCT = 25
+        const val REAR_AHEAD = 2
+
+        /** The middle of his pool: solid while he's in it (the owner's). */
+        val CENTRE = CoordGrid(X + 2, Y + 2, 1)
         const val GAZE_TICKS = 8
+        const val SCREECH_TICKS = 3
         const val SPIT_BACK_MIN = 50
         const val SPIT_BACK_MAX = 75
         const val SPIT_BACK_GAP = 4

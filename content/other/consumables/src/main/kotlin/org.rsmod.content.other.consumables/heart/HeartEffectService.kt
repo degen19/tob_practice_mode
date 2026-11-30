@@ -16,7 +16,7 @@ class HeartEffectService
 constructor(
     private val worldClock: MapClock,
 ) {
-    internal fun activate(
+    fun activate(
         access: ProtectedAccess,
         type: HeartType,
     ) {
@@ -432,7 +432,7 @@ constructor(
     }
 }
 
-internal enum class HeartType(
+enum class HeartType(
     val item: String,
     val cooldown: Int,
     val constant: Int,

@@ -128,9 +128,7 @@ class BloatRoom(
     private val hands = ArrayList<Pair<Int, List<Pair<Int, Int>>>>()
     private var swarm: Player? = null
     private val inSight = HashMap<Player, Int>()
-    private var stompOn = emptyList<Player>()
-    var defence = BloatRules.BASE_DEFENCE
-        private set
+    private var defenceClock = 0
 
     enum class Mode { Walk, Down }
 
@@ -215,9 +213,9 @@ class BloatRoom(
         hands.clear()
         swarm = null
         inSight.clear()
-        stompOn = emptyList()
-        defence = BloatRules.BASE_DEFENCE
+        defenceClock = 0
         if (npc.isSlotAssigned) {
+            npc.defenceLvl = npc.baseDefenceLvl
             npc.hitpoints = max
             npc.resetAnim()
         }
@@ -251,6 +249,7 @@ class BloatRoom(
         val seenFrom = sw
 
         // ---- him
+        if (++defenceClock % BloatRules.DEFENCE_REGEN_TICKS == 0 && npc.defenceLvl < npc.baseDefenceLvl) npc.defenceLvl++
         if (mode == Mode.Down && t - downAt >= DOWN_TICKS) {
             mode = Mode.Walk
             walkT = 0
@@ -303,20 +302,18 @@ class BloatRoom(
                 npc.anim(DOWN_SEQ)
                 logger.debug { "bloat t$t down (walk $walkN, $walkT ticks)" }
             }
-        } else if (t - downAt == BloatRules.STOMP_AT) {
-            val (bx, by) = sw
-            stompOn = inside.filter { p -> local(p.coords).let { (x, y) -> sees(bx, by, x, y) } }
-            defence = BloatRules.BASE_DEFENCE
         } else if (t - downAt == BloatRules.STOMP_HIT) {
-            for (p in inside) shake(p)
-            for (p in stompOn) {
-                if (p !in inside) continue
+            npc.defenceLvl = npc.baseDefenceLvl
+            val (bx, by) = sw
+            for (p in inside) {
+                shake(p)
+                if (!local(p.coords).let { (x, y) -> sees(bx, by, x, y) }) continue
                 p.queueHit(npc, BloatRules.STOMP_HIT_DELAY, HitType.Typeless, if (entry) random.of(BloatRules.STOMP_MIN / 2, BloatRules.STOMP_MAX / 2) else random.of(BloatRules.STOMP_MIN, BloatRules.STOMP_MAX), hitModifier)
             }
         }
 
         // the tick counter over him: ticks walked (the tick he goes down still shows his walk count), then
-        // while down 32 (first full-damage tick) to 1 (the stomp lands; 3 is the stomp) and 0 as he gets up
+        // while down 32 (first full-damage tick) to 1 (2 is the stomp, its damage lands on 1) and 0 as he gets up
         npc.say(if (mode == Mode.Walk || t == downAt) "$walkT" else "${down}")
 
         // ---- hands landing (the shadows fell 3 ticks ago)
@@ -330,7 +327,6 @@ class BloatRoom(
                 // a delay only blocks new clicks: an attack on him would keep walking them after him
                 p.clearInteractionRoute()
                 p.spotanim(STUN_SPOT)
-                p.anim("seq.tob_bloat_stunned_short")
             }
         }
 
@@ -475,10 +471,6 @@ class BloatRoom(
             flipN++
         }
         return dealt
-    }
-
-    fun drainDefence(amount: Int) {
-        defence = (defence - amount).coerceAtLeast(0)
     }
 
     private companion object {

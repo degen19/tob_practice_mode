@@ -1,8 +1,8 @@
 import { Packet } from "./packet.js";
 import { SERVER_PROT } from "./serverprot.js";
 
-const VAR_BYTE = -1;
-const VAR_SHORT = -2;
+export const VAR_BYTE = -1;
+export const VAR_SHORT = -2;
 const NO_TIMEOUT = 6;
 const KEEPALIVE_MS = 1000;
 
@@ -19,11 +19,17 @@ export class GameStream {
     }, KEEPALIVE_MS / 2);
   }
 
-  /** A client packet of fixed size: the opcode masked with ISAAC, then the payload as it is. */
-  send(opcode, payload = new Uint8Array(0)) {
-    const out = new Uint8Array(1 + payload.length);
+  /** A client packet: the opcode masked with ISAAC, the size if it varies (VAR_BYTE / VAR_SHORT), then the payload. */
+  send(opcode, payload = new Uint8Array(0), size = payload.length) {
+    const head = size === VAR_BYTE ? 2 : size === VAR_SHORT ? 3 : 1;
+    const out = new Uint8Array(head + payload.length);
     out[0] = (opcode + this.outCipher.next()) & 0xff;
-    out.set(payload, 1);
+    if (size === VAR_BYTE) out[1] = payload.length;
+    if (size === VAR_SHORT) {
+      out[1] = payload.length >> 8;
+      out[2] = payload.length;
+    }
+    out.set(payload, head);
     this.socket.write(out);
     this.lastSent = Date.now();
   }

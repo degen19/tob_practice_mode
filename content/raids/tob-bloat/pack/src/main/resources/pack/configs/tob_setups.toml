@@ -1,0 +1,288 @@
+# Saved gear setups (lobby/GearSetups.kt): Perm, so they're saved with the character. Server-side only.
+
+[[inventory]]
+isServerOnly = true
+id = "inv.tob_setup_1"
+size = 42
+scope = "Perm"
+stack = "Normal"
+protect = false
+
+[[inventory]]
+isServerOnly = true
+id = "inv.tob_setup_2"
+size = 42
+scope = "Perm"
+stack = "Normal"
+protect = false
+
+[[inventory]]
+isServerOnly = true
+id = "inv.tob_setup_3"
+size = 42
+scope = "Perm"
+stack = "Normal"
+protect = false
+
+[[inventory]]
+isServerOnly = true
+id = "inv.tob_setup_4"
+size = 42
+scope = "Perm"
+stack = "Normal"
+protect = false
+
+[[inventory]]
+isServerOnly = true
+id = "inv.tob_setup_5"
+size = 42
+scope = "Perm"
+stack = "Normal"
+protect = false
+
+[[varp]]
+id = "varp.tob_setups"
+isServerOnly = true
+scope = "Perm"
+transmit = "Never"
+
+# Team setups (lobby/TeamSetups.kt): three for each team size from a duo to a five.
+[[inventory]]
+isServerOnly = true
+id = "inv.tob_team_1"
+size = 210
+scope = "Perm"
+stack = "Normal"
+protect = false
+
+[[inventory]]
+isServerOnly = true
+id = "inv.tob_team_2"
+size = 210
+scope = "Perm"
+stack = "Normal"
+protect = false
+
+[[inventory]]
+isServerOnly = true
+id = "inv.tob_team_3"
+size = 210
+scope = "Perm"
+stack = "Normal"
+protect = false
+
+[[inventory]]
+isServerOnly = true
+id = "inv.tob_team_4"
+size = 210
+scope = "Perm"
+stack = "Normal"
+protect = false
+
+[[inventory]]
+isServerOnly = true
+id = "inv.tob_team_5"
+size = 210
+scope = "Perm"
+stack = "Normal"
+protect = false
+
+[[inventory]]
+isServerOnly = true
+id = "inv.tob_team_6"
+size = 210
+scope = "Perm"
+stack = "Normal"
+protect = false
+
+[[inventory]]
+isServerOnly = true
+id = "inv.tob_team_7"
+size = 210
+scope = "Perm"
+stack = "Normal"
+protect = false
+
+[[inventory]]
+isServerOnly = true
+id = "inv.tob_team_8"
+size = 210
+scope = "Perm"
+stack = "Normal"
+protect = false
+
+[[inventory]]
+isServerOnly = true
+id = "inv.tob_team_9"
+size = 210
+scope = "Perm"
+stack = "Normal"
+protect = false
+
+[[inventory]]
+isServerOnly = true
+id = "inv.tob_team_10"
+size = 210
+scope = "Perm"
+stack = "Normal"
+protect = false
+
+[[inventory]]
+isServerOnly = true
+id = "inv.tob_team_11"
+size = 210
+scope = "Perm"
+stack = "Normal"
+protect = false
+
+[[inventory]]
+isServerOnly = true
+id = "inv.tob_team_12"
+size = 210
+scope = "Perm"
+stack = "Normal"
+protect = false
+
+[[varp]]
+id = "varp.tob_team_1_config"
+isServerOnly = true
+scope = "Perm"
+transmit = "Never"
+
+[[varp]]
+id = "varp.tob_team_1_seats"
+isServerOnly = true
+scope = "Perm"
+transmit = "Never"
+
+[[varp]]
+id = "varp.tob_team_2_config"
+isServerOnly = true
+scope = "Perm"
+transmit = "Never"
+
+[[varp]]
+id = "varp.tob_team_2_seats"
+isServerOnly = true
+scope = "Perm"
+transmit = "Never"
+
+[[varp]]
+id = "varp.tob_team_3_config"
+isServerOnly = true
+scope = "Perm"
+transmit = "Never"
+
+[[varp]]
+id = "varp.tob_team_3_seats"
+isServerOnly = true
+scope = "Perm"
+transmit = "Never"
+
+[[varp]]
+id = "varp.tob_team_4_config"
+isServerOnly = true
+scope = "Perm"
+transmit = "Never"
+
+[[varp]]
+id = "varp.tob_team_4_seats"
+isServerOnly = true
+scope = "Perm"
+transmit = "Never"
+
+[[varp]]
+id = "varp.tob_team_5_config"
+isServerOnly = true
+scope = "Perm"
+transmit = "Never"
+
+[[varp]]
+id = "varp.tob_team_5_seats"
+isServerOnly = true
+scope = "Perm"
+transmit = "Never"
+
+[[varp]]
+id = "varp.tob_team_6_config"
+isServerOnly = true
+scope = "Perm"
+transmit = "Never"
+
+[[varp]]
+id = "varp.tob_team_6_seats"
+isServerOnly = true
+scope = "Perm"
+transmit = "Never"
+
+[[varp]]
+id = "varp.tob_team_7_config"
+isServerOnly = true
+scope = "Perm"
+transmit = "Never"
+
+[[varp]]
+id = "varp.tob_team_7_seats"
+isServerOnly = true
+scope = "Perm"
+transmit = "Never"
+
+[[varp]]
+id = "varp.tob_team_8_config"
+isServerOnly = true
+scope = "Perm"
+transmit = "Never"
+
+[[varp]]
+id = "varp.tob_team_8_seats"
+isServerOnly = true
+scope = "Perm"
+transmit = "Never"
+
+[[varp]]
+id = "varp.tob_team_9_config"
+isServerOnly = true
+scope = "Perm"
+transmit = "Never"
+
+[[varp]]
+id = "varp.tob_team_9_seats"
+isServerOnly = true
+scope = "Perm"
+transmit = "Never"
+
+[[varp]]
+id = "varp.tob_team_10_config"
+isServerOnly = true
+scope = "Perm"
+transmit = "Never"
+
+[[varp]]
+id = "varp.tob_team_10_seats"
+isServerOnly = true
+scope = "Perm"
+transmit = "Never"
+
+[[varp]]
+id = "varp.tob_team_11_config"
+isServerOnly = true
+scope = "Perm"
+transmit = "Never"
+
+[[varp]]
+id = "varp.tob_team_11_seats"
+isServerOnly = true
+scope = "Perm"
+transmit = "Never"
+
+[[varp]]
+id = "varp.tob_team_12_config"
+isServerOnly = true
+scope = "Perm"
+transmit = "Never"
+
+[[varp]]
+id = "varp.tob_team_12_seats"
+isServerOnly = true
+scope = "Perm"
+transmit = "Never"

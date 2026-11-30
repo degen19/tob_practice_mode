@@ -351,13 +351,15 @@ class MaidenCrew(
         val party = room.party().map { room.real(it.coords) }
         val far = party.maxByOrNull { room.gapToHer(it) }
         val struck = { c: CoordGrid -> c in party || (far != null && far != here && maxOf(abs(c.x - far.x), abs(c.z - far.z)) <= 1) }
+        val left = pending30s(b)
         val to =
             (-FLINCH..FLINCH).flatMap { dx -> (-FLINCH..FLINCH).map { dz -> CoordGrid(here.x + dx, here.z + dz, here.level) } }
                 .filter { maxOf(abs(it.x - here.x), abs(it.z - here.z)) == FLINCH }
                 .filter { room.inArena(it) && !room.under(it) && !room.bloody(it) && !struck(it) && if (beside) room.besideHer(it) else room.gapToHer(it) in gap - 1..gap }
                 .minWithOrNull(
                     compareBy(
-                        { if (awaits30s(b) && !covers(it)) 1 else 0 },
+                        { if ((awaits30s(b) || waits30s(b)) && !covers(it)) 1 else 0 },
+                        { if (reaches(it, left)) 0 else 1 },
                         { if (b.dps != null) room.gapToHer(it) else abs(room.gapToHer(it) - gap) },
                         { if (b.dps != null) fromPost(b, it) else 0 },
                         { if (b.dps != null) fromSpawns(it) else 0 },
@@ -401,6 +403,28 @@ class MaidenCrew(
         room.inArena(c) && !room.under(c) && !room.blocked(c) && !room.bloody(c) &&
             FIRST_SPAWNS.all { spot -> room.spawnAt(spot).let { s -> SoloRoom.boxDist(c.x, c.z, s.x, s.z, s.x + 1, s.z + 1) in 1..CAST_RANGE && bots.sees(room.at(c), room.at(s), 2) } }
 
+    /** The 30s crabs of the next freeze on a four's freezer's list (a crab, or the 3s or 4s), not frozen yet. */
+    private fun pending30s(b: Bot): List<Crab> {
+        val w = latestWave()
+        if (!quad || !b.role.freezes || w != WAVES.last()) return emptyList()
+        val list = qPlans[w]?.lists?.get(b.role) ?: return emptyList()
+        val spent = b.qI[w] ?: emptySet<Int>()
+        for ((k, s) in list.withIndex()) {
+            if (k in spent || s == "fill" || s == "bow" || s == "zbow" || s == "zcbs") continue
+            val ids = if (s == "3s") THREES else if (s == "4s") FOURS else listOf(s.substringAfter(':'))
+            val left = crabs.filter { it.wave == w && it.base in ids && it.frozenTo <= t }
+            if (left.isNotEmpty()) return left
+        }
+        return emptyList()
+    }
+
+    /** Every crab in [left] in its barrage's range and sight from [c]: walking never makes a freeze late (the owner). */
+    private fun reaches(c: CoordGrid, left: List<Crab>): Boolean =
+        left.all { q -> castDist(c, q.npc) in 1..CAST_RANGE && bots.sees(room.at(c), q.npc.coords, q.npc.size) }
+
+    /** A four's freezer with its 50s freezes spent: it tbows from its spot and steps in to cover the 30s spawns between (the owner). */
+    private fun waits30s(b: Bot): Boolean = quad && b.role.freezes && room.phase == WAVES.size - 1 && qfzSpent(b)
+
     private fun awaits30s(b: Bot): Boolean = quad && b.role.freezes && room.phase == WAVES.size - 1 && upcoming(b) == "qfz" && !gapBow(b)
 
     private fun dodge(b: Bot): Boolean {
@@ -412,10 +436,12 @@ class MaidenCrew(
         val beside = room.besideHer(here)
         val dinh = quad && dinhNext(b, upcoming(b))
         val spot = b.dinNext?.pos?.takeIf { dinh }
+        val left = pending30s(b)
+        val cover = waits30s(b)
         val to =
             (-DODGE..DODGE).flatMap { dx -> (-DODGE..DODGE).map { dz -> CoordGrid(here.x + dx, here.z + dz, here.level) } }
                 .filter { it != here && room.inArena(it) && !room.under(it) && !room.bloody(it) && (!beside || room.besideHer(it)) && (!dinh || notSouth(it)) }
-                .minWithOrNull(compareBy({ c: CoordGrid -> spot?.let { maxOf(abs(it[0] - (c.x - ROOM_X)), abs(it[1] - (ROOM_Y - c.z))) } ?: 0 }, { if (room.gapToHer(it) - 1 <= RUN) 0 else 1 }, { if (b.dps != null && !room.besideHer(it)) 1 else 0 }, { if (b.dps != null) fromPost(b, it) else 0 }, { maxOf(abs(it.x - here.x), abs(it.z - here.z)) })) ?: return false
+                .minWithOrNull(compareBy({ c: CoordGrid -> spot?.let { maxOf(abs(it[0] - (c.x - ROOM_X)), abs(it[1] - (ROOM_Y - c.z))) } ?: 0 }, { if (reaches(it, left)) 0 else 1 }, { if (cover && !covers(it)) 1 else 0 }, { if (room.gapToHer(it) - 1 <= RUN) 0 else 1 }, { if (b.dps != null && !room.besideHer(it)) 1 else 0 }, { if (b.dps != null) fromPost(b, it) else 0 }, { maxOf(abs(it.x - here.x), abs(it.z - here.z)) })) ?: return false
         trace { "t$t ${b.role} steps off blood to ${to.x - ROOM_X},${ROOM_Y - to.z}" }
         val o = b.order
         if (o != null) {
@@ -646,7 +672,7 @@ class MaidenCrew(
         if (maxOf(abs(plan.pos[0] - (here.x - ROOM_X)), abs(plan.pos[1] - (ROOM_Y - here.z))) > params.dinhWalk) return null
         if (b.spec < DINH_COST) return null
         val southOfN2 = crabRef(plan.key)?.takeIf { quad && it.id == "N2" }?.let { ROOM_Y - here.z >= it.y + 2 } ?: true
-        if (plan.key == "maiden" || (southOfN2 && crabRef(plan.key)?.takeIf { it.hp > SAFE_HP && it.key !in inflightKeys(t + 1, false) && reachOf(it) > t + 2 } != null)) return plan
+        if (plan.key == "maiden" || (southOfN2 && crabRef(plan.key)?.takeIf { it.hp > SAFE_HP && it.key !in inflightKeys(t + 1, false) && reachOf(it) > t + 2 && !(it.id == "S1" && t <= it.frozenTo) } != null)) return plan
         val keep = curT
         curT = t + 1
         val pk = dinPick(0, inflightKeys(curT, false), b)
@@ -682,7 +708,7 @@ class MaidenCrew(
         val inBand = { c: CoordGrid ->
             room.gapToHer(c) in far - 1..far && c.x - ROOM_X > MX1 && abs(ROOM_Y - c.z - MAGE_ROW) <= MAGE_ROWS && room.inArena(c) && !room.bloody(c) && !underCrab(c, b.next)
         }
-        val reach = !quad && phase != 0 && far == tbowGap(b)
+        val reach = (!quad && phase != 0 || waits30s(b)) && far == tbowGap(b)
         val fits = { c: CoordGrid -> inBand(c) && (!reach || covers(c)) }
         if (fits(here)) return true
         val near = compareBy<CoordGrid>({ maxOf(abs(it.x - here.x), abs(it.z - here.z)) }, { abs(ROOM_Y - it.z - MAGE_ROW) })
@@ -1050,7 +1076,7 @@ class MaidenCrew(
             return
         }
         perform(b, a, tt)
-        if (a == "wait" && awaits30s(b)) coverSpawns(b)
+        if (a == "wait" && (awaits30s(b) || waits30s(b))) coverSpawns(b)
     }
 
     /**
@@ -2598,10 +2624,11 @@ class MaidenCrew(
     /* ---- the melee's Dinh's */
 
     /**
-     * The sim's Dinh's pick: on a 1/2/3 the barrages won't cleave, from the side of it whose 11x11 takes in the most crabs
-     * (then the most value), or on her from her east side; a crab walking in alone counts at triple value (every point it
-     * keeps heals her two), one in the pile or frozen at a fraction. [ahead]: the crabs walked on that many ticks. With
-     * [from], only spots that bot runs to in time ([run] tiles): a Dinh's never waits on a walk.
+     * The sim's Dinh's pick: on a 1/2/3 the barrages won't cleave (an S1 only once thawed, walking in: the owner), from
+     * the side of it whose 11x11 takes in the most crabs (then the most value), or on her from her east side; a crab
+     * walking in alone counts at triple value (every point it keeps heals her two), one in the pile or frozen at a
+     * fraction. [ahead]: the crabs walked on that many ticks. With [from], only spots that bot runs to in time ([run]
+     * tiles): a Dinh's never waits on a walk.
      */
     private fun dinPick(ahead: Int, skip: Set<String>? = null, from: Bot? = null, run: Int = RUN): DinOpt? {
         val me = from?.let { room.real(it.player.coords) }?.let { intArrayOf(it.x - ROOM_X, ROOM_Y - it.z) }
@@ -2647,7 +2674,7 @@ class MaidenCrew(
         val blocked = { x: Int, y: Int -> x < 0 || y < 0 || x > ROOM_W || y > ROOM_H || (x in MT_X..MX1 && y in MT_Y..MY1) }
         val under = { x: Int, y: Int -> live.any { x >= it.x && x <= it.x + 1 && y >= it.y && y <= it.y + 1 } }
         val opts = ArrayList<DinOpt>()
-        for (c in live.filter { it.base in DINH_POOL && !(it.meta.rushed && !clumpDone(it)) && skip?.contains(it.key) != true && it.hp > SAFE_HP && (crabRef(it.key)?.let { q -> reachOf(q) > tt + 1 } ?: true) }) {
+        for (c in live.filter { it.base in DINH_POOL && !(it.id == "S1" && tt <= it.frozenTo + 1) && !(it.meta.rushed && !clumpDone(it)) && skip?.contains(it.key) != true && it.hp > SAFE_HP && (crabRef(it.key)?.let { q -> reachOf(q) > tt + 1 } ?: true) }) {
             val sides =
                 when (c.id) {
                     "S2", "S1" -> listOf("north", "west")

@@ -207,27 +207,25 @@ constructor(
         val delay =
             when (thrall.kind.style) {
                 Style.Melee -> 1
-                Style.Ranged -> projectile(npc, target, "spotanim.thrall_ranged_travel")
-                Style.Magic -> projectile(npc, target, "spotanim.thrall_magic_travel")
+                Style.Ranged -> projectile(npc, target, "spotanim.thrall_ranged_travel", RANGED_DELAY, RANGED_HEIGHT)
+                Style.Magic -> projectile(npc, target, "spotanim.thrall_magic_travel", MAGIC_DELAY, MAGIC_HEIGHT)
             }
-        if (thrall.kind.style == Style.Magic) {
-            target.spotanim("spotanim.thrall_magic_impact", delay = delay * 30, height = 80)
-        }
         target.queueHit(npc, delay, HitType.Typeless, damage, NoopNpcHitModifier)
     }
 
-    private fun projectile(from: Npc, to: Npc, spot: String): Int {
-        val dist = edgeDistance(from, to)
-        val end = PROJ_DELAY + PROJ_SPEED * max(1, dist)
+    /** Flight is timed from the thrall's tile to the target's south-west tile, as the game does. */
+    private fun projectile(from: Npc, to: Npc, spot: String, delay: Int, startHeight: Int): Int {
+        val dist = max(abs(to.coords.x - from.coords.x), abs(to.coords.z - from.coords.z))
+        val end = delay + PROJ_FLIGHT_BASE + PROJ_SPEED * dist
         val p =
             ProjAnim(
                 spot.asRSCM(RSCMType.SPOTANIM),
-                40,
-                36,
-                PROJ_DELAY,
+                startHeight,
+                PROJ_END_HEIGHT,
+                delay,
                 end,
-                16,
-                64,
+                PROJ_SLOPE,
+                PROJ_START_OFFSET,
                 from.slotId + 1,
                 to.slotId + 1,
                 from.coords,
@@ -313,7 +311,14 @@ constructor(
         const val RANGED_REACH = 6
         const val TARGET_RANGE = 15
         const val TELEPORT_DISTANCE = 12
-        const val PROJ_DELAY = 20
+        const val MAGIC_DELAY = 15
+        const val RANGED_DELAY = 57
+        const val MAGIC_HEIGHT = 110
+        const val RANGED_HEIGHT = 100
+        const val PROJ_END_HEIGHT = 124
+        const val PROJ_SLOPE = 15
+        const val PROJ_START_OFFSET = 32
+        const val PROJ_FLIGHT_BASE = 10
         const val PROJ_SPEED = 5
     }
 }

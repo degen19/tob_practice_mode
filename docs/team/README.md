@@ -13,6 +13,12 @@ Ground truth, in this order:
 2. **Blert:** recordings of real raids (`tools/blert`).
 3. **The owner's recordings,** and the existing sims (verzikSim.JS, `tools/nylo-sim`).
 
+**Raid recordings (29 Nov, a friend of the owner's):** branch `data/tob-recorder` (read its README). 303 whole raids from
+a recorder plugin: every tick's NPC and player tiles, projectiles, animations, spot anims, sounds and his own clicks,
+with client cycles. **Mainly for checking mechanics** (NPC pathing and movement, projectiles, attack timings). He labs
+a lot in game, so a raid informs bot play only where it looks like real raiding and agrees with Blert; drop the
+experiments. Never merge it into main (it holds other players' names and chat).
+
 ## Repos
 
 - `degen19/tob_practice_mode`: the server (OpenRune, Kotlin). ToB lives in `content/raids/tob-bloat`.
@@ -97,6 +103,32 @@ If OpenRS2 is unreachable from your workspace, tell the owner. The Admin has a w
 
 ## The shared to-do list
 
+- **Barriers and the "ready to fight?" prompt, every room (the owner, 29 Nov; the lobby agent, who owns
+  `SoloRaidScript.kt` / `SoloBarrier`, with each room agent for their crew's entry tick).** References in
+  `docs/team/refs/` (real game): `real_bloat_entry.mp4`, `real_verzik_entry.mp4`, `real_ready_prompt.png`,
+  `real_ready_please_wait.png`, `real_verzik_talk.png`.
+  - Entering a barrier must look and time the same whatever tile you enter from, as in `real_bloat_entry.mp4`,
+    including how soon you can act or queue an action after passing. The owner still sees early actions on some
+    barriers after e9238f4.
+  - The prompt is "Is your party ready to fight?" with "Yes, let's begin." / "No, don't start yet." in every room
+    (Verzik's solo room and the `::bloat` room say "Yes, let's go."). After Yes, the first line turns to
+    "Please wait..." for about one tick, and the party goes through on the next (`real_verzik_entry.mp4` 3.2-3.8 s);
+    ours goes through on the click's own tick.
+  - Verzik: Talk-to first shows her chathead, "Verzik Vitur": "Back again for more? I admire your perseverance.
+    Shall we begin?" (`real_verzik_talk.png`); Continue then opens the prompt above (the Verzik agent).
+  - **From the raid recordings (Admin, 29 Nov; 14 Verzik starts, every barrier):** the only chatbox interfaces are
+    231 (her chathead) and 219 (the options menu). Verzik: 231 "Back again for more?..." -> Continue -> 219 (next
+    tick) -> Yes -> 231 "Verzik Vitur: Oh I'm going to enjoy this..." on the next tick, the same tick she transforms
+    (npc 8369->8370, 10830->10831 in entry) and the fight starts; that chathead closes itself 0-1 ticks later, no
+    Continue. The server has neither chathead now (`VerzikSolo.begin` and the live room go straight to the menu).
+    Barriers: 219 only (the click on Yes, then "Please wait..."), and the room's varbits 6447-6449 flip on the tick
+    it closes. The crossing, from ~1,200 recorded (your own tile each tick): you stand at the barrier when the menu
+    opens; after Yes you move 2 tiles through the barrier in one tick, then don't move on the next tick (90% of
+    790, even with a walk click already queued); both ticks show pose 819. Then the run goes on at 2 tiles a tick.
+    So a click made on the crossing tick takes effect a tick later, never on the crossing tick itself.
+  - Any change to the entry tick moves every crew's walk-in (Maiden's `walkIn` on the instance tick, Nylo's waves,
+    Xarpus's answer timing): rerun each room's batch.
+
 - **Nylo:** bots to a 2:55.2 median boss spawn in trios (from about 2:57.6 now). Specs are in the sim and in
   `NyloCrew`, but not live yet: the mage's Tome spec (Zorya's flow) once a room on a Lightbearer, the melee's one
   Dinh's, and Death Charge for the ranger and melee. Then the Nylo boss in the sim, with spec limits, and a PPO learner
@@ -107,6 +139,16 @@ If OpenRS2 is unreachable from your workspace, tell the owner. The Admin has a w
   - **Open:** finish removing every cause of a lost tick, and the mfrz's tick in 4s.
 - **Sounds:** record a real raid with the dev-tools plugin (`get_sound_history`) to fix sound timings. Spec sounds are
   still missing for ZCB, Elder maul, Ralos and Dinh's.
+- **The owner's plans (29 Nov, for later - don't start until the owner says):**
+  - The correct Entry and Hard modes; Hard mode has its own lobby style.
+  - A custom **Hell Mode**:
+    - its own lobby style (lots of fire and reds), the NPCs recoloured, and new mechanics and maybe extra phases;
+    - an example: at Maiden, stepping in blood spawns a tracking tornado per player (as Verzik's). When it lands it
+      takes 50% of their hitpoints, heals Maiden 5x that, and adds +2 to her max hit per tornado (no cap, still
+      reduced by protection prayers);
+    - no bots and no single-room practice: players jump into the rift (the Inferno animation) and play every room
+      in order, 1:1, with no prior knowledge of the added mechanics;
+    - maybe a leaderboard for the first to complete it.
 - **Later:**
   - spectating from a bot's view;
   - 5-man teams;

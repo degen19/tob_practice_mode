@@ -164,7 +164,6 @@ class BloatCrew(
         if (inDown && k == 0) {
             val n = bloat.walks
             b.downSpecs = seat.downSpecs.filter { it.down == null || it.down == n }.associate { it.at to it.weapon }
-            b.nextAttack = maxOf(b.nextAttack, t + seat.downStart[minOf(n, seat.downStart.size) - 1])
         }
         val rewalk = !inDown && bloat.walks > 1
         val next =
@@ -188,7 +187,7 @@ class BloatCrew(
         if (weapon != null && weapon != SCYTHE && !carries(p, weapon)) weapon = SCYTHE
         if (weapon != null && weapon != SCYTHE && energy(p) < SPEC_COST.getValue(weapon)) weapon = if (inDown || t >= seat.firstSwing) SCYTHE else null
 
-        val stomp = inDown && k in BloatRules.STOMP_AT - STOMP_LEAD..BloatRules.STOMP_AT &&
+        val stomp = inDown && k in BloatRules.STOMP_HIT - 1 - STOMP_LEAD until BloatRules.STOMP_HIT &&
             bloat.npc.hitpoints > STOMP_FINISH * team.count { inside(it) && it.player.hitpoints > 0 }
         if (stomp) weapon = null
         var hiding = (t < seat.firstSwing && !inDown) || (rewalk && !seat.rewalkAttack) || (next != null && next - t > 4 && t >= b.nextAttack - 1)
@@ -590,7 +589,7 @@ class BloatCrew(
         private const val SAFE_SALVE_HP = 35
         private const val SOUTH_NORTH_MAX = 19
         private const val MID = 14
-        private const val STOMP_LEAD = 3
+        private const val STOMP_LEAD = 2
         private const val STOMP_FINISH = 60
         private const val ON_COOLDOWN = 3
         private const val PROTECT_MISSILES = "varbit.prayer_protectfrommissiles"

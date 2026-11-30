@@ -17,6 +17,12 @@ and goes in with bots filling the empty seats.
 - **`api/player/.../PracticeSettings.kt`:** practice toggles (no deaths, infinite supplies, Nylo labels...). These are
   global today.
 - **Supplies:** `bloat/SupplyChest.kt`, `bloat/SupplyCatalog.kt`, and the `tob_supplies` interfaces in the pack.
+  - Items not yet available go in `SupplyCatalog.NOT_YET_AVAILABLE`: sent with a count of 2, drawn greyed with the
+    `stop` sprite, refused on take.
+  - Fun Items tab: `lobby/FunItems.kt` and `pack/configs/tob_fun_items.toml` (smelling salts, super surge, undying
+    phoenix necklace, Charged ballista). The ballista's per-style range goes through `StyleAttackRanges` in
+    combat-commons; its style names are written over the combat tab's (`FunItems.relabel`).
+- **Gear rack:** Gear opens the supplies window; Spellbook and Pre-pot are in `lobby/GearRack.kt`.
 
 ## What to build
 
@@ -99,3 +105,52 @@ to a position goes in both.
 - This ties "Build procedure" (Next 3) and saved setups (Next 2) to watching. Settle the interface and the stored
   procedure's shape with the Admin before building; the interface follows AGENTS.md "Interface design".
 
+## From the Admin (29 Nov, for the owner and the web agent): the party board and the gear rack, next
+
+1. **The party board** (`npc.tob_lobby_board`, today "isn't up yet"): the game's own Theatre of Blood party board.
+   Any player creates a party at it, others apply there, the leader accepts or declines; the list shows each party's
+   leader, size and mode. Copy Jagex's ToB party interfaces from osrs-dumps (the party list and party details
+   windows) rather than building new ones (AGENTS.md "Interface design"). It replaces `::party`.
+   - Why it's urgent: `::party ...` never reaches the server from RuneLite. The client runs the Party emote for any
+     `::` line starting with an emote's name, so launcher players can't group at all today (web agent's finding,
+     `web/README.md` "Found while testing"). Until the board is in, rename the command (e.g. `::team`).
+   - Browser and launcher players use the same board (one server, one protocol); the web agent wires the browser
+     side once yours is in.
+   - **Done (lobby, 29 Nov):** `TobPartyScript.board()`. "Read" on the board opens `tob_partylist`; lines, Refresh,
+     Make/My party and Friends/Clan come back as pause buttons (`tob_partylist:list` sub = line,
+     `tob_partylist:contents` subs 0-2). A party's `tob_partydetails` answers on `tob_partydetails:universe`: back 0,
+     refresh 1, unblock 2, size 3, level 4, action 5 (Disband/Leave/Withdraw/Apply), mode 6, kick 7+slot,
+     accept 12+i, reject 22+i. Lines and rows are sent with the game's own `tob_partylist_addline`,
+     `tob_partydetails_addmember` / `_addapplicant` and `script2323` (finalise). `varp.tob_mycontroller` is -1 out of
+     a party. `::party` is gone.
+2. **The gear rack** (the Gear stand): saved setups, "Next" 2 above - a player saves gear, inventory and spellbook
+   under a name and loads it from the stand or the potato, stored per account on the server. The stand's menu and the
+   Supplies window already work in the browser client.
+- Shared files you'll touch (`SoloRaids.kt`, `TobPartyScript.kt`): say so in the commit. Bring the stored-setup shape
+  to the Admin before building (varps/dbrows vs account storage).
+
+
+## From the owner (29 Nov, 02:51): individual and team setups - the lobby's storage proposal, for the Admin
+
+What the owner wants:
+- **Individual setups:** a player saves their worn gear, inventory and spellbook at the gear rack and loads them back.
+- **Team setups:** a party leader saves the whole team's (every seat, people and bots) as one setup.
+- **Joining a party with a team setup:** at the gear rack the player sees the team setup's seats and either uses
+  **Load Set** to take any seat's gear, or goes to the Gear/Supplies window to gear from scratch.
+- **No team setup:** everyone gears individually, with no Load Set. The leader gears the bots one by one at the bot
+  table (Mr. Mordaut's desk: the bot-setup builder still waiting on the owner's interface).
+- **To-do, later:** a window for the leader showing every member's inventory and worn equipment live while the team
+  gears, to check it's all right.
+
+Storage proposal (the lobby's; the Admin asked to approve the shape before building): **Perm inventories**, which
+`CharacterInventoryPipeline` already saves per character (every `InvScope.Perm` inv in the player's map). No new
+tables and no attrs.
+- Individual: 5 slots, `inv.tob_setup_<n>_worn` (14) + `inv.tob_setup_<n>_pack` (28), and the spellbook in a
+  Perm varbit per slot (2 bits each). Slots are named by their weapon ("Setup 2: Scythe of vitur"), since varps can't
+  hold strings.
+- Team: on the leader's account, 3 slots × 5 seats, `inv.tob_team_<t>_<seat>_worn` / `_pack`, plus a Perm varbit
+  per seat for the spellbook. The seat's role comes from the party's TobGroup when saved, and is stored in a varbit
+  too. Saving captures everyone's current worn gear and inventory: the people in the party and the bots following the
+  leader. While the leader's party has a team setup loaded, members see it at the rack (it's read from the leader's
+  online inventories, so it's there only while the leader is online).
+- Invs only exist once used (`invMap.getOrPut`), so accounts that never save store nothing.

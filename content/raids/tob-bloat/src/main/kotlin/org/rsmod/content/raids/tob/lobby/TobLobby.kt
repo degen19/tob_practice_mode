@@ -66,6 +66,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         onPlayerLogin {
             val at = base ?: return@onPlayerLogin
             if (player.accountId < 0) return@onPlayerLogin
+            raids.showMode(player)
             PathingEntityCommon.telejump(player, d.collision, arrival(at))
         }
         for ((i, entrance) in ENTRANCES.withIndex()) {
@@ -74,7 +75,6 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         }
         onOpNpc1(TM19) { mes("TM 19: Behind that door, a random room, role and scale. I'll brief you once it's open.") }
         onOpLoc1(TRAPDOOR) { if (inLobby(player)) mes("The trapdoor's bolted for now: the random raid isn't ready yet.") }
-        onOpNpc1(BOARD) { mes("The party board isn't up yet: ::party invite / request for now.") }
         onOpNpc1(GEAR) { raids.gearStand?.invoke(this) }
     }
 
@@ -340,6 +340,10 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         const val POTATO_CHECK = 10
         const val POTATO = "obj.rotten_potato"
         const val TEACHER = "npc.tob_lobby_teacher"
+
+        /** Mr. Mordaut as each player sees him (by their mode): his ops answer on these, not on [TEACHER]. */
+        val TEACHER_FORMS = listOf("npc.tob_lobby_teacher_normal", "npc.tob_lobby_teacher_entry")
+
         const val TM19 = "npc.tob_lobby_tm19"
         const val BOARD = "npc.tob_lobby_board"
         const val GEAR = "npc.tob_lobby_gear"

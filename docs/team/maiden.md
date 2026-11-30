@@ -38,3 +38,19 @@ side, same machine: main 119.0 mean, 2.31 leaks a room; d9e87e8 (merged on main)
 rounds. Find what the line-up costs (the walk to the tile on the cooldown, or the S1 scythe it skips) and push again.
 Note: rebase on main first; your branch predates the lobby's cache entries (`enum.tob_lobby_edges`) and won't boot on
 a cache built from main.
+
+**From the Admin (9c561d1 + e9238f4, live in deploy119):** shipped (behaviour the owner asked for). In the Admin's
+48-room trio A/B the merged build's leaks went 3.27 -> 3.56 (median 127 both); worth a look for where the extra leak
+comes from, now that every room's barrier holds the player the tick they pass (e9238f4).
+
+**From the Admin (deploy124, 0a83cc4 live):** shipped as the owner's option 2. The Admin's interleaved 4s A/B, 24 rooms a side: median 117 -> 117, mean 117.3 -> 118.7, leaks 2.00 -> 2.58 (your 48: 119.9 -> 116.2, 2.42 -> 2.02). Not reproduced here; worth a second look at the leaks.
+
+## Projectiles against the raid recordings (Admin, 29 Nov)
+
+Server vs `tools/proj-ref/ref.json` (see its README; `cmp2.py maiden` re-checks). Fix each to the recorded values, then
+re-run and get `OK`. Heights are as sent (unscaled). Lead = ticks from the animation to the send.
+
+- `1577` maiden_shadow_proj (recorded n=3573): server differs in: delay 41->109; off 384->11; flight d3:79->30.0 d4:79.0->40.0 d9:139.0->90.
+  Recorded: sent 0 tick(s) after anim 8092 (100%), delay 109, heights 0→0, slope 0, offset 11, flight 10 per tile.
+- `1578` maiden_blood_proj (recorded n=3558): server differs in: delay 41->45; h [110, 0]->[163, 0]; slope 40->15; off 0->11; flight d3:19.0->45 d4:79->60 d5:64.0->60 d6:109->90 d11:184.0->165 d12:199->180.0.
+  Recorded: sent 0 tick(s) after anim 8091 (100%), delay 45, heights 163→0, slope 15, offset 11, flight 15 per tile for 61%; the rest is a second population, split it before fixing.

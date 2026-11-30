@@ -13,7 +13,7 @@ import dev.openrune.types.ItemServerType
  * work as the real thing, so the real item is named here.
  */
 object SupplyCatalog {
-    enum class Tab(val label: String) { Runes("Runes"), Gear("Gear"), Ammo("Ammo"), Supplies("Supplies") }
+    enum class Tab(val label: String) { Runes("Runes"), Gear("Gear"), Ammo("Ammo"), Supplies("Supplies"), FunItems("Fun Items") }
 
     private val logger = InlineLogger()
 
@@ -158,13 +158,31 @@ object SupplyCatalog {
             "obj.anglerfish",
             "obj.mantaray",
             "obj.tbwt_cooked_karambwan",
+            "obj.trail_sweets",
+            "obj.hundred_dwarf_hot_rockcake",
             "obj.vial_empty",
+            "obj.slug2_crystal_ball",
             "obj.rotten_potato",
         )
 
+    private val FUN_ITEMS =
+        listOf(
+            "obj.tob_fun_smelling_salts",
+            "obj.tob_fun_super_surge",
+            "obj.tob_fun_undying_phoenix",
+            "obj.tob_fun_charged_ballista",
+        )
+
+    /** Shown greyed out with a no-entry mark, and not handed out yet. */
+    private val NOT_YET_AVAILABLE = setOf("obj.hundred_dwarf_hot_rockcake")
+
     private val lists: Map<Tab, List<ItemServerType>> by lazy { build() }
 
+    private val unavailable: Set<Int> by lazy { NOT_YET_AVAILABLE.map { it.asRSCM(RSCMType.OBJ) }.toSet() }
+
     fun items(tab: Tab): List<ItemServerType> = lists.getValue(tab)
+
+    fun available(item: ItemServerType): Boolean = item.id !in unavailable
 
     private fun build(): Map<Tab, List<ItemServerType>> {
         fun resolve(tab: Tab, names: List<String>): List<ItemServerType> =
@@ -177,6 +195,7 @@ object SupplyCatalog {
             Tab.Gear to resolve(Tab.Gear, GEAR),
             Tab.Ammo to resolve(Tab.Ammo, AMMO),
             Tab.Supplies to resolve(Tab.Supplies, SUPPLIES),
+            Tab.FunItems to resolve(Tab.FunItems, FUN_ITEMS),
         )
     }
 }

@@ -26,7 +26,6 @@ object BloatRules {
      * The stomp animation 29 ticks into a down; the shake a tick later and the damage the tick after that, on the
      * counter's 1: a player who clicks a shark on 2 eats on 1, the tick it lands (Blert and live recordings).
      */
-    const val STOMP_AT = 29
     const val STOMP_HIT = 30
     const val STOMP_HIT_DELAY = 2
     const val TURN_CD = 32
@@ -40,7 +39,7 @@ object BloatRules {
     const val STOMP_MAX = 80
     const val HAND_MIN = 30
     const val HAND_MAX = 50
-    const val BASE_DEFENCE = 100
+    const val DEFENCE_REGEN_TICKS = 5
 
     /** The loop his south-west tile walks: anticlockwise from (8, 8). */
     val LOOP: List<Pair<Int, Int>> =

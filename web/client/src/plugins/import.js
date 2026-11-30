@@ -1,4 +1,4 @@
-import { PLUGINS } from "./registry.js";
+import { CORE_SETTINGS, PLUGINS } from "./registry.js";
 
 /** java.util.Properties text: comments, `key=value` / `key:value` / `key value`, escapes, continued lines. */
 export function parseProperties(text) {
@@ -65,6 +65,10 @@ function convert(option, raw) {
       const n = Number(raw);
       return Number.isFinite(n) && n >= option.min && n <= option.max ? n : undefined;
     }
+    case "dimension": {
+      const m = /^\s*(\d+)\s*x\s*(\d+)\s*$/.exec(raw);
+      return m && Number(m[1]) >= 1 && Number(m[2]) >= 1 ? `${Number(m[1])}x${Number(m[2])}` : undefined;
+    }
     case "select":
       return option.choices.includes(raw) ? raw : undefined;
     default:
@@ -77,8 +81,33 @@ function convert(option, raw) {
  * counterpart gets its enabled state and each option the export has; the report says, per plugin,
  * what carried over and what was left at the browser's default.
  */
-export function importProfile(props, plugins = PLUGINS) {
-  const result = { plugins: {}, data: {}, report: [] };
+export function importProfile(props, plugins = PLUGINS, core = CORE_SETTINGS) {
+  const result = { plugins: {}, data: {}, config: {}, report: [] };
+  for (const settings of core) {
+    const { group } = settings.runelite;
+    const imported = [];
+    const skipped = [];
+    for (const option of settings.options) {
+      const raw = props.get(`${group}.${option.rl}`);
+      if (raw === undefined) continue;
+      const value = convert(option, raw);
+      if (value === undefined) skipped.push(option.label);
+      else {
+        result.config[`${group}.${option.rl}`] = String(value);
+        imported.push(option.label);
+      }
+    }
+    if (imported.length > 0) {
+      for (const option of settings.options) {
+        const key = `${group}.${option.rl}`;
+        if (option.rlDefault !== undefined && !(key in result.config) && props.get(key) === undefined) {
+          result.config[key] = option.rlDefault;
+          imported.push(`${option.label} (RuneLite's default)`);
+        }
+      }
+    }
+    result.report.push({ plugin: settings.label, status: imported.length > 0 ? "imported" : "not-in-profile", imported, skipped });
+  }
   for (const plugin of plugins) {
     if (!plugin.runelite) {
       result.report.push({ plugin: plugin.label, status: "browser-only", imported: [], skipped: [] });

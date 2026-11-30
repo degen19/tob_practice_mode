@@ -1,3 +1,4 @@
+/* eslint-env es2020 */
 // A WebSocket to the relay as a byte stream: read(n) resolves once n bytes have arrived, in order.
 export class GameSocket {
   static open(url, WebSocketImpl = globalThis.WebSocket) {

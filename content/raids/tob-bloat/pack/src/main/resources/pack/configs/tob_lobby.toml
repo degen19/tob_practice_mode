@@ -204,6 +204,24 @@ defaultMode = "None"
 wanderRange = 0
 actions = { ops = [{ text = "Build Team" }] }
 examine = "Build a team here: seats, roles, gear and the procedure the bots follow."
+multiVarBit = "varbit.tob_lobby_entry"
+transforms = ["npc.tob_lobby_teacher_normal", "npc.tob_lobby_teacher_entry"]
+
+# Mr. Mordaut as each player sees him, by their party's mode: his second option switches to the other one.
+[[npc]]
+id = "npc.tob_lobby_teacher_normal"
+inherit = "npc.pattern_teacher"
+widthScale = 115
+heightScale = 115
+defaultMode = "None"
+wanderRange = 0
+actions = { ops = [{ text = "Build Team" }, { text = "Entry mode" }] }
+examine = "Build a team here: seats, roles, gear and the procedure the bots follow."
+
+[[npc]]
+id = "npc.tob_lobby_teacher_entry"
+inherit = "npc.tob_lobby_teacher_normal"
+actions = { ops = [{ text = "Build Team" }, { text = "Normal mode" }] }
 
 # Beside the castle door: briefs you on the random raid behind it.
 [[npc]]
@@ -245,8 +263,8 @@ models = ["models.tob_lobby_display_case"]
 size = 3
 defaultMode = "None"
 wanderRange = 0
-actions = { ops = [{ text = "Gear" }] }
-examine = "Gear, supplies and ammo for the raid."
+actions = { ops = [{ text = "Gear" }, { text = "Spellbook" }, { text = "Pre-pot" }, { text = "Setups" }] }
+examine = "Gear, supplies and ammo for the raid, a change of spellbook, and potions for the whole party."
 
 # North, between the pillars: the way down to a random raid.
 [[object]]
@@ -255,3 +273,11 @@ inherit = "loc.trapdoor"
 name = "Trapdoor"
 actions = { ops = [{ text = "Climb-down" }] }
 desc = "A random room, role and scale. TM 19 briefs you on the way down."
+
+# Which mode the player's party is on (1: Entry), for Mr. Mordaut's option. On a ToB varp the client already knows,
+# above the bits Jagex uses, so the client can read it.
+[[varbit]]
+id = "varbit.tob_lobby_entry"
+varp = "varp.tob_temp_transmit_3"
+startBit = 11
+endBit = 11

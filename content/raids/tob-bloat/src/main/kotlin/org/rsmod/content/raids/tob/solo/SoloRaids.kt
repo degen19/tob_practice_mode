@@ -13,6 +13,7 @@ import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.stat.baseHitpointsLvl
 import org.rsmod.api.player.stat.statRestoreAll
+import org.rsmod.api.player.vars.boolVarBit
 import org.rsmod.api.random.GameRandom
 import org.rsmod.api.repo.loc.LocRepository
 import org.rsmod.api.repo.npc.NpcRepository
@@ -112,6 +113,12 @@ class SoloRaids {
 
     fun setEntry(player: Player, entry: Boolean) {
         if (entry) entryMode += player.username else entryMode -= player.username
+        player.entryShown = entry
+    }
+
+    /** Tells [player]'s client their mode again (it forgets on login), for Mr. Mordaut's option in the lobby. */
+    fun showMode(player: Player) {
+        player.entryShown = isEntry(player)
     }
 
     /** Set by the lobby's parties: the online members of [Player]'s party, leader first (null when they're on their own). */
@@ -250,3 +257,5 @@ fun SoloRoom.blocked(real: CoordGrid): Boolean {
     val c = at(real)
     return d.collision[c.x, c.z, c.level] and (org.rsmod.routefinder.flag.CollisionFlag.BLOCK_WALK or org.rsmod.routefinder.flag.CollisionFlag.LOC) != 0
 }
+
+private var Player.entryShown by boolVarBit("varbit.tob_lobby_entry")

@@ -75,9 +75,9 @@ constructor(
     private val logger = InlineLogger()
 
     override fun ScriptContext.startup() {
-        // Hide/Show on the nylocas counter is the client's own (tob_nylo_count_toggle); nothing to do here
+        // Hide/Show on the nylocas counter and the instance timer is the client's own (tob_nylo_count_toggle); nothing to do here
         onIfOverlayButton("component.tob_nylo_count:box") {}
-        onIfOverlayButton("component.tob_instance_timer:box") {}
+        onIfOverlayButton(InstanceTimer.BOX) {}
         raids.travel = { p, r, a -> travel(p, r, a) }
         raids.rewatch = { p -> rewatch(p) }
         raids.returnToLobby = { a -> returnToLobby(a.player, a) }
@@ -974,9 +974,12 @@ object SoloBarrier {
                     dest.z > p.z -> constants.em_face_north
                     else -> constants.em_face_south
                 }
-            // as the game's barrier: you're on the far side from the next tick, the walk through drawn over two
+            // as the game's barrier: you're on the far side from the next tick, the walk through drawn over two, and
+            // nothing clicked before or during it acts until you're through (Blert: a swing 2 ticks after coming in)
+            player.clearInteractionRoute()
             anim(PASS_SEQ)
             exactMove(p, dest, delay1 = 0, delay2 = PASS_CYCLES, dir = dir, teleportType = TeleportType.Exempt)
+            delay(PASS_TICKS)
         }
     }
 
@@ -1034,6 +1037,7 @@ object SoloBarrier {
     private const val CROSS_GRACE = 2
     private const val PASS_SEQ = "seq.human_walk_f"
     private const val PASS_CYCLES = 60
+    private const val PASS_TICKS = 1
 }
 
 /** Names of locs by id, for the room's handlers. */

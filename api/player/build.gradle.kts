@@ -23,6 +23,7 @@ dependencies {
     implementation(projects.api.music)
     implementation(projects.api.playerOutput)
     implementation(projects.api.random)
+    implementation(projects.api.registry)
     implementation(projects.api.repo)
     implementation(projects.api.route)
     implementation(projects.api.generated)

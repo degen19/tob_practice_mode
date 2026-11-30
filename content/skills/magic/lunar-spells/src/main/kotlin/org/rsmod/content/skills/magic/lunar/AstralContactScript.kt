@@ -19,7 +19,7 @@ private var Player.lastContact by intVarBit("varbit.lunar_contact_lastid")
  * Astral Contact (Lunar, level 67): opens the "Choose a character" window. On this world the
  * window (drawn by the client from the lunar-spells pack's `lunar_contact_npc_draw` override)
  * lists two contacts, Washer and TM 19 (picked through the list's op 1, by comsub). Picking one pays the runes, gives the cast experience,
- * plays the cast and opens a chat with that contact. The right-click option contacts the last
+ * plays the cast and, once the stall is over, opens a chat with that contact. The right-click option contacts the last
  * one picked straight away.
  */
 class AstralContactScript @Inject constructor(private val caster: LunarCaster) : PluginScript() {
@@ -55,6 +55,7 @@ class AstralContactScript @Inject constructor(private val caster: LunarCaster) :
         anim(CAST_ANIM)
         spotanim(CAST_SPOTANIM, height = 92)
         player.stall(CONTACT_STALL)
+        delay(CONTACT_STALL)
         startDialogue {
             chatNpcSpecific(contact.title, contact.head, mesanims.neutral, contact.line)
         }

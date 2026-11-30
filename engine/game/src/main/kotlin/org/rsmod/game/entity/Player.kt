@@ -1,5 +1,8 @@
 package org.rsmod.game.entity
 
+import org.rsmod.game.interact.InteractionLoc
+import org.rsmod.game.interact.InteractionNpcOp
+import org.rsmod.game.interact.InteractionObj
 import dev.openrune.rscm.RSCM
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
@@ -100,10 +103,13 @@ public class Player(
     public val afterInteraction: ArrayList<() -> Unit> = ArrayList(0)
 
     /**
-     * A stall (Spellbook Swap, Humidify) holds the player's path until this cycle while anything of theirs is queued or
-     * timed (in combat, always); a path walked to a click on something (an interaction already moving) carries on.
+     * A stall (Spellbook Swap, Humidify, NPC Contact) holds the player's path until this cycle, except a path walked to a
+     * red click that isn't an attack (see [isHaltMovementRequired]).
      */
     public var pathHeldUntil: Int = -1
+
+    /** This cycle's client input waits for the delay ending this cycle: read after the delayed script resumes. */
+    public var inputHeld: Boolean = false
     public val queueList: PlayerQueueList = PlayerQueueList()
     public val weakQueueList: PlayerQueueList = PlayerQueueList()
     public val engineQueueList: EngineQueueList = EngineQueueList()
@@ -372,8 +378,9 @@ public class Player(
         get() = !isHaltMovementRequired()
 
     private fun isHaltMovementRequired(): Boolean {
-        // A stall (Lunar spells) holds the caster in place outright, even when following a moving target.
-        if (currentMapClock < pathHeldUntil) return true
+        // A stall (Lunar spells) holds the caster in place, except a path walked to a red click on a loc, a ground item
+        // or a non-attack NPC op: that carries on. Attacks (and spells on targets, players) stay held.
+        if (currentMapClock < pathHeldUntil && !isRedClickPath()) return true
         // It seems that only "old" interactions (active for > 1 cycle) will bypass this movement
         // restriction. This can be tested by starting an interaction and opening a modal on the
         // same cycle while having a pending queue. In that case, movement will be stopped until
@@ -384,6 +391,14 @@ public class Player(
         if (ui.modals.isNotEmpty() && hasPendingQueue) return true
         return false
     }
+
+    private fun isRedClickPath(): Boolean =
+        when (val interaction = interaction) {
+            is InteractionLoc, is InteractionObj -> true
+            is InteractionNpcOp ->
+                !interaction.target.visType.actions.getOpOrNull(interaction.op.slot - 1).equals("Attack", ignoreCase = true)
+            else -> false
+        }
 
     @InternalApi
     public fun assignUid() {

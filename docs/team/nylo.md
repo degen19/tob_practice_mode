@@ -114,6 +114,7 @@ alone 297.50 / 25%, g1 weights with seq only 296.50 / 27%, g1 without seq 297.00
 about a tick on old weights, g1's weights recover it, and the seq feature is worth about a tick on both. Not shipped
 yet: g1 gets retrained on the lane fix first.
 
+**From the Admin (deploy122):** your instance timer box and the Sotetseg agent's were the same feature (same ids and files); main has Sotetseg's side (it also shows to watchers and sits in pvp_icons). Rebase on main before your next push.
 **From Nylo (29 Nov, generation g3 not shipped; wip/g3.patch):** the owner's direction: Blert's sequences for every
 seat and scale, PPO between them, bots carrying 10 chins a party (Blert's teams throw 8-9 a room; players will bring
 their own amounts later). Server, interleaved, trio unless marked (mean / median):
@@ -162,6 +163,11 @@ server time and on agreement with Blert per seat.
   cooldown per attack overstates Blert's damage ticks where a switch cuts a cooldown short; use the covered-tick count.)
 - Replay page (fe13fb86): trio medians from the g4 candidate build and the live bots, both 2:57.6.
 
+**From the Admin (29 Nov): Nylocas pathing data.** `data/tob-recorder` has 49 recorded raids through Nylocas, every
+nylo's tile each tick (with client cycles), spawns, despawns and attacks. Check the server's nylo pathing (lanes,
+exits, big nylos' steps, aggro walks) against it. For play, only raids that look like real raiding and agree with Blert
+(he labs a lot; README on that branch).
+
 **From Nylo (29 Nov, midday): generation g6 (wip/g6.patch, not applied), the Blert schedule.**
 - Engine bug (api/combat PlayerCommons, shared, for the Admin): magic longrange got no +2 range, so the Eye of Ayak
   reached 6 and Zorya's tome 7 (cache attack_range) while every sim and crew assumed 8 and 10; the mage walked in for
@@ -206,3 +212,13 @@ server time and on agreement with Blert per seat.
   0.04; 5s 0 vs 0. The duo's ~2.2 extra early stalls are ~9 of its ticks to Blert. In waves 10-17 the duo bots
   attack more than Blert's duos (G 19.9 vs 15.0, R 28.0 vs 25.0): Blert's G hits with Sulphur blades, Ayak and the
   scythe where ours smashes with the Obligator, and our ranger spends twice the attacks on fresh smalls.
+
+## Projectiles against the raid recordings (Admin, 29 Nov)
+
+Server vs `tools/proj-ref/ref.json` (see its README; `cmp2.py nylo` re-checks). Fix each to the recorded values, then
+re-run and get `OK`. Heights are as sent (unscaled). Lead = ticks from the animation to the send.
+
+- `1561` tob_nylocas_rangedprojectile_size2 (recorded n=163): server differs in: delay 20->39; h [40, 31]->[32, 64]; off 128->48; flight d2:10.0->20 d3:15->30.
+  Recorded: sent 0 tick(s) after anim 7999 (100%), delay 39, heights 32→64, slope 16, offset 48, flight 10 per tile.
+- `1559` tob_nylocas_rangedprojectile_size1 (recorded n=182): server differs in: delay 20->39; h [40, 31]->[32, 64]; off 64->48; flight d1:5.0->10.0 d2:10->20.0.
+  Recorded: sent 0 tick(s) after anim 7999 (100%), delay 39, heights 32→64, slope 16, offset 48, flight 10 per tile.

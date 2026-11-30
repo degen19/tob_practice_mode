@@ -35,3 +35,45 @@ its bots cast more vengs than Blert's (duo 8.5 vs 4.6 a raid, 5s 10.9 vs 6.7).
 
 **Next:** the bots' look per scale (kits still show void for ranged; the sim's numbers are Masori), running the maze,
 and where the plan itself can beat the default (the sim's solver finds solos ~2% faster).
+
+## From the Admin (29 Nov, the owner's maze skip): a click on her as the stall ends is lost
+
+The owner skips the maze with a stall (NPC Contact, or Humidify + SBS) while red-clicking the shark dropped in the
+room (Take: a ground item, so the path carries on through the stall since dbb6dde). He comes out of the stall the
+tick he finishes the maze and clicks Sotetseg that tick, but keeps walking to the shark (`docs/team/refs/
+server_sote_skip_click_lost.mp4`, `server_sote_contact_skip.mp4`; the real game: `real_sote_maze_contact.mp4`).
+Real teams click her the tick they reach the yellow tile and swing the next.
+
+What the Admin found (not yet reproduced in the room):
+- `OpNpcHandler` drops a click outright while the player is delayed (`clearMapFlag(); return`), and returns WITHOUT
+  clearing the old action when the NPC lacks the op (`hasOp` false). Either way the shark's Take keeps going.
+- SoteSolo makes her attackable (transmog to `npc.tob_sotetseg_combat`) only on instance tick 1 after you're off
+  the maze ("off on a 4, she's attackable on the 1 after"). A click in between hits the non-combat form.
+- Outside the room it's fine: in the Admin's harness, an Attack clicked on the stall's first free tick swings the
+  next tick, with or without NPC Contact.
+
+Found (Sote room, 29 Nov): the first lead. In `server_sote_skip_click_lost.mp4` the Spellbook Swap goes off on server
+tick C (instance tick 2), she turns attackable on C+3 (instance tick 1, as she should) and the owner clicks her that tick;
+the server reads that click at the start of C+4, the cycle his stall's delay ends, while `isDelayed` still counted him
+delayed, so `OpNpcHandler` dropped it and the shark's Take went on. Blert agrees with the room otherwise: she turns
+attackable 1 tick after the crossers are off the top (team scales: 35 of 37 mazes) and the first swing is the tick after
+that (82 of 93); after an NPC Contact at C she is attackable on C+7 and the caster swings on C+8 (171 of 201), so a click on
+the stall's last locked tick is taken in the game. Fixed in the engine: on the cycle a player's delay ends, their input is
+read after the delayed script resumes (`PlayerInputProcess` / `PlayerMainProcess`), not dropped
+(`api/net` integration test `PlayerHeldInputTest`).
+Checked against the raid recordings (`data/tob-recorder`, 21 with Sotetseg, 29 Nov): after his NPC Contact (anim
+4413 on C) she turns attackable on C+7 and he clicks Attack that tick; the swing is C+8 (2 of 4; in the other 2 he ate
+on C+8 and swung on C+9 - the owner: that is him losing a tick, not the game, so play swings on C+8). The death ball changes his HP 16 ticks after her cast anim (7 of the 9 clean balls), as on Blert and the
+server since 06dcd20.
+
+**From the Admin (deploy122):** your instance timer box and the Nylo agent's were the same feature (same ids and files); main has Sotetseg's side (it also shows to watchers and sits in pvp_icons). Rebase on main before your next push.
+
+## Projectiles against the raid recordings (Admin, 29 Nov)
+
+Server vs `tools/proj-ref/ref.json` (see its README; `cmp2.py sote` re-checks). Fix each to the recorded values, then
+re-run and get `OK`. Heights are as sent (unscaled). Lead = ticks from the animation to the send.
+
+- `1606` tob_sotetseg_maging (recorded n=538): server differs in: flight d1:186.0->111 d4:183.0->180 d6:186.0->201.0.
+  Recorded: sent 0 tick(s) after anim 8139 (89%), delay 23, heights 106→124, slope 16, offset 64, flight 180 fixed for 70% (the rest are the d6/d7 201/231 sends): check.
+- `1607` tob_sotetseg_ranging (recorded n=139): server differs in: delay 0->15; flight d1:186->201.0 d7:186.0->201.0; lead (8139, 2)->(8139, 0).
+  Recorded: sent 0 tick(s) after anim 8139 (59%), delay 15, heights 124→96, slope 8, offset 0, flight unclear: 201 for most; ties to the orb landing (see SPLIT_PROJ).

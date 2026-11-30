@@ -10,15 +10,15 @@ import org.rsmod.api.player.ui.ifSetEvents
 import org.rsmod.events.EventBus
 import org.rsmod.game.entity.Player
 
-/** The instance timer (`tob_instance_timer`): where the room is in its 4-tick cycle, in a box like the nylo counter's. */
+/** The instance timer (`tob_instance_timer`): the room's instance tick, 1 to 4, in a box moved and hidden like [NyloCount]. */
 object InstanceTimer {
     private val shown = java.util.WeakHashMap<Player, Int>()
 
     fun show(player: Player, tick: Int, eventBus: EventBus) {
         if (player !in shown) {
-            player.ifOpenOverlay(TIMER, eventBus)
+            player.ifOpenOverlay(TIMER, TARGET, eventBus)
             player.ifSetEvents(BOX, -1..-1, IfEvent.Op1, IfEvent.Depth1)
-            shown[player] = -1
+            shown[player] = 0
         }
         if (shown[player] == tick) return
         shown[player] = tick
@@ -31,6 +31,7 @@ object InstanceTimer {
     }
 
     private const val TIMER = "interface.tob_instance_timer"
-    private const val BOX = "component.tob_instance_timer:box"
+    private const val TARGET = "component.toplevel_osrs_stretch:pvp_icons"
+    const val BOX = "component.tob_instance_timer:box"
     private const val SET = "clientscript.tob_nylo_count_set"
 }

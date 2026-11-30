@@ -6,11 +6,22 @@ import org.rsmod.content.raids.tob.solo.SeatBook
 import org.rsmod.content.raids.tob.solo.TobGroup
 import org.rsmod.content.raids.tob.solo.TobSeat
 
-/** A lobby party: its leader, who else has joined (in join order), who's been invited and who's asked to join. */
+/**
+ * A lobby party: its leader, who else has joined (in join order), and its party board listing: who's applied, who the
+ * leader has turned away, and the leader's preferred size and level.
+ */
 class TobParty(var leader: String) {
     val members = arrayListOf(leader)
-    val invited = HashSet<String>()
-    val asked = LinkedHashSet<String>()
+    val applicants = LinkedHashSet<String>()
+    /** Rejected or kicked: they can't apply again until the leader unblocks them. */
+    val blocked = HashSet<String>()
+    /** On the party board (made there; Build Team on your own doesn't list you). */
+    var listed = false
+    var listedAt = 0
+    var preferredSize = 0
+    var preferredLevel = 0
+    /** The leader's team setup loaded for this party: members can Load Set from its seats at the gear rack. */
+    var teamSetup: TeamSetup? = null
     var group: TobGroup = defaultGroup(leader, listOf(leader))
 
     /** Re-seats everyone after the party changes: people keep their seat where they can, newcomers take the first bot seats. */
@@ -47,8 +58,7 @@ class TobParties {
         if (party.members.size >= TobGroup.MAX_SIZE) return false
         leave(username)
         party.members += username
-        party.invited -= username
-        party.asked -= username
+        for (other in parties()) other.applicants -= username
         byMember[username] = party
         party.reseat()
         return true
@@ -65,4 +75,59 @@ class TobParties {
     }
 
     fun partyLedBy(leader: String): TobParty? = byMember[leader]?.takeIf { it.leader == leader }
+
+    /** In a party for the board's purposes: one that's listed, or anyone else's company. */
+    fun inParty(username: String): Boolean = byMember[username]?.let { it.listed || it.members.size > 1 } ?: false
+
+    /** The parties on the board, oldest first. */
+    fun listed(): List<TobParty> = parties().filter { it.listed }.sortedBy { it.listedAt }
+
+    /** Makes [username] a listed party, led by them (their Build Team party, if they had one alone). */
+    fun make(username: String, now: Int): TobParty? {
+        if (inParty(username)) return null
+        return own(username).apply {
+            listed = true
+            listedAt = now
+        }
+    }
+
+    fun apply(party: TobParty, username: String): Applied =
+        when {
+            username in party.members -> Applied.AlreadyIn
+            inParty(username) -> Applied.InAnotherParty
+            username in party.blocked -> Applied.Blocked
+            party.members.size >= TobGroup.MAX_SIZE -> Applied.Full
+            else -> {
+                party.applicants += username
+                Applied.Applied
+            }
+        }
+
+    /** Turns [username] away: off the applicants and blocked from applying again. */
+    fun reject(party: TobParty, username: String) {
+        party.applicants -= username
+        party.blocked += username
+    }
+
+    /** Takes [username] out of [party] and blocks them from applying again. */
+    fun kick(party: TobParty, username: String): Boolean {
+        if (username !in party.members || username == party.leader) return false
+        leave(username)
+        party.blocked += username
+        return true
+    }
+
+    /** Ends [party]: everyone leaves it. Returns who was in it. */
+    fun disband(party: TobParty): List<String> {
+        val was = party.members.toList()
+        for (name in was) byMember.remove(name)
+        party.members.clear()
+        party.applicants.clear()
+        party.listed = false
+        return was
+    }
+
+    private fun parties(): Set<TobParty> = byMember.values.toCollection(LinkedHashSet())
+
+    enum class Applied { Applied, AlreadyIn, InAnotherParty, Blocked, Full }
 }

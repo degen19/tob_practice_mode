@@ -3,6 +3,7 @@ def_component $tab0 = tob_supplies:tab0;
 def_component $tab1 = tob_supplies:tab1;
 def_component $tab2 = tob_supplies:tab2;
 def_component $tab3 = tob_supplies:tab3;
+def_component $tab4 = tob_supplies:tab4;
 def_component $active = null;
 if ($selected = 0) {
     $active = $tab0;
@@ -12,8 +13,12 @@ if ($selected = 0) {
     $active = $tab2;
 } else if ($selected = 3) {
     $active = $tab3;
+} else if ($selected = 4) {
+    $active = $tab4;
 }
 ~button_setup($active, $tab0, "Runes");
 ~button_setup($active, $tab1, "Gear");
 ~button_setup($active, $tab2, "Ammo");
 ~button_setup($active, $tab3, "Supplies");
+~button_setup($active, $tab4, "Fun Items");
+~button_setup(null, tob_supplies:clear, "Clear inventory");

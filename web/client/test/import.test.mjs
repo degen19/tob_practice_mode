@@ -23,3 +23,15 @@ assert.ok(r.data["tileMarkers.region_12613"].includes('"regionX":32'));
 assert.equal(r.plugins.camera.enabled, false);
 assert.deepEqual(r.report.find((x) => x.plugin === "Camera").skipped, ["Expand outer zoom limit"]);
 console.log("import ok", r.report.filter((x) => x.status === "imported").length, "plugins");
+
+// Window settings go to the client's config under RuneLite's own keys; a profile that sets the game
+// size but not the resize type gets RuneLite's default for it, Keep game size.
+const windowOnly = importProfile(parseProperties("runelite.gameSize=1280x720\n"));
+assert.deepEqual(windowOnly.config, { "runelite.gameSize": "1280x720", "runelite.automaticResizeType": "KEEP_GAME_SIZE" });
+const both = importProfile(parseProperties("runelite.gameSize=900x600\nrunelite.automaticResizeType=KEEP_WINDOW_SIZE\n"));
+assert.deepEqual(both.config, { "runelite.gameSize": "900x600", "runelite.automaticResizeType": "KEEP_WINDOW_SIZE" });
+const bad = importProfile(parseProperties("runelite.gameSize=wide\n"));
+assert.deepEqual(bad.config, {});
+assert.deepEqual(bad.report.find((x) => x.plugin === "Window settings").skipped, ["Game size"]);
+assert.deepEqual(importProfile(props).config, {});
+console.log("window settings import ok");

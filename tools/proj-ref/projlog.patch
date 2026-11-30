@@ -1,0 +1,40 @@
+diff --git a/api/registry/src/main/kotlin/org/rsmod/api/registry/zone/ZoneUpdateMap.kt b/api/registry/src/main/kotlin/org/rsmod/api/registry/zone/ZoneUpdateMap.kt
+index 6798b3e0..9474be70 100644
+--- a/api/registry/src/main/kotlin/org/rsmod/api/registry/zone/ZoneUpdateMap.kt
++++ b/api/registry/src/main/kotlin/org/rsmod/api/registry/zone/ZoneUpdateMap.kt
+@@ -150,6 +150,7 @@ public class ZoneUpdateMap {
+     }
+ 
+     public fun mapProjAnim(projAnim: ProjAnim) {
++        if (System.getenv("PROJLOG") != null) { val p = projAnim; val d = maxOf(kotlin.math.abs(p.startCoord.x - p.endCoord.x), kotlin.math.abs(p.startCoord.z - p.endCoord.z)); System.out.println("PROJLOG ${org.rsmod.game.MapClock.LOG_CYCLE} ${p.spotanim} ${p.startTime} ${p.endTime} ${p.startHeight} ${p.endHeight} ${p.angle} ${p.progress} $d ${p.sourceIndex} ${p.targetIndex}") }
+         val updates = projAnim.startCoord.getOrPutUpdateList()
+         val prot = ZoneUpdateTransformer.toMapProjAnimProt(projAnim)
+         updates += prot
+diff --git a/engine/game/src/main/kotlin/org/rsmod/game/MapClock.kt b/engine/game/src/main/kotlin/org/rsmod/game/MapClock.kt
+index a54d57cb..46d0201d 100644
+--- a/engine/game/src/main/kotlin/org/rsmod/game/MapClock.kt
++++ b/engine/game/src/main/kotlin/org/rsmod/game/MapClock.kt
+@@ -6,6 +6,11 @@ public class MapClock(public var cycle: Int = 0) {
+     public fun tick() {
+         check(cycle < Int.MAX_VALUE)
+         cycle++
++        LOG_CYCLE = cycle
++    }
++
++    public companion object {
++        @JvmField public var LOG_CYCLE: Int = 0
+     }
+ 
+     public operator fun rem(cycles: Int): Int = cycle % cycles
+diff --git a/engine/game/src/main/kotlin/org/rsmod/game/entity/Npc.kt b/engine/game/src/main/kotlin/org/rsmod/game/entity/Npc.kt
+index ca421736..a5f70162 100644
+--- a/engine/game/src/main/kotlin/org/rsmod/game/entity/Npc.kt
++++ b/engine/game/src/main/kotlin/org/rsmod/game/entity/Npc.kt
+@@ -393,6 +393,7 @@ public class Npc(
+         if (!setSequence) {
+             return
+         }
++        if (System.getenv("PROJLOG") != null) System.out.println("ANIMLOG ${org.rsmod.game.MapClock.LOG_CYCLE} $slotId ${type.id} ${type.size} ${pendingSequence.id}")
+         if (pendingSequence == EntitySeq.ZERO) {
+             infoProtocol.setSequence(-1, 0)
+         } else {

@@ -9,14 +9,19 @@ const POW_REPLY = 19;
 const SUCCESSFUL = 0;
 const OK = 2;
 const PROOF_OF_WORK = 69;
+const DISALLOWED_BY_SCRIPT = 29;
 const DESKTOP = 1;
 const OTP_NONE = 2;
 const PASSWORD = 0;
 const SHA256_CHALLENGE = 0;
 const CRC_COUNT = 23;
 const HOST_PLATFORM_STATS_VERSION = 9;
-/** The OK response's size byte always says 37; the fields that follow are 34 bytes. */
-const OK_PAYLOAD_BYTES = 34;
+/**
+ * The OK response's fields: authenticator (5), staff level, player mod, index (2), member, and the
+ * account hash, user id and user hash (8 each), as rsprot's OkLoginResponseEncoder writes them. Its
+ * size byte is a fixed 37 that the client ignores (rsprot's GameLoginResponseHandler), so it isn't used.
+ */
+const OK_PAYLOAD_BYTES = 5 + 1 + 1 + 2 + 1 + 8 + 8 + 8;
 
 /** CRC slots of the 242 login block, in the order the desktop client writes them, with each one's byte order. */
 const CRC_ORDER = [
@@ -33,7 +38,6 @@ const RESPONSES = {
   9: "Login limit exceeded: too many connections from your address.",
   13: "Could not complete login. Please try again.",
   14: "The server is being updated. Please wait a few minutes.",
-  29: "The server turned this login down.",
 };
 
 /**
@@ -56,6 +60,11 @@ export async function login(socket, { revision, modulus, username, password, crc
     const nonce = await solveSha256(p.g1(), p.g1(), p.gjstr());
     socket.write(Packet.alloc(11).p1(POW_REPLY).p2(8).p4(Number(nonce >> 32n)).p4(Number(nonce & 0xffffffffn)).bytes());
     [response] = await socket.read(1);
+  }
+  if (response === DISALLOWED_BY_SCRIPT) {
+    const p = new Packet(await socket.read(new Packet(await socket.read(2)).g2()));
+    const lines = [p.gjstr(), p.gjstr(), p.gjstr()].filter((line) => line.length > 0);
+    throw new Error(lines.join(" ") || "The server turned this login down.");
   }
   if (response !== OK) throw new Error(RESPONSES[response] ?? `login refused (${response})`);
   await socket.read(1);

@@ -26,6 +26,7 @@ import org.rsmod.api.net.rsprot.provider.RsaProvider
 import org.rsmod.api.net.rsprot.provider.WorldEntityProvider
 import org.rsmod.api.server.config.ServerConfig
 import org.rsmod.game.entity.Player
+import org.jire.netty.haproxy.HAProxyMode
 
 @OptIn(ExperimentalUnsignedTypes::class)
 @Singleton
@@ -40,6 +41,8 @@ constructor(
     private val npcSupplier = NpcSupplier.provide()
 
     override val ports: List<Int> = listOf(config.gamePort)
+
+    override val haproxyMode: HAProxyMode = HAProxyMode.AUTO
 
     override val supportedClientTypes: List<OldSchoolClientType> =
         listOf(OldSchoolClientType.DESKTOP)

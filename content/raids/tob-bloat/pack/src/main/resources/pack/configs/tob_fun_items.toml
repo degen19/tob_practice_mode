@@ -1,0 +1,75 @@
+# The supply chest's Fun Items: not in the game, for messing about in practice. Their behaviour is in lobby/FunItems.kt.
+
+[[item]]
+id = "obj.tob_fun_smelling_salts"
+inherit = "obj.toa_supply_stats_2"
+name = "Smelling salts"
+interfaceOptions = ["Crush", "Hidden", "Hidden", "Hidden", "Drop"]
+examine = "The Tombs of Amascut's smelling salts: they boost your combat stats to 125 at 99."
+
+[[item]]
+id = "obj.tob_fun_super_surge"
+inherit = "obj.4dosesurge"
+name = "Super surge potion"
+interfaceOptions = ["Drink", "Hidden", "Hidden", "Hidden", "Drop"]
+originalColours = [61]
+modifiedColours = [9148]
+examine = "A quarter of your special attack energy back, as often as you like. It never runs out."
+
+[[item]]
+id = "obj.tob_fun_undying_phoenix"
+inherit = "obj.jewl_necklace_of_phoenix"
+name = "Undying phoenix necklace"
+originalColours = [41]
+modifiedColours = [-15438]
+examine = "A phoenix necklace that never breaks."
+
+# The Zaryte crossbow's stats, speed and range under the heavy ballista's models and animations, ruby and gold.
+[[item]]
+id = "obj.tob_fun_charged_ballista"
+inherit = "obj.zaryte_xbow"
+name = "Charged ballista"
+weaponCategory = "Crossbow"
+inventoryModel = 31523
+maleModel0 = 31236
+femaleModel0 = 31236
+zoom2d = 1284
+xan2d = 189
+yan2d = 148
+zan2d = 0
+xOffset2d = 8
+yOffset2d = -18
+originalColours = [1556, 1560, 1808, 1932, 37, 33, 24, 20, 10283, 10275]
+modifiedColours = [926, 930, 918, 912, 9006, 9000, 8990, 8984, 8884, 8876]
+examine = "Needs no ammo, and every shot is a ruby bolt's Blood forfeit (as from a Zaryte crossbow)."
+[item.params]
+"param.attack_anim_stance1" = "seq.ballista_attack_pvn"
+"param.attack_anim_stance2" = "seq.ballista_attack_pvn"
+"param.attack_anim_stance4" = "seq.ballista_attack_pvn"
+"param.bas_readyanim" = "seq.ballista_ready"
+"param.bas_walk_f" = "seq.ballista_walk"
+"param.bas_walk_b" = "seq.ballista_walk"
+"param.bas_walk_l" = "seq.ballista_walk"
+"param.bas_walk_r" = "seq.ballista_walk"
+"param.bas_running" = "seq.ballista_run"
+"param.defend_anim" = "seq.ballista_defend"
+
+# The first ids these shipped under (64640-64643), past the highest a worn obj can have (63487). Kept only so a save
+# holding one still loads; FunItems swaps them for the items above at login.
+
+[[item]]
+id = "obj.tob_fun_smelling_salts_v1"
+inherit = "obj.tob_fun_smelling_salts"
+
+[[item]]
+id = "obj.tob_fun_super_surge_v1"
+inherit = "obj.tob_fun_super_surge"
+
+[[item]]
+id = "obj.tob_fun_undying_phoenix_v1"
+inherit = "obj.tob_fun_undying_phoenix"
+
+[[item]]
+id = "obj.tob_fun_charged_ballista_v1"
+inherit = "obj.tob_fun_charged_ballista"
+weaponCategory = "Crossbow"

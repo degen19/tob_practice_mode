@@ -131,6 +131,7 @@ constructor(
         }
         anim("seq.dream_player_hunter_box_spell")
         spotanim("spotanim.dream_hunter_spell_spotanim", height = 92)
+        player.stall(HUNTER_KIT_STALL)
         invAdd(inv, HUNTER_KIT)
     }
 
