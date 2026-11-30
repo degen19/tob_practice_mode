@@ -123,7 +123,10 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private val redCrabs = ArrayList<Npc>()
 
     /** A web: the NPC you're held by (it has no model of its own) and the web you see on its tile. */
-    private inner class Web(val npc: Npc, val born: Int, val holding: Boolean, val look: LocInfo)
+    private inner class Web(val npc: Npc, val born: Int, val look: LocInfo) {
+        var heldAt = -1
+        val holding: Boolean get() = heldAt >= 0
+    }
 
     private val webs = ArrayList<Web>()
     private var webBlock = 0
@@ -1085,13 +1088,19 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         dawnOnFloor = null
     }
 
+    /**
+     * A web lands. It grips whoever still stands on it a tick later (the raid recordings: the grip message the tick
+     * after the web shows), so stepping off as it lands gets you clear.
+     */
     private fun web(tile: CoordGrid) {
         if (dead >= 0 || phase != 3 || webs.any { real(it.npc.coords) == tile }) return
-        val q = inside()
-        val holding = q != null && real(q.coords) == tile
         val n = spawn(WEB, tile, WEB_HP)
-        webs += Web(n, t, holding, loc(WEB_LOOK, tile, shape = LocShape.CentrepieceStraight))
-        if (holding && q != null) {
+        val w = Web(n, t, loc(WEB_LOOK, tile, shape = LocShape.CentrepieceStraight))
+        webs += w
+        later(2) {
+            val q = inside() ?: return@later
+            if (!n.isSlotAssigned || n.hitpoints <= 0 || q.frozen || real(q.coords) != tile) return@later
+            w.heldAt = t
             q.frozen = true
             q.routeDestination.clear()
             mes("The sticky web grips your ankles.")
@@ -1106,7 +1115,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             val gone = !n.isSlotAssigned || n.hitpoints <= 0
             // the web you see goes at 14 ticks, its NPC at 16 (the raid recordings: 940 of 1,581 webs; 1,134 of 1,584)
             if (t - w.born == WEB_LOOK_LIFE) delLoc(w.look)
-            if (gone || t - w.born >= WEB_LIFE || (w.holding && t - w.born >= WEB_SNAP)) {
+            if (gone || t - w.born >= WEB_LIFE || (w.holding && t - w.heldAt >= WEB_SNAP)) {
                 if (w.holding) {
                     owner.frozen = false
                     if (!gone) {
