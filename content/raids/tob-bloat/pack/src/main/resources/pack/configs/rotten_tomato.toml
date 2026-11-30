@@ -1,5 +1,5 @@
 [[item]]
 id = "obj.rotten_tomato"
 inherit = "obj.rotten_tomato"
-interfaceOptions = ["Practice", "Hidden", "Hidden", "Hidden", "Hidden"]
-examine = "Practice starts for a boss: Maiden's freeze practice, Vasilias's spawn, Xarpus's and Verzik's later phases."
+interfaceOptions = ["Practice", "Reset", "Hidden", "Hidden", "Hidden"]
+examine = "Practice starts for a boss, and a reset back to the start of the one you picked."

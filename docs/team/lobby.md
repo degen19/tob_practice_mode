@@ -207,3 +207,5 @@ its clock, puts the party on the start tiles and tops everyone up):
 - Nylocas: Boss spawn - party round the middle, all waves done, Vasilias on his usual cleanup-to-spawn delay.
 - Xarpus: Phase 2 - the last exhumed just up with the leader on it, the rest round it; he rises 20 ticks later.
 - Verzik: Phase 2 (below the throne, her P1 death playing) / Phase 3 (either side of P2, her P2 death after 4 ticks).
+- Every start but Maiden's waits for a 3-2-1 over the leader's head before the room's clock starts. Reset (the
+  tomato's second op) runs the room's last practice start again (`SoloRoom.practice`); Maiden's restarts her room and re-arms.

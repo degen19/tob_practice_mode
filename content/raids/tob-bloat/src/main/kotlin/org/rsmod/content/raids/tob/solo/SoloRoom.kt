@@ -167,12 +167,15 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         p.runEnergy = org.rsmod.api.config.constants.run_max_energy
     }
 
+    /** The rotten tomato's last practice start in this room, for its Reset. */
+    var practice: ((ProtectedAccess) -> Unit)? = null
+
     /**
-     * The rotten tomato's practice starts: the room starts over and its clock starts at once, with the owner on the first
-     * of [tiles] and the rest of the party on the others in turn, everyone topped up as after a room. The room then
-     * jumps its own state on to where the practice begins.
+     * The rotten tomato's practice starts: the room starts over with the owner on the first of [tiles] and the rest of the
+     * party on the others in turn, everyone topped up as after a room. After a 3-2-1 over the owner's head the room's
+     * clock starts and [then] jumps its state on to where the practice begins.
      */
-    protected fun practiceStart(access: ProtectedAccess, tiles: List<CoordGrid>) {
+    protected fun practiceStart(access: ProtectedAccess, tiles: List<CoordGrid>, then: () -> Unit) {
         val others = helpers.filter { it.isSlotAssigned && contains(it.coords) }
         restartAt(access, tiles.first())
         for ((i, p) in others.withIndex()) {
@@ -181,7 +184,14 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
             jump(p, at(tiles[(i + 1) % tiles.size]))
         }
         for (p in listOf(owner) + others) topUp(p)
-        start()
+        owner.say("3")
+        later(COUNTDOWN_STEP) { owner.say("2") }
+        later(COUNTDOWN_STEP * 2) { owner.say("1") }
+        later(COUNTDOWN_STEP * 3) {
+            owner.say("Go!")
+            start()
+            then()
+        }
     }
 
     /* ---- the recording: every tick of the room in Blert's shape (stage events), to set beside real raids */
@@ -681,6 +691,7 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
 
         /** Zones from the player's zone to the build area's south-west corner (a 104-tile scene). */
         const val BUILD_RADIUS = 6
+        const val COUNTDOWN_STEP = 2
 
         /** Ticks as the game prints raid times: m:ss.cc. */
         fun raidTime(ticks: Int): String {

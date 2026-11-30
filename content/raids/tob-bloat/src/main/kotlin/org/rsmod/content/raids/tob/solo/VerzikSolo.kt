@@ -1413,7 +1413,10 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      */
     fun practicePhase(access: ProtectedAccess, to: Int) {
         for (p in d.players) if (p.isSlotAssigned && contains(p.coords)) takeDawnbringer(p)
-        practiceStart(access, if (to == 2) P2_PRACTICE_TILES else P3_PRACTICE_TILES)
+        practiceStart(access, if (to == 2) P2_PRACTICE_TILES else P3_PRACTICE_TILES) { practiceJump(to) }
+    }
+
+    private fun practiceJump(to: Int) {
         val v = verzik ?: return
         if (to == 2) {
             v.hitpoints = 1

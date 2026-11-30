@@ -4,6 +4,7 @@ import jakarta.inject.Inject
 import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.script.onOpHeld1
+import org.rsmod.api.script.onOpHeld2
 import org.rsmod.content.raids.tob.solo.MaidenSolo
 import org.rsmod.content.raids.tob.solo.NyloSolo
 import org.rsmod.content.raids.tob.solo.SoloRaids
@@ -15,24 +16,31 @@ import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
 /**
- * The rotten tomato's Practice: a boss, then where in its fight to start. Maiden's freeze practice arms the room you're
- * in (or takes you to her); every other start puts the party straight into that point of the fight, in the room's own
- * copy (from anywhere else, the room is built first).
+ * The rotten tomato. Practice: a boss, then where in its fight to start (the room is built first if you're elsewhere).
+ * Maiden's freeze practice restarts her room with the next crab set armed; every other start puts the party at that
+ * point of the fight after a 3-2-1. Reset runs the room's last practice start again.
  */
 class RottenTomatoScript @Inject constructor(private val solo: SoloRaids) : PluginScript() {
     override fun ScriptContext.startup() {
         onOpHeld1(TOMATO) { practice() }
+        onOpHeld2(TOMATO) { reset() }
+    }
+
+    private fun ProtectedAccess.reset() {
+        val room = solo.byOwner[player.username]?.takeIf { it.contains(player.coords) }
+        val again = room?.practice ?: return mes("There's no practice to reset: pick one from the tomato's Practice first.")
+        again(this)
     }
 
     private suspend fun ProtectedAccess.practice() {
         when (menu("Theatre practice", MAIDEN, NYLOCAS, XARPUS, VERZIK, "Cancel")) {
             0 -> maiden()
-            1 -> if (menu(NYLOCAS, "Boss spawn", "Back") == 0) room<NyloSolo>(TobRoom.NYLOCAS)?.practiceBossSpawn(this) else practice()
-            2 -> if (menu(XARPUS, "Phase 2", "Back") == 0) room<XarpusSolo>(TobRoom.XARPUS)?.practicePhase2(this) else practice()
+            1 -> if (menu(NYLOCAS, "Boss spawn", "Back") == 0) remember(room<NyloSolo>(TobRoom.NYLOCAS)) { a -> practiceBossSpawn(a) } else practice()
+            2 -> if (menu(XARPUS, "Phase 2", "Back") == 0) remember(room<XarpusSolo>(TobRoom.XARPUS)) { a -> practicePhase2(a) } else practice()
             3 ->
                 when (menu("$VERZIK: choose phase", "Phase 2", "Phase 3", "Back")) {
-                    0 -> room<VerzikSolo>(TobRoom.VERZIK)?.practicePhase(this, 2)
-                    1 -> room<VerzikSolo>(TobRoom.VERZIK)?.practicePhase(this, 3)
+                    0 -> remember(room<VerzikSolo>(TobRoom.VERZIK)) { a -> practicePhase(a, 2) }
+                    1 -> remember(room<VerzikSolo>(TobRoom.VERZIK)) { a -> practicePhase(a, 3) }
                     else -> practice()
                 }
             else -> ifClose()
@@ -44,9 +52,11 @@ class RottenTomatoScript @Inject constructor(private val solo: SoloRaids) : Plug
             0 -> {
                 val scale = menu("Freeze practice: which scale?", "Solo (2 crabs a set)", "Duo (4 crabs a set)", "Trio (6 crabs a set)", "Back")
                 if (scale !in 0..2) return maiden()
-                val room = room<MaidenSolo>(TobRoom.MAIDEN) ?: return
-                room.freezePractice(scale + 1)
-                mes("Freeze practice: your next hit on the Maiden takes her to her next blood set, with ${2 * (scale + 1)} crabs.")
+                remember(room<MaidenSolo>(TobRoom.MAIDEN)) { a ->
+                    restart(a)
+                    freezePractice(scale + 1)
+                    a.mes("Freeze practice: your next hit on the Maiden takes her to her next blood set, with ${2 * (scale + 1)} crabs.")
+                }
             }
             1 -> {
                 ifClose()
@@ -54,6 +64,14 @@ class RottenTomatoScript @Inject constructor(private val solo: SoloRaids) : Plug
             }
             else -> practice()
         }
+    }
+
+    /** Runs a practice start now and keeps it for the tomato's Reset. */
+    private fun <R : SoloRoom> ProtectedAccess.remember(room: R?, start: R.(ProtectedAccess) -> Unit) {
+        if (room == null) return
+        val again = { a: ProtectedAccess -> room.start(a) }
+        room.practice = again
+        again(this)
     }
 
     /** The party leader's room of this kind, built first (from the lobby or another room) if they aren't in one. */

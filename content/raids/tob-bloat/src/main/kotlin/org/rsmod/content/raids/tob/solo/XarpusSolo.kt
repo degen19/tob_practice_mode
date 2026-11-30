@@ -283,14 +283,15 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val tile = exhumedTile()
         val round = (-1..1).flatMap { dx -> (-1..1).map { dz -> CoordGrid(tile.x + dx, tile.z + dz, 1) } }
             .filter { it != tile && boxDist(it.x, it.z, X, Y, X + 4, Y + 4) > 0 && !blocked(it) && inArena(it) }
-        practiceStart(access, listOf(tile) + round)
-        exhumeds = scale.exhumeds
-        firstExhumed = t
-        practiceRiseAt = t + RISE_AFTER_LAST
-        val l = loc("loc.tob_xarpus_exhumed", tile, shape = LocShape.GroundDecor)
-        d.worldRepo.locAnim(l, "seq.tob_xarpus_exhumed_start")
-        sound(EXHUMED_OPEN_SOUND, tile, SOUND_RADIUS)
-        exhumedsUp += Exhumed(l, tile, t)
+        practiceStart(access, listOf(tile) + round) {
+            exhumeds = scale.exhumeds
+            firstExhumed = t
+            practiceRiseAt = t + RISE_AFTER_LAST
+            val l = loc("loc.tob_xarpus_exhumed", tile, shape = LocShape.GroundDecor)
+            d.worldRepo.locAnim(l, "seq.tob_xarpus_exhumed_start")
+            sound(EXHUMED_OPEN_SOUND, tile, SOUND_RADIUS)
+            exhumedsUp += Exhumed(l, tile, t)
+        }
     }
 
     private fun exhumedTile(): CoordGrid {

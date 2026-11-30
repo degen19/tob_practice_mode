@@ -148,9 +148,10 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
     /** The rotten tomato's Boss Spawn: the party round the middle of the room, the last wave just cleared, Vasilias on his way. */
     fun practiceBossSpawn(access: ProtectedAccess) {
-        practiceStart(access, BOSS_PRACTICE_TILES)
-        wave = WAVES.size
-        nextWaveAt = Int.MAX_VALUE
+        practiceStart(access, BOSS_PRACTICE_TILES) {
+            wave = WAVES.size
+            nextWaveAt = Int.MAX_VALUE
+        }
     }
 
     /** The room's pillars at the hitpoints for who's in it (they spawn before a team's last members are in). */
