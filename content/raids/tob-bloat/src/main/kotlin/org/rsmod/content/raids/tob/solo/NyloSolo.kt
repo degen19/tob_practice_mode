@@ -609,7 +609,11 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
     private fun bossTick(party: List<Player>) {
         if (bossAt < 0 || t < bossAt) return
-        if (t == bossAt) {
+        if (boss == null) {
+            // he comes on the instance cycle's spawn tick, whatever the room's own count says
+            if (instanceTick != WAVE_TICK) return
+            bossAt = t
+            logger.info { "nylocas: Vasilias at t$t, clock ${d.mapClock.cycle}, instance tick $instanceTick" }
             recordEvent(123, "\"nyloBoss\":{}")
             mes("Cleanup: ${clock(lastGoneAt)}")
             mes("Boss Spawn: ${clock(bossAt)} | Spawn: ${seconds(bossAt - lastGoneAt)}")
