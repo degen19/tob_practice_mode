@@ -9,6 +9,7 @@ import org.rsmod.api.player.hit.queueHit
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.stat.hitpoints
 import org.rsmod.api.player.vars.boolVarBit
+import org.rsmod.api.repo.world.WorldRepository
 import org.rsmod.api.script.onEvent
 import org.rsmod.api.script.onIfOverlayButton
 import org.rsmod.api.script.onPlayerLogin
@@ -48,6 +49,7 @@ constructor(
     private val caster: LunarCaster,
     private val npcList: NpcList,
     private val playerList: PlayerList,
+    private val worldRepo: WorldRepository,
 ) : PluginScript() {
     override fun ScriptContext.startup() {
         onIfOverlayButton("component.magic_spellbook:vengeance") { cast() }
@@ -75,7 +77,7 @@ constructor(
         }
         anim(CAST_ANIM)
         spotanim(CAST_SPOTANIM, height = 92)
-        soundSynth(CAST_SOUND)
+        soundArea(worldRepo, player, CAST_SOUND, radius = CAST_SOUND_RADIUS)
         player.vengeanceActive = true
         player.startVengeanceCooldown()
     }
@@ -109,6 +111,7 @@ constructor(
         const val CAST_ANIM = "seq.vengeance_spell_anim_nostalling"
         const val CAST_SPOTANIM = "spotanim.quest_lunar_spellbook_vengeance_other_spot_anim"
         const val CAST_SOUND = "synth.lunar_vengence"
+        const val CAST_SOUND_RADIUS = 10
         const val COOLDOWN_QUEUE = "queue.vengeance_cooldown"
         const val COOLDOWN_TICKS = 50
     }

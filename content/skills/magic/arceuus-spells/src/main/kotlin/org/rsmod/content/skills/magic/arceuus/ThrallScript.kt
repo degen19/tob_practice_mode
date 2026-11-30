@@ -112,6 +112,7 @@ constructor(
         live[player]?.let { dismiss(it, expired = false) }
         anim(CAST_ANIM)
         spotanim(kind.castSpotanim)
+        soundSynth(kind.castSound)
         summon(player, kind)
     }
 
@@ -267,16 +268,17 @@ constructor(
         val style: Style,
         val maxHit: Int,
         val castSpotanim: String,
+        val castSound: String,
     ) {
-        LesserGhost("resurrect_lesser_ghost", "obj.osb8_monkey_cow", "npc.arceuus_thrall_ghost_lesser", Style.Magic, 1, GHOST_CAST),
-        LesserSkeleton("resurrect_lesser_skeleton", "obj.osb8_monkey_bob", "npc.arceuus_thrall_skeleton_lesser", Style.Ranged, 1, SKELETON_CAST),
-        LesserZombie("resurrect_lesser_zombie", "obj.osb8_monkey_donie", "npc.arceuus_thrall_zombie_lesser", Style.Melee, 1, ZOMBIE_CAST),
-        SuperiorGhost("resurrect_superior_ghost", "obj.osb8_bamboo", "npc.arceuus_thrall_ghost_superior", Style.Magic, 2, GHOST_CAST),
-        SuperiorSkeleton("resurrect_superior_skeleton", "obj.osb8_monkey_unicorn", "npc.arceuus_thrall_skeleton_superior", Style.Ranged, 2, SKELETON_CAST),
-        SuperiorZombie("resurrect_superior_zombie", "obj.osb8_monkey_sheep", "npc.arceuus_thrall_zombie_superior", Style.Melee, 2, ZOMBIE_CAST),
-        GreaterGhost("resurrect_greater_ghost", "obj.osb8_monkey_trap", "npc.arceuus_thrall_ghost_greater", Style.Magic, 3, GHOST_CAST),
-        GreaterSkeleton("resurrect_greater_skeleton", "obj.osb8_monkey_aereck", "npc.arceuus_thrall_skeleton_greater", Style.Ranged, 3, SKELETON_CAST),
-        GreaterZombie("resurrect_greater_zombie", "obj.osb8_unicorn_horn", "npc.arceuus_thrall_zombie_greater", Style.Melee, 3, ZOMBIE_CAST);
+        LesserGhost("resurrect_lesser_ghost", "obj.osb8_monkey_cow", "npc.arceuus_thrall_ghost_lesser", Style.Magic, 1, GHOST_CAST, "synth.resurrect_lesser_ghost_cast_and_fire"),
+        LesserSkeleton("resurrect_lesser_skeleton", "obj.osb8_monkey_bob", "npc.arceuus_thrall_skeleton_lesser", Style.Ranged, 1, SKELETON_CAST, "synth.resurrect_lesser_skele_cast_and_fire"),
+        LesserZombie("resurrect_lesser_zombie", "obj.osb8_monkey_donie", "npc.arceuus_thrall_zombie_lesser", Style.Melee, 1, ZOMBIE_CAST, "synth.resurrect_lesser_zombiet_cast_and_fire"),
+        SuperiorGhost("resurrect_superior_ghost", "obj.osb8_bamboo", "npc.arceuus_thrall_ghost_superior", Style.Magic, 2, GHOST_CAST, "synth.resurrect_superior_ghost_cast_and_fire"),
+        SuperiorSkeleton("resurrect_superior_skeleton", "obj.osb8_monkey_unicorn", "npc.arceuus_thrall_skeleton_superior", Style.Ranged, 2, SKELETON_CAST, "synth.resurrect_superior_skele_cast_and_fire"),
+        SuperiorZombie("resurrect_superior_zombie", "obj.osb8_monkey_sheep", "npc.arceuus_thrall_zombie_superior", Style.Melee, 2, ZOMBIE_CAST, "synth.resurrect_superior_zombie_cast_and_fire"),
+        GreaterGhost("resurrect_greater_ghost", "obj.osb8_monkey_trap", "npc.arceuus_thrall_ghost_greater", Style.Magic, 3, GHOST_CAST, "synth.resurrect_greater_ghost_cast_and_fire"),
+        GreaterSkeleton("resurrect_greater_skeleton", "obj.osb8_monkey_aereck", "npc.arceuus_thrall_skeleton_greater", Style.Ranged, 3, SKELETON_CAST, "synth.resurrect_greater_skele_cast_and_fire"),
+        GreaterZombie("resurrect_greater_zombie", "obj.osb8_unicorn_horn", "npc.arceuus_thrall_zombie_greater", Style.Melee, 3, ZOMBIE_CAST, "synth.resurrect_greater_zombie_cast_and_fire");
 
         /** Lesser, superior and greater thralls cost 2, 4 and 6 prayer points to raise. */
         val prayerCost: Int

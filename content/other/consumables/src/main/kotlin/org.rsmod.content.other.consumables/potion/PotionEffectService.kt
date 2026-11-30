@@ -453,6 +453,7 @@ constructor(
                         type = HitType.Typeless,
                         damage = effect.damage,
                     )
+                    spotanim(DIVINE_SPOTANIM)
 
                     activateDivine(effect)
                 }
@@ -1853,3 +1854,6 @@ constructor(
                 .distinct()
     }
 }
+
+/** On drinking any divine potion (the raid recordings: 162 of 168 divine doses). */
+private const val DIVINE_SPOTANIM = "spotanim.skeleton_killerwatt_electricshock"

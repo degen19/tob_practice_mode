@@ -38,6 +38,8 @@ class SurgePotionScript : PluginScript() {
         if (!PracticeSettings.infiniteSuppliesFor(player) && invReplaceSlot(inventory, slot, 1, dev.openrune.ServerCacheManager.getItem(next.asRSCM(dev.openrune.rscm.RSCMType.OBJ))!!).failure) return
         anim(DRINK_ANIMATION)
         soundSynth(DRINK_SOUND)
+        soundSynth(SURGE_SOUND)
+        spotanim(SURGE_SPOTANIM, height = SURGE_SPOTANIM_HEIGHT)
         player.specialEnergy = (player.specialEnergy + RESTORE).coerceAtMost(MAX_ENERGY)
         SurgeCooldown.start(player)
         ConsumableDelayState.recordConsumption(this, ConsumableType.POTION, consumeDelay = DRINK_DELAY, combatDelay = 0)
@@ -67,6 +69,9 @@ class SurgePotionScript : PluginScript() {
         const val DRINK_DELAY = 3
         const val DRINK_ANIMATION = "seq.human_eat"
         const val DRINK_SOUND = "synth.liquid"
+        const val SURGE_SOUND = "synth.toa_wardens_square_thunder1_01"
+        const val SURGE_SPOTANIM = "spotanim.vfx_surge_potion_01"
+        const val SURGE_SPOTANIM_HEIGHT = 100
     }
 }
 

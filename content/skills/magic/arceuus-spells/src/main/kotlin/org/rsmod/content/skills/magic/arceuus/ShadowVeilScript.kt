@@ -48,6 +48,7 @@ constructor(private val spells: MagicSpellRegistry, private val runes: MagicRune
         statAdvance("stat.magic", spell.castXp)
         anim(CAST_ANIM)
         spotanim(CAST_SPOTANIM)
+        soundSynth(CAST_SOUND)
         mes("Your thieving abilities have been enhanced.")
 
         player.shadowVeilActive = true
@@ -70,6 +71,7 @@ constructor(private val spells: MagicSpellRegistry, private val runes: MagicRune
         const val COOLDOWN_QUEUE = "queue.shadow_veil_cooldown"
         const val CAST_ANIM = "seq.human_spellcast_shadowveil"
         const val CAST_SPOTANIM = "spotanim.shadow_veil_cast_spotanim"
+        const val CAST_SOUND = "synth.shadow_veil_cast"
         const val BUFF_BAR_START_CLIENTSCRIPT = 5931
         const val ACTIVE_BUFF_STRUCT = 3122
         const val COOLDOWN_BUFF_STRUCT = 3121
