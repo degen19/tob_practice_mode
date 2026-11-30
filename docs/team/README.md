@@ -120,7 +120,8 @@ If OpenRS2 is unreachable from your workspace, tell the owner. The Admin has a w
     231 (her chathead) and 219 (the options menu). Verzik: 231 "Back again for more?..." -> Continue -> 219 (next
     tick) -> Yes -> 231 "Verzik Vitur: Oh I'm going to enjoy this..." on the next tick, the same tick she transforms
     (npc 8369->8370, 10830->10831 in entry) and the fight starts; that chathead closes itself 0-1 ticks later, no
-    Continue. The server has neither chathead now (`VerzikSolo.begin` and the live room go straight to the menu).
+    Continue. **Done by the Admin (29f92e6):** `chatMenu` now opens 219 (it had put the parchment `menu`, 187, in the
+    chatbox), and `VerzikSolo.begin` shows both chatheads.
     Barriers: 219 only (the click on Yes, then "Please wait..."), and the room's varbits 6447-6449 flip on the tick
     it closes. The crossing, from ~1,200 recorded (your own tile each tick): you stand at the barrier when the menu
     opens; after Yes you move 2 tiles through the barrier in one tick, then don't move on the next tick (90% of
