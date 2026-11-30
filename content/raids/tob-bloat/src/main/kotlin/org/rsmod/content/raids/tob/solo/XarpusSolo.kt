@@ -409,7 +409,8 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         lastSpitAt = t
         lastSpitTarget = p
         recordAttack(xarpus, 10)
-        xarpus.facePlayer(p)
+        // he turns once, to the tile it's thrown at, and holds that way: no lock on you as you move (the owner)
+        xarpus.faceSquare(at(tile))
         // his throw, once a spit, on the tick you see it sent (the queue runs a tick sooner than it's told); its sound is
         // the animation's, a tick in, the tick before the next read (432 recorded spit sounds; the owner's)
         later(THROW_AFTER) { if (phase == 2 && xarpus.isSlotAssigned) xarpus.anim("seq.tob_xarpus_attack_ranged") }
