@@ -54,7 +54,9 @@ constructor(private val worldRepo: WorldRepository, private val areaTargets: Are
 
             val hits = ArrayList<Pair<Npc, Double>>()
             hits += target to HIT_MULTIPLIERS[0]
-            val multi = mapMultiway()
+            // a target 3x3 or larger takes all three hits itself: the sweep never spills onto the NPCs around it
+            // (Verzik's crabs live through a scythe on her, as in the main game)
+            val multi = mapMultiway() && target.size < HIT_MULTIPLIERS.size
             for ((i, tile) in arc.withIndex()) {
                 if (hits.size >= HIT_MULTIPLIERS.size) break
                 val npc =
