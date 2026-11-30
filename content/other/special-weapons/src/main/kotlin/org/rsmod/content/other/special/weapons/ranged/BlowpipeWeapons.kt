@@ -74,7 +74,7 @@ class BlowpipeWeapons @Inject constructor(private val burn: Burn) : WeaponMap {
                 anim(DRYGORE_ANIM)
             }
 
-            val proj = manager.spawnProjectile(this, target, dartTravel(dart), "projanim.thrown")
+            val proj = manager.spawnProjectile(this, target, dartTravel(dart), "projanim.blowpipe")
             val (serverDelay, clientDelay) = proj.durations
 
             val accurate = accurate(target, attack) || (drygore && accurate(target, attack))

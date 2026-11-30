@@ -62,8 +62,9 @@ class ClawSpecialAttacks @Inject constructor(private val burn: Burn) : SpecialAt
                 spot = "spotanim.dragon_claws_spot",
                 slot = constants.spotanim_slot_combat,
                 height = 0,
+                delay = SPOT_DELAY,
             )
-            for ((sound, delay) in SLICE_SOUNDS) soundSynth(sound, delay = delay)
+            for ((sound, delay) in SLICE_SOUNDS) manager.soundArea(player, sound, delay = delay, radius = SLICE_SOUND_RADIUS)
 
             val max = manager.calculateMeleeMaxHit(this, target, attack.type, attack.style, 1.0)
             val horned = HornBuff.consume(player)
@@ -125,7 +126,16 @@ class ClawSpecialAttacks @Inject constructor(private val burn: Burn) : SpecialAt
             const val HORNED_ROLL = 1
 
             /** The wiki's three: one for the first hit, one for the second, one for the third and fourth (client cycles apart). */
-            val SLICE_SOUNDS = listOf("synth.dragonclaws_special_1" to 0, "synth.dragonclaws_special_2" to 20, "synth.dragonclaws_special_3" to 40)
+            /** Heard around you (the raid recordings: 274 of 274 specs). */
+            val SLICE_SOUNDS =
+                listOf(
+                    "synth.dragonclaws_special_1" to 10,
+                    "synth.dragonclaws_special_2" to 30,
+                    "synth.dragonclaws_special_3" to 42,
+                    "synth.dragonclaws_special_3" to 60,
+                )
+            const val SLICE_SOUND_RADIUS = 5
+            const val SPOT_DELAY = 10
             val MISS_PATTERNS =
                 arrayOf(intArrayOf(0, 1), intArrayOf(2, 3), intArrayOf(0, 2), intArrayOf(1, 3))
         }
