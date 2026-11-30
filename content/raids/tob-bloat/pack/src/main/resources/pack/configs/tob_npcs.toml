@@ -29,7 +29,7 @@ id = "npc.verzik_phase1"
 inherit = "npc.verzik_phase1"
 [npc.params]
 "param.min_defence" = 1000
-"param.defend_sound" = "synth.tob_verzik_human_hit"
+"param.defend_sound" = "synth.tob_verzik_human_defend"
 
 [[npc]]
 id = "npc.verzik_phase1_to2_transition"

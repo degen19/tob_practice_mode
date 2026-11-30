@@ -72,6 +72,7 @@ class GodswordSpecialAttacks : SpecialAttackMap {
         private fun ProtectedAccess.strike(target: PathingEntity, attack: CombatAttack.Melee) {
             anim(kind.seq)
             spotanim(kind.spot, slot = constants.spotanim_slot_combat, height = 0)
+            manager.soundArea(player, SPECIAL_SOUND, radius = SPECIAL_SOUND_RADIUS)
 
             val accurate =
                 manager.rollMeleeAccuracy(
@@ -136,3 +137,6 @@ class GodswordSpecialAttacks : SpecialAttackMap {
         }
     }
 }
+
+private const val SPECIAL_SOUND = "synth.godwars_godsword_special_attack"
+private const val SPECIAL_SOUND_RADIUS = 5

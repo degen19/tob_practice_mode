@@ -9,6 +9,7 @@ import org.rsmod.api.npc.stat.statDrain
 import org.rsmod.api.obj.charges.ObjChargeManager
 import org.rsmod.api.obj.charges.ObjChargeManager.Companion.isFailure
 import org.rsmod.api.player.cheat.adminMaxHit
+import org.rsmod.api.player.output.soundSynth
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.stat.magicLvl
 import org.rsmod.api.player.stat.statDrain
@@ -168,6 +169,8 @@ constructor(
                 )
             val (serverDelay, clientDelay) = proj.durations
             target.spotanim("spotanim.dawnbringer_impact_spec", delay = clientDelay)
+            player.soundSynth(PULSATE_CAST_SOUND)
+            manager.soundArea(target, PULSATE_IMPACT_SOUND, delay = clientDelay, radius = 10)
 
             val damage = if (player.adminMaxHit) PULSATE_MAX else random.of(PULSATE_MIN, PULSATE_MAX)
             manager.giveCombatXp(this, target, attack, damage)
@@ -235,5 +238,7 @@ constructor(
         const val DRAIN_PERCENT = 15
         const val PULSATE_MIN = 75
         const val PULSATE_MAX = 150
+        const val PULSATE_CAST_SOUND = "synth.shadow_cast"
+        const val PULSATE_IMPACT_SOUND = "synth.contact_darkness_impact"
     }
 }
