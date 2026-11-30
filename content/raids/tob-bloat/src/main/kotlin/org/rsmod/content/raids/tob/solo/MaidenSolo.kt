@@ -297,8 +297,9 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val dist = boxDist(real(p.coords).x, real(p.coords).z, X, Y, X + SIZE - 1, Y + SIZE - 1)
         // Blert, real solos: the hit shows 4 ticks after her attack next to her, a tick later every ~3 tiles further
         val hitDelay = AUTO_DELAY + (dist - 1).coerceAtLeast(0) / 3
-        // her shadow slides across the floor upright: no climb or drop, no arc
-        proj(SHADOW_PROJ, maiden, p, delay = PROJ_START, speed = 0, startHeight = 0, endHeight = 0, angle = 0, offset = hitDelay * 30 - PROJ_START)
+        // her shadow slides across the floor upright from her middle, 109 cycles on and 10 a tile (3,573 recorded); the
+        // hit shows on the tick it's due to arrive, rounded down, which is [hitDelay]
+        proj(SHADOW_PROJ, maiden, p, delay = SHADOW_START, speed = SHADOW_SPEED, startHeight = 0, endHeight = 0, angle = 0, progress = PROJ_START_OFFSET)
         val lands = hitDelay
         val max = floor(BASE_MAX + PER_LEAK * leaks).toInt()
         val roll = rand(0, max)
@@ -362,7 +363,8 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         for ((i, tile) in tiles.withIndex()) {
             val gap = boxDist(tile.x, tile.z, X, Y, X + SIZE - 1, Y + SIZE - 1)
             val ticks = BLOOD_LAND + (gap * BLOOD_PER_5 + 4) / 5 + if (i >= spots) 1 else 0
-            val lands = projTiles(BLOOD_PROJ, CoordGrid(X + SIZE / 2, Y + SIZE / 2, 0), tile, delay = ticks * 30, speed = 0, startHeight = 110, endHeight = 0, angle = 40, start = PROJ_START)
+            // as recorded: from 163, slope 15, leaving 20 cycles on at a player and 45 at the extra tiles (3,558)
+            val lands = projTiles(BLOOD_PROJ, CoordGrid(X + SIZE / 2, Y + SIZE / 2, 0), tile, delay = ticks * 30, speed = 0, startHeight = BLOOD_START_HEIGHT, endHeight = 0, angle = BLOOD_SLOPE, start = if (i < spots) BLOOD_START_AIMED else BLOOD_START_EXTRA, progress = PROJ_START_OFFSET)
             incoming.merge(tile, 1, Int::plus)
             landing.merge(tile, t + lands, ::minOf)
             later(lands) {
@@ -597,7 +599,13 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val DEATH_B_TICKS = 4
         const val SHADOW_PROJ = "spotanim.maiden_shadow_proj"
         const val BLOOD_PROJ = "spotanim.maiden_blood_proj"
-        const val PROJ_START = 41
+        const val SHADOW_START = 109
+        const val SHADOW_SPEED = 10
+        const val PROJ_START_OFFSET = 11
+        const val BLOOD_START_HEIGHT = 163
+        const val BLOOD_SLOPE = 15
+        const val BLOOD_START_AIMED = 20
+        const val BLOOD_START_EXTRA = 45
         const val AUTO_DELAY = 4
         /** A spot on a player lands 2 ticks after the throw beside her, 4 at 5 tiles, 7 at 10 (a tick per 5/3 tiles). */
         const val BLOOD_LAND = 1
