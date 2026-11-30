@@ -199,7 +199,7 @@ for practice without carrying the potions.
   lobby, and refuses them in the lobby. Room mechanics move players with exempt or direct teleports, which skip it.
 
 ## Rotten tomato: practice starts (the owner, 30 Nov 15:27) - done by Admin
-`bloat/RottenTomatoScript.kt`; the tomato lies beside the potato in the lobby and is in the supplies list. Practice opens
+`bloat/RottenTomatoScript.kt`; the tomato lies opposite the potato (south-west of the centre symbol) in the lobby and is in the supplies list. Practice opens
 a menu by boss (the leader's room is built first if they're elsewhere; `SoloRoom.practiceStart` restarts the room, starts
 its clock, puts the party on the start tiles and tops everyone up):
 - Maiden: Solo freeze practice (scale 1-3: 2/4/6 crabs a set) - the party's next hit on her lands her on her next crab

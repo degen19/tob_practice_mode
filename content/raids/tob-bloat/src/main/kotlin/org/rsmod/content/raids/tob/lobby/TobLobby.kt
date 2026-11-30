@@ -462,7 +462,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         val BOARD_SPOT = ring(-STATION_DEGREES, STATION_RING)
         val GEAR_SPOT = ring(STATION_DEGREES, STATION_RING)
         val POTATO_SPOT = CENTRE.first + 3 to CENTRE.second - 4
-        val TOMATO_SPOT = POTATO_SPOT.first + 1 to POTATO_SPOT.second
+        val TOMATO_SPOT = CENTRE.first - 3 to CENTRE.second - 4
 
         val BOT_NAMES = listOf("Tick Perfect", "Bloat Goat", "Nylo Ninja", "Sote Note", "Scythe Guy", "Verz Herder")
 
