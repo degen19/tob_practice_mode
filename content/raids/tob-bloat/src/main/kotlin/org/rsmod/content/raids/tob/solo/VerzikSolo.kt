@@ -937,7 +937,10 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             if (left == 1) yellowSafe = real(p.coords) == y
             if (left == 1 && !yellowSafe) hurt(p, rand(YELLOW_MIN, YELLOW_MAX), source = v, delay = 1)
             if (left <= 0) {
-                if (yellowSafe) p.spotanim("spotanim.verzik_powerblast_protection")
+                if (yellowSafe) {
+                    p.spotanim("spotanim.verzik_powerblast_protection")
+                    mes("The power resonating here protects you from the blast.")
+                }
                 yellow = null
                 endSpecial(YELLOW_AFTER)
             }
@@ -1062,6 +1065,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             val w = it.next()
             val n = w.npc
             val gone = !n.isSlotAssigned || n.hitpoints <= 0
+            // the web you see goes at 14 ticks, its NPC at 16 (the raid recordings: 940 of 1,581 webs; 1,134 of 1,584)
+            if (t - w.born == WEB_LOOK_LIFE) delLoc(w.look)
             if (gone || t - w.born >= WEB_LIFE || (w.holding && t - w.born >= WEB_SNAP)) {
                 if (w.holding) {
                     owner.frozen = false
@@ -1086,6 +1091,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         recordAttack(v, 24)
         v.facePlayer(p)
         v.anim("seq.verzik_phase3_attack_ranged")
+        mes("<col=0a721f>Verzik Vitur fires a powerful projectile in your direction...</col>")
         val c = center(v)
         val end = GREEN_BALL_LEAVES + GREEN_BALL_FLIGHT
         d.worldRepo.projAnim(
@@ -1479,7 +1485,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val POST_WEBS_GAP = 8
         private val OUT_STEPS = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
         const val WEB_HP = 10
-        const val WEB_LIFE = 30
+        const val WEB_LIFE = 16
+        const val WEB_LOOK_LIFE = 14
         const val WEB_SNAP = 6
         const val WEB_SNAP_MIN = 40
         const val WEB_SNAP_MAX = 60
