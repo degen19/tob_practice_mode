@@ -1010,6 +1010,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         }
         if (webSpinAt < 0) spinWhenThere(v, p)
         if (webSpinAt >= 0 && t - webSpinAt in WEB_FIRST_VOLLEY..WEB_LAST_VOLLEY) volley(v, p)
+        // with her last web thrown she turns back to you (the main game)
+        if (webSpinAt >= 0 && t - webSpinAt == WEB_LAST_VOLLEY) v.facePlayer(p)
         // her last web tick: she moves again from here, and attacks 8 ticks on - 5 if the 20% procs on this tick
         if (left <= 0) endSpecial(if (enragedAt == t) P3_EVERY_ENRAGED else POST_WEBS_GAP)
     }
@@ -1292,6 +1294,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      */
     private fun crawlersTick() {
         val p = inside()
+        if (crawlers.isNotEmpty()) {
+            logger.info { "verzik crabs t$t player ${p?.let { real(it.coords) }} " + crawlers.joinToString(" ") { "${real(it.npc.coords)}@${it.born}${if (it.lockAt >= 0) "L${it.lockAt}" else ""}" } }
+        }
         val it = crawlers.iterator()
         while (it.hasNext()) {
             val c = it.next()
@@ -1312,16 +1317,20 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
                         here = next
                     }
                 }
-                if ((pc != null && age >= CRAWLER_LOCK_AGE && besideCrab(here, pc)) || age >= CRAWLER_LIFE) c.lockAt = t
+                if ((pc != null && age >= CRAWLER_LOCK_AGE && besideCrab(here, pc)) || age >= CRAWLER_LIFE) {
+                    c.lockAt = t
+                    logger.info { "verzik crab t$t lock at $here (age $age, born t${c.born}), player $pc" }
+                }
             }
             if (c.lockAt >= 0 && t - c.lockAt == CRAWLER_POP) {
                 n.anim(NyloLooks.detonateSeq(c.style))
                 val at = here
+                logger.info { "verzik crab t$t pop at $here, player ${p?.let { real(it.coords) }}" }
                 // the blast is judged where you stand once the tick after the pop has moved you (the owner's sim)
                 later(CRAWLER_BLAST_TICKS) {
                     val q = inside() ?: return@later
                     val dmg = crabDamage(at, real(q.coords))?.let { hurt(q, it, source = n) }
-                    logger.info { "verzik crab blast from $at, player ${real(q.coords)}, damage $dmg" }
+                    logger.info { "verzik crab t$t blast from $at, player ${real(q.coords)}, damage $dmg" }
                 }
                 n.hitpoints = 0
                 later(CRAWLER_POP_TICKS) { if (n.isSlotAssigned) despawn(n) }
