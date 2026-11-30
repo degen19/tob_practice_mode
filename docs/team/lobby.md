@@ -187,3 +187,13 @@ for practice without carrying the potions.
   Confirm with the owner which op goes before building.
 - **Gear** should open the tabbed gear/supplies interface (the one with the gear / supplies / etc. tabs), not the
   scroll-menu list it opens now (`solo.supplies`, set by `bloat/SupplyChest`).
+
+## From the owner (30 Nov, 13:37-13:40), done by Admin: floor, room commands, teleports
+- **Floor:** the lobby's 36 zones are their own map square now (`40_200`), built at cache time by
+  `MapZoneCopyPacker` from `.data/raw-cache/map/copies/tob_lobby.toml` (Verzik's floor, 2x2 zones tiled). RuneLite
+  tile markers are keyed by source chunk, so lobby marks no longer repeat across the lobby or show in Verzik's room.
+  Moving the lobby means editing that toml and `TobLobby.FLOOR_ZONE_X/Z` together, then a cache rebuild.
+- **Room commands:** `::maiden | bloat | nylo | sote | xarpus | verzik` do what `::tob <room>` does. The old sim/bot
+  rooms (the ones with the supply chest) moved to `::simmaiden`, `::simbloat`, `::simsote[n]`, `::simverzik[n]` etc.
+- **Teleports:** `TobTeleportHook` turns any spell, tablet, scroll or item teleport from a room into a trip back to the
+  lobby, and refuses them in the lobby. Room mechanics move players with exempt or direct teleports, which skip it.

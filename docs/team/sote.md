@@ -7,7 +7,7 @@
   thralls, P3 halberd); `SotePlan.of(team)` is the sim's default team (cli/sote.mjs --full); running the maze isn't
   ported;
 - `bloat/sote/SoteMaze.kt`: the sim's maze (sotemaze.js) for running it;
-- `bloat/VSoteScript.kt`: `::sote [1-5] [pneck | shark | noneck | redemption | run] [median | top10 | top50 | ...]` and
+- `bloat/VSoteScript.kt`: `::simsote [1-5] [pneck | shark | noneck | redemption | run] [median | top10 | top50 | ...]` and
   `SOTE_SELFTEST=5/s1,2/run/s3,...` (team/way/seed);
   `SOTE_TRACE=1` logs every tick (her HP, each bot's tile, HP and attack) for replays.
 

@@ -33,6 +33,7 @@ import dev.openrune.gamevals.GeneratedGameVals
 import dev.openrune.impl.GameframeTable
 import dev.openrune.impl.Music
 import dev.openrune.map.packing.MapPackers
+import dev.openrune.map.packing.MapZoneCopyPacker
 import dev.openrune.pack.PluginPacks
 import dev.openrune.tables.CollectionLogCategoriesTable
 import dev.openrune.tables.DidYouKnow
@@ -255,7 +256,7 @@ fun buildCache(type: TaskType, force: Boolean = false) {
     )
 
     val packTasks = packs.buildPackTasks(tablesToPack(), cs2Overrides)
-    newCacheTool(type, packTasks).initialize()
+    newCacheTool(type, packTasks + MapZoneCopyPacker()).initialize()
 
     if (type == TaskType.BUILD) {
         buildServerCache(packTasks, packs)
@@ -276,6 +277,7 @@ private fun buildServerCache(packTasks: List<CacheTask>, packs: PluginPacks) {
             extraDirectories = packs.configDirectories(),
         ),
         MapPackers(),
+        MapZoneCopyPacker(),
     )
 
     newCacheTool(TaskType.SERVER_CACHE_BUILD, serverOnly + serverTasks).initialize()

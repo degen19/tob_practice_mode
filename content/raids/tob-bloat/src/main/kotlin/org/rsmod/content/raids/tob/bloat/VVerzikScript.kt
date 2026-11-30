@@ -33,9 +33,9 @@ import org.rsmod.plugin.scripts.ScriptContext
 import org.rsmod.routefinder.collision.CollisionFlagMap
 
 /**
- * `::verzik [2-5] [median | top10 | slow | fail | time m:ss.t | seed vN]` - a private Verzik room playing one of
- * verzikSim's raids at that scale (5s by default) with bots; `::verzik blert <2-5> [rank]` one of Blert's 50 fastest
- * rooms, 1:1. You watch from the arena. `::verzik stats | stop`.
+ * `::simverzik [2-5] [median | top10 | slow | fail | time m:ss.t | seed vN]` - a private Verzik room playing one of
+ * verzikSim's raids at that scale (5s by default) with bots; `::simverzik blert <2-5> [rank]` one of Blert's 50 fastest
+ * rooms, 1:1. You watch from the arena. `::simverzik stats | stop`.
  * `VERZIK_SELFTEST=3:1,5:2,sim:4:v12,sim:5:median` (or `all`) plays them with no one watching and logs how far anything
  * drifted from the raid (tiles and her hitpoints).
  */
@@ -60,19 +60,19 @@ constructor(
 
     override fun ScriptContext.startup() {
         onEvent<GameLifecycle.StartCycle> { tickRooms() }
-        onCommand("verzik") {
-            desc = "ToB Verzik with bots: ::verzik [2-5] [median | top10 | slow | fail | time m:ss.t | seed vN] | blert <2-5> [rank] | stats | stop"
-            invalidArgs = "Usage: ::verzik [2-5] [median | top10 | slow | fail | time m:ss.t | seed vN] | blert <2-5> [rank] | stats | stop"
+        onCommand("simverzik") {
+            desc = "ToB Verzik with bots: ::simverzik [2-5] [median | top10 | slow | fail | time m:ss.t | seed vN] | blert <2-5> [rank] | stats | stop"
+            invalidArgs = "Usage: ::simverzik [2-5] [median | top10 | slow | fail | time m:ss.t | seed vN] | blert <2-5> [rank] | stats | stop"
             cheat { verzik() }
         }
         for (scale in 2..5) {
-            onCommand("verzik$scale") {
-                desc = "ToB Verzik, ${scale}s: ::verzik$scale bots [median | top10 | slow | fail | time m:ss.t | seed vN] | blert [rank]"
+            onCommand("simverzik$scale") {
+                desc = "ToB Verzik, ${scale}s: ::simverzik$scale bots [median | top10 | slow | fail | time m:ss.t | seed vN] | blert [rank]"
                 cheat {
                     when (args.getOrNull(0)?.lowercase()) {
                         "bots" -> copy(args = listOf("$scale") + args.drop(1)).verzik()
                         "blert" -> copy(args = listOf("blert", "$scale") + args.drop(1)).verzik()
-                        else -> player.mes("::verzik$scale bots [median | top10 | slow | fail] | blert [rank]")
+                        else -> player.mes("::simverzik$scale bots [median | top10 | slow | fail] | blert [rank]")
                     }
                 }
             }
@@ -111,7 +111,7 @@ constructor(
     }
 
     private fun Cheat.blert() {
-        val scale = args.getOrNull(1)?.toIntOrNull()?.takeIf { it in 2..5 } ?: return player.mes("::verzik blert <2-5> [rank 1-50]")
+        val scale = args.getOrNull(1)?.toIntOrNull()?.takeIf { it in 2..5 } ?: return player.mes("::simverzik blert <2-5> [rank 1-50]")
         val raid = VerzikReplays.pick(scale, args.getOrNull(2)?.toIntOrNull(), random.of(0, 9999)) ?: return player.mes("No such Blert raid.")
         open(player.username, player, raid) ?: return player.mes("No instance space free; try again shortly.")
         player.mes("Blert ${scale}s #${raid.rank}: ${raid.time} (P2 t${raid.markAt("P2")}, P3 t${raid.markAt("P3")}).")
@@ -193,7 +193,7 @@ constructor(
     private companion object {
         const val INSTANCE_KEY = "vverzik"
         const val SELF_TEST = "*selftest"
-        const val USAGE = "::verzik [2-5] [median | top10 | slow | fail | time m:ss.t | seed vN] | blert <2-5> [rank] | stats | stop"
+        const val USAGE = "::simverzik [2-5] [median | top10 | slow | fail | time m:ss.t | seed vN] | blert <2-5> [rank] | stats | stop"
         val EXIT = CoordGrid(3222, 3218, 0)
     }
 }

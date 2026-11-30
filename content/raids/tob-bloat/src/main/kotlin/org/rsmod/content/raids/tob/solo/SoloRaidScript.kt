@@ -53,6 +53,7 @@ class SoloRaidModule : PluginModule() {
         addSetBinding<org.rsmod.api.npc.hit.NpcHitpointsFloorHook>(SoloFloor::class.java)
         addSetBinding<org.rsmod.api.death.PlayerDeathOverrideHook>(SoloDeath::class.java)
         addSetBinding<org.rsmod.api.death.NpcAttackValidateHook>(SoloAttackable::class.java)
+        addSetBinding<org.rsmod.api.player.hook.PlayerTeleportValidateHook>(TobTeleportHook::class.java)
     }
 }
 
@@ -89,7 +90,11 @@ constructor(
         SoloBarrier.onStarted = { room -> followIn(room) }
         SoloBarrier.partyOf = { p -> raids.partyOf?.invoke(p) }
         if (System.getenv("TOB_NODEATH") != null) org.rsmod.api.player.PracticeSettings.noDeaths = true
-        onEvent<GameLifecycle.StartCycle> { tickRooms() }
+        onEvent<GameLifecycle.StartCycle> {
+            for (p in raids.teleportedOut.toList()) if (p.isSlotAssigned) returnToLobby(p)
+            raids.teleportedOut.clear()
+            tickRooms()
+        }
         onEvent<GameLifecycle.LateCycle> {
             for (room in raids.byOwner.values.toList()) runCatching { room.late() }.onFailure { e -> logger.error(e) { "tob room late tick" } }
             SoloBarrier.settle()
@@ -143,6 +148,12 @@ constructor(
             desc = "Theatre of Blood, solo: ::tob maiden | bloat | nylo | sote | xarpus | verzik | stop"
             invalidArgs = "Usage: ::tob <room> | stop"
             cheat { tob() }
+        }
+        for (name in ROOM_COMMANDS) {
+            onCommand(name) {
+                desc = "Theatre of Blood, solo: ::$name (same as ::tob $name)"
+                cheat { copy(args = listOf(name)).tob() }
+            }
         }
         for ((name, where) in WATCH_ROOMS) for (size in WATCH_SIZES.getValue(where)) watchCommand(name, where, size)
         for (type in QUEUE_WATCHED) {
@@ -863,6 +874,7 @@ constructor(
         const val VIEW_DISTANCE = 45
         const val SELF_TEST_AT = 30
         const val XARPUS_MAX = 5
+        val ROOM_COMMANDS = listOf("maiden", "bloat", "nylo", "sote", "xarpus", "verzik")
         val WATCH_ROOMS = listOf("maiden" to TobRoom.MAIDEN, "bloat" to TobRoom.BLOAT, "nylo" to TobRoom.NYLOCAS, "xarpus" to TobRoom.XARPUS)
         val WATCH_SIZES = mapOf(TobRoom.MAIDEN to 3..4, TobRoom.BLOAT to 1..5, TobRoom.NYLOCAS to 1..5, TobRoom.XARPUS to 1..XARPUS_MAX)
 

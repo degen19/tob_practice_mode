@@ -35,9 +35,9 @@ import org.rsmod.content.raids.tob.bloat.maiden.MaidenLiveRoom
 import org.rsmod.content.raids.tob.bloat.maiden.MaidenRooms
 
 /**
- * `::maiden` - a private Maiden room playing the sim's 5s plan live with five bots: you watch from the middle of the
- * room. `::maiden median | top10 | slow | fail | time 1:01.2 | seed r12` picks a raid by how it comes out,
- * `::maiden stats` sums them up, `::maiden again` runs a random one, `::maiden stop` leaves, `::maiden log` logs ticks.
+ * `::simmaiden` - a private Maiden room playing the sim's 5s plan live with five bots: you watch from the middle of the
+ * room. `::simmaiden median | top10 | slow | fail | time 1:01.2 | seed r12` picks a raid by how it comes out,
+ * `::simmaiden stats` sums them up, `::simmaiden again` runs a random one, `::simmaiden stop` leaves, `::simmaiden log` logs ticks.
  */
 class VMaidenScript
 @Inject
@@ -58,9 +58,9 @@ constructor(
 
     override fun ScriptContext.startup() {
         onEvent<GameLifecycle.StartCycle> { tickRooms() }
-        onCommand("maiden") {
-            desc = "ToB Maiden, 5s: the sim's plan run live with bots - ::maiden help"
-            invalidArgs = "Usage: ::maiden help"
+        onCommand("simmaiden") {
+            desc = "ToB Maiden, 5s: the sim's plan run live with bots - ::simmaiden help"
+            invalidArgs = "Usage: ::simmaiden help"
             cheat { maiden() }
         }
         System.getenv("MAIDEN_SELFTEST")?.let {
@@ -84,7 +84,7 @@ constructor(
                     val room = rooms[player.username] ?: return player.mes("Open a Maiden room first.")
                     val n = args.drop(1).mapNotNull { it.toIntOrNull() }
                     if (n.size == 1 && n[0] == 0) return Camera.camReset(player)
-                    if (n.size != 6 && n.size != 8) return player.mes("::maiden cam eyeX eyeY eyeHeight lookX lookY lookHeight [rate rate2] (room tiles; 0 resets)")
+                    if (n.size != 6 && n.size != 8) return player.mes("::simmaiden cam eyeX eyeY eyeHeight lookX lookY lookHeight [rate rate2] (room tiles; 0 resets)")
                     cam = (n + if (n.size == 6) listOf(cam[6], cam[7]) else emptyList()).toIntArray()
                     return aim(player, room)
                 }
@@ -93,9 +93,9 @@ constructor(
                 "top10", "fast" -> MaidenIndex.top10(pick)
                 "slow" -> MaidenIndex.slow10(pick)
                 "fail", "failed" -> MaidenIndex.failed(pick)
-                "time" -> MaidenIndex.time(args.getOrNull(1) ?: "", pick) ?: return player.mes("::maiden time 1:01.2")
-                "seed" -> MaidenIndex.seed(args.getOrNull(1) ?: return player.mes("::maiden seed <seed>"))
-                else -> return player.mes("::maiden [again | median | top10 | slow | fail | time 1:01.2 | seed <s> | stats | stop]")
+                "time" -> MaidenIndex.time(args.getOrNull(1) ?: "", pick) ?: return player.mes("::simmaiden time 1:01.2")
+                "seed" -> MaidenIndex.seed(args.getOrNull(1) ?: return player.mes("::simmaiden seed <seed>"))
+                else -> return player.mes("::simmaiden [again | median | top10 | slow | fail | time 1:01.2 | seed <s> | stats | stop]")
             }
         val seed = chosen?.seed ?: "live${System.nanoTime() % 1_000_000}"
         open(player.username, player, seed) ?: return player.mes("No instance space free; try again shortly.")
@@ -198,7 +198,7 @@ constructor(
         const val SELF_TEST_AT = 20
         const val NPC_VIEW_DISTANCE = 32
         /** Where you watch from: south of the room, clear of the bots and the crab lanes (the camera looks north over it). */
-        /** The watching camera: south of the room and high, looking at its middle (::maiden cam tunes it). */
+        /** The watching camera: south of the room and high, looking at its middle (::simmaiden cam tunes it). */
         const val CAM_EYE_X = 12
         const val CAM_EYE_Y = 22
         const val CAM_EYE_H = 1350

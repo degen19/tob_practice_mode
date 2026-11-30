@@ -86,6 +86,11 @@ constructor(
 class SoloRaids {
     val byOwner = HashMap<String, SoloRoom>()
 
+    var inLobby: (Player) -> Boolean = { false }
+
+    /** Players whose teleport out of a room was turned into a trip back to the lobby, sent there next cycle. */
+    val teleportedOut = LinkedHashSet<Player>()
+
     /** Bot teammates: a death just tops them back up (they don't eat), so a bot run never resets the room. */
     val undying = HashSet<Player>()
 

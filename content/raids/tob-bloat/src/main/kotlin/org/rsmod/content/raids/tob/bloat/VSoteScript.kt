@@ -41,10 +41,10 @@ import org.rsmod.plugin.scripts.ScriptContext
 import org.rsmod.routefinder.collision.CollisionFlagMap
 
 /**
- * `::sote [1-5] [way]` - a private Sotetseg room playing the sim's plan live with a team of bots (5 unless given) that
+ * `::simsote [1-5] [way]` - a private Sotetseg room playing the sim's plan live with a team of bots (5 unless given) that
  * crosses the mazes its way (pneck, the default; shark, noneck, redemption, run: [SotePlan.of]); you watch from the west
- * wall, the camera yours. `::sote [1-5] [way] median | top10 | top50 | slow | time 3:01.2 | seed x12 | stats | stop | log`, as
- * `::maiden`; top50 plays a raid whose time is in Blert's top 50 for the team size.
+ * wall, the camera yours. `::simsote [1-5] [way] median | top10 | top50 | slow | time 3:01.2 | seed x12 | stats | stop | log`, as
+ * `::simmaiden`; top50 plays a raid whose time is in Blert's top 50 for the team size.
  * `SOTE_SELFTEST=s1,3/s2,2/run/s3,...` plays the seeds in turn (team/way/seed; 5s and pneck if not given).
  */
 class VSoteScript
@@ -70,19 +70,19 @@ constructor(
     override fun ScriptContext.startup() {
         onEvent<GameLifecycle.StartCycle> { tickRooms() }
         onEvent<GameLifecycle.LateCycle> { for (room in rooms.values) room.late() }
-        onCommand("sote") {
-            desc = "ToB Sotetseg: the sim's plan run live with bots - ::sote [1-5] [way] [median | top10 | top50 | slow | time m:ss.t | seed s | stats | stop]"
-            invalidArgs = "Usage: ::sote [1-5] [pneck | shark | noneck | redemption | run] [median | top10 | top50 | slow | time m:ss.t | seed s | stats | stop]"
+        onCommand("simsote") {
+            desc = "ToB Sotetseg: the sim's plan run live with bots - ::simsote [1-5] [way] [median | top10 | top50 | slow | time m:ss.t | seed s | stats | stop]"
+            invalidArgs = "Usage: ::simsote [1-5] [pneck | shark | noneck | redemption | run] [median | top10 | top50 | slow | time m:ss.t | seed s | stats | stop]"
             cheat { xarpus() }
         }
         for (size in 1..5) {
-            onCommand("sote$size") {
-                desc = "ToB Sotetseg, ${size}s: the sim's plan run live with bots - ::sote$size bots [way] [median | top10 | top50 | slow | time m:ss.t | seed s]"
+            onCommand("simsote$size") {
+                desc = "ToB Sotetseg, ${size}s: the sim's plan run live with bots - ::simsote$size bots [way] [median | top10 | top50 | slow | time m:ss.t | seed s]"
                 cheat {
                     when (args.getOrNull(0)?.lowercase()) {
                         "bots" -> copy(args = listOf("$size") + args.drop(1)).xarpus()
-                        "blert" -> player.mes("No Blert replays for Sotetseg yet: ::sote$size bots")
-                        else -> player.mes("::sote$size bots [way] [median | top10 | top50 | slow | time m:ss.t | seed s]")
+                        "blert" -> player.mes("No Blert replays for Sotetseg yet: ::simsote$size bots")
+                        else -> player.mes("::simsote$size bots [way] [median | top10 | top50 | slow | time m:ss.t | seed s]")
                     }
                 }
             }
@@ -115,9 +115,9 @@ constructor(
                 "top10", "fast" -> SoteIndex.top10(size, way, pick)
                 "top50", "blert" -> SoteIndex.top50(size, way, pick)
                 "slow" -> SoteIndex.slow10(size, way, pick)
-                "time" -> SoteIndex.time(size, way, rest.getOrNull(1) ?: "", pick) ?: return player.mes("::sote [1-5] time 1:25.2")
-                "seed" -> SoteIndex.seed(size, way, rest.getOrNull(1) ?: return player.mes("::sote [1-5] seed <seed>"))
-                else -> return player.mes("::sote [1-5] [way] [median | top10 | top50 | slow | time m:ss.t | seed s | stats | stop]")
+                "time" -> SoteIndex.time(size, way, rest.getOrNull(1) ?: "", pick) ?: return player.mes("::simsote [1-5] time 1:25.2")
+                "seed" -> SoteIndex.seed(size, way, rest.getOrNull(1) ?: return player.mes("::simsote [1-5] seed <seed>"))
+                else -> return player.mes("::simsote [1-5] [way] [median | top10 | top50 | slow | time m:ss.t | seed s | stats | stop]")
             }
         val seed = chosen?.seed ?: "live${System.nanoTime() % 1_000_000}"
         open(player.username, player, size, way, seed) ?: return player.mes("No instance space free; try again shortly.")

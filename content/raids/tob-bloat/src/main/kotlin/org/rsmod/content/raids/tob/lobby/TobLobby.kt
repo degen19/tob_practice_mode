@@ -95,7 +95,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
             RegionTemplate.create {
                 for (x in 0 until SIZE_ZONES) {
                     for (z in 0 until SIZE_ZONES) {
-                        this[x, z, 0] = ZoneKey(FLOOR_ZONE_X + x % 2, FLOOR_ZONE_Z + z % 2, 0)
+                        this[x, z, 0] = ZoneKey(FLOOR_ZONE_X + x, FLOOR_ZONE_Z + z, 0)
                     }
                 }
             }
@@ -123,6 +123,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         val at = CoordGrid(region.southWest.x, region.southWest.z, 0)
         base = at
         raids.lobby = { arrival(at) }
+        raids.inLobby = ::inLobby
         lay(at)
         bosses.clear()
         for ((npc, spot) in BOSS_SPOTS) bosses += place(npc, at, spot, facingIn(spot))
@@ -322,8 +323,8 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         const val SIZE_ZONES = 6
         const val SIZE = SIZE_ZONES * 8
         const val MAX_PLAYERS = 2000
-        const val FLOOR_ZONE_X = 395
-        const val FLOOR_ZONE_Z = 538
+        const val FLOOR_ZONE_X = 320
+        const val FLOOR_ZONE_Z = 1600
         const val DISC_CENTRE = SIZE / 2 + 0.5
         const val DISC_RADIUS = 20.0
         const val WALK_MARGIN = 0.4

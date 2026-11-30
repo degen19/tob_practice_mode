@@ -1,0 +1,8 @@
+## ToB lobby floor: Verzik's arena floor tiled into its own square, so every lobby zone is a
+## distinct chunk for client tile markers and none is shared with Verzik's room.
+
+[[copy]]
+from = "49_67_3_2"
+fromZones = 2
+to = "40_200_0_0"
+toZones = 6

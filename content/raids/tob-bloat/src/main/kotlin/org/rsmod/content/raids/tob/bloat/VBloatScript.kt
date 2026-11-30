@@ -107,9 +107,9 @@ constructor(private val rooms: BloatRooms, private val maidens: MaidenRooms, pri
 }
 
 /**
- * `::bloat play [team size]` - a private copy of the ToB Bloat room with Bloat running his real
+ * `::simbloat play [team size]` - a private copy of the ToB Bloat room with Bloat running his real
  * mechanics; you come in through the east barrier and play it with your own inputs.
- * `::bloat stop` - leave and close the room.
+ * `::simbloat stop` - leave and close the room.
  */
 class VBloatScript
 @Inject
@@ -135,9 +135,9 @@ constructor(
         onEvent<GameLifecycle.StartCycle> { tickRooms() }
         onOpLoc1(BARRIER) { barrier(it.loc) }
         if (System.getenv("TOB_BARRIERS") != null) onEvent<GameLifecycle.StartCycle> { if (mapClock.cycle == 5) scanBarriers() }
-        onCommand("bloat") {
-            desc = "ToB Bloat practice room: ::bloat [team size] | enter | bots [n] | los | stop"
-            invalidArgs = "Usage: ::bloat [team size] | enter | bots [n] | los | stop"
+        onCommand("simbloat") {
+            desc = "ToB Bloat practice room: ::simbloat [team size] | enter | bots [n] | los | stop"
+            invalidArgs = "Usage: ::simbloat [team size] | enter | bots [n] | los | stop"
             cheat { bloat() }
         }
         System.getenv("BLOAT_SELFTEST")?.toIntOrNull()?.let { n ->
@@ -166,7 +166,7 @@ constructor(
 
     /** Clicks Pass on the barrier in front of you (the same click the client sends). */
     private fun enter(player: Player) {
-        val room = rooms.byOwner[player.username] ?: return player.mes("::bloat play first.")
+        val room = rooms.byOwner[player.username] ?: return player.mes("::simbloat play first.")
         val (x, y) = room.local(player.coords)
         val bx = if (x >= 24) 24 else if (x <= 7) 7 else return player.mes("You're already inside.")
         bots.opLoc(player, BARRIER_ID, room.tile(bx, y.coerceIn(14, 17)))
@@ -174,7 +174,7 @@ constructor(
 
     /** Teammate bots for your room: they wait outside the east barrier and come in when you do. */
     private fun addBots(player: Player, n: Int) {
-        val room = rooms.byOwner[player.username] ?: return player.mes("::bloat play first.")
+        val room = rooms.byOwner[player.username] ?: return player.mes("::simbloat play first.")
         repeat(n.coerceIn(1, 4)) { i ->
             val at = room.tile(ENTER_X, 14 + (room.bots.size % 4))
             val bot = bots.spawn("Bot ${room.bots.size + 1}", at, BOT_GEAR, emptyList()) ?: return@repeat
@@ -207,7 +207,7 @@ constructor(
             "bots" -> addBots(player, args.getOrNull(1)?.toIntOrNull() ?: 3)
             "enter" -> enter(player)
             "log" -> rooms.byOwner[player.username]?.let { it.log = !it.log; player.mes("Tick log ${if (it.log) "on" else "off"}.") }
-            else -> first.toIntOrNull()?.let { play(player, it) } ?: player.mes("::bloat [team size] | enter | bots [n] | los | stop")
+            else -> first.toIntOrNull()?.let { play(player, it) } ?: player.mes("::simbloat [team size] | enter | bots [n] | los | stop")
         }
     }
 
@@ -215,7 +215,7 @@ constructor(
         val room = openRoom(player.username, team) ?: return player.mes("No instance space free; try again shortly.")
         val enter = room.tile(ENTER_X, ENTER_Y)
         protectedAccess.launch(player) { telejump(enter, TeleportType.Exempt) }
-        player.mes("Bloat room ready ($team-man, ${room.max} hitpoints). He starts walking when you pass the barrier. ::bloat stop to leave.")
+        player.mes("Bloat room ready ($team-man, ${room.max} hitpoints). He starts walking when you pass the barrier. ::simbloat stop to leave.")
     }
 
     private fun openRoom(owner: String, team: Int): BloatRoom? {

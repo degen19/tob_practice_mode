@@ -4,7 +4,7 @@
 - `solo/MaidenSolo.kt`: the room;
 - `solo/MaidenCrew.kt`: the bot crew, trios and 4s;
 - `bloat/maiden/*`: the sim engine and plans the crew follows;
-- `bloat/VMaidenScript.kt`: `::maiden` and the self-test.
+- `bloat/VMaidenScript.kt`: `::simmaiden` and the self-test.
 
 **Test:** `tools/bot-batch` with `maiden` (12 trios at a time; `TOB_TRIO_SIZE=4` for 4s). Read traced logs with
 `maiden_check.py`. Blert's top 50 trio Maiden rooms are in `tools/blert/blert-top.tgz`.

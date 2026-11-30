@@ -35,8 +35,8 @@ import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
 /**
- * `::nylo` - a private Nylo boss room playing the sim's 5s plan live with five bots; you watch from south of the stack.
- * `::nylo median | top10 | slow | time 3:01.2 | seed x12 | stats | stop | log`, as `::maiden`.
+ * `::simnylo` - a private Nylo boss room playing the sim's 5s plan live with five bots; you watch from south of the stack.
+ * `::simnylo median | top10 | slow | time 3:01.2 | seed x12 | stats | stop | log`, as `::simmaiden`.
  */
 class VNyloScript
 @Inject
@@ -57,9 +57,9 @@ constructor(
 
     override fun ScriptContext.startup() {
         onEvent<GameLifecycle.StartCycle> { tickRooms() }
-        onCommand("nylo") {
-            desc = "ToB Nylo boss, 5s: the sim's plan run live with bots - ::nylo [median | top10 | slow | time m:ss.t | seed s | stats | stop]"
-            invalidArgs = "Usage: ::nylo [median | top10 | slow | time m:ss.t | seed s | stats | stop]"
+        onCommand("simnylo") {
+            desc = "ToB Nylo boss, 5s: the sim's plan run live with bots - ::simnylo [median | top10 | slow | time m:ss.t | seed s | stats | stop]"
+            invalidArgs = "Usage: ::simnylo [median | top10 | slow | time m:ss.t | seed s | stats | stop]"
             cheat { xarpus() }
         }
         System.getenv("NYLO_SELFTEST")?.let {
@@ -81,9 +81,9 @@ constructor(
                 "median" -> NyloIndex.median()
                 "top10", "fast" -> NyloIndex.top10(pick)
                 "slow" -> NyloIndex.slow10(pick)
-                "time" -> NyloIndex.time(args.getOrNull(1) ?: "", pick) ?: return player.mes("::nylo time 0:33.6")
-                "seed" -> NyloIndex.seed(args.getOrNull(1) ?: return player.mes("::nylo seed <seed>"))
-                else -> return player.mes("::nylo [median | top10 | slow | time m:ss.t | seed s | stats | stop]")
+                "time" -> NyloIndex.time(args.getOrNull(1) ?: "", pick) ?: return player.mes("::simnylo time 0:33.6")
+                "seed" -> NyloIndex.seed(args.getOrNull(1) ?: return player.mes("::simnylo seed <seed>"))
+                else -> return player.mes("::simnylo [median | top10 | slow | time m:ss.t | seed s | stats | stop]")
             }
         val seed = chosen?.seed ?: "live${System.nanoTime() % 1_000_000}"
         open(player.username, player, seed) ?: return player.mes("No instance space free; try again shortly.")

@@ -2,8 +2,8 @@
 
 **Files:**
 - `solo/VerzikSolo.kt`: the room (P1 to P3 and the transitions);
-- `bloat/VVerzikScript.kt`: the practice commands - `::verzik [2-5] [median | top10 | slow | fail | time | seed vN]`
-  plays one of verzikSim's raids, `::verzik blert <2-5> [rank]` one of Blert's 50 fastest; `VERZIK_SELFTEST` runs them
+- `bloat/VVerzikScript.kt`: the practice commands - `::simverzik [2-5] [median | top10 | slow | fail | time | seed vN]`
+  plays one of verzikSim's raids, `::simverzik blert <2-5> [rank]` one of Blert's 50 fastest; `VERZIK_SELFTEST` runs them
   headless and logs tile and hitpoint drift; `VERZIK_FX=1` traces every effect with its tick;
 - `bloat/verzik/VerzikReplayRoom.kt`: the room both play in; `VerzikReplays.kt`: the raids;
   `VerzikLooks.kt`: how her room looks and sounds; `bloat/BlertLooks.kt`: a bot's attack as combat shows it;

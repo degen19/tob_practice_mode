@@ -38,8 +38,8 @@ import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
 /**
- * `::xarpus` - a private Xarpus room playing the sim's 5s plan live with five bots; you watch from south of the stack.
- * `::xarpus median | top10 | slow | time 3:01.2 | seed x12 | stats | stop | log`, as `::maiden`.
+ * `::simxarpus` - a private Xarpus room playing the sim's 5s plan live with five bots; you watch from south of the stack.
+ * `::simxarpus median | top10 | slow | time 3:01.2 | seed x12 | stats | stop | log`, as `::simmaiden`.
  */
 class VXarpusScript
 @Inject
@@ -60,9 +60,9 @@ constructor(
 
     override fun ScriptContext.startup() {
         onEvent<GameLifecycle.StartCycle> { tickRooms() }
-        onCommand("xarpus") {
-            desc = "ToB Xarpus, 5s: the sim's plan run live with bots - ::xarpus [median | top10 | slow | time m:ss.t | seed s | stats | stop]"
-            invalidArgs = "Usage: ::xarpus [median | top10 | slow | time m:ss.t | seed s | stats | stop]"
+        onCommand("simxarpus") {
+            desc = "ToB Xarpus, 5s: the sim's plan run live with bots - ::simxarpus [median | top10 | slow | time m:ss.t | seed s | stats | stop]"
+            invalidArgs = "Usage: ::simxarpus [median | top10 | slow | time m:ss.t | seed s | stats | stop]"
             cheat { xarpus() }
         }
         System.getenv("XARPUS_SELFTEST")?.let {
@@ -84,9 +84,9 @@ constructor(
                 "median" -> XarpusIndex.median()
                 "top10", "fast" -> XarpusIndex.top10(pick)
                 "slow" -> XarpusIndex.slow10(pick)
-                "time" -> XarpusIndex.time(args.getOrNull(1) ?: "", pick) ?: return player.mes("::xarpus time 3:01.2")
-                "seed" -> XarpusIndex.seed(args.getOrNull(1) ?: return player.mes("::xarpus seed <seed>"))
-                else -> return player.mes("::xarpus [median | top10 | slow | time m:ss.t | seed s | stats | stop]")
+                "time" -> XarpusIndex.time(args.getOrNull(1) ?: "", pick) ?: return player.mes("::simxarpus time 3:01.2")
+                "seed" -> XarpusIndex.seed(args.getOrNull(1) ?: return player.mes("::simxarpus seed <seed>"))
+                else -> return player.mes("::simxarpus [median | top10 | slow | time m:ss.t | seed s | stats | stop]")
             }
         val seed = chosen?.seed ?: "live${System.nanoTime() % 1_000_000}"
         open(player.username, player, seed) ?: return player.mes("No instance space free; try again shortly.")
