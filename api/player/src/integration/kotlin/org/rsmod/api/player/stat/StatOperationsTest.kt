@@ -154,4 +154,13 @@ class StatOperationsTest {
         player.statHeal(stats.hitpoints, constant = 0, percent = 100)
         assertEquals(99, player.hitpoints)
     }
+
+    @Test
+    fun GameTestState.`statHeal leaves a stat boosted above base untouched`() = runGameTest {
+        player.setBaseLevel(stats.hitpoints, 99)
+        player.setCurrentLevel(stats.hitpoints, 120)
+
+        player.statHeal(stats.hitpoints, constant = 25, percent = 0)
+        assertEquals(120, player.hitpoints)
+    }
 }
