@@ -1120,6 +1120,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (dead >= 0 || phase != 3 || webs.any { real(it.npc.coords) == tile }) return
         val n = spawn(WEB, tile, WEB_HP)
         val w = Web(n, t, loc(WEB_LOOK, tile, shape = LocShape.CentrepieceStraight))
+        // a web never blocks the way: the loc's own collision comes straight off (the raid recordings: no web changes
+        // its tile's collision, 1,581 of 1,581) - you walk through them, only the one that lands on you holds you
+        at(tile).let { d.collision.remove(it.x, it.z, it.level, org.rsmod.routefinder.flag.CollisionFlag.LOC) }
         webs += w
         later(2) {
             val q = inside() ?: return@later
