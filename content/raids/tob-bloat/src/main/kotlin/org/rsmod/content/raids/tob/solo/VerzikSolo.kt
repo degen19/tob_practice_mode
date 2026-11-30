@@ -852,14 +852,14 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             return
         }
         if (webSpinAt < 0) spinWhenThere(v, p)
-        // webs: three at a time every other tick, one on your tile
+        // webs: three at a time every other tick, one on your tile, landing [WEB_FLIGHT] ticks after they're thrown
         if (webSpinAt >= 0 && t - webStart < WEB_THROWS && (t - webSpinAt) % 2 == 0) {
             val here = real(p.coords)
             for (i in 0 until 3) {
                 val tile = if (i == 0) here else CoordGrid(here.x + rand(-3, 3), here.z + rand(-3, 3), 0)
                 if (!inArena(tile) || blocked(tile)) continue
-                val lands = projTiles("spotanim.verzik_p3_web_proj", center(v), tile, delay = 10, speed = 8, startHeight = 100, endHeight = 0, angle = 30)
-                later(lands) { web(tile) }
+                projTiles("spotanim.verzik_p3_web_proj", center(v), tile, delay = WEB_FLIGHT * 30, speed = 0, startHeight = 100, endHeight = 0, angle = 30, start = WEB_LAUNCH)
+                later(WEB_FLIGHT + 1) { web(tile) }
             }
         }
         // her last web tick: she moves again from here, and attacks 8 ticks on - 5 if the 20% procs on this tick
@@ -1299,6 +1299,13 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val WEB_WALK_MAX = 6
         const val WEB_LAST = 35
         const val WEB_THROWS = 30
+
+        /**
+         * A web's flight, in ticks (Blert has no webs; not measured): real teams swing on a side's middle tile for two
+         * ticks of a 5-tick round her, so a web thrown at them as they get there must land after they've gone - 3.
+         */
+        const val WEB_FLIGHT = 3
+        const val WEB_LAUNCH = 10
         const val POST_WEBS_GAP = 8
         private val OUT_STEPS = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
         const val WEB_HP = 10
