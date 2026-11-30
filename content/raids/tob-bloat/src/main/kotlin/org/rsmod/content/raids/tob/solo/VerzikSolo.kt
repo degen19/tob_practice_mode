@@ -811,10 +811,12 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         nextAttack = t + if (enraged) P3_EVERY_ENRAGED else P3_EVERY
         attacks++
         if (attacks % 5 == 0) {
-            // the nylocas and the green ball come with an ordinary attack; webs and yellows take its place (Blert)
+            // the nylocas come with an ordinary attack; webs, yellows and the green ball take its place (Blert; the
+            // raid recordings: her ranged cast is the green ball's own, and her next attack is 12 ticks on, 6 of 7)
             val which = special % 4
             startSpecial(v, p)
-            if (which == 1 || which == 2) return
+            if (which == 3) nextAttack = t + GREEN_BALL_GAP
+            if (which != 0) return
         }
         v.facePlayer(p)
         // her first attack of the phase is never her melee, beside her or not
@@ -822,7 +824,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             v.anim("seq.verzik_phase3_attack_melee")
             recordAttack(v, 19)
             val roll = rand(0, P3_MELEE_MAX)
-            later(1) {
+            // shows 2 ticks after her swing (the raid recordings: 11 of 11)
+            later(P3_MELEE_HITS + 1) {
                 val q = inside() ?: return@later
                 val r = real(q.coords)
                 val vv = verzik ?: return@later
@@ -1074,14 +1077,36 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         }
     }
 
+    /**
+     * The green ball (the friend's raid recordings, 7 of 7): her ranged cast, and the ball sent the same tick from her
+     * middle, 400 high and 100 out, leaving 62 cycles on and flying 180 whatever the distance (lands 8-9 ticks on).
+     */
     private fun greenBall(v: Npc, p: Player) {
         recordAttack(v, 24)
         v.facePlayer(p)
-        v.anim("seq.verzik_phase3_attack_magic")
-        val lands = proj("spotanim.verzik_acidbomb_projanim", v, p, delay = 30, speed = 10, startHeight = 120)
+        v.anim("seq.verzik_phase3_attack_ranged")
+        val c = center(v)
+        val end = GREEN_BALL_LEAVES + GREEN_BALL_FLIGHT
+        d.worldRepo.projAnim(
+            ProjAnim(
+                spotanim = "spotanim.verzik_acidbomb_projanim".asRSCM(RSCMType.SPOTANIM),
+                startHeight = GREEN_BALL_START_HEIGHT,
+                endHeight = GREEN_BALL_END_HEIGHT,
+                startTime = GREEN_BALL_LEAVES,
+                endTime = end,
+                angle = GREEN_BALL_SLOPE,
+                progress = GREEN_BALL_OUT,
+                sourceIndex = 0,
+                targetIndex = -(p.slotId + 1),
+                startCoord = at(c),
+                endCoord = p.coords,
+            ),
+        )
+        val lands = (end + 29) / 30
         later(lands) {
             val q = inside() ?: return@later
             q.spotanim("spotanim.verzik_acidbomb_impact")
+            sound(GREEN_BALL_SOUND, real(q.coords), GREEN_BALL_SOUND_RADIUS)
             hurt(q, q.baseHitpointsLvl * 3 / 4, source = verzik)
         }
     }
@@ -1422,6 +1447,16 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val P3_FIRST = 6
         const val P3_EVERY = 7
         const val P3_EVERY_ENRAGED = 5
+        const val GREEN_BALL_GAP = 12
+        const val P3_MELEE_HITS = 2
+        const val GREEN_BALL_LEAVES = 62
+        const val GREEN_BALL_FLIGHT = 180
+        const val GREEN_BALL_START_HEIGHT = 400
+        const val GREEN_BALL_END_HEIGHT = 120
+        const val GREEN_BALL_SLOPE = 20
+        const val GREEN_BALL_OUT = 100
+        const val GREEN_BALL_SOUND = "synth.bk_explosion"
+        const val GREEN_BALL_SOUND_RADIUS = 8
         const val P3_MAX = 33
         const val P3_MAX_ENRAGED = 34
         const val P3_MELEE_MAX = 63
