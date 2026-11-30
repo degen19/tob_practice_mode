@@ -612,18 +612,6 @@ internal fun Player.ifMenu(
     ifSetEvents("component.menu:lj_layer1", 0..127, IfEvent.PauseButton)
 }
 
-/** The parchment [ifMenu] list, opened in the chatbox (the ToB "Is your party ready to fight?" prompt). */
-internal fun Player.ifChatMenu(
-    title: String,
-    joinedChoices: String,
-    hotkeys: Boolean,
-    eventBus: EventBus,
-) {
-    ifOpenChat("interface.menu", constants.modal_infinitewidthandheight, eventBus)
-    menu(this, title, joinedChoices, hotkeys)
-    ifSetEvents("component.menu:lj_layer1", 0..127, IfEvent.PauseButton)
-}
-
 /** @see [chatboxMultiInit] */
 internal fun Player.ifChoice(
     title: String,

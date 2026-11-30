@@ -106,7 +106,6 @@ import org.rsmod.api.player.stat.statSub
 import org.rsmod.api.player.stopInvTransmit
 import org.rsmod.api.player.ui.ifChatNpcSpecific
 import org.rsmod.api.player.ui.ifChatPlayer
-import org.rsmod.api.player.ui.ifChatMenu
 import org.rsmod.api.player.ui.ifChoice
 import org.rsmod.api.player.ui.ifClose
 import org.rsmod.api.player.ui.ifCloseChat
@@ -3035,15 +3034,16 @@ public class ProtectedAccess(
     }
 
     /**
-     * The same parchment list as [menu], shown in the chatbox instead of the middle of the screen
-     * (as the Theatre of Blood's "Is your party ready to fight?" does). Returns the chosen index.
+     * The chatbox options dialogue (chatmenu) under a title of your own, as the Theatre of Blood's
+     * "Is your party ready to fight?" is. Returns the chosen index from `0`.
      */
-    public suspend fun chatMenu(title: String, vararg choices: String, hotkeys: Boolean = true): Int {
-        player.ifChatMenu(title, choices.joinToString("|"), hotkeys, context.eventBus)
+    public suspend fun chatMenu(title: String, vararg choices: String): Int {
+        require(choices.size in 1..5) { "chatmenu holds 1 to 5 `choices`. (size=${choices.size})" }
+        player.ifChoice(title, choices.joinToString("|"), choiceCountInclusive = choices.size, context.eventBus)
         val modal = player.ui.getModalOrNull("component.chatbox:chatmodal")
         val input = coroutine.pause(ResumePauseButtonInput::class)
-        resumePauseButtonWithProtectedAccess(input, modal, "component.menu:lj_layer1")
-        return input.subcomponent.absoluteValue
+        resumePauseButtonWithProtectedAccess(input, modal, "component.chatmenu:options")
+        return input.subcomponent - 1
     }
 
     /**

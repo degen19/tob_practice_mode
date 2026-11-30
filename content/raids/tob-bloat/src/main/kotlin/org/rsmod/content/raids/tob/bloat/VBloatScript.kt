@@ -280,7 +280,7 @@ constructor(
             val leader = rooms.byOwner[player.username] === room
             if (!leader && !room.log) return player.mes("The party leader has to start the fight first.")
             if (leader) {
-                val choice = menu("Is your party ready to fight?", "Yes, let's go.", "No, don't start yet.")
+                val choice = chatMenu("Is your party ready to fight?", "Yes, let's go.", "No, don't start yet.")
                 ifClose()
                 if (choice != 0) return
             }

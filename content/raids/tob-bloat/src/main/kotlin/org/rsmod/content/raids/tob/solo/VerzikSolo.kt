@@ -6,8 +6,10 @@ import dev.openrune.rscm.RSCMType
 import org.rsmod.api.instances.InstanceSession
 import org.rsmod.api.invtx.invAdd
 import org.rsmod.api.player.hook.TeleportType
+import org.rsmod.api.player.dialogue.mesanims
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.stat.hitpoints
+import org.rsmod.api.player.ui.ifCloseModal
 import org.rsmod.api.player.stat.baseHitpointsLvl
 import org.rsmod.api.player.vars.boolVarBit
 import org.rsmod.game.entity.Npc
@@ -186,14 +188,21 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         }
     }
 
-    /** She starts when you speak to her on her throne. */
+    /**
+     * She starts when you speak to her on her throne: her chathead, the ready prompt, then her answer on the tick she
+     * starts, which closes itself a tick later (the raid recordings, 14 starts; the owner's screenshots).
+     */
     suspend fun begin(access: ProtectedAccess) {
         if (t >= 0) return
+        val v = verzik ?: return
+        access.chatNpc(v, mesanims.neutral, ASK_LINE, title = VERZIK_TITLE)
         val choice = access.chatMenu("Is your party ready to fight?", "Yes, let's go.", "No, don't start yet.")
-        access.ifClose()
-        if (choice != 0) return
+        if (choice != 0 || t >= 0) return access.ifClose()
         SoloRespawn.save(owner)
+        access.chatNpcSpecificNp(VERZIK_TITLE, INITIAL, mesanims.neutral, START_LINE)
+        val player = access.player
         start()
+        later(1) { player.ifCloseModal("interface.chat_left", d.eventBus) }
     }
 
     override fun onStart() {
@@ -1176,6 +1185,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     private companion object {
         const val INITIAL = "npc.verzik_initial"
+        const val VERZIK_TITLE = "Verzik Vitur"
+        const val ASK_LINE = "Back again for more? I admire your perseverance. Shall we begin?"
+        const val START_LINE = "Oh I'm going to enjoy this..."
         const val P1 = "npc.verzik_phase1"
         const val T12 = "npc.verzik_phase1_to2_transition"
         const val P2 = "npc.verzik_phase2"
