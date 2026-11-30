@@ -92,6 +92,7 @@ class SoteLiveRoom(
     private val floor = HashMap<Pair<Int, Int>, LocInfo>()
     private var tornado: Npc? = null
     private var tornadoStep = 0
+    private var tornadoAt = 0 to 0
 
     init {
         for (tile in herTiles()) collision.add(tile, CollisionFlag.BLOCK_PLAYERS)
@@ -264,7 +265,10 @@ class SoteLiveRoom(
         tornadoTick(v, past)
     }
 
-    /** Once anyone is past the third row the tornado walks the path from its start, a tile a tick; with nobody past it, it goes. */
+    /**
+     * Once anyone is past the third row the tornado walks the path from its start, a tile a tick, then along the last
+     * row to the column under her centre, where it stays; with nobody past it, it goes.
+     */
     private fun tornadoTick(v: Visual, past: Boolean) {
         if (!past) {
             tornado?.let { if (it.isSlotAssigned) npcRepo.del(it, Int.MAX_VALUE) }
@@ -272,19 +276,24 @@ class SoteLiveRoom(
             return
         }
         val tor = tornado
-        if (tor == null || !tor.isSlotAssigned || tornadoStep >= v.path.size - 1) {
+        if (tor == null || !tor.isSlotAssigned) {
             tor?.let { if (it.isSlotAssigned) npcRepo.del(it, Int.MAX_VALUE) }
             tornadoStep = 0
-            val npc = Npc(SoteRules.TORNADO, v.path[0].let { mazeTile(it.x, it.y) })
+            tornadoAt = v.path[0].let { it.x to it.y }
+            val npc = Npc(SoteRules.TORNADO, mazeTile(tornadoAt.first, tornadoAt.second))
             npcRepo.add(npc, Int.MAX_VALUE)
             npc.respawns = false
             npc.ignoreCombatInteractions = true
             npc.moveRestrict = MoveRestrict.PassThru
             npc.defaultMoveSpeed = MoveSpeed.Walk
             tornado = npc
-        } else {
+        } else if (tornadoStep < v.path.size - 1) {
             tornadoStep++
-            tor.walk(v.path[tornadoStep].let { mazeTile(it.x, it.y) })
+            tornadoAt = v.path[tornadoStep].let { it.x to it.y }
+            tor.walk(mazeTile(tornadoAt.first, tornadoAt.second))
+        } else if (tornadoAt.first != SoteRules.TORNADO_END_COLUMN) {
+            tornadoAt = tornadoAt.first + Integer.signum(SoteRules.TORNADO_END_COLUMN - tornadoAt.first) to tornadoAt.second
+            tor.walk(mazeTile(tornadoAt.first, tornadoAt.second))
         }
     }
 

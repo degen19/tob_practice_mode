@@ -86,6 +86,9 @@ object SoteRules {
     const val TORNADO = "npc.tob_sotetseg_creeper"
     const val TORNADO_ROW = 3
 
+    /** The maze column under her centre: past the path's end on the last row, the tornado slides along it to here. */
+    const val TORNADO_END_COLUMN = X + SIZE / 2 - MAZE_X
+
     /**
      * The shadow realm (region 13379, level 3): its maze is this one's 81 tiles east and 1 north. The player under lands
      * south of it, runs north to the portal and comes out west of her 17 ticks after the proc (Blert, every scale) - the
