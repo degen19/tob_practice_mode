@@ -13,6 +13,7 @@ import org.rsmod.content.raids.tob.solo.MaidenSolo
 import org.rsmod.content.raids.tob.solo.NyloSolo
 import org.rsmod.content.raids.tob.solo.SoloRaids
 import org.rsmod.content.raids.tob.solo.SoloRoom
+import org.rsmod.content.raids.tob.solo.SoteSolo
 import org.rsmod.content.raids.tob.solo.TobRoom
 import org.rsmod.content.raids.tob.solo.VerzikSolo
 import org.rsmod.content.raids.tob.solo.XarpusSolo
@@ -44,22 +45,23 @@ class RottenTomatoScript @Inject constructor(private val solo: SoloRaids) : Plug
     }
 
     private suspend fun ProtectedAccess.practice() {
-        when (menu("Theatre practice", MAIDEN, NYLOCAS, XARPUS, VERZIK, "Gear", "Cancel")) {
+        when (menu("Theatre practice", MAIDEN, NYLOCAS, SOTETSEG, XARPUS, VERZIK, "Gear", "Cancel")) {
             0 -> maiden()
             1 -> if (menu(NYLOCAS, "Boss spawn", "Back") == 0) remember(room<NyloSolo>(TobRoom.NYLOCAS)) { a -> practiceBossSpawn(a) } else practice()
-            2 ->
+            2 -> if (menu(SOTETSEG, "Maze", "Back") == 0) remember(room<SoteSolo>(TobRoom.SOTETSEG)) { a -> practiceMaze(a) } else practice()
+            3 ->
                 when (menu(XARPUS, "Phase 2", "Phase 3", "Back")) {
                     0 -> remember(room<XarpusSolo>(TobRoom.XARPUS)) { a -> practicePhase2(a) }
                     1 -> remember(room<XarpusSolo>(TobRoom.XARPUS)) { a -> practicePhase3(a) }
                     else -> practice()
                 }
-            3 ->
+            4 ->
                 when (menu("$VERZIK: choose phase", "Phase 2", "Phase 3", "Back")) {
                     0 -> remember(room<VerzikSolo>(TobRoom.VERZIK)) { a -> practicePhase(a, 2) }
                     1 -> remember(room<VerzikSolo>(TobRoom.VERZIK)) { a -> practicePhase(a, 3) }
                     else -> practice()
                 }
-            4 -> {
+            5 -> {
                 ifClose()
                 solo.gearStand?.invoke(this) ?: mes("The supplies aren't ready yet.")
             }
@@ -111,6 +113,7 @@ class RottenTomatoScript @Inject constructor(private val solo: SoloRaids) : Plug
         const val TOMATO = "obj.rotten_tomato"
         const val MAIDEN = "The Maiden of Sugadinti"
         const val NYLOCAS = "Nylocas Vasilias"
+        const val SOTETSEG = "Sotetseg"
         const val XARPUS = "Xarpus"
         const val VERZIK = "Verzik Vitur"
     }

@@ -54,6 +54,7 @@ class SoloRaidModule : PluginModule() {
         addSetBinding<org.rsmod.api.death.PlayerDeathOverrideHook>(SoloDeath::class.java)
         addSetBinding<org.rsmod.api.death.NpcAttackValidateHook>(SoloAttackable::class.java)
         addSetBinding<org.rsmod.api.player.hook.PlayerTeleportValidateHook>(TobTeleportHook::class.java)
+        addSetBinding<org.rsmod.api.player.hook.PlayerObjTakeValidateHook>(SoloSharkTake::class.java)
     }
 }
 

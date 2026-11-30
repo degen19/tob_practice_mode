@@ -205,6 +205,9 @@ its clock, puts the party on the start tiles and tops everyone up):
 - Maiden: Solo freeze practice (scale 1-3: 2/4/6 crabs a set) - the party's next hit on her lands her on her next crab
   set's threshold. Dinh's practice: "not available yet".
 - Nylocas: Boss spawn - party round the middle, all waves done, Vasilias on his usual cleanup-to-spawn delay.
+- Sotetseg: Maze - the first maze live below with its path lit (nobody above; no teleport), the party on the crossers'
+  start row, a shark by her south-west corner to click for a path (`SoloSharkTake`: it can't be taken). Run it or skip it;
+  she wakes as usual once you're off the top.
 - Xarpus: Phase 2 - the last exhumed just up with the leader on it, the rest round it; he rises 20 ticks later.
   Phase 3 - risen, a hitpoint over his screech, no spits until the party's first hit.
 - Verzik: Phase 2 (below the throne, her P1 death playing) / Phase 3 (either side of P2 on 2 hitpoints, idle until the

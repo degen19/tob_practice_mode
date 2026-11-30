@@ -209,6 +209,12 @@ class SoloAttackable @Inject constructor(private val raids: SoloRaids) : org.rsm
     }
 }
 
+/** Sote's Maze practice shark is there to click for a path, never to take. */
+class SoloSharkTake @Inject constructor(private val raids: SoloRaids) : org.rsmod.api.player.hook.PlayerObjTakeValidateHook {
+    override fun validateTake(player: Player, obj: org.rsmod.game.obj.Obj, objType: dev.openrune.types.ItemServerType): String? =
+        if (raids.byOwner.values.any { (it as? SoteSolo)?.holdsShark(obj) == true }) "" else null
+}
+
 /** A room's bosses never die off a hit: the room plays their phases and deaths itself. */
 class SoloFloor @Inject constructor(private val raids: SoloRaids) : NpcHitpointsFloorHook {
     override fun floor(npc: Npc, hit: Hit): Int = raids.forNpc(npc)?.floor(npc) ?: 0

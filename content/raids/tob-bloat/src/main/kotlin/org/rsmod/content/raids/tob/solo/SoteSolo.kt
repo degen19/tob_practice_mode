@@ -69,6 +69,8 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     private val floor = HashMap<Pair<Int, Int>, LocInfo>()
 
     override fun build() {
+        crossPractice = false
+        clearShark()
         nextAttack = FIRST_ATTACK
         orbs = 0
         skip = false
@@ -84,6 +86,29 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
     override fun onStart() {
         transmog(sote, COMBAT)
+    }
+
+    /** The tomato's Maze: the maze is live below with its path lit, for running or skipping it without anyone above. */
+    private var crossPractice = false
+
+    /** The shark by her south-west corner for the Maze practice's click-pathing: it can be clicked, never taken. */
+    private var practiceShark: org.rsmod.game.obj.Obj? = null
+
+    fun holdsShark(obj: org.rsmod.game.obj.Obj): Boolean = obj === practiceShark
+
+    fun practiceMaze(access: ProtectedAccess) {
+        practiceStart(access, MAZE_PRACTICE_TILES) {
+            crossPractice = true
+            sote.hitpoints = maze1
+            startMaze()
+            val team = (1 + helpers.count { it.isSlotAssigned && contains(it.coords) }).coerceIn(1, 5)
+            practiceShark = d.objRepo.add(SoteRules.SHARK, at(SoteRules.CROSS_X, SoteRules.SHARK_Y.getValue(team)), Int.MAX_VALUE)
+        }
+    }
+
+    private fun clearShark() {
+        practiceShark?.let { d.objRepo.del(it) }
+        practiceShark = null
     }
 
     override fun floor(npc: Npc): Int? {
@@ -256,6 +281,14 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         sote.resetFaceEntity()
         maze = roll()
         paintFloor(DARK)
+        if (crossPractice) {
+            mazeAt = now - TELEPORT - 1
+            for ((x, y) in path) {
+                floor.remove(x to y)?.let { delLoc(it) }
+                floor[x to y] = loc(LIT, CoordGrid(OVER_X + x, OVER_Y + y, 0), shape = LocShape.GroundDecor)
+            }
+            return
+        }
         // everyone is held where they stand until the teleport
         inside()?.let {
             it.anim("seq.human_teleport_other_impact")
@@ -446,6 +479,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
     override fun onCleanup() {
         blockPlayers(CoordGrid(X, Y, 0), SIZE, false)
+        clearShark()
     }
 
     override fun barBoss(): Npc? = sote
@@ -496,6 +530,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val TURNS = 8
         const val MAX_STEP = 5
         const val OVER_X = 3273
+        val MAZE_PRACTICE_TILES = (0..4).map { CoordGrid(SoteRules.CROSS_X + it, SoteRules.CROSS_START_Y, 0) }
         const val OVER_Y = 4310
         const val UNDER_X = 3354
         const val UNDER_Y = 4311

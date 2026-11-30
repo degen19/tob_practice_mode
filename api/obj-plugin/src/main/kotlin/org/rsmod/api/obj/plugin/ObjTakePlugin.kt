@@ -30,7 +30,7 @@ constructor(
         val type = ServerCacheManager.getItem(obj.type) ?: return
         val denial = takeValidator.validate(player, obj, type)
         if (denial != null) {
-            mes(denial)
+            if (denial.isNotEmpty()) mes(denial)
             return
         }
         if (!player.hasInvSpace(obj)) {
