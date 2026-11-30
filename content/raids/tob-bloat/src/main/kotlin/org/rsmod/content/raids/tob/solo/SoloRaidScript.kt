@@ -32,6 +32,7 @@ import org.rsmod.api.script.onCommand
 import org.rsmod.api.script.onEvent
 import org.rsmod.api.script.onOpLoc1
 import org.rsmod.api.script.onOpLoc2
+import org.rsmod.api.script.onApNpc1
 import org.rsmod.api.script.onOpNpc1
 import org.rsmod.api.script.onOpNpc2
 import org.rsmod.api.script.onOpNpc3
@@ -157,7 +158,8 @@ constructor(
             }
         }
         onOpNpc2(VYREWATCH) { returnToLobby(player, this) }
-        onOpNpc1("npc.verzik_initial") { (raids.forPlayer(player) as? VerzikSolo)?.begin(this) }
+        // Talk-to from where you stand once she's in range (10 tiles), not walked up to her (the main game)
+        onApNpc1("npc.verzik_initial") { (raids.forPlayer(player) as? VerzikSolo)?.begin(this) }
         onOpNpc2("npc.verzik_initial") { returnToLobby(player, this) }
         onOpLoc2(VERZIK_TREASURE_ENTRY) { returnToLobby(player, this) }
         onOpNpc3("npc.verzik_initial") { (raids.forPlayer(player) as? VerzikSolo)?.begin(this) }
@@ -872,7 +874,7 @@ constructor(
                 "npc.tob_nylocas_fighting_melee", "npc.tob_nylocas_fighting_ranged", "npc.tob_nylocas_fighting_magic",
                 "npc.tob_nylocas_big_fighting_melee", "npc.tob_nylocas_big_fighting_ranged", "npc.tob_nylocas_big_fighting_magic",
                 "npc.nylocas_boss_spawning", "npc.nylocas_boss_melee", "npc.nylocas_boss_ranged", "npc.nylocas_boss_magic", "npc.tob_xarpus_combat",
-                "npc.tob_xarpus_static", "npc.tob_xarpus_feeding")
+                "npc.tob_xarpus_static", "npc.tob_xarpus_feeding", "npc.tob_verzik_phase2_armourednylocas")
         const val RUNES = 100_000
         val MELEE_STATS = listOf("stat.attack", "stat.strength", "stat.defence")
         val BOT_STATS = MELEE_STATS + listOf("stat.hitpoints", "stat.ranged", "stat.magic", "stat.prayer")

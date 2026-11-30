@@ -178,3 +178,12 @@ tables and no attrs.
 Add a "Prepot" right-click option to the rotten potato. It should do what a player's pre-raid potting does (boost as the
 usual pre-raid potions would, e.g. divine super combat / ranging / magic and the like - confirm the set with the owner),
 for practice without carrying the potions.
+**Done by Admin 30 Nov (8c195774):** Prepot leads the potato's Settings (its five right-click slots are taken) and runs the gear rack's pre-pot for you alone.
+
+## Rotten potato follow-ups (the owner, 30 Nov 11:23) - done by Admin 30 Nov (cf6730c1): Prepot replaced Toggle deaths (owner's pick), Gear opens the tabbed window
+- **Prepot as a right-click option** of its own, not a line in Settings. The potato's five item ops are taken
+  (Settings, Toggle deaths, Gear, Restart room, Return to lobby), so one has to give way - e.g. Toggle deaths, which
+  Settings already lists - and the op label changes in the item's cache config (pack + `buildCache`, client restart).
+  Confirm with the owner which op goes before building.
+- **Gear** should open the tabbed gear/supplies interface (the one with the gear / supplies / etc. tabs), not the
+  scroll-menu list it opens now (`solo.supplies`, set by `bloat/SupplyChest`).

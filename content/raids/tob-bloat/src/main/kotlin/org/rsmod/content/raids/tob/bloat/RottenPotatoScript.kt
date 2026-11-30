@@ -14,19 +14,17 @@ import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
 /**
- * The rotten potato: the practice switches ([PracticeSettings]) on its right-click. Settings lists them all (deaths,
- * NPC hitpoints, supplies, infinite prayer, always max hit, infinite special attack, Nylo wave numbers and death
- * indicators) and stays open while you flip
- * them; Toggle deaths flips that straight away (any time, mid-fight too). Gear opens the supplies, mode switch included
- * (the lobby's gear stand has them without it: the mode is Mr. Mordaut's).
- * Restart room puts you back outside the barrier with the room as it was (Verzik: in the middle before P1, the
- * Dawnbringer on the floor). Return to lobby leaves the room (or the bot team you're watching).
+ * The rotten potato's right-click: Settings (the practice switches, [PracticeSettings], listed and flipped in place,
+ * after a More supplies line for the supplies list - spellbooks, restore, rooms, the Entry / Normal switch), Prepot
+ * (the lobby gear rack's pre-pot, for you alone), Gear (the tabbed supplies window, on Gear), Restart room (back
+ * outside the barrier with the room as it was; Verzik: in the middle before P1, the Dawnbringer on the floor) and
+ * Return to lobby (leaves the room, or the bot team you're watching).
  */
 class RottenPotatoScript @Inject constructor(private val solo: SoloRaids) : PluginScript() {
     override fun ScriptContext.startup() {
         onOpHeld1(POTATO) { settings() }
-        onOpHeld2(POTATO) { toggleDeaths() }
-        onOpHeld3(POTATO) { solo.supplies?.invoke(this) ?: mes("The supplies aren't ready yet.") }
+        onOpHeld2(POTATO) { solo.prePot?.invoke(this) ?: mes("Pre-potting isn't ready yet.") }
+        onOpHeld3(POTATO) { solo.gearStand?.invoke(this) ?: mes("The supplies aren't ready yet.") }
         onOpHeld4(POTATO) {
             if (solo.rewatch?.invoke(player) == true) return@onOpHeld4 mes("A fresh trio heads in from outside.")
             val room = solo.forPlayer(player) ?: return@onOpHeld4 mes("You can only restart a room from inside the Theatre.")
@@ -43,6 +41,7 @@ class RottenPotatoScript @Inject constructor(private val solo: SoloRaids) : Plug
             val choice =
                 menu(
                     "Practice settings",
+                    "More supplies: spellbooks, restore, rooms, Entry / Normal",
                     "Player deaths: ${onOff(!s.noDeaths)}",
                     "NPC hitpoints: ${if (s.infiniteHp) "<col=00ff00>infinite</col>" else "normal"}",
                     "Supplies: ${if (s.infiniteSupplies) "<col=00ff00>infinite</col>" else "normal"}",
@@ -51,17 +50,24 @@ class RottenPotatoScript @Inject constructor(private val solo: SoloRaids) : Plug
                     "Infinite special attack: ${onOff(s.infiniteSpec)}",
                     "Nylo wave numbers: ${onOff(s.nyloWaveLabels)}",
                     "Nylo death indicators: ${onOff(s.nyloDeathIndicators)}",
+                    "Always max crabs in Verzik: ${onOff(s.maxVerzikCrabs)}",
                     "Done",
                 )
             when (choice) {
-                0 -> s.noDeaths = !s.noDeaths
-                1 -> s.infiniteHp = !s.infiniteHp
-                2 -> s.infiniteSupplies = !s.infiniteSupplies
-                3 -> s.infinitePrayer = !s.infinitePrayer
-                4 -> s.alwaysMaxHit = !s.alwaysMaxHit
-                5 -> s.infiniteSpec = !s.infiniteSpec
-                6 -> s.nyloWaveLabels = !s.nyloWaveLabels
-                7 -> s.nyloDeathIndicators = !s.nyloDeathIndicators
+                0 -> {
+                    ifClose()
+                    solo.supplies?.invoke(this) ?: mes("The supplies aren't ready yet.")
+                    return
+                }
+                1 -> s.noDeaths = !s.noDeaths
+                2 -> s.infiniteHp = !s.infiniteHp
+                3 -> s.infiniteSupplies = !s.infiniteSupplies
+                4 -> s.infinitePrayer = !s.infinitePrayer
+                5 -> s.alwaysMaxHit = !s.alwaysMaxHit
+                6 -> s.infiniteSpec = !s.infiniteSpec
+                7 -> s.nyloWaveLabels = !s.nyloWaveLabels
+                8 -> s.nyloDeathIndicators = !s.nyloDeathIndicators
+                9 -> s.maxVerzikCrabs = !s.maxVerzikCrabs
                 else -> {
                     ifClose()
                     return
@@ -71,11 +77,6 @@ class RottenPotatoScript @Inject constructor(private val solo: SoloRaids) : Plug
     }
 
     private fun onOff(on: Boolean): String = if (on) "<col=00ff00>on</col>" else "<col=ff0000>off</col>"
-
-    private fun ProtectedAccess.toggleDeaths() {
-        PracticeSettings.noDeaths = !PracticeSettings.noDeaths
-        mes("Player deaths: ${if (PracticeSettings.noDeaths) "off - you take the hits but stay on at least 1 HP" else "on"}.")
-    }
 
     private companion object {
         const val POTATO = "obj.rotten_potato"

@@ -43,6 +43,7 @@ constructor(
         onOpNpc2(TobLobby.GEAR) { spellbook() }
         onOpNpc3(TobLobby.GEAR) { prePot() }
         onOpNpc4(TobLobby.GEAR) { gearUp() }
+        raids.prePot = { ready(it) }
     }
 
     /**

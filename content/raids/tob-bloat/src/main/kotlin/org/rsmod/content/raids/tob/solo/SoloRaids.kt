@@ -151,6 +151,9 @@ class SoloRaids {
     /** Set by [org.rsmod.content.raids.tob.bloat.SupplyChest]: its supplies list (the potato's Gear opens it). */
     var supplies: (suspend (ProtectedAccess) -> Unit)? = null
 
+    /** Set by [org.rsmod.content.raids.tob.lobby.GearRack]: its Pre-pot for you alone (the potato's Prepot). */
+    var prePot: ((ProtectedAccess) -> Unit)? = null
+
     /** Set by [org.rsmod.content.raids.tob.bloat.SupplyChest]: the same list without the mode switch (the lobby's gear stand). */
     var gearStand: (suspend (ProtectedAccess) -> Unit)? = null
 
@@ -181,11 +184,24 @@ class SoloLand @Inject constructor(private val raids: SoloRaids) : NpcHitLandHoo
     override fun heals(npc: Npc, hit: Hit): Boolean = raids.forNpc(npc)?.healedByHits(npc, hit) == true
 }
 
-/** A room's NPC that can't be attacked right now isn't a target: no swing, no message. */
+/**
+ * A room's NPC that can't be attacked right now isn't a target: no swing, no message. Where the room says so
+ * ([SoloRoom.holdsApproach]) you don't walk up to it either: you stay put and face it. [stopsApproach] is read straight
+ * after [validate] on the game thread, so it answers for the denial just made.
+ */
 class SoloAttackable @Inject constructor(private val raids: SoloRaids) : org.rsmod.api.death.NpcAttackValidateHook {
-    override fun validate(player: Player, npc: Npc): org.rsmod.api.death.NpcAttackValidateResult =
-        if (raids.forNpc(npc)?.attackable(npc, player) == false) org.rsmod.api.death.NpcAttackValidateResult.Deny("")
-        else org.rsmod.api.death.NpcAttackValidateResult.Pass
+    private var holdApproach = false
+
+    override val stopsApproach: Boolean
+        get() = holdApproach
+
+    override fun validate(player: Player, npc: Npc): org.rsmod.api.death.NpcAttackValidateResult {
+        val room = raids.forNpc(npc)
+        holdApproach = false
+        if (room?.attackable(npc, player) != false) return org.rsmod.api.death.NpcAttackValidateResult.Pass
+        holdApproach = room.holdsApproach(npc)
+        return org.rsmod.api.death.NpcAttackValidateResult.Deny("")
+    }
 }
 
 /** A room's bosses never die off a hit: the room plays their phases and deaths itself. */
