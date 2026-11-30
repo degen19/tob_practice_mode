@@ -25,6 +25,7 @@ import org.rsmod.game.proj.ProjAnim
 import org.rsmod.map.CoordGrid
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.sign
 
 /**
  * Verzik Vitur, solo (P1 1500 hitpoints, P2 and P3 2625 each), every phase and the transitions between them.
@@ -332,7 +333,6 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             phaseAt = t
             v.hitpoints = 0
             v.anim("seq.verzik_phase1_death")
-            for (p in pillars) collapse(p)
             for (p in party()) takeDawnbringer(p)
             dawnOnFloor?.let { d.objRepo.del(it) }
             dawnOnFloor = null
@@ -420,21 +420,22 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         return false
     }
 
+    /**
+     * A pillar falls (the friend's raid recordings, 14 rooms alike): the pillar goes and a collapsing-pillar NPC on its
+     * 5x5 plays the fall and stays as rubble for the rest of the room; the 5x5 is blocked for 6 ticks while it falls.
+     */
     private fun collapse(p: Pillar) {
         val npc = p.npc ?: return
         despawn(npc)
         p.npc = null
         p.loc?.let { delLoc(it) }
+        p.loc = null
         val wide = CoordGrid(p.x - 1, p.y - 1, 0)
-        val falling = loc("loc.tob_dungeon_verzik_pillar_collapse", wide, shape = LocShape.CentrepieceStraight)
-        d.worldRepo.locAnim(falling, "seq.verzik_pillar_collapse")
-        p.loc = falling
-        later(PILLAR_COLLAPSE_TICKS + 1) {
-            delLoc(falling)
-            p.loc = loc("loc.tob_dungeon_verzik_pillar_rubble", wide, shape = LocShape.CentrepieceStraight)
+        spawn(COLLAPSING_PILLAR, wide, null, walk = false).anim("seq.verzik_pillar_collapse")
+        val blockers = (0 until PILLAR_FALL_SIZE).flatMap { dx ->
+            (0 until PILLAR_FALL_SIZE).map { dz -> loc(PILLAR_BLOCKER, CoordGrid(wide.x + dx, wide.z + dz, 0), shape = LocShape.CentrepieceStraight) }
         }
-        later(PILLAR_FADE) { p.loc?.let { d.worldRepo.locAnim(it, "seq.verzik_pillar_fade") } }
-        later(PILLAR_FADE + PILLAR_FADE_TICKS) { p.loc?.let { delLoc(it) } }
+        later(PILLAR_BLOCKED_TICKS + 1) { for (b in blockers) delLoc(b) }
         val q = inside() ?: return
         val c = real(q.coords)
         if (boxDist(c.x, c.z, p.x, p.y, p.x + 2, p.y + 2) <= 1) {
@@ -447,6 +448,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private fun p1to2(v: Npc) {
         val since = t - phaseAt
         if (since == T12_AT) {
+            // the last pillars fall with her climb-down, not as she dies (the raid recordings: 4 ticks on, 14 of 14)
+            for (p in pillars) collapse(p)
             despawn(v)
             verzik = spawn(T12, CoordGrid(P1_X, P1_Y, 0), null).also { it.walk(at(P1_X, T12_END_Y)) }
             throneNpc = spawn(THRONE_NPC, CoordGrid(THRONE_NPC_X, THRONE_NPC_Y, 0), null, walk = false)
@@ -937,7 +940,10 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             if (left == 1) yellowSafe = real(p.coords) == y
             if (left == 1 && !yellowSafe) hurt(p, rand(YELLOW_MIN, YELLOW_MAX), source = v, delay = 1)
             if (left <= 0) {
-                if (yellowSafe) p.spotanim("spotanim.verzik_powerblast_protection")
+                if (yellowSafe) {
+                    p.spotanim("spotanim.verzik_powerblast_protection")
+                    mes("The power resonating here protects you from the blast.")
+                }
                 yellow = null
                 endSpecial(YELLOW_AFTER)
             }
@@ -961,8 +967,16 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val vr = real(v.coords)
         val dist = boxDist(here.x, here.z, vr.x, vr.z, vr.x + v.size - 1, vr.z + v.size - 1)
         if (dist != 0) underSince = -1 else if (underSince < 0) underSince = t
-        if (v.vars["varn.freeze_end_clock"] > d.mapClock.cycle) return dist
+        val corner = dist == 1 && here.x !in vr.x until vr.x + v.size && here.z !in vr.z until vr.z + v.size
+        if (v.vars["varn.freeze_end_clock"] > d.mapClock.cycle) return if (corner) 2 else dist
         if (dist > 1) stepToward(v, here.x, here.z)
+        if (corner) {
+            // on her corner: she steps to have you beside her, east or west first (the owner; recorded twice) - and
+            // can't melee you from the diagonal if she can't
+            val dx = sign(here.x - vr.x)
+            val dz = sign(here.z - vr.z)
+            return if (stepToward(v, vr.x + dx, vr.z) || stepToward(v, vr.x, vr.z + dz)) 1 else 2
+        }
         if (dist == 0 && t > underSince && !clickedHer) {
             for ((x, z) in OUT_STEPS.shuffled()) if (stepToward(v, vr.x + x, vr.z + z)) break
         }
@@ -1062,6 +1076,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             val w = it.next()
             val n = w.npc
             val gone = !n.isSlotAssigned || n.hitpoints <= 0
+            // the web you see goes at 14 ticks, its NPC at 16 (the raid recordings: 940 of 1,581 webs; 1,134 of 1,584)
+            if (t - w.born == WEB_LOOK_LIFE) delLoc(w.look)
             if (gone || t - w.born >= WEB_LIFE || (w.holding && t - w.born >= WEB_SNAP)) {
                 if (w.holding) {
                     owner.frozen = false
@@ -1086,6 +1102,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         recordAttack(v, 24)
         v.facePlayer(p)
         v.anim("seq.verzik_phase3_attack_ranged")
+        mes("<col=0a721f>Verzik Vitur fires a powerful projectile in your direction...</col>")
         val c = center(v)
         val end = GREEN_BALL_LEAVES + GREEN_BALL_FLIGHT
         d.worldRepo.projAnim(
@@ -1239,7 +1256,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     /**
      * A pop's damage by ring around the 2x2 crab: under it, then each ring out, to three tiles away. The south-east
-     * corner tile of each ring (and of the crab) counts as the next ring out.
+     * corner tile of each ring (and of the crab) counts as the next ring out. The friend's raid recordings, normal
+     * mode, positions as the pop went off: a tile out 40, two out 24 (4 of 5), three out 7 (28 of 29), four out
+     * nothing (56 of 58).
      */
     private fun crabDamage(sw: CoordGrid, target: CoordGrid): Int? {
         val dx = target.x - sw.x
@@ -1360,14 +1379,10 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val PILLAR_HP = 600
         const val PILLAR_FALL_MIN = 30
         const val PILLAR_FALL_MAX = 60
-        const val PILLAR_FADE = 10
-
-        /**
-         * The fall (8052, the collapse loc's own animation) runs 124 cycles and holds its last frame: it's restarted as
-         * the loc appears (a loc's own animation can start part-way through) and the rubble replaces it once it's done.
-         */
-        const val PILLAR_COLLAPSE_TICKS = 5
-        const val PILLAR_FADE_TICKS = 2
+        const val PILLAR_FALL_SIZE = 5
+        const val PILLAR_BLOCKED_TICKS = 6
+        const val COLLAPSING_PILLAR = "npc.verzik_collapsing_pillar_npc"
+        const val PILLAR_BLOCKER = "loc.invisible_type8_blocking"
         // Transition timings from Blert recordings, counted from the tick the room sees the phase die (one after the
         // killing hit lands): P1 sits dead 3 more ticks, her climb-down form lasts 13 and P2 attacks 3 ticks in; P2's
         // body goes the tick after, the P2-to-P3 form lasts 4 and P3 attacks 6 ticks in
@@ -1412,7 +1427,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val CRAWLER_FIRST_STEP = 3
         const val CRAWLER_LOCK_AGE = 3
         const val CRAWLER_POP = 2
-        val CRAWLER_RING_DAMAGE = listOf(46, 31, 17, 7)
+        val CRAWLER_RING_DAMAGE = listOf(46, 40, 24, 7)
         const val ZAP_BOOTS = 25
         const val BOUNCE_MAX = 45
         const val STOMP_MAX = 82
@@ -1477,7 +1492,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val POST_WEBS_GAP = 8
         private val OUT_STEPS = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
         const val WEB_HP = 10
-        const val WEB_LIFE = 30
+        const val WEB_LIFE = 16
+        const val WEB_LOOK_LIFE = 14
         const val WEB_SNAP = 6
         const val WEB_SNAP_MIN = 40
         const val WEB_SNAP_MAX = 60
