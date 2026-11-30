@@ -77,3 +77,7 @@ re-run and get `OK`. Heights are as sent (unscaled). Lead = ticks from the anima
   Recorded: sent 0 tick(s) after anim 8139 (89%), delay 23, heights 106→124, slope 16, offset 64, flight 180 fixed for 70% (the rest are the d6/d7 201/231 sends): check.
 - `1607` tob_sotetseg_ranging (recorded n=139): server differs in: delay 0->15; flight d1:186->201.0 d7:186.0->201.0; lead (8139, 2)->(8139, 0).
   Recorded: sent 0 tick(s) after anim 8139 (59%), delay 15, heights 124→96, slope 8, offset 0, flight unclear: 201 for most; ties to the orb landing (see SPLIT_PROJ).
+
+## Maze: no floor light-up on a wrong tile (the owner, 29 Nov 22:58, clip to the Admin)
+Stepping on a wrong maze tile should light the floor (the game's loc/graphic on that tile); ours shows nothing. The raid
+recordings (data/tob-recorder, "Sotetseg maze" scenes) log every obj and graphic on the tile you step on - match them.
