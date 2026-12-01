@@ -99,7 +99,6 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private var webSpinAt = -1
     private var webBlockAt: CoordGrid? = null
     private var underSince = -1
-    private var clickedHer = false
     private var enragedAt = -1
     private var enraged = false
     private var tornado: Npc? = null
@@ -141,7 +140,6 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         throneNpc = null
         webSpinAt = -1
         underSince = -1
-        clickedHer = false
         enragedAt = -1
         enraged = false
         tornado = null
@@ -776,8 +774,6 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             if (specialUntil < 0 && nextAttack > t) nextAttack = t + P3_EVERY_ENRAGED
         }
         val p = inside() ?: return
-        val clicked = (p.interaction as? InteractionNpc)?.target
-        if (clicked === v) clickedHer = true else if (clicked != null || p.routeDestination.isNotEmpty()) clickedHer = false
         tornadoTick(v, p)
         if (specialUntil >= 0) {
             underSince = -1
@@ -927,9 +923,10 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     /**
      * Her step this tick, which never holds up her attack: toward you when you're out of reach - Blert: from her
      * south-west tile, not her middle (173 of 190 chase steps; the rest blocked) - and, with you under her, a step
-     * out a random way unless your last click was on her (attacking her keeps her still; a walk-here doesn't).
-     * Clicks are read after this step, so she waits a tick from seeing you under her: a click on her on the tick you
-     * arrive still counts. Returns how far you are from her.
+     * out a random way unless an attack on her is walking you out from under her (it keeps her still; a walk-here
+     * doesn't). Clicks are read after this step, so she waits a tick from seeing you under her: a click on her on the
+     * tick you arrive still counts. Her step never waits on a click that isn't moving you: one that found no way out,
+     * or was dropped, lets her step out on her next tick.
      */
     private fun move(v: Npc, p: Player): Int {
         val here = real(p.coords)
@@ -938,7 +935,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (dist != 0) underSince = -1 else if (underSince < 0) underSince = t
         if (v.vars["varn.freeze_end_clock"] > d.mapClock.cycle) return dist
         if (dist > 1) stepToward(v, here.x, here.z)
-        if (dist == 0 && t > underSince && !clickedHer) {
+        val leaving = (p.interaction as? InteractionNpc)?.target === v && p.routeDestination.isNotEmpty()
+        if (dist == 0 && t > underSince && !leaving) {
             for ((x, z) in OUT_STEPS.shuffled()) if (stepToward(v, vr.x + x, vr.z + z)) break
         }
         return dist
