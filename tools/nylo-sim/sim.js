@@ -159,7 +159,7 @@ class Room {
       if (n.diedAt < 0) {
         n.diedAt = t;
         if (this.stats) this.stats.push([n.big ? 'big' : n.split ? 'split' : 'small', 'killed', n.wave, age]);
-        if (n.big) { this.dying.push(Infinity); n.splitAt = t + BIG_DEATH; }
+        if (n.big) { this.dying.push(Infinity); n.splitAt = t + BIG_DEATH - (n.pending > 0 ? 1 : 0); } // overkilled: a tick sooner
         else this.dying.push(t + SMALL_DEATH);
         this.dying = this.dying.filter((d) => d > t);
       }
