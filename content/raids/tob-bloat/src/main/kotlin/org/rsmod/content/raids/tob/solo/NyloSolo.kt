@@ -65,7 +65,8 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         var nextAttack = 0
         var diedAt = -1
 
-        /** A hit landed for more than it had left: a big one splits a tick sooner. */
+        /** Overkilled: it died with another hit of the party's still on its way (a scythe's later splats, a second
+         * attacker's), so a big one splits a tick sooner. */
         var overkilled = false
         var exploding = -1
         val nulledBy = HashSet<Player>()
@@ -313,7 +314,8 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     }
 
     private fun overkill(n: Nylo, damage: Int) {
-        if (damage > n.npc.hitpoints) n.overkilled = true
+        val left = n.npc.hitpoints
+        if (left <= 0 || (damage >= left && n.pending(t) > 0)) n.overkilled = true
     }
 
     private fun split(at: CoordGrid, parent: String) {
