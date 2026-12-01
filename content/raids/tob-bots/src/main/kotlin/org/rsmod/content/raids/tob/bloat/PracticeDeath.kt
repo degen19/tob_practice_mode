@@ -26,11 +26,6 @@ class PracticeDeath @Inject constructor(private val rooms: BloatRooms) : PlayerD
     private var Player.specialEnergy by intVarp("varp.sa_energy")
 
     override suspend fun ProtectedAccess.override(): Boolean {
-        if (PracticeSettings.noDeaths) {
-            // deaths off: the hit still lands, they just stay on 1 hitpoint
-            player.statMap.setCurrentLevel("stat.hitpoints", 1.toByte())
-            return true
-        }
         val room = rooms.forPlayer(player) ?: return false
         stopAction()
         combatClearQueue()

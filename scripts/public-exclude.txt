@@ -3,3 +3,4 @@ content/raids/tob-bots
 tools/bot-batch
 docs/team
 scripts
+tools/nylo-sim/wip

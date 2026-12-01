@@ -94,10 +94,7 @@ constructor(private val rooms: BloatRooms, private val maidens: MaidenRooms, pri
     override fun land(npc: Npc, hit: Hit): Int {
         // a live Maiden room: the engine keeps her HP (a real player's hit goes into it)
         maidens.forNpc(npc)?.let { room -> return room.land(npc, hit, if (hit.isFromPlayer) hit.resolvePlayerSource(players) else null) }
-        val damage = rooms.forNpc(npc)?.land(hit.damage) ?: hit.damage
-        // infinite NPC HP (the rotten potato) - the hitsplat shows the full hit; what it takes off is put back first
-        if (PracticeSettings.infiniteHp && damage > 0) npc.hitpoints += damage
-        return damage
+        return rooms.forNpc(npc)?.land(hit.damage) ?: hit.damage
     }
 }
 
