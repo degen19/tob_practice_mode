@@ -48,6 +48,7 @@ import org.rsmod.api.npc.apPlayer2
 import org.rsmod.api.npc.hit.NpcDamageContributor
 import org.rsmod.api.npc.hit.NpcHitImpactHook
 import org.rsmod.api.npc.hit.NpcHitLandHook
+import org.rsmod.api.npc.hit.NpcHitQueueHook
 import org.rsmod.api.npc.hit.NpcHitpointsFloorHook
 import org.rsmod.api.npc.hit.modifier.NpcHitModifier
 import org.rsmod.api.npc.hit.modifier.StandardNpcHitModifier
@@ -915,6 +916,7 @@ constructor(
             Multibinder.newSetBinder(binder(), NpcHitpointsFloorHook::class.java)
             Multibinder.newSetBinder(binder(), NpcHitLandHook::class.java)
             Multibinder.newSetBinder(binder(), NpcHitImpactHook::class.java)
+            Multibinder.newSetBinder(binder(), NpcHitQueueHook::class.java)
             Multibinder.newSetBinder(binder(), PlayerInvUpdateHook::class.java)
             Multibinder.newSetBinder(binder(), PlayerPostTickHook::class.java)
             Multibinder.newSetBinder(binder(), PlayerGroundItemDropHook::class.java)

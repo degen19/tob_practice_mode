@@ -4,17 +4,21 @@ import jakarta.inject.Inject
 import kotlin.math.absoluteValue
 import kotlin.math.min
 import org.rsmod.api.npc.events.NpcHitEvents
+import org.rsmod.api.npc.hit.NpcHitQueueHook
 import org.rsmod.api.npc.hit.isStyleImmuneTo
 import org.rsmod.events.EventBus
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.hit.HitBuilder
 
-public class StandardNpcHitModifier @Inject constructor(private val eventBus: EventBus) :
+public class StandardNpcHitModifier
+@Inject
+constructor(private val eventBus: EventBus, private val queueHooks: Set<NpcHitQueueHook>) :
     NpcHitModifier {
     override fun HitBuilder.modify(target: Npc) {
         target.publishEvent(this)
         target.applyStyleImmunity(this)
         target.applyFlatArmour(this)
+        for (hook in queueHooks) hook.queued(target, this)
     }
 
     private fun Npc.publishEvent(hit: HitBuilder) {

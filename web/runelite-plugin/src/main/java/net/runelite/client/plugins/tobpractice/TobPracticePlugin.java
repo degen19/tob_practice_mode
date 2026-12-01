@@ -9,6 +9,7 @@ import net.runelite.api.GameState;
 import net.runelite.api.GraphicsObject;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.NPC;
+import net.runelite.api.Player;
 import net.runelite.api.Renderable;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.NpcDespawned;
@@ -23,16 +24,18 @@ import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
+import net.runelite.client.ui.overlay.OverlayManager;
 
 /**
  * The ToB Practice server's own plugin, bundled by the launcher: the features that need data only this server sends
  * (web/runelite-plugin/SERVER_DATA.md). Nylo Death Indicators: when any raider throws an attack that will kill a
  * nylocas, it's marked dead (NPC.setDead, which Nyloer reads) and no longer drawn or clicked on this screen.
+ * Predicted Hits: the damage each raider (or bot) throws on a tick shows over their head as their XP drop comes.
  */
 @PluginDescriptor(
 	name = "ToB Practice",
-	description = "ToB Practice server features: Nylo Death Indicators for the whole raid",
-	tags = {"tob", "theatre", "nylo", "nylocas", "death", "indicators"}
+	description = "ToB Practice server features: Nylo Death Indicators and Predicted Hits for the whole raid",
+	tags = {"tob", "theatre", "nylo", "nylocas", "death", "indicators", "predicted", "hit", "party"}
 )
 public class TobPracticePlugin extends Plugin
 {
@@ -50,6 +53,14 @@ public class TobPracticePlugin extends Plugin
 
 	@Inject
 	private TobPracticeConfig config;
+
+	@Inject
+	private OverlayManager overlayManager;
+
+	@Inject
+	private PredictedHitsOverlay predictedHitsOverlay;
+
+	private final PredictedHits predictedHits = new PredictedHits();
 
 	private final NyloDooms dooms = new NyloDooms();
 	private final RenderCallback renderCallback = new RenderCallback()
@@ -71,6 +82,7 @@ public class TobPracticePlugin extends Plugin
 	protected void startUp()
 	{
 		renderCallbackManager.register(renderCallback);
+		overlayManager.add(predictedHitsOverlay);
 		clientThread.invoke(this::baseline);
 	}
 
@@ -78,6 +90,7 @@ public class TobPracticePlugin extends Plugin
 	protected void shutDown()
 	{
 		renderCallbackManager.unregister(renderCallback);
+		overlayManager.remove(predictedHitsOverlay);
 		clientThread.invoke(this::reviveAll);
 	}
 
@@ -89,6 +102,17 @@ public class TobPracticePlugin extends Plugin
 			int varp = ServerData.NYLO_DOOM_FIRST + i;
 			dooms.baseline(varp, client.getVarpValue(varp));
 		}
+		predictedHits.clear();
+		for (int i = 0; i < ServerData.PARTY_HIT_COUNT; i++)
+		{
+			int varp = ServerData.PARTY_HIT_FIRST + i;
+			predictedHits.baseline(varp, client.getVarpValue(varp));
+		}
+	}
+
+	PredictedHits predictedHits()
+	{
+		return predictedHits;
 	}
 
 	private void reviveAll()
@@ -111,6 +135,7 @@ public class TobPracticePlugin extends Plugin
 		if (state == GameState.LOGIN_SCREEN || state == GameState.HOPPING)
 		{
 			dooms.clear();
+			predictedHits.clear();
 		}
 		else if (state == GameState.LOGGED_IN && dooms.isEmpty())
 		{
@@ -131,7 +156,21 @@ public class TobPracticePlugin extends Plugin
 	public void onVarbitChanged(VarbitChanged event)
 	{
 		int varp = event.getVarpId();
-		if (event.getVarbitId() != -1 || !ServerData.isNyloDoom(varp))
+		if (event.getVarbitId() != -1)
+		{
+			return;
+		}
+		if (ServerData.isPartyHit(varp))
+		{
+			int index = predictedHits.apply(varp, event.getValue(), System.currentTimeMillis());
+			Player local = client.getLocalPlayer();
+			if (index != -1 && !config.predictedHitsShowOwn() && local != null && local.getId() == index)
+			{
+				predictedHits.forget(index);
+			}
+			return;
+		}
+		if (!ServerData.isNyloDoom(varp))
 		{
 			return;
 		}

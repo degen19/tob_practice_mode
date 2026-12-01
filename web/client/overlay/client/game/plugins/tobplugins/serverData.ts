@@ -20,3 +20,15 @@ export function decodeNyloDoom(value: number): NyloDoom | undefined {
  * does in RuneLite. Empty while Nylo Death Indicators is off.
  */
 export const DOOMED_NYLOS = new Set<number>();
+
+/** tob_party_hit_0 .. tob_party_hit_7: the predicted hits' ring. */
+export const PARTY_HIT_VARPS: readonly number[] = Array.from({ length: 8 }, (_, i) => 7920 + i);
+
+export type PartyHit = { index: number; damage: number; serial: number };
+
+/** One hit varp: bits 0-10 the attacker's player index, 11-21 the damage thrown that tick, 22-29 a serial (never 0). */
+export function decodePartyHit(value: number): PartyHit | undefined {
+    const serial = (value >>> 22) & 0xff;
+    if (serial === 0) return undefined;
+    return { index: value & 0x7ff, damage: (value >>> 11) & 0x7ff, serial };
+}

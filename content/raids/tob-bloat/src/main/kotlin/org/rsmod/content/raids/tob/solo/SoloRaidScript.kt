@@ -51,6 +51,7 @@ import org.rsmod.plugin.scripts.ScriptContext
 class SoloRaidModule : PluginModule() {
     override fun bind() {
         addSetBinding<org.rsmod.api.npc.hit.NpcHitLandHook>(SoloLand::class.java)
+        addSetBinding<org.rsmod.api.npc.hit.NpcHitQueueHook>(PartyHits::class.java)
         addSetBinding<org.rsmod.api.npc.hit.NpcHitpointsFloorHook>(SoloFloor::class.java)
         addSetBinding<org.rsmod.api.death.PlayerDeathOverrideHook>(SoloDeath::class.java)
         addSetBinding<org.rsmod.api.death.NpcAttackValidateHook>(SoloAttackable::class.java)
@@ -92,6 +93,7 @@ constructor(
         SoloBarrier.onStarted = { room -> followIn(room) }
         SoloBarrier.partyOf = { p -> raids.partyOf?.invoke(p) }
         if (System.getenv("TOB_NODEATH") != null) org.rsmod.api.player.PracticeSettings.noDeaths = true
+        onEvent<GameLifecycle.LateCycle> { for (room in raids.byOwner.values) room.sendThrownHits() }
         onEvent<GameLifecycle.StartCycle> {
             for (p in raids.teleportedOut.toList()) if (p.isSlotAssigned) returnToLobby(p)
             raids.teleportedOut.clear()

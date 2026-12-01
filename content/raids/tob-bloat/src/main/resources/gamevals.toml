@@ -137,6 +137,14 @@ tob_nylo_doom_12 = 7912
 tob_nylo_doom_13 = 7913
 tob_nylo_doom_14 = 7914
 tob_nylo_doom_15 = 7915
+tob_party_hit_0 = 7920
+tob_party_hit_1 = 7921
+tob_party_hit_2 = 7922
+tob_party_hit_3 = 7923
+tob_party_hit_4 = 7924
+tob_party_hit_5 = 7925
+tob_party_hit_6 = 7926
+tob_party_hit_7 = 7927
 
 [gamevals.varbit]
 tob_lobby_entry = 64630

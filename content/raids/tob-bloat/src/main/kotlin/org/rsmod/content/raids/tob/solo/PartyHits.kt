@@ -1,0 +1,24 @@
+package org.rsmod.content.raids.tob.solo
+
+import jakarta.inject.Inject
+import org.rsmod.api.npc.hit.NpcHitQueueHook
+import org.rsmod.game.entity.Npc
+import org.rsmod.game.hit.HitBuilder
+
+/** Predicted hits: a hit a raider (or bot) queues on a room's NPC counts toward what that raider threw this tick. */
+class PartyHits @Inject constructor(private val raids: SoloRaids) : NpcHitQueueHook {
+    override fun queued(npc: Npc, hit: HitBuilder) {
+        val room = raids.forNpc(npc) ?: return
+        val attacker = room.attacker(hit) ?: return
+        room.thrownBy(attacker, hit.damage)
+    }
+}
+
+/** tob_party_hit_0 .. 7: the predicted hits' ring (web/runelite-plugin/SERVER_DATA.md). */
+internal val PARTY_HIT_VARPS =
+    listOf(
+        "varp.tob_party_hit_0", "varp.tob_party_hit_1", "varp.tob_party_hit_2", "varp.tob_party_hit_3",
+        "varp.tob_party_hit_4", "varp.tob_party_hit_5", "varp.tob_party_hit_6", "varp.tob_party_hit_7",
+    )
+internal const val PARTY_HIT_SERIAL_MAX = 0xff
+internal const val PARTY_HIT_DAMAGE_MAX = 0x7ff

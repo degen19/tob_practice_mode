@@ -666,6 +666,33 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     /** Players watching (a bot trio's spectators): they get the room's messages and its HUD. */
     val watchers = ArrayList<Player>()
 
+    private val thrown = LinkedHashMap<Player, Int>()
+    private var hitNext = 0
+    private var hitSerial = 0
+
+    /** [damage] that [attacker] queued on one of the room's NPCs this tick (their XP drop's hit). */
+    fun thrownBy(attacker: Player, damage: Int) {
+        thrown.merge(attacker, damage.coerceAtLeast(0), Int::plus)
+    }
+
+    /**
+     * Predicted hits: each attacker's damage thrown this tick, all their hits together, to everyone in the room
+     * (watchers too), one `tob_party_hit_*` varp each: bits 0-10 the attacker's player index, 11-21 the damage, 22-29
+     * a serial. Late in the cycle, so it goes out with the tick's XP drops.
+     */
+    fun sendThrownHits() {
+        if (thrown.isEmpty()) return
+        val viewers = (listOf(owner) + helpers + watchers).distinct().filter { it.isSlotAssigned && contains(it.coords) }
+        for ((attacker, damage) in thrown) {
+            hitSerial = hitSerial % PARTY_HIT_SERIAL_MAX + 1
+            val value = (attacker.slotId and 0x7ff) or (damage.coerceAtMost(PARTY_HIT_DAMAGE_MAX) shl 11) or (hitSerial shl 22)
+            val varp = PARTY_HIT_VARPS[hitNext]
+            hitNext = (hitNext + 1) % PARTY_HIT_VARPS.size
+            for (v in viewers) org.rsmod.api.player.vars.VarPlayerIntMapSetter.set(v, varp, value)
+        }
+        thrown.clear()
+    }
+
     fun rand(n: Int): Int = d.random.of(0, n - 1)
 
     fun rand(lo: Int, hi: Int): Int = d.random.of(lo, hi)

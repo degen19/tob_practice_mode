@@ -80,3 +80,43 @@ transmit = "OnSetAlways"
 id = "varp.tob_nylo_doom_15"
 scope = "Temp"
 transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_hit_0"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_hit_1"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_hit_2"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_hit_3"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_hit_4"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_hit_5"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_hit_6"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_hit_7"
+scope = "Temp"
+transmit = "OnSetAlways"

@@ -199,3 +199,23 @@ Keep the shared to-do list in `README.md` current: what's live, what each branch
   `~/IdeaProjects/OpenRune-Server`); device_bash sees it at `$HOME/mnt/OpenRune-Server`.
 - Don't run the server by hand while a batch is going: `batch.sh` returns early if the server's first build is slow,
   and the leftover server blocks the next start with "Address already in use".
+
+## Notes from the ToB Plugins agent (`room/browser-plugins`, 1 Dec)
+
+The owner asked me to build the server side of the plugins myself and leave you a note. Shared and other rooms' files
+this branch touches, all tested (numbers in each commit):
+
+- **Combat API (new hook):** `api/npc/.../hit/NpcHitQueueHook.kt`, called from `StandardNpcHitModifier` for every
+  hit queued on an npc once its damage is settled; bound in `EntityHitModule` and `GameTestScope` like
+  `NpcHitLandHook`. Nothing else in combat changed. The raid uses it for predicted hits (`PartyHits.kt`,
+  `SoloRoom.sendThrownHits`, written at `LateCycle`).
+- **Room starts (so ToB QoL's timers equal the in-game Duration):** Maiden is hidden from NPC info until room tick 0;
+  the Nylocas pillars' NPCs spawn on room tick 0 (not at build); Sotetseg, Xarpus and Verzik change to their fighting
+  forms on room tick 0; Xarpus's phase 2 is a one-tile walk, not a telejump (a jump re-added him, which clients saw as
+  a respawn). Files: `MaidenSolo`, `NyloSolo`, `SoteSolo`, `XarpusSolo`, `VerzikSolo`.
+- **Nylo death indicators:** `NyloSolo` no longer hides doomed nylos from NPC info (that turned raiders to face
+  south); it writes `tob_nylo_doom_*` varps and the clients hide them. The server's own wave numbers now default off.
+- **New varps** 7900-7927 (`tob_nylo_doom_*`, `tob_party_hit_*`) in tob-bloat's `gamevals.toml` and
+  `pack/configs/tob_plugins.toml`: deploying needs `rebuild-cache.flag`.
+- **Launcher:** includes `web/runelite-plugin` and bundles `tob-plugins.jar` onto RuneLite's classpath; the release
+  workflow runs its tests.

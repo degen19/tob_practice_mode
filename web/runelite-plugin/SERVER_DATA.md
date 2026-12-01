@@ -41,12 +41,11 @@ scope Temp, transmit OnSetAlways).
 
 ## 7. Party features
 
-Party slot `s` is 0-4, the HUD's order (`tob_client_p0` .. `p4`, your own is `tob_client_partyslot` - 1). Every member
-of the raid party gets every member's values, their own included.
+Every player in the room (watchers too) gets everyone's values, their own included.
 
 | Varp | Value |
 | --- | --- |
-| `tob_party_hit_0` .. `_4` | the damage of member `s`'s attack, on the tick it's thrown: bits 0-11 the damage (all its hits together: a scythe's three, a claw spec's four), bits 12-13 the style (0 melee, 1 ranged, 2 magic), bit 14 set = a special attack, bits 16-29 a serial |
+| `tob_party_hit_0` .. `_7` (7920-7927), live | predicted hits: the damage a raider (or bot) threw on a tick, all their hits together (a scythe's three, a claw spec's four), written on that tick (late in the cycle, with their XP drop) to the next varp in turn: bits 0-10 their player index, bits 11-21 the damage (capped at 2047), bits 22-29 a serial (1-255, wrapping to 1). Applied like the doom varps: only a change counts, oldest serial first |
 | `tob_party_spec_0` .. `_4` | a defence-reducing special attack of member `s` that landed (hit, not splashed): bits 0-15 the weapon's obj id, bits 16-29 a serial. Written on the tick it lands. |
 | `tob_party_veng` | bit `s` set while member `s` has vengeance active |
 | `tob_party_ping_0` .. `_4` | member `s`'s last tile ping: bits 0-13 x, bits 14-27 z, bits 28-29 level, all absolute (instance) coordinates |
