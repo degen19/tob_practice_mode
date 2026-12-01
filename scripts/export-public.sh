@@ -20,7 +20,7 @@ classes=$(grep -rhoE '^(data |enum |sealed |abstract |internal |private )*(class
 leaks=""
 for c in $classes; do
     [ ${#c} -ge 6 ] || continue
-    hits=$(grep -rlw --include=*.kt --include=*.kts "$c" . 2>/dev/null | grep -v '^./.git/' || true)
+    hits=$(grep -rlw --include=*.kt --include=*.kts --include=*.patch --include=*.sh --include=*.py --include=*.js --include=*.mjs "$c" . 2>/dev/null | grep -v '^./.git/' || true)
     [ -n "$hits" ] && leaks="$leaks\n$c: $hits"
 done
 for n in $names; do
