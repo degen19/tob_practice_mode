@@ -25,7 +25,7 @@ import kotlin.math.max
  *   into the "fighting" form there and come for you (melee ones to a tile straight beside you, ranged and magic ones to
  *   within 2). Only their own style hurts them; a wrong-style hit nulls one for whoever threw it, and after that nothing
  *   that player does hurts it - every hit of theirs shows its shield and a blue 0 (Blert's mechanics guide).
- * - A flicker changes style halfway down its lane (5 ticks in), and again 2 ticks later to its last style.
+ * - A flicker changes style halfway down its lane (5 ticks in), again 2 ticks later, and many once more at 26 ticks old.
  * - A big one splits into two small ones of random styles when it dies, killed or gone off. Every nylocas explodes
  *   52 ticks after it spawns (a big one 53), hurting anyone next to it (a big one: the 4x4 reaching 2 tiles west and south of its south-west tile).
  * - A pillar that falls hurts you for 25 to 35, and the nylocas that were on it come for you. When all four are down
@@ -948,21 +948,21 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             W(8, S("E", 45, 24, true, "R", "A"), S("S", 32, 9, false, "G", "SE"), S("S", 31, 9, false, "R", "SW"), S("W", 17, 25, false, "G", "NW"), S("W", 17, 24, false, "M", "A")),
             W(8, S("E", 46, 25, false, "G", "A"), S("E", 46, 24, false, "R", "NE"), S("S", 31, 9, true, "G", "SW"), S("W", 17, 25, false, "M", "NW"), S("W", 17, 24, false, "R", "A")),
             W(4, S("E", 46, 24, false, "GMRG", "NE"), S("S", 31, 9, false, "MGRG", "SW"), S("W", 17, 25, false, "RGRG", "NW")),
-            W(12, S("E", 45, 24, true, "GMG", "NE"), S("S", 31, 9, true, "GMGM", "SE"), S("W", 17, 24, true, "GMGM", "SW")),
-            W(8, S("E", 45, 24, true, "RGRG", "NW"), S("S", 31, 9, true, "RGRG", "SW"), S("W", 17, 24, true, "RGR", "A")),
+            W(12, S("E", 45, 24, true, "GMGM", "NE"), S("S", 31, 9, true, "GMGM", "SE"), S("W", 17, 24, true, "GMGM", "SW")),
+            W(8, S("E", 45, 24, true, "RGRG", "NW"), S("S", 31, 9, true, "RGRG", "SW"), S("W", 17, 24, true, "RGRG", "A")),
             W(12, S("E", 45, 24, true, "GMG", "A"), S("S", 31, 9, true, "GMGM", "SE"), S("W", 17, 24, true, "GMGM", "NE")),
-            W(16, S("E", 45, 24, true, "MRM", "NE"), S("S", 31, 9, true, "GRM", "A"), S("W", 17, 24, true, "MRM", "NW")),
+            W(16, S("E", 45, 24, true, "MRMR", "NE"), S("S", 31, 9, true, "GRM", "A"), S("W", 17, 24, true, "MRMR", "NW")),
             W(8, S("E", 46, 25, false, "RMRM", "NE"), S("E", 46, 24, false, "RMR", "A"), S("S", 32, 9, false, "MGMR", "SE"), S("S", 31, 9, false, "MRMR", "A"), S("W", 17, 25, false, "GRGM", "NW"), S("W", 17, 24, false, "GMRG", "SW")),
-            W(12, S("E", 45, 24, true, "GRM", "A"), S("S", 32, 9, false, "RGMG", "SE"), S("S", 31, 9, false, "GRMG", "SW"), S("W", 17, 24, true, "MRM", "SW")),
-            W(8, S("E", 45, 24, true, "GRM", "NE"), S("S", 31, 9, true, "RGM", "A"), S("W", 17, 25, false, "GRMR", "NW"), S("W", 17, 24, false, "RGRM", "SW")),
+            W(12, S("E", 45, 24, true, "GRM", "A"), S("S", 32, 9, false, "RGMG", "SE"), S("S", 31, 9, false, "GRMG", "SW"), S("W", 17, 24, true, "MRMR", "SW")),
+            W(8, S("E", 45, 24, true, "GRMR", "NE"), S("S", 31, 9, true, "RGM", "A"), S("W", 17, 25, false, "GRMR", "NW"), S("W", 17, 24, false, "RGRM", "SW")),
             W(8, S("E", 45, 24, true, "M", "A"), S("S", 31, 9, true, "G", "A"), S("W", 17, 24, true, "RGM", "A")),
             W(8, S("E", 45, 24, true, "GMGM", "SE"), S("S", 31, 9, true, "R", "SW"), S("W", 17, 24, true, "M", "A")),
             W(4, S("E", 45, 24, true, "G", "NE"), S("S", 31, 9, true, "MGMR", "SW"), S("W", 17, 24, true, "G", "A")),
-            W(8, S("E", 45, 24, true, "GMGM", "SE"), S("S", 31, 9, true, "MGR", "A"), S("W", 17, 24, true, "G", "NW")),
+            W(8, S("E", 45, 24, true, "GMGM", "SE"), S("S", 31, 9, true, "MGRG", "A"), S("W", 17, 24, true, "G", "NW")),
             W(4, S("E", 46, 25, false, "GMGM", "NE"), S("E", 46, 24, false, "RGMR", "SE"), S("S", 32, 9, false, "MRMG", "SE"), S("S", 31, 9, false, "GMRG", "SW"), S("W", 17, 25, false, "MGMR", "NW"), S("W", 17, 24, false, "RMGM", "A")),
-            W(4, S("E", 46, 25, false, "GRM", "NE"), S("E", 46, 24, false, "RMGM", "A"), S("S", 31, 9, true, "M", "SE"), S("W", 17, 25, false, "MRGR", "A"), S("W", 17, 24, false, "RMRM", "SW")),
-            W(4, S("E", 46, 24, true, "G", "A"), S("S", 32, 9, false, "MRM", "SE"), S("S", 31, 9, false, "GRMG", "SW"), S("W", 17, 24, true, "RMR", "SW")),
-            W(0, S("E", 46, 25, false, "GRGR", "NE"), S("E", 46, 24, false, "RMR", "SE"), S("S", 32, 9, false, "MGR", "SE"), S("S", 31, 9, false, "GMR", "SW"), S("W", 17, 25, false, "MRG", "NW"), S("W", 17, 24, false, "RMR", "SW")),
+            W(4, S("E", 46, 25, false, "GRMG", "NE"), S("E", 46, 24, false, "RMGM", "A"), S("S", 31, 9, true, "M", "SE"), S("W", 17, 25, false, "MRGR", "A"), S("W", 17, 24, false, "RMRM", "SW")),
+            W(4, S("E", 46, 24, true, "G", "A"), S("S", 32, 9, false, "MRMG", "SE"), S("S", 31, 9, false, "GRMG", "SW"), S("W", 17, 24, true, "RMRM", "SW")),
+            W(0, S("E", 46, 25, false, "GRGR", "NE"), S("E", 46, 24, false, "RMRM", "SE"), S("S", 32, 9, false, "MGRM", "SE"), S("S", 31, 9, false, "GMRM", "SW"), S("W", 17, 25, false, "MRGR", "NW"), S("W", 17, 24, false, "RMRG", "SW")),
             )
 
         @Suppress("FunctionName")
