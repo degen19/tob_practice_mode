@@ -1,0 +1,29 @@
+# ToB Practice: the launcher's RuneLite plugin
+
+One RuneLite plugin, **ToB Practice**, for the features that need data only this server sends (`SERVER_DATA.md`).
+Everything else players get from their own RuneLite and Plugin Hub plugins.
+
+- **Nylo Death Indicators** (on by default; the plugin's settings can turn it off): when any raider throws an attack
+  that will kill a nylocas, it's marked dead (`NPC.setDead`, which the Hub's Nyloer reads) and this client stops
+  drawing it, its hitsplats and health bar, its menu options and the nylocas death graphics. It comes back if the
+  hit never lands. The server writes the `tob_nylo_doom_*` varps (7900-7915) to everyone in the room.
+
+## How it ships
+
+The launcher carries `tob-plugins.jar` inside its own jar (`web/launcher` includes this build), writes it to
+`~/.tobpractice/plugins/` and puts it on RuneLite's classpath. RuneLite loads every `@PluginDescriptor` class under
+`net.runelite.client.plugins` on its classpath as a core plugin, so it shows up in the plugin list with no developer
+mode or sideloading. The player's normal RuneLite never sees it.
+
+## Building
+
+```
+cd web/runelite-plugin && ../../gradlew test jar
+cd web/launcher && ../../gradlew test jar     # bundles the plugin
+```
+
+Compiled against RuneLite 1.13.7 (`repo.runelite.net`), the version `server.json` pins; move both together.
+
+Tested: RuneLite 1.13.7 started by the launcher (under Xvfb) lists ToB Practice, enabled, with its settings; its
+varp array is 65660 long on this server's cache (the highest varp id + 1), so 7900-7915 fit. The doom logic has unit
+tests (6). Not yet run in a raid in RuneLite: logging in needs the client's terms prompt accepted.

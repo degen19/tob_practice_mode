@@ -40,6 +40,9 @@ A small Java app (`launcher/`). On each start it:
 
 Patch points are found by what the code does, never by obfuscated names (`Patches.java`).
 
+It also puts the server's own RuneLite plugin, **ToB Practice** (`runelite-plugin/`), on RuneLite's classpath, where
+it loads as a core plugin: it carries the features fed by this server's varps (Nylo Death Indicators so far).
+
 The served jav_config sets `param=30=true`. That keeps the username and password login: after
 Existing User the client shows Jagex's "The move is almost here" notice, and its Login button opens
 the username and password box (the notice is the client's own and can't be hidden). It also

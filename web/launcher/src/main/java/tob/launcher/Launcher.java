@@ -35,6 +35,7 @@ public final class Launcher {
     private static final String RUNELITE_MAIN = "net.runelite.client.RuneLite";
     private static final String CLIENT_JAR_PREFIX = "client-";
     private static final String INJECTED_JAR_PREFIX = "injected-client-";
+    private static final String PLUGINS_JAR = "tob-plugins.jar";
     private static final Path HOME = Path.of(System.getProperty("user.home"), ".tobpractice");
 
     private final HttpClient http = HttpClient.newBuilder()
@@ -87,7 +88,9 @@ public final class Launcher {
         }
 
         status.step("Starting RuneLite");
-        Process client = startClient(config, bootstrap, classpath);
+        List<Path> clientClasspath = new ArrayList<>(classpath);
+        clientClasspath.add(bundledPlugins());
+        Process client = startClient(config, bootstrap, clientClasspath);
         status.done("RuneLite is starting. You can close this window.");
         if (options.headless) {
             System.exit(client.waitFor());
@@ -242,6 +245,25 @@ public final class Launcher {
             builder.redirectErrorStream(true).redirectOutput(logs.resolve("client.log").toFile());
         }
         return builder.start();
+    }
+
+    /**
+     * The server's own RuneLite plugin (web/runelite-plugin), shipped inside this jar. On RuneLite's classpath it loads
+     * as a core plugin, so it needs no developer mode or Plugin Hub.
+     */
+    private static Path bundledPlugins() throws IOException {
+        byte[] jar;
+        try (InputStream in = Launcher.class.getResourceAsStream("/" + PLUGINS_JAR)) {
+            if (in == null) {
+                throw new IllegalStateException("this launcher was built without " + PLUGINS_JAR);
+            }
+            jar = in.readAllBytes();
+        }
+        Path target = Files.createDirectories(HOME.resolve("plugins")).resolve(PLUGINS_JAR);
+        if (!Files.exists(target) || !java.util.Arrays.equals(Files.readAllBytes(target), jar)) {
+            Files.write(target, jar);
+        }
+        return target;
     }
 
     private static String ownJar() {

@@ -19,6 +19,9 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      - name: Test the bundled RuneLite plugin
+        working-directory: web/runelite-plugin
+        run: ../../gradlew --no-daemon test
       - name: Test and build
         working-directory: web/launcher
         run: ../../gradlew --no-daemon test jar
