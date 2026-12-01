@@ -33,6 +33,21 @@ This chat must be linked to the owner's computer (the Claude desktop app). The s
 - Check with `md5sum` that the PC's files match main before and after.
 - Before going live, delete `.data/dev-any-password.flag`.
 
+## Test builds on the owner's PC (no bots, as the UK world)
+
+The sandbox runs out of memory building the public tree, so test it on the owner's PC: `.test\test.bat` there (he
+leaves it open) builds whatever you drop in and runs checks on port 43694, never touching his server.
+
+1. `scripts/pc-test/pack.sh tN` (the public tree of HEAD as `/mnt/user-data/outputs/tN.tgz`).
+2. Commit it to `~/IdeaProjects/OpenRune-Server/.test/trees/tN.tgz`.
+3. On the PC: `printf 'tree=tN\nchecks=smoke barrier\n' > .test/request.txt` (checks are `.test/checks/<name>.mjs`,
+   copies of `scripts/pc-test/checks`).
+4. Read `.test/status.txt` for progress and `.test/result.txt` for PASS/FAIL; the tree's `build.log` and
+   `server.log` are in `.test/trees/tN`.
+
+`.test/game.yml` is his `game.yml` with game-port 43694, link-port 9191 and tob-bots true (so `::tob` works for the
+checks; the bots module isn't in the tree either way).
+
 ## Releasing the UK world (the public server)
 
 Actions -> "UK - release" (`deploy/uk/README.md`). The owner's rules for releases you start (not ones he starts):
