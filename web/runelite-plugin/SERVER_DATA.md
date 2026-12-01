@@ -15,7 +15,7 @@ value still change the varp (a client only sees changes); each counts 1, 2, ... 
 
 ## 4. Room timers and splits (no server data)
 
-ToB QoL's room times (in the browser, and the Hub plugin in RuneLite) read only what the game itself sends, so there
+ToB QoL's room times (in the browser, in the launcher's plugin, and the Hub plugin in RuneLite) read only what the game itself sends, so there
 are no varps for them. The server sends those signals as the game does, on room tick 0 (the tick its `Duration`
 counts from): Maiden's NPC appears, the Nylocas pillars' NPCs spawn, Sotetseg, Xarpus and Verzik change to their
 fighting forms, Xarpus's phase 2 is a change of form (with a step, not a jump), and every room ends on "Wave '<room>'

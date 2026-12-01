@@ -14,7 +14,20 @@ import net.runelite.api.Renderable;
 import net.runelite.api.MenuAction;
 import net.runelite.api.Tile;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.Actor;
+import net.runelite.api.ChatMessageType;
+import net.runelite.api.events.AnimationChanged;
+import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
+import net.runelite.api.events.GameTick;
+import net.runelite.api.events.NpcChanged;
+import net.runelite.api.events.OverheadTextChanged;
+import net.runelite.api.events.ScriptCallbackEvent;
+import net.runelite.client.chat.ChatColorType;
+import net.runelite.client.chat.ChatMessageBuilder;
+import net.runelite.client.chat.ChatMessageManager;
+import net.runelite.client.chat.QueuedMessage;
+import net.runelite.client.util.Text;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.NpcDespawned;
 import net.runelite.api.events.NpcSpawned;
@@ -50,12 +63,14 @@ import java.util.Map;
  * nylocas, it's marked dead (NPC.setDead, which Nyloer reads) and no longer drawn or clicked on this screen.
  * Predicted Hits: the damage each raider (or bot) throws on a tick shows over their head as their XP drop comes.
  * Special Attack Counter: every raider's specs on the boss, counted per weapon in infoboxes, with spec drops.
+ * Room Timers: ToB QoL's room times and splits, which start over on the server's Restart room; while on, ToB QoL's
+ * own room times are hidden.
  * Party: Party's vengeance icon over every raider who has it up, and its tile pings, sent as a click on the raid's
  * tob_ping button and drawn for everyone in the room.
  */
 @PluginDescriptor(
 	name = "ToB Practice",
-	description = "ToB Practice server features: Nylo Death Indicators, Predicted Hits, the raid's spec counter, vengeance and tile pings",
+	description = "ToB Practice server features: Nylo Death Indicators, Predicted Hits, the raid's spec counter, vengeance, tile pings and room timers",
 	tags = {"tob", "theatre", "nylo", "nylocas", "death", "indicators", "predicted", "hit", "party", "vengeance", "ping"}
 )
 public class TobPracticePlugin extends Plugin
@@ -90,9 +105,111 @@ public class TobPracticePlugin extends Plugin
 	@Inject
 	private KeyManager keyManager;
 
+	@Inject
+	private ChatMessageManager chatMessageManager;
+
+	@Inject
+	private RoomTimeOverlay roomTimeOverlay;
+
+	/** TOB_CLIENT_WAVEPROGRESS_TYPE: 0 while no fight is on, 1 in a fight, 2 while the boss can't be hurt. */
+	private static final int TOB_CLIENT_WAVEPROGRESS_TYPE = 6447;
+	/** The sender our room-time chat lines carry, so ToB QoL's copies can be told from ours and hidden. */
+	private static final String ROOM_TIMES_SENDER = "ToB Practice";
+	/** ToB QoL's room-time outputs, hidden while ours are on so the times don't show twice. */
+	private static final Set<String> TOB_QOL_TIME_CLASSES = Set.of(
+		"com.tobqol.timetracking.RoomTimeOverlay", "com.tobqol.timetracking.RoomInfoBox", "com.tobqol.timetracking.TotalTimeInfoBox");
+	/** ToB QoL's room-time chat lines, tags stripped: a split line or a "Room Complete" line. */
+	private static final java.util.regex.Pattern TOB_QOL_TIME_LINE = java.util.regex.Pattern.compile(
+		"^((70%|50%|30%|Waves|Cleanup|Boss|66%|33%|Exhumeds|Screech|P1|Reds|P2|Down \\d+) - \\d+:\\d{2}\\.\\d"
+			+ "|(Maiden|Bloat|Nylocas|Sotetseg|Xarpus|Verzik) - Room Complete - )");
+
+	private final RoomTimers roomTimers = new RoomTimers(new RoomTimers.Host()
+	{
+		@Override
+		public int tick()
+		{
+			return client.getTickCount();
+		}
+
+		@Override
+		public RoomTimers.Settings settings()
+		{
+			return timerSettings;
+		}
+
+		@Override
+		public Iterable<int[]> playerRealTiles()
+		{
+			List<int[]> out = new ArrayList<>();
+			for (Player p : client.getTopLevelWorldView().players())
+			{
+				if (p != null && p.getLocalLocation() != null)
+				{
+					WorldPoint real = WorldPoint.fromLocalInstance(client, p.getLocalLocation());
+					out.add(new int[]{real.getX(), real.getY()});
+				}
+			}
+			return out;
+		}
+
+		@Override
+		public void sendChat(List<String[]> parts)
+		{
+			ChatMessageBuilder builder = new ChatMessageBuilder();
+			for (String[] part : parts)
+			{
+				if (!part[0].isEmpty())
+				{
+					builder.append(Color.RED, part[0]);
+				}
+				builder.append(ChatColorType.NORMAL).append(part[1]);
+			}
+			chatMessageManager.queue(QueuedMessage.builder().type(ChatMessageType.GAMEMESSAGE).sender(ROOM_TIMES_SENDER)
+				.runeLiteFormattedMessage(builder.build()).build());
+		}
+	});
+
+	private final RoomTimers.Settings timerSettings = new RoomTimers.Settings()
+	{
+		@Override
+		public TimeDisplayType displayRoomTimes()
+		{
+			return config.displayRoomTimes();
+		}
+
+		@Override
+		public boolean displayTimeSplits()
+		{
+			return config.displayTimeSplits();
+		}
+
+		@Override
+		public boolean roomTimeValidation()
+		{
+			return config.roomTimeValidation();
+		}
+
+		@Override
+		public boolean displayTotalTime()
+		{
+			return config.displayTotalTime();
+		}
+
+		@Override
+		public boolean trackDowns()
+		{
+			return config.trackDowns();
+		}
+	};
+
+	private final List<RoomTimeInfoBox> roomBoxes = new ArrayList<>();
+	private String roomBoxesShown = "";
+	private final Set<Long> hiddenTobQolLines = new java.util.HashSet<>();
+
 	/** TOB_CLIENT_PARTYSTATUS: 2 while in the raid, the raiders the server takes pings from. */
 	private static final int TOB_CLIENT_PARTYSTATUS = 6440;
 	private static final int IN_RAID = 2;
+	private static final int SPECTATING = 3;
 	/** The sound PartyPlugin plays on a ping. */
 	private static final int PING_SOUND = 3790;
 
@@ -172,6 +289,7 @@ public class TobPracticePlugin extends Plugin
 		overlayManager.add(specDropOverlay);
 		overlayManager.add(partyStatusOverlay);
 		overlayManager.add(partyPingOverlay);
+		overlayManager.add(roomTimeOverlay);
 		keyManager.registerKeyListener(pingHotkeyListener);
 		clientThread.invoke(this::baseline);
 	}
@@ -184,6 +302,12 @@ public class TobPracticePlugin extends Plugin
 		overlayManager.remove(specDropOverlay);
 		overlayManager.remove(partyStatusOverlay);
 		overlayManager.remove(partyPingOverlay);
+		overlayManager.remove(roomTimeOverlay);
+		clientThread.invoke(() ->
+		{
+			roomTimers.reset();
+			syncRoomBoxes();
+		});
 		keyManager.unregisterKeyListener(pingHotkeyListener);
 		pingHotkeyPressed = false;
 		pendingPings.clear();
@@ -323,6 +447,8 @@ public class TobPracticePlugin extends Plugin
 			dooms.clear();
 			predictedHits.clear();
 			clearSpecs();
+			roomTimers.reset();
+			syncRoomBoxes();
 		}
 		else if (state == GameState.LOGGED_IN && dooms.isEmpty())
 		{
@@ -341,11 +467,17 @@ public class TobPracticePlugin extends Plugin
 		{
 			clientThread.invoke(this::reviveAll);
 		}
+		if (event.getKey().equals("displayTimeSplits"))
+		{
+			clientThread.invoke(() -> roomTimers.onSplitsShownChanged(config.displayTimeSplits()));
+		}
 		clientThread.invoke(() ->
 		{
 			specBoxes.values().forEach(infoBoxManager::removeInfoBox);
 			specBoxes.clear();
 			syncSpecBoxes();
+			roomBoxesShown = null;
+			syncRoomBoxes();
 		});
 	}
 
@@ -366,6 +498,8 @@ public class TobPracticePlugin extends Plugin
 		{
 			clearSpecs();
 			reviveAll();
+			roomTimers.restartRoom();
+			syncRoomBoxes();
 			return;
 		}
 		if (ServerData.isPartyPingFrom(varp))
@@ -404,6 +538,13 @@ public class TobPracticePlugin extends Plugin
 	public void onNpcSpawned(NpcSpawned event)
 	{
 		NPC npc = event.getNpc();
+		int status = client.getVarbitValue(TOB_CLIENT_PARTYSTATUS);
+		if (status == IN_RAID || status == SPECTATING)
+		{
+			roomTimers.setRegion(currentRegion(), instanceKey());
+		}
+		WorldPoint real = npc.getLocalLocation() == null ? null : WorldPoint.fromLocalInstance(client, npc.getLocalLocation());
+		roomTimers.onNpcSpawned(npc.getIndex(), npc.getId(), npc.getName(), real == null ? 0 : real.getX(), real == null ? 0 : real.getY());
 		if (dooms.isDoomed(npc.getIndex()) && config.nyloDeathIndicators())
 		{
 			npc.setDead(true);
@@ -413,6 +554,7 @@ public class TobPracticePlugin extends Plugin
 	@Subscribe
 	public void onNpcDespawned(NpcDespawned event)
 	{
+		roomTimers.onNpcDespawned(event.getNpc().getIndex(), event.getNpc().getId());
 		if (event.getNpc().isDead() && specCounters.npcDied(event.getNpc().getIndex()))
 		{
 			syncSpecBoxes();
@@ -506,6 +648,156 @@ public class TobPracticePlugin extends Plugin
 			case 12: return config.emberlightThreshold();
 			case 13: return config.ayakThreshold();
 			default: return 0;
+		}
+	}
+
+	RoomTimers roomTimers()
+	{
+		return roomTimers;
+	}
+
+	boolean inRaid()
+	{
+		int status = client.getVarbitValue(TOB_CLIENT_PARTYSTATUS);
+		return status == IN_RAID || status == SPECTATING;
+	}
+
+	/** The ToB room the local player stands in, by the region its instance was copied from; -1 outside one. */
+	private int currentRegion()
+	{
+		Player local = client.getLocalPlayer();
+		if (local == null || local.getLocalLocation() == null || !client.getTopLevelWorldView().isInstance())
+		{
+			return -1;
+		}
+		int region = WorldPoint.fromLocalInstance(client, local.getLocalLocation()).getRegionID();
+		return RoomTimers.REGIONS.contains(region) ? region : -1;
+	}
+
+	private String instanceKey()
+	{
+		return client.getTopLevelWorldView().getBaseX() + "," + client.getTopLevelWorldView().getBaseY();
+	}
+
+	@Subscribe
+	public void onGameTick(GameTick event)
+	{
+		if (client.getVarbitValue(TOB_CLIENT_PARTYSTATUS) <= 1)
+		{
+			roomTimers.reset();
+		}
+		else
+		{
+			roomTimers.setRegion(currentRegion(), instanceKey());
+			roomTimers.onGameTick(client.getVarbitValue(TOB_CLIENT_WAVEPROGRESS_TYPE));
+		}
+		syncRoomBoxes();
+		hideTobQolTimes();
+	}
+
+	@Subscribe
+	public void onNpcChanged(NpcChanged event)
+	{
+		roomTimers.onNpcChanged(event.getNpc().getId(), event.getNpc().getName());
+	}
+
+	@Subscribe
+	public void onAnimationChanged(AnimationChanged event)
+	{
+		Actor actor = event.getActor();
+		if (actor instanceof NPC)
+		{
+			roomTimers.onAnimation(actor.getAnimation(), actor.getName());
+		}
+		else if (actor instanceof Player)
+		{
+			roomTimers.onAnimation(actor.getAnimation(), null);
+		}
+	}
+
+	@Subscribe
+	public void onOverheadTextChanged(OverheadTextChanged event)
+	{
+		if (event.getActor() instanceof NPC)
+		{
+			roomTimers.onOverheadText(event.getActor().getName());
+		}
+	}
+
+	@Subscribe
+	public void onChatMessage(ChatMessage event)
+	{
+		if (event.getType() != ChatMessageType.GAMEMESSAGE)
+		{
+			return;
+		}
+		String stripped = Text.removeTags(event.getMessage());
+		if (config.displayRoomTimes() != TimeDisplayType.OFF && !ROOM_TIMES_SENDER.equals(event.getSender())
+			&& TOB_QOL_TIME_LINE.matcher(stripped).find() && event.getMessageNode() != null)
+		{
+			hiddenTobQolLines.add((long) event.getMessageNode().getId());
+			clientThread.invokeLater(client::refreshChat);
+			return;
+		}
+		roomTimers.onChatMessage(stripped);
+	}
+
+	/** Hides ToB QoL's copies of our room-time chat lines, as RuneLite's Chat Filter hides a line. */
+	@Subscribe
+	public void onScriptCallbackEvent(ScriptCallbackEvent event)
+	{
+		if (!"chatFilterCheck".equals(event.getEventName()) || hiddenTobQolLines.isEmpty())
+		{
+			return;
+		}
+		int[] intStack = client.getIntStack();
+		int size = client.getIntStackSize();
+		if (hiddenTobQolLines.contains((long) intStack[size - 1]))
+		{
+			intStack[size - 3] = 0;
+		}
+	}
+
+	/** While our room times are on, ToB QoL's live overlay and room infoboxes go, so the times show once. */
+	private void hideTobQolTimes()
+	{
+		if (config.displayRoomTimes() == TimeDisplayType.OFF)
+		{
+			return;
+		}
+		overlayManager.removeIf(o -> TOB_QOL_TIME_CLASSES.contains(o.getClass().getName()));
+		infoBoxManager.removeIf(b -> TOB_QOL_TIME_CLASSES.contains(b.getClass().getName()));
+	}
+
+	/** Our room infoboxes, rebuilt when what they'd show changes. */
+	private void syncRoomBoxes()
+	{
+		List<RoomTimers.Box> boxes = new ArrayList<>();
+		if (config.displayRoomTimes().isInfobox())
+		{
+			boxes.addAll(roomTimers.infoBoxes);
+			if (roomTimers.totalBox != null && config.displayTotalTime())
+			{
+				boxes.add(roomTimers.totalBox);
+			}
+		}
+		StringBuilder key = new StringBuilder();
+		for (RoomTimers.Box b : boxes)
+		{
+			key.append(b.name).append('|').append(b.text).append('|').append(b.tooltip).append('\n');
+		}
+		if (key.toString().equals(roomBoxesShown))
+		{
+			return;
+		}
+		roomBoxesShown = key.toString();
+		roomBoxes.forEach(infoBoxManager::removeInfoBox);
+		roomBoxes.clear();
+		for (RoomTimers.Box b : boxes)
+		{
+			RoomTimeInfoBox box = new RoomTimeInfoBox(itemManager.getImage(b.image), this, b);
+			roomBoxes.add(box);
+			infoBoxManager.addInfoBox(box);
 		}
 	}
 

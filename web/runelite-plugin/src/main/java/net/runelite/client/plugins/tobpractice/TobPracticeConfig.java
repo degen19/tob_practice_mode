@@ -268,4 +268,95 @@ public interface TobPracticeConfig extends Config
 	{
 		return true;
 	}
+
+	@ConfigSection(
+		name = "Room Timers",
+		description = "ToB QoL's room times and splits, started over by the server's Restart room",
+		position = 4
+	)
+	String ROOM_TIMERS = "roomTimers";
+
+	@ConfigItem(
+		keyName = "displayRoomTimes",
+		name = "Display Room Times",
+		description = "- Display live time for each room's boss<br>* While on, ToB QoL's own room times are hidden, so they don't show twice<br>* Please note that this will not show splits on rooms that reveal mechanics until the room has ended (Bloat downs)",
+		section = ROOM_TIMERS,
+		position = 0
+	)
+	default TimeDisplayType displayRoomTimes()
+	{
+		return TimeDisplayType.OFF;
+	}
+
+	@ConfigItem(
+		keyName = "displayTimeSplits",
+		name = "Display Splits",
+		description = "- Displays the splits in the room where tracked<br>- Example: [50s - 1:02.4]",
+		section = ROOM_TIMERS,
+		position = 1
+	)
+	default boolean displayTimeSplits()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "displayTimeSplitDifferences",
+		name = "Display Split Differences",
+		description = "- Displays the difference in time between each split<br>- Example: [50s - 1:02.4 (0:24.6)]",
+		section = ROOM_TIMERS,
+		position = 2
+	)
+	default boolean displayTimeSplitDifferences()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		keyName = "roomTimeValidation",
+		name = "Validate Room Completion",
+		description = "- Displays the room completion time that the plugin tracks independently to validate plugin timing",
+		section = ROOM_TIMERS,
+		position = 3
+	)
+	default boolean roomTimeValidation()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		keyName = "shrunkLiveTimerDesign",
+		name = "Shrunk Live Timer Size",
+		description = "- Live timer overlay with Plain San Serif at a font size of 11 to minimize the overlay size",
+		section = ROOM_TIMERS,
+		position = 4
+	)
+	default boolean shrunkLiveTimerDesign()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		keyName = "displayTotalTime",
+		name = "Display Total Time",
+		description = "- Display an infobox showing the cumulative time of all completed rooms",
+		section = ROOM_TIMERS,
+		position = 5
+	)
+	default boolean displayTotalTime()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		keyName = "trackDowns",
+		name = "Track Bloat Downs",
+		description = "- Track the Bloat downs in chat/tooltip after room completion<br>* Must have the Chat/Infobox Data Tracking enabled",
+		section = ROOM_TIMERS,
+		position = 6
+	)
+	default boolean trackDowns()
+	{
+		return false;
+	}
 }

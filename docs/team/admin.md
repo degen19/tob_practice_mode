@@ -219,7 +219,9 @@ this branch touches, all tested (numbers in each commit):
   server's overhead wave labels were removed) - `PracticeSettings.nyloWaveLabels` / `nyloDeathIndicators` deleted
   (shared file `api/player/.../PracticeSettings.kt`); `GroupSettings` keeps its two fields so saved setups load.
 - **Restart room resets the plugins:** `SoloRoom.reset()` (Restart room, a bot team's restart, or a death) bumps
-  `tob_room_attempt` (7980); the clients drop that attempt's room timers, spec counts and nylo deaths.
+  `tob_room_attempt` (7980); the clients drop that attempt's room timers, spec counts and nylo deaths. It also puts
+  the ToB HUD's bar back to "no fight" for everyone with the room (`hud()` skips a player a death put outside, which
+  left the bar on "fight" and made the timers start the next attempt early).
 - **New varps** 7900-7980 (`tob_nylo_doom_*`, `tob_party_hit_*`, `tob_party_spec_*`, `tob_party_veng_*`,
   `tob_party_ping_*`, `tob_room_attempt`), interface `tob_ping` (1135, opened with the ToB HUD in `toplevel_osrs_stretch:helper`),
   clientscript `tob_ping_init` (45627) and

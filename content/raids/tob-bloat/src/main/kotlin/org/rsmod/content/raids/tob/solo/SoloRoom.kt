@@ -394,8 +394,12 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
      */
     private fun newAttempt() {
         attempt = attempt % ROOM_ATTEMPT_MAX + 1
-        for (p in (listOf(owner) + helpers + watchers).distinct()) {
-            if (p.isSlotAssigned) org.rsmod.api.player.vars.VarPlayerIntMapSetter.set(p, "varp.tob_room_attempt", attempt)
+        val members = listOf(owner) + helpers
+        for (p in (members + watchers).distinct()) {
+            if (!p.isSlotAssigned) continue
+            org.rsmod.api.player.vars.VarPlayerIntMapSetter.set(p, "varp.tob_room_attempt", attempt)
+            // no fight is on until the new attempt starts: hud() skips anyone a death put outside the room
+            if (TobHud.isOpen(p)) TobHud.update(p, null, members)
         }
     }
 

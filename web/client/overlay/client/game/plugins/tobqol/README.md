@@ -17,7 +17,8 @@ A port of the Plugin Hub's ToB QoL (damencs/tob-qol, commit 3715d6a), the parts 
   66% / 33%, Xarpus exhumeds / screech, Verzik P1 / reds / P2. A room starts on the game's own signal for it (the
   entry line, Maiden or the pillars appearing, a boss changing form) and ends on its "Wave '...' complete!" message;
   a start known only from the room status is marked `*`, as in ToB QoL. A room that starts over (the potato's
-  Restart room, or a death; the server's `tob_room_attempt`) drops that room's splits, infobox and share of the total. Two differences: the screech is kept without the plugin's sound-clip setting (not ported), and chat lines
+  Restart room, or a death; the server's `tob_room_attempt`) drops that room's splits, infobox and share of the
+  total. Two differences: the screech is kept without the plugin's sound-clip setting (not ported), and chat lines
   are only ever local game messages.
 
 Tested against the server's own `Duration` in bot and autopilot rooms: Maiden 1:27.0, Bloat 0:46.2, Xarpus 2:33.6,

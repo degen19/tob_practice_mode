@@ -41,3 +41,7 @@ varp array is 65660 long on this server's cache (the highest varp id + 1), so 79
 watched from RuneLite (debug build): 198 dooms arrived, 196 found their nylocas and set it dead, all 196 were still
 dead when they despawned, and the draw callback skipped them throughout; the other 2 came before their nylocas was in
 view, which a spawn now picks up. Unit tests for the doom logic (6).
+- **Room Timers** (its own settings section, off by default as in ToB QoL): ToB QoL's room times and splits (live
+  overlay, infoboxes with a total, chat lines; the same settings), which start over when the server restarts the room
+  (`tob_room_attempt`), unlike the Hub plugin's. While ours are on, ToB QoL's room-time overlay, room infoboxes and
+  room-time chat lines are hidden, so the times show once and ours win; the rest of ToB QoL is untouched.
