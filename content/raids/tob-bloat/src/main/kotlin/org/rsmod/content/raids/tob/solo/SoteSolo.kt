@@ -67,6 +67,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
     /** The maze floor in the room (by column, row): plain between mazes, dark while one is on. */
     private val floor = HashMap<Pair<Int, Int>, LocInfo>()
+    private var triggered: Pair<Int, Int>? = null
 
     override fun build() {
         crossPractice = false
@@ -334,8 +335,9 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
     private fun mazeTick() {
         val m = maze ?: return
+        untrigger()
         val since = now - mazeAt
-        val p = player()
+        val p = present()
         if (since == TELEPORT && p != null) {
             under = true
             p.clearQueue("queue.hit")
@@ -362,8 +364,8 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val onMaze = x in 0 until W && y in 0 until H
         // every tick on a wrong tile: the sim's maze hit for your hitpoints, never more than you have (so it can be tick-eaten)
         if (onMaze && !m[x][y]) {
-            p.soundSynth(TILE_SOUND)
-            hurt(p, minOf(org.rsmod.content.raids.tob.bloat.sote.SoteEngine.mazeDmg(p.hitpoints), p.hitpoints))
+            trigger(x, y)
+            hurt(p, minOf(org.rsmod.content.raids.tob.bloat.sote.SoteEngine.mazeDmg(p.hitpoints), p.hitpoints.coerceAtLeast(1)))
         }
         tornadoTick(p, onMaze && y >= TORNADO_ROW)
         if (crossed >= 0) {
@@ -419,6 +421,23 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         return true
     }
 
+    /** A wrong tile up top you're on, for this tick: the triggered tile, its blast and its sound (as the game's). */
+    private fun trigger(x: Int, y: Int) {
+        val tile = CoordGrid(OVER_X + x, OVER_Y + y, 0)
+        floor.remove(x to y)?.let { delLoc(it) }
+        floor[x to y] = loc(SoteRules.TRIGGERED_TILE, tile, shape = LocShape.GroundDecor)
+        triggered = x to y
+        gfx(SoteRules.TRIGGERED_GFX, tile)
+        sound(SoteRules.TRIGGERED_SOUND, tile, SoteRules.TRIGGERED_SOUND_RADIUS)
+    }
+
+    private fun untrigger() {
+        val xy = triggered ?: return
+        triggered = null
+        floor.remove(xy)?.let { delLoc(it) }
+        floor[xy] = loc(DARK, CoordGrid(OVER_X + xy.first, OVER_Y + xy.second, 0), shape = LocShape.GroundDecor)
+    }
+
     /** The glow above on the tile the chosen player stands on below (off the maze: none). */
     private fun glowAt(x: Int, y: Int) {
         val tile = if (x in 0 until W && y in 0 until H) x to y else null
@@ -448,6 +467,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         lit.clear()
         glow?.let { delLoc(it.second) }
         glow = null
+        triggered = null
         if (maze != null) paintFloor(PLAIN)
         maze = null
         if (quiet) return
@@ -521,7 +541,6 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val DEATH_BALL_SOUND = "synth.tob_sotetseg_large_attack_ranged"
         const val DEATH_BALL_HIT_SOUND = "synth.tob_sotetseg_large_fireball_player_hit"
         const val REALM_SOUND = "synth.tob_sotetseg_teleport_shadowrealm"
-        const val TILE_SOUND = "synth.tob_sotetseg_player_tile_explosion_impact"
 
         /** How far her sounds carry: her melee animation's sound reach in the cache (the death, as the others', 15). */
         const val SOUND_RADIUS = 7

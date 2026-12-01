@@ -72,6 +72,9 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     /** With deaths off a killing hit leaves you on 0 hitpoints until the death hook puts you back on 1: still standing. */
     private fun standing(p: Player): Boolean = p.hitpoints > 0 || org.rsmod.api.player.PracticeSettings.noDeaths(p)
 
+    /** The player, if in this room's copy, at any HP (at 0 with no-deaths they're still here: the HUD, the maze). */
+    fun present(): Player? = owner.takeIf { contains(it.coords) && it.isSlotAssigned }
+
     /** The player, if inside the arena (past the entry barrier). */
     fun inside(): Player? = player()?.takeIf { inArena(real(it.coords)) }
 

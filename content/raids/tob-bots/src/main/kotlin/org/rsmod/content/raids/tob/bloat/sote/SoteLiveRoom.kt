@@ -5,6 +5,7 @@ import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import dev.openrune.types.MoveRestrict
 import dev.openrune.types.NpcMode
+import dev.openrune.types.aconverted.SpotanimType
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -93,6 +94,7 @@ class SoteLiveRoom(
     private var tornado: Npc? = null
     private var tornadoStep = 0
     private var tornadoAt = 0 to 0
+    private val triggered = HashSet<Pair<Int, Int>>()
 
     init {
         for (tile in herTiles()) collision.add(tile, CollisionFlag.BLOCK_PLAYERS)
@@ -251,6 +253,7 @@ class SoteLiveRoom(
             endMaze(v)
             return
         }
+        untrigger()
         val under = v.below?.let { botOf(it) }?.let { below(it.coords) }
         if (v.trail) trailAt(v, under) else glowAt(v, under)
         var past = false
@@ -259,7 +262,7 @@ class SoteLiveRoom(
             val x = bot.coords.x - at(SoteRules.MAZE_X, SoteRules.MAZE_A).x
             val row = bot.coords.z - at(SoteRules.MAZE_X, SoteRules.MAZE_A).z
             if (x !in 0 until SoteMaze.W || row !in 0 until SoteMaze.H) continue
-            if (!v.tiles[x][SoteMaze.H - 1 - row]) bot.spotanim(ZAP, height = 0)
+            if (!v.tiles[x][SoteMaze.H - 1 - row]) trigger(x to SoteMaze.H - 1 - row)
             if (row >= SoteRules.TORNADO_ROW) past = true
         }
         tornadoTick(v, past)
@@ -326,8 +329,27 @@ class SoteLiveRoom(
         v.glow = tile to locRepo.add(mazeTile(tile.first, tile.second), LIT, Int.MAX_VALUE, LocAngle.West, LocShape.GroundDecor)
     }
 
+    /** A wrong tile up top a bot is on, for this tick: the triggered tile, its blast and its sound (as the game's). */
+    private fun trigger(xy: Pair<Int, Int>) {
+        if (!triggered.add(xy)) return
+        val tile = mazeTile(xy.first, xy.second)
+        floor.remove(xy)?.let { locRepo.del(it, Int.MAX_VALUE) }
+        floor[xy] = locRepo.add(tile, SoteRules.TRIGGERED_TILE, Int.MAX_VALUE, LocAngle.West, LocShape.GroundDecor)
+        worldRepo.spotanimMap(SpotanimType(SoteRules.TRIGGERED_GFX.asRSCM(RSCMType.SPOTANIM)), tile)
+        worldRepo.soundArea(tile, SoteRules.TRIGGERED_SOUND, radius = SoteRules.TRIGGERED_SOUND_RADIUS)
+    }
+
+    private fun untrigger() {
+        for (xy in triggered) {
+            floor.remove(xy)?.let { locRepo.del(it, Int.MAX_VALUE) }
+            floor[xy] = locRepo.add(mazeTile(xy.first, xy.second), DARK, Int.MAX_VALUE, LocAngle.West, LocShape.GroundDecor)
+        }
+        triggered.clear()
+    }
+
     private fun endMaze(v: Visual) {
         v.glow?.let { locRepo.del(it.second, Int.MAX_VALUE) }
+        triggered.clear()
         tornado?.let { if (it.isSlotAssigned) npcRepo.del(it, Int.MAX_VALUE) }
         tornado = null
         maze = null
@@ -505,7 +527,6 @@ class SoteLiveRoom(
         /** Hitsplats a stall shows (the client draws a few a tick; a redemption stall queues many more 1s). */
         const val MAX_SPLATS = 8
         const val TELEPORT_SEQ = "seq.human_teleport_other_impact"
-        const val ZAP = "spotanim.tob_sotetseg_zap"
         const val BALL_IMPACT = "spotanim.tob_sotetseg_sharedattack_impact"
         const val LIT = "loc.tob_sotetseg_lighttile"
         const val PLAIN = "loc.tob_sotetseg_plaintile"
