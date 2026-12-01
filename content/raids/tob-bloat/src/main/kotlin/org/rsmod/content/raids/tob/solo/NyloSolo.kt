@@ -341,7 +341,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
      */
     private fun doom(n: Nylo) {
         if (n.npc.hitpoints <= 0) return
-        val doomed = PracticeSettings.nyloDeathIndicators && n.pending(t) >= n.npc.hitpoints
+        val doomed = PracticeSettings.nyloDeathIndicators(owner) && n.pending(t) >= n.npc.hitpoints
         if (doomed == n.hidden) return
         n.hidden = doomed
         if (doomed) {
@@ -370,7 +370,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
     /** Nyloer: its wave over it in its colour, `s` and the wave it split out on for a split. */
     private fun label(n: Nylo) {
-        if (!PracticeSettings.nyloWaveLabels || n.hidden) return
+        if (!PracticeSettings.nyloWaveLabels(owner) || n.hidden) return
         n.npc.say("<col=${LABEL_COLOURS.getValue(n.style)}>${if (n.lane == null) "s" else ""}${n.wave}</col>")
         n.labelAt = t
     }

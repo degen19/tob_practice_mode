@@ -127,6 +127,7 @@ tob_team_11_config = 64721
 tob_team_11_seats = 64722
 tob_team_12_config = 64723
 tob_team_12_seats = 64724
+tob_practice = 64725
 
 [gamevals.varbit]
 tob_lobby_entry = 64630
@@ -136,6 +137,15 @@ tob_lobby_statue_nylocas = 64633
 tob_lobby_statue_sotetseg = 64634
 tob_lobby_statue_xarpus = 64635
 tob_lobby_statue_verzik = 64636
+tob_practice_no_deaths = 64637
+tob_practice_infinite_hp = 64638
+tob_practice_infinite_supplies = 64639
+tob_practice_infinite_prayer = 64640
+tob_practice_always_max_hit = 64641
+tob_practice_infinite_spec = 64642
+tob_practice_no_wave_labels = 64643
+tob_practice_no_death_indicators = 64644
+tob_practice_max_verzik_crabs = 64645
 
 # The lobby's models: written by tools/lobby-models/gen.py, everything below this line.
 [gamevals.models]

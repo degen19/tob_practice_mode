@@ -240,8 +240,8 @@ class SoloDeath @Inject constructor(private val raids: SoloRaids) : PlayerDeathO
             player.statMap.setCurrentLevel("stat.hitpoints", player.baseHitpointsLvl.toByte())
             return true
         }
-        val room = raids.forPlayer(player) ?: return false
-        if (org.rsmod.api.player.PracticeSettings.noDeaths) {
+        val room = raids.around(player) ?: return false
+        if (org.rsmod.api.player.PracticeSettings.noDeaths(player)) {
             player.statMap.setCurrentLevel("stat.hitpoints", 1.toByte())
             return true
         }

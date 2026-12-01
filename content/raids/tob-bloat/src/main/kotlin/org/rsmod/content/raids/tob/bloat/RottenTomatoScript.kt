@@ -28,14 +28,22 @@ import org.rsmod.plugin.scripts.ScriptContext
  */
 class RottenTomatoScript @Inject constructor(private val solo: SoloRaids) : PluginScript() {
     override fun ScriptContext.startup() {
-        onOpHeld1(TOMATO) { practice() }
-        onOpHeld2(TOMATO) { reset() }
-        onOpHeld3(TOMATO) { solo.prePot?.invoke(this) ?: mes("Pre-potting isn't ready yet.") }
+        onOpHeld1(TOMATO) { if (alone()) practice() }
+        onOpHeld2(TOMATO) { if (alone()) reset() }
+        onOpHeld3(TOMATO) { if (alone()) solo.prePot?.invoke(this) ?: mes("Pre-potting isn't ready yet.") }
         onOpHeld4(TOMATO) {
-            PracticeSettings.noDeaths = !PracticeSettings.noDeaths
-            mes("Player deaths: ${if (PracticeSettings.noDeaths) "<col=ff0000>off</col>" else "<col=00ff00>on</col>"}.")
+            if (!alone()) return@onOpHeld4
+            PracticeSettings.toggleNoDeaths(player)
+            mes("Player deaths: ${if (PracticeSettings.noDeaths(player)) "<col=ff0000>off</col>" else "<col=00ff00>on</col>"}.")
         }
         onOpHeld5(TOMATO) { solo.returnToLobby?.invoke(this) }
+    }
+
+    /** Tomato practice is solo only for now: true, or tells a party member why not. */
+    private fun ProtectedAccess.alone(): Boolean {
+        if (solo.partyOf?.invoke(player) == null) return true
+        mes("Tomato practice is solo only for now: leave your party to use it.")
+        return false
     }
 
     private fun ProtectedAccess.reset() {

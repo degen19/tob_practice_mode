@@ -77,14 +77,14 @@ constructor(
         raids.gearUp = { group, at -> gearUp(group, at) }
         SoloBarrier.onStarted = { room -> followIn(room) }
         System.getenv("TOB_TRIO")?.toIntOrNull()?.let { teams ->
-            org.rsmod.api.player.PracticeSettings.noDeaths = true
+            org.rsmod.api.player.PracticeSettings.forceNoDeaths = true
             onEvent<GameLifecycle.StartCycle> { if (d.mapClock.cycle == SELF_TEST_AT) startTrios(teams) }
         }
         System.getenv("TOB_WATCH")?.let { spec ->
             val (teams, runs) = spec.split(':').map { it.toInt() }
             val size = System.getenv("TOB_TRIO_SIZE")?.toIntOrNull() ?: 3
             val left = HashMap<Player, Int>()
-            org.rsmod.api.player.PracticeSettings.noDeaths = true
+            org.rsmod.api.player.PracticeSettings.forceNoDeaths = true
             onEvent<GameLifecycle.StartCycle> {
                 if (d.mapClock.cycle == SELF_TEST_AT) {
                     for (i in 1..teams) {
@@ -103,7 +103,7 @@ constructor(
         }
         System.getenv("TOB_SELFTEST")?.let { list ->
             val rooms = ArrayDeque(list.split(',').mapNotNull { TobRoom.parse(it.trim()) })
-            org.rsmod.api.player.PracticeSettings.noDeaths = true
+            org.rsmod.api.player.PracticeSettings.forceNoDeaths = true
             onEvent<GameLifecycle.StartCycle> {
                 if (d.mapClock.cycle != SELF_TEST_AT || rooms.isEmpty()) return@onEvent
                 val bot = bots.spawn("Solo", EXIT, SELF_TEST_GEAR, emptyList()) ?: return@onEvent

@@ -84,7 +84,7 @@ class MaidenLiveRoom(
 
     init {
         mover.onHold = { p, a, xy, g -> if (log) logger.info { "maiden t${engine.t} hold ${p.name} $a at ${xy.joinToString(",")} going ${g.joinToString(",")}" } }
-        engine.holdHp = { PracticeSettings.infiniteHp }
+        engine.holdHp = { false }
     }
 
     fun tile(x: Int, y: Int): CoordGrid = base.translate(x, MaidenRules.ROOM_H - 1 - y)
@@ -114,7 +114,7 @@ class MaidenLiveRoom(
             mover.afterTick()
         }
         // her HP is the engine's: this tick's splats (queued above) take it there as they land
-        if (maiden.isSlotAssigned && !PracticeSettings.infiniteHp) maiden.hitpoints = max(0, engine.hp) + pendingHer
+        if (maiden.isSlotAssigned) maiden.hitpoints = max(0, engine.hp) + pendingHer
         for (c in engine.crabs) {
             val npc = npcOf(c) ?: continue
             npc.hitpoints = max(0, c.hp) + (pendingCrab[c.key] ?: 0)

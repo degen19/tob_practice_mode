@@ -1279,7 +1279,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      * the seven spots Blert's five-man waves use.
      */
     private fun crawler(p: Player) {
-        val tiles = if (PracticeSettings.maxVerzikCrabs) CRAWLER_SPOTS.shuffled().take(MAX_CRAWLERS) else listOf(CRAWLER_SPOTS[0])
+        val tiles = if (PracticeSettings.maxVerzikCrabs(owner)) CRAWLER_SPOTS.shuffled().take(MAX_CRAWLERS) else listOf(CRAWLER_SPOTS[0])
         for (tile in tiles) {
             val style = "MRG"[rand(3)]
             val n = spawn(NyloLooks.verzikCrawler(style), tile, CRAWLER_HP)
@@ -1408,6 +1408,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         restartAt(access, CENTRE)
         dropDawnbringer()
     }
+
+    override fun bringBack(access: ProtectedAccess) = moveBack(access, CENTRE)
 
     /**
      * The rotten tomato's phase starts. 2: the party below her throne as P1 ends, everyone topped up, her P1 death

@@ -357,3 +357,63 @@ id = "varbit.tob_lobby_statue_verzik"
 varp = "varp.tob_temp_transmit_3"
 startBit = 22
 endBit = 23
+
+# The rotten potato's practice settings, each player's own (PracticeSettings): one bit each, 0 the game's default.
+[[varp]]
+id = "varp.tob_practice"
+scope = "Temp"
+transmit = "Never"
+
+[[varbit]]
+id = "varbit.tob_practice_no_deaths"
+varp = "varp.tob_practice"
+startBit = 0
+endBit = 0
+
+[[varbit]]
+id = "varbit.tob_practice_infinite_hp"
+varp = "varp.tob_practice"
+startBit = 1
+endBit = 1
+
+[[varbit]]
+id = "varbit.tob_practice_infinite_supplies"
+varp = "varp.tob_practice"
+startBit = 2
+endBit = 2
+
+[[varbit]]
+id = "varbit.tob_practice_infinite_prayer"
+varp = "varp.tob_practice"
+startBit = 3
+endBit = 3
+
+[[varbit]]
+id = "varbit.tob_practice_always_max_hit"
+varp = "varp.tob_practice"
+startBit = 4
+endBit = 4
+
+[[varbit]]
+id = "varbit.tob_practice_infinite_spec"
+varp = "varp.tob_practice"
+startBit = 5
+endBit = 5
+
+[[varbit]]
+id = "varbit.tob_practice_no_wave_labels"
+varp = "varp.tob_practice"
+startBit = 6
+endBit = 6
+
+[[varbit]]
+id = "varbit.tob_practice_no_death_indicators"
+varp = "varp.tob_practice"
+startBit = 7
+endBit = 7
+
+[[varbit]]
+id = "varbit.tob_practice_max_verzik_crabs"
+varp = "varp.tob_practice"
+startBit = 8
+endBit = 8

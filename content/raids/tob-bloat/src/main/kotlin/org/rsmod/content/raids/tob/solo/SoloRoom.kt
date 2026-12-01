@@ -70,7 +70,7 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     fun player(): Player? = owner.takeIf { contains(it.coords) && standing(it) && it.isSlotAssigned }
 
     /** With deaths off a killing hit leaves you on 0 hitpoints until the death hook puts you back on 1: still standing. */
-    private fun standing(p: Player): Boolean = p.hitpoints > 0 || org.rsmod.api.player.PracticeSettings.noDeaths
+    private fun standing(p: Player): Boolean = p.hitpoints > 0 || org.rsmod.api.player.PracticeSettings.noDeaths(p)
 
     /** The player, if inside the arena (past the entry barrier). */
     fun inside(): Player? = player()?.takeIf { inArena(real(it.coords)) }
@@ -375,14 +375,21 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     open fun restart(access: ProtectedAccess) = restartAt(access, entry)
 
     protected fun restartAt(access: ProtectedAccess, tile: CoordGrid) {
+        moveBack(access, tile)
+        resets++
+        reset()
+    }
+
+    /** A party member back outside the barrier as the leader restarts the room. */
+    open fun bringBack(access: ProtectedAccess) = moveBack(access, entry)
+
+    protected fun moveBack(access: ProtectedAccess, tile: CoordGrid) {
         val p = access.player
         p.clearInteractionRoute()
         p.resetFaceEntity()
         p.combatClearQueue()
         p.frozen = false
         access.telejump(at(tile), org.rsmod.api.player.hook.TeleportType.Exempt)
-        resets++
-        reset()
     }
 
     /** The player died in here: the room goes back to how it was. */

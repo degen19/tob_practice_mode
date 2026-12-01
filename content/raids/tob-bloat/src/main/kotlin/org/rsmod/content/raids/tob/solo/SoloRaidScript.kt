@@ -92,7 +92,7 @@ constructor(
         raids.closeRoom = { room -> close(room) }
         raids.passage = { access, at -> access.passage(at) }
         SoloBarrier.partyOf = { p -> raids.partyOf?.invoke(p) }
-        if (System.getenv("TOB_NODEATH") != null) org.rsmod.api.player.PracticeSettings.noDeaths = true
+        if (System.getenv("TOB_NODEATH") != null) org.rsmod.api.player.PracticeSettings.forceNoDeaths = true
         onEvent<GameLifecycle.StartCycle> {
             for (p in raids.teleportedOut.toList()) if (p.isSlotAssigned) returnToLobby(p)
             raids.teleportedOut.clear()
@@ -180,8 +180,14 @@ constructor(
     private fun returnToLobby(player: Player, access: ProtectedAccess? = null) {
         val dest = raids.lobby?.invoke() ?: EXIT
         if (raids.bots?.leave(player) != true) {
-            val room = raids.byOwner[player.username] ?: return player.mes("You're not in the Theatre.")
-            close(room)
+            val owned = raids.byOwner[player.username]
+            val joined = owned ?: raids.byOwner.values.firstOrNull { player in it.helpers } ?: return player.mes("You're not in the Theatre.")
+            if (owned != null) {
+                for (p in owned.helpers.toList()) if (p.isSlotAssigned && owned.contains(p.coords)) leaveRoom(p, owned, "${player.displayName} left the Theatre, so your party returns to the lobby.")
+                close(owned)
+            } else {
+                joined.helpers -= player
+            }
             org.rsmod.api.player.SurgeCooldown.clear(player)
             TobHud.close(player, d.eventBus)
             player.npcViewDistance = null
@@ -196,9 +202,13 @@ constructor(
      * ([access]) the jump is made there; otherwise it's launched.
      */
     fun travel(player: Player, room: TobRoom, access: ProtectedAccess? = null) {
+        val party = raids.partyOf?.invoke(player)
+        if (party != null && party.first() !== player) return followLeader(player, party.first(), room, access)
         // into the raid at its start: no surge cooldown carried in
         if (room == TobRoom.MAIDEN) org.rsmod.api.player.SurgeCooldown.clear(player)
-        raids.byOwner[player.username]?.let { close(it) }
+        val old = raids.byOwner[player.username]
+        val following = old?.let { o -> party.orEmpty().filter { it !== player && it.isSlotAssigned && o.contains(it.coords) } }.orEmpty()
+        old?.let { close(it) }
         val area =
             if (room.allLevels) {
                 val zx = (room.regions.minOf { it ushr 8 }) shl 3
@@ -264,6 +274,43 @@ constructor(
         val back = if (room == TobRoom.VERZIK) "Verzik's throne" else "the vyrewatch"
         player.mes("${room.label}. Pass the barrier when you're ready: the potato's Gear has your supplies, and $back takes you back to the lobby.")
         logger.info { "tob solo: ${player.username} -> $room (instance ${session.id})" }
+        for (p in following) joinRoom(p, solo, null)
+    }
+
+    /**
+     * A party member heads for [room]: their party's leader goes into each room first, and everyone else follows them
+     * into the leader's own copy of it (never one of their own, nor a different room).
+     */
+    private fun followLeader(player: Player, leader: Player, room: TobRoom, access: ProtectedAccess?) {
+        val theirs = raids.byOwner[leader.username] ?: return player.mes("${leader.displayName} leads your party, so they go into the Theatre first.")
+        if (theirs.id != room) return player.mes("Your party is at ${theirs.id.label}: ${leader.displayName} goes into ${room.label} first.")
+        if (player in theirs.helpers && theirs.contains(player.coords)) return
+        joinRoom(player, theirs, access)
+    }
+
+    /** [player] into [room] beside its owner, outside its barrier. */
+    private fun joinRoom(player: Player, room: SoloRoom, access: ProtectedAccess?) {
+        for (other in raids.byOwner.values) if (other !== room) other.helpers -= player
+        raids.byOwner[player.username]?.let { close(it) }
+        if (player !in room.helpers) room.helpers += player
+        player.npcViewDistance = VIEW_DISTANCE
+        player.playerViewDistance = VIEW_DISTANCE
+        TobHud.open(player, d.eventBus)
+        val dest = room.at(room.entry)
+        if (access != null) access.telejump(dest, TeleportType.Exempt) else protectedAccess.launch(player) { telejump(dest, TeleportType.Exempt) }
+        player.mes("${room.id.label}, with ${room.owner.displayName}'s party.")
+    }
+
+    /** A party member sent back to the lobby because the room they were in has gone. */
+    private fun leaveRoom(player: Player, room: SoloRoom, why: String) {
+        room.helpers -= player
+        org.rsmod.api.player.SurgeCooldown.clear(player)
+        TobHud.close(player, d.eventBus)
+        player.npcViewDistance = null
+        player.playerViewDistance = null
+        val dest = raids.lobby?.invoke() ?: EXIT
+        protectedAccess.launch(player) { telejump(dest, TeleportType.Exempt) }
+        player.mes(why)
     }
 
     private fun close(room: SoloRoom) {
@@ -278,6 +325,7 @@ constructor(
         for (room in raids.byOwner.values.toList()) {
             try {
                 if (!room.owner.isSlotAssigned) {
+                    for (p in room.helpers.toList()) if (p.isSlotAssigned && room.contains(p.coords)) leaveRoom(p, room, "Your party's leader logged out, so your party returns to the lobby.")
                     close(room)
                     continue
                 }

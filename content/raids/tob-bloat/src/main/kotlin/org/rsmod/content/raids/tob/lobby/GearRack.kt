@@ -43,7 +43,7 @@ constructor(
         onOpNpc2(TobLobby.GEAR) { spellbook() }
         onOpNpc3(TobLobby.GEAR) { prePot() }
         onOpNpc4(TobLobby.GEAR) { gearUp() }
-        raids.prePot = { ready(it) }
+        raids.prePot = { it.prePot() }
     }
 
     /**
@@ -127,6 +127,7 @@ constructor(
      */
     private fun ProtectedAccess.prePot() {
         val party = raids.partyOf?.invoke(player) ?: listOf(player)
+        if (party.first() !== player) return mes("Only ${party.first().displayName}, your party's leader, can pre-pot the party.")
         for (member in party) {
             if (member === player) {
                 ready(this)
