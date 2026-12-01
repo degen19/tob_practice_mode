@@ -1,0 +1,24 @@
+name: UK - release
+
+# Builds and restarts the UK world (deploy/uk/release.sh on the server) without anyone logging in. The UK_SSH_KEY
+# secret is a key the server only accepts for that one command (deploy/uk/README.md, "Releases from GitHub").
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: uk-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Run release.sh on the UK server
+        env:
+          KEY: ${{ secrets.UK_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/uk
+          chmod 600 ~/.ssh/uk
+          ssh -i ~/.ssh/uk -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 root@81.0.247.178 release

@@ -58,3 +58,18 @@ docker compose --env-file /opt/tob/.env restart game      # a restart without a 
 The server can't fetch the dev repo once it's private. Point `/opt/tob/dev` at the public mirror
 (`git -C /opt/tob/dev remote set-url origin https://github.com/<owner>/<public repo>.git`); `release.sh` then builds it
 directly (the mirror has no export script).
+
+## Releases from GitHub
+
+Actions -> "UK - release" runs `release.sh` on the server, so a release needs nobody at a terminal. It logs in with a
+key the server accepts for that one command only. One-time setup, on the server:
+
+```
+ssh-keygen -t ed25519 -N "" -C "github uk-release" -f /root/.ssh/uk_release
+echo "command=\"bash /opt/tob/dev/deploy/uk/release.sh\",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty $(cat /root/.ssh/uk_release.pub)" >> /root/.ssh/authorized_keys
+cat /root/.ssh/uk_release
+```
+
+Paste the private key it prints into the repo secret `UK_SSH_KEY`, then delete it from the server
+(`rm /root/.ssh/uk_release /root/.ssh/uk_release.pub`). With `CF_API_TOKEN` and `CF_ZONE_ID` in `/opt/tob/.env` the
+release also purges `cache-uk.osrstob.com` itself.
