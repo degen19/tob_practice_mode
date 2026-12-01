@@ -34,9 +34,15 @@ export function localPlayerIndex(client: OsrsClient): number | undefined {
     return c.playerEcs?.getIndexForServerId?.(c.controlledPlayerServerId);
 }
 
-/** A player's server tile in the scene (RuneLite's getWorldLocation inside an instance). */
+/**
+ * A player's server tile in the scene (RuneLite's getWorldLocation inside an instance): the movement sync's tile,
+ * which a forced walk moves at once, unlike the drawn position's target.
+ */
 export function playerSceneTile(client: OsrsClient, index: number): WorldPoint {
-    const players: any = (client as any).playerEcs;
+    const c: any = client;
+    const players = c.playerEcs;
+    const state = c.playerMovementSync?.getState(players.getServerIdForIndex(index));
+    if (state) return { x: state.tileX | 0, y: state.tileY | 0, plane: state.level | 0 };
     return { x: players.getTargetX(index) >> 7, y: players.getTargetY(index) >> 7, plane: players.getLevel(index) | 0 };
 }
 
