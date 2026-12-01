@@ -150,6 +150,15 @@ class SoloRaids {
     /** Set by [SoloRaidScript]: a team's bot seats spawned in their kit at a tile (the lobby's Gear up), null if there's no room. */
     var gearUp: ((TobGroup, CoordGrid) -> List<Player>?)? = null
 
+    /** The world's bots, if it has any. */
+    var bots: TobBotHooks? = null
+
+    /** Ends a room's instance (the room script's). */
+    var closeRoom: ((SoloRoom) -> Unit)? = null
+
+    /** Walks a player through the Formidable passage at a tile (the room script's). */
+    var passage: (suspend (ProtectedAccess, CoordGrid) -> Unit)? = null
+
     /** Bots geared up in the lobby, following their leader (by username); the leader's Start takes them in as the bot seats. */
     val followers = HashMap<String, List<Player>>()
 

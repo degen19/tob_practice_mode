@@ -20,7 +20,6 @@ import org.rsmod.api.script.onOpNpc2
 import org.rsmod.api.script.onPlayerLogin
 import org.rsmod.api.spells.autocast.MagicSpellbookManager
 import org.rsmod.api.script.onPlayerLogout
-import org.rsmod.content.raids.tob.bloat.RaidBots
 import org.rsmod.content.raids.tob.solo.SeatBook
 import org.rsmod.content.raids.tob.solo.SoloRaids
 import org.rsmod.content.raids.tob.solo.TobGroup
@@ -44,7 +43,6 @@ constructor(
     private val parties: TobParties,
     private val players: PlayerList,
     private val raids: SoloRaids,
-    private val bots: RaidBots,
     private val clock: MapClock,
     private val spellbooks: MagicSpellbookManager,
 ) : PluginScript() {
@@ -301,7 +299,7 @@ constructor(
 
     /** Gear up: the team's bot seats spawn by the leader in their kit and fall in behind them (replacing any already out). */
     private fun gearUp(party: TobParty, leader: Player): String? {
-        val spawn = raids.gearUp ?: return "The Theatre isn't ready."
+        val spawn = raids.gearUp ?: return "There are no bots on this world."
         dismiss(party.leader)
         if (party.group.bots.isEmpty()) return "Everyone's a person: there are no bots to gear up."
         val line = spawn(party.group, leader.coords) ?: return "There's no room for the bots right now."
@@ -317,7 +315,7 @@ constructor(
     }
 
     private fun dismiss(leader: String) {
-        for (bot in raids.followers.remove(leader) ?: return) bots.remove(bot)
+        for (bot in raids.followers.remove(leader) ?: return) raids.bots?.remove(bot)
     }
 
     private fun tell(party: TobParty, text: String) {

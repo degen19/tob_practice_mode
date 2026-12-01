@@ -492,7 +492,7 @@ class BloatCrew(
 
     private fun clickGate(b: Bot) {
         val here = room.real(b.player.coords)
-        val (tile, gate) = room.findLocs(SoloRaidScript.BARRIER).minByOrNull { (at, _) -> kotlin.math.abs(at.x - here.x) + kotlin.math.abs(at.z - here.z) } ?: return
+        val (tile, gate) = room.findLocs(SoloBotTeams.BARRIER).minByOrNull { (at, _) -> kotlin.math.abs(at.x - here.x) + kotlin.math.abs(at.z - here.z) } ?: return
         bots.opLoc(b.player, gate.id, room.at(tile))
         b.gateClicked = true
     }

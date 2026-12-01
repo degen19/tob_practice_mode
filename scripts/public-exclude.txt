@@ -1,0 +1,5 @@
+content/other/bots
+content/raids/tob-bots
+tools/bot-batch
+docs/team
+scripts

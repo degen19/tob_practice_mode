@@ -18,7 +18,6 @@ import org.rsmod.api.script.onEvent
 import org.rsmod.api.script.onOpLoc1
 import org.rsmod.api.script.onOpNpc1
 import org.rsmod.api.script.onPlayerLogin
-import org.rsmod.content.raids.tob.bloat.RaidBots
 import org.rsmod.content.raids.tob.solo.SoloDeps
 import org.rsmod.content.raids.tob.solo.SoloRaids
 import org.rsmod.content.raids.tob.solo.TobRoom
@@ -45,10 +44,11 @@ import org.rsmod.routefinder.flag.CollisionFlag
  */
 class TobLobby
 @Inject
-constructor(private val d: SoloDeps, private val raids: SoloRaids, private val bots: RaidBots) : PluginScript() {
+constructor(private val d: SoloDeps, private val raids: SoloRaids) : PluginScript() {
     private val logger = InlineLogger()
     private var base: CoordGrid? = null
     private val wanderers = ArrayList<Player>()
+    private var wandering = false
     private val trails = HashMap<String, ArrayDeque<CoordGrid>>()
     private val bosses = ArrayList<Npc>()
     private val settles = HashMap<Npc, Pair<Int, String?>>()
@@ -143,11 +143,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         for ((zone, stars) in TobLobbyEnums.tob_lobby_void_stars) {
             loc(stars?.internalName ?: continue, at, (zone / SIZE_ZONES) * 8 + 4 to (zone % SIZE_ZONES) * 8 + 4, LocAngle.West)
         }
-        for ((i, name) in BOT_NAMES.withIndex()) {
-            val spot = ring(i * 360 / BOT_NAMES.size, BOT_RING)
-            bots.spawn(name, at.translate(spot.first, spot.second), emptyList(), emptyList())?.let { wanderers += it }
-        }
-        logger.info { "tob lobby at ${at.x},${at.z}: ${BOSS_SPOTS.size} bosses, ${wanderers.size} bots" }
+        logger.info { "tob lobby at ${at.x},${at.z}: ${BOSS_SPOTS.size} bosses" }
         System.getenv("TOB_LOBBY_DUMP")?.let { dump(at) }
     }
 
@@ -209,6 +205,14 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
             if (d.objRepo.findAll(tile).none { it.type == POTATO.asRSCM(RSCMType.OBJ) }) d.objRepo.add(POTATO, tile, Int.MAX_VALUE)
             val tomatoTile = at.translate(TOMATO_SPOT.first, TOMATO_SPOT.second)
             if (d.objRepo.findAll(tomatoTile).none { it.type == TOMATO.asRSCM(RSCMType.OBJ) }) d.objRepo.add(TOMATO, tomatoTile, Int.MAX_VALUE)
+        }
+        val bots = raids.bots ?: return
+        if (!wandering) {
+            wandering = true
+            for ((i, name) in BOT_NAMES.withIndex()) {
+                val spot = ring(i * 360 / BOT_NAMES.size, BOT_RING)
+                bots.spawn(name, at.translate(spot.first, spot.second))?.let { wanderers += it }
+            }
         }
         for (bot in wanderers) {
             if (!bot.isSlotAssigned) continue
@@ -285,7 +289,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
             if (leader == null || !inLobby(leader) || line.none { it.isSlotAssigned }) {
                 raids.followers.remove(name)
                 trails.remove(name)
-                for (bot in line) bots.remove(bot)
+                for (bot in line) raids.bots?.remove(bot)
                 continue
             }
             val trail = trails.getOrPut(name) { ArrayDeque(listOf(leader.coords)) }
@@ -300,7 +304,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
             }
             for ((i, bot) in line.withIndex()) {
                 val spot = trail.getOrNull(if (moving && leader.routeDestination.isNotEmpty()) i else i + 1) ?: trail.last()
-                if (bot.isSlotAssigned && bot.coords != spot) bots.walk(bot, spot)
+                if (bot.isSlotAssigned && bot.coords != spot) raids.bots?.walk(bot, spot)
             }
         }
     }

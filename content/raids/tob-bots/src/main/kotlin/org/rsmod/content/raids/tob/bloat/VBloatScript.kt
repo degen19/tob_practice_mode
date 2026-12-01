@@ -49,11 +49,6 @@ import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 import org.rsmod.routefinder.collision.CollisionFlagMap
 
-/** A bot in a room and what it has clicked so far. */
-class RoomBot(val player: Player) {
-    var clickedBarrier = false
-}
-
 /** Every live Bloat room, by owner. */
 @Singleton
 class BloatRooms {
