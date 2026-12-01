@@ -517,3 +517,8 @@ class BloatRoom(
             )
     }
 }
+
+/** A teammate in a Bloat room. */
+class RoomBot(val player: Player) {
+    var clickedBarrier = false
+}
