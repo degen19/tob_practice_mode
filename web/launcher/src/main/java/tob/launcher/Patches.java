@@ -28,6 +28,10 @@ import org.objectweb.asm.tree.MethodNode;
  *   <li>Saved Jagex logins: RuneLite's own store of Jagex account sessions reads as empty and is never written, so
  *       the login screen asks for this server's username and password instead of offering the player's real
  *       account. The file itself is left alone for their normal RuneLite.
+ *   <li>Script overlays: RuneLite swaps its own versions of some game scripts (with the hooks plugins such as
+ *       Spellbook reordering and Key Remapping rely on) in only when the cache's copy hashes to the vanilla one.
+ *       This server's cache build recompiles every script, so none match and none were swapped; the hash test
+ *       always passes. A script a content pack changes must not be one RuneLite overlays, or RuneLite's wins.
  * </ul>
  */
 public final class Patches {
@@ -37,6 +41,7 @@ public final class Patches {
     private static final String JAGEX_CONFIG_SUFFIX = ".jagex.com";
     private static final String LOOPBACK = "127.0.0.1";
     private static final String INVALID_HOST = "invalidhost";
+    private static final String OVERLAY_MISMATCH = "Mismatch in overlaid cache archive hash";
     private static final Pattern MODULUS = Pattern.compile("[0-9a-f]{200,}");
 
     public enum Kind {
@@ -44,6 +49,7 @@ public final class Patches {
         GAME_HOST,
         RSA_MODULUS,
         SAVED_JAGEX_LOGINS,
+        SCRIPT_OVERLAYS,
     }
 
     public record Hit(Kind kind, String owner, String method) {}
@@ -74,6 +80,11 @@ public final class Patches {
                     replaceBody(method, new InsnNode(Opcodes.RETURN));
                     found.add(new Hit(Kind.SAVED_JAGEX_LOGINS, node.name, method.name));
                 }
+            }
+        }
+        for (MethodNode method : node.methods) {
+            if (containsLdcStarting(method, OVERLAY_MISMATCH) && acceptAnyOverlayHash(method)) {
+                found.add(new Hit(Kind.SCRIPT_OVERLAYS, node.name, method.name));
             }
         }
         for (MethodNode method : node.methods) {
@@ -109,6 +120,28 @@ public final class Patches {
         method.tryCatchBlocks.clear();
         if (method.localVariables != null) method.localVariables.clear();
         method.maxStack = 1;
+    }
+
+    /** The overlay loader compares the expected hash with the cache's by String.equals: that answer becomes true. */
+    private static boolean acceptAnyOverlayHash(MethodNode method) {
+        for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+            if (insn instanceof MethodInsnNode call && call.owner.equals("java/lang/String") && call.name.equals("equals")
+                && call.desc.equals("(Ljava/lang/Object;)Z")) {
+                method.instructions.insert(call, new InsnNode(Opcodes.ICONST_1));
+                method.instructions.set(call, new InsnNode(Opcodes.POP2));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean containsLdcStarting(MethodNode method, String prefix) {
+        for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+            if (insn instanceof LdcInsnNode ldc && ldc.cst instanceof String value && value.startsWith(prefix)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean containsLdc(MethodNode method, String value) {

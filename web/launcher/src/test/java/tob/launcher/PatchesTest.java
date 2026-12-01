@@ -128,6 +128,29 @@ class PatchesTest {
     }
 
     @Test
+    void scriptOverlaysAreAppliedWhateverTheCacheHash() throws Exception {
+        byte[] bytes = classWith("vs", "bc", m -> {
+            m.visitLdcInsn("expected");
+            m.visitLdcInsn("actual");
+            m.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/lang/String", "equals", "(Ljava/lang/Object;)Z", false);
+            m.visitInsn(Opcodes.POP);
+            ldc(m, "Mismatch in overlaid cache archive hash for {}/{}: {} != {}");
+        });
+        List<Patches.Hit> hits = new ArrayList<>();
+        byte[] patched = patches.transform(bytes, hits);
+        assertEquals(List.of(new Patches.Hit(Patches.Kind.SCRIPT_OVERLAYS, "vs", "bc")), hits);
+        ClassNode node = new ClassNode();
+        new ClassReader(patched).accept(node, 0);
+        MethodNode method = node.methods.stream().filter(m -> m.name.equals("bc")).findFirst().orElseThrow();
+        List<Integer> ops = new ArrayList<>();
+        for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+            if (insn.getOpcode() >= 0) ops.add(insn.getOpcode());
+        }
+        assertEquals(List.of(Opcodes.LDC, Opcodes.LDC, Opcodes.POP2, Opcodes.ICONST_1, Opcodes.POP), ops.subList(0, 5));
+        assertNull(patches.transform(classWith("aa", "x", m -> ldc(m, "Replacing archive {}/{}")), new ArrayList<>()));
+    }
+
+    @Test
     void rejectsANonHexModulus() {
         assertThrows(IllegalArgumentException.class, () -> new Patches(HOST, "not a modulus"));
     }
