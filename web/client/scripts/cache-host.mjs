@@ -12,6 +12,8 @@ if (!cacheDir || !existsSync(join(cacheDir, "main_file_cache.dat2"))) {
 }
 const NAME = "server";
 const REVISION = 242;
+const LISTING_CACHE = "no-store";
+const FILE_CACHE = "public, max-age=0, s-maxage=86400";
 const files = new Map(
     readdirSync(cacheDir).filter((f) => f.startsWith("main_file_cache.")).map((f) => [`/${NAME}/${f}`, join(cacheDir, f)]),
 );
@@ -28,7 +30,7 @@ http.createServer((req, res) => {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Access-Control-Allow-Headers", "Range");
     res.setHeader("Access-Control-Expose-Headers", "Content-Range, Content-Length, Accept-Ranges, ETag, Last-Modified");
-    res.setHeader("Cache-Control", "no-cache");
+    res.setHeader("Cache-Control", LISTING_CACHE);
     if (req.method === "OPTIONS") return res.writeHead(204).end();
     const path = new URL(req.url, "http://host").pathname;
     if (path === "/caches.json") return res.writeHead(200, { "Content-Type": "application/json" }).end(caches());
@@ -37,6 +39,7 @@ http.createServer((req, res) => {
     if (!file) return res.writeHead(404).end();
     const stat = statSync(file);
     const size = stat.size;
+    res.setHeader("Cache-Control", FILE_CACHE);
     res.setHeader("Accept-Ranges", "bytes");
     res.setHeader("Last-Modified", stat.mtime.toUTCString());
     res.setHeader("ETag", `"${size}-${Math.floor(stat.mtimeMs)}"`);
