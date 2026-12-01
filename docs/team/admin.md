@@ -45,7 +45,7 @@ leaves it open) builds whatever you drop in and runs checks on port 43694, never
 4. Read `.test/status.txt` for progress and `.test/result.txt` for PASS/FAIL; the tree's `build.log` and
    `server.log` are in `.test/trees/tN`.
 
-`.test/game.yml` is his `game.yml` with game-port 43694, link-port 9191 and tob-bots true (so `::tob` works for the
+`.test/game.yml` is his `game.yml` with game-port 43694, link-port 9191, central http-port 8180 and tob-bots true (so `::tob` works for the
 checks; the bots module isn't in the tree either way).
 
 ## Releasing the UK world (the public server)
