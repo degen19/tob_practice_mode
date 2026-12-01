@@ -8,7 +8,7 @@ import { TooltipManager } from "@runelite/client/ui/overlay/tooltip/TooltipManag
 import type { OsrsClient } from "../../OsrsClient";
 import type { WidgetOverlay } from "../ClientPluginManager";
 import { type InfoBox, InfoBoxRow } from "../tobplugins/InfoBoxRow";
-import { PARTY_SPEC_TARGET_VARPS, PARTY_SPEC_VARPS, decodePartySpec, decodeSpecTarget } from "../tobplugins/serverData";
+import { PARTY_SPEC_TARGET_VARPS, PARTY_SPEC_VARPS, RoomAttemptWatch, decodePartySpec, decodeSpecTarget } from "../tobplugins/serverData";
 import { localPlayerIndex } from "../tobplugins/tob";
 import { SpecDropOverlay } from "./SpecDropOverlay";
 import { SpecialCounterConfig } from "./SpecialCounterConfig";
@@ -35,6 +35,7 @@ export class SpecialCounterPlugin extends Plugin {
     private readonly osrsClient: OsrsClient;
     private readonly tooltips = inject(TooltipManager);
     readonly counters = new SpecCounters();
+    private readonly attempts = new RoomAttemptWatch();
     readonly drops: SpecDrop[] = [];
     private readonly lastValues = new Map<number, number>();
     private readonly overlays: WidgetOverlay[];
@@ -93,6 +94,10 @@ export class SpecialCounterPlugin extends Plugin {
     }
 
     onGameTick(): void {
+        if (this.attempts.changed(this.osrsClient)) {
+            this.counters.clear();
+            this.drops.length = 0;
+        }
         this.readSpecs(performance.now());
     }
 

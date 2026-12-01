@@ -21,6 +21,12 @@ counts from): Maiden's NPC appears, the Nylocas pillars' NPCs spawn, Sotetseg, X
 fighting forms, Xarpus's phase 2 is a change of form (with a step, not a jump), and every room ends on "Wave '<room>'
 (<mode> Mode) complete!". Checked against the server's `Duration` in every room: equal to the tick.
 
+The one varp here is the restart signal, which the game has no equivalent of:
+
+| Varp | Value |
+| --- | --- |
+| `tob_room_attempt` (7980), live | counts up (1-65535, wrapping to 1) each time a room starts over: the potato's Restart room, a bot team's restart, or a death putting the room back. Sent to the room's owner, helpers and watchers. On a change the plugins drop what they gathered on that attempt: the room's splits, its infobox and its share of the total time, the spec counts, the nylos marked dead |
+
 ## 6. Nylo Death Indicators (live)
 
 The server knows on the tick an attack is thrown whether it will kill its nylocas. It keeps every nylocas in the NPC

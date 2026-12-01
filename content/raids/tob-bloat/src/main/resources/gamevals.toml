@@ -185,6 +185,7 @@ tob_party_ping_from_4 = 7974
 tob_party_ping_from_5 = 7975
 tob_party_ping_from_6 = 7976
 tob_party_ping_from_7 = 7977
+tob_room_attempt = 7980
 
 [gamevals.varbit]
 tob_lobby_entry = 64630

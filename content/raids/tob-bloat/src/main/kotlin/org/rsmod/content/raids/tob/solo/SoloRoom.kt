@@ -386,11 +386,25 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         reset()
     }
 
+    private var attempt = 0
+
+    /**
+     * The room starting over (Restart room, or put back after a death): `tob_room_attempt` changes for everyone with
+     * the room, so the client plugins drop what they gathered on the last attempt (SERVER_DATA.md §4).
+     */
+    private fun newAttempt() {
+        attempt = attempt % ROOM_ATTEMPT_MAX + 1
+        for (p in (listOf(owner) + helpers + watchers).distinct()) {
+            if (p.isSlotAssigned) org.rsmod.api.player.vars.VarPlayerIntMapSetter.set(p, "varp.tob_room_attempt", attempt)
+        }
+    }
+
     /** The player died in here: the room goes back to how it was. */
     /** The map clock on which the party's leader goes through the barrier (the rest go in with them on that tick, not before). */
     var passAt: Int = -1
 
     open fun reset() {
+        newAttempt()
         passAt = -1
         cleanup()
         cleared = false
@@ -787,6 +801,7 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         const val MAX_RECORDING = 40_000_000
 
         const val INSTANCE_CYCLE = 4
+        const val ROOM_ATTEMPT_MAX = 0xffff
 
         /**
          * Rooms whose instance tick shows over the player's head (1 to 4: the client timer's 0 is the cycle's last tick, 4),

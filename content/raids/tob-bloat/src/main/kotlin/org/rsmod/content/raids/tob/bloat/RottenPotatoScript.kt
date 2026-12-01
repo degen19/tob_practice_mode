@@ -48,8 +48,6 @@ class RottenPotatoScript @Inject constructor(private val solo: SoloRaids) : Plug
                     "Infinite prayer: ${onOff(s.infinitePrayer)}",
                     "Always max hit: ${onOff(s.alwaysMaxHit)}",
                     "Infinite special attack: ${onOff(s.infiniteSpec)}",
-                    "Nylo wave numbers: ${onOff(s.nyloWaveLabels)}",
-                    "Nylo death indicators: ${onOff(s.nyloDeathIndicators)}",
                     "Always max crabs in Verzik: ${onOff(s.maxVerzikCrabs)}",
                     "Done",
                 )
@@ -65,9 +63,7 @@ class RottenPotatoScript @Inject constructor(private val solo: SoloRaids) : Plug
                 4 -> s.infinitePrayer = !s.infinitePrayer
                 5 -> s.alwaysMaxHit = !s.alwaysMaxHit
                 6 -> s.infiniteSpec = !s.infiniteSpec
-                7 -> s.nyloWaveLabels = !s.nyloWaveLabels
-                8 -> s.nyloDeathIndicators = !s.nyloDeathIndicators
-                9 -> s.maxVerzikCrabs = !s.maxVerzikCrabs
+                7 -> s.maxVerzikCrabs = !s.maxVerzikCrabs
                 else -> {
                     ifClose()
                     return

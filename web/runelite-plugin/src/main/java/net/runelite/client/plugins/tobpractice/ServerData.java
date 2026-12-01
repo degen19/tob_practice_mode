@@ -16,6 +16,8 @@ final class ServerData
 	static final int PARTY_PING_FIRST = 7960;
 	static final int PARTY_PING_FROM_FIRST = 7970;
 	static final int PARTY_PING_COUNT = 8;
+	/** tob_room_attempt: changes each time the room starts over (Restart room, or put back after a death). */
+	static final int ROOM_ATTEMPT = 7980;
 	/** tob_ping:ping, interface 1135 component 1 (0 is its root): the button a ping clicks. */
 	static final int TOB_PING_COMPONENT = (1135 << 16) | 1;
 

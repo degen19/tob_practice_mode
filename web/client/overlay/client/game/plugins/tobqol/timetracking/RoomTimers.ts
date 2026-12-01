@@ -78,6 +78,8 @@ export class RoomTimers {
     readonly data = new RoomData();
     readonly infoBoxes: RoomInfoBox[] = [];
     totalBox: RoomInfoBox | undefined;
+    /** What each room's infobox added to the total time, taken back off if that room is restarted. */
+    private readonly roomTotals = new Map<string, number>();
     private region: TobRegion | undefined;
     private previousRegion: TobRegion | undefined;
     private instanceKey = "";
@@ -97,6 +99,7 @@ export class RoomTimers {
         this.data.totalTime = 0;
         this.infoBoxes.length = 0;
         this.totalBox = undefined;
+        this.roomTotals.clear();
         this.region = this.previousRegion = undefined;
         this.instanceKey = "";
         this.resetRoom();
@@ -115,6 +118,20 @@ export class RoomTimers {
     private clearRoom(): void {
         this.data.clear();
         this.resetRoom();
+    }
+
+    /** Restart room: this attempt's splits go, and so do the room's infobox and its share of the total. */
+    restartRoom(): void {
+        const region = this.region === TobRegion.SOTETSEG_MAZE ? TobRegion.SOTETSEG : this.region;
+        const box = region === undefined ? undefined : ROOM_BOXES[region];
+        if (box) {
+            const i = this.infoBoxes.findIndex((b) => b.name === box.name);
+            if (i >= 0) this.infoBoxes.splice(i, 1);
+            this.data.totalTime -= this.roomTotals.get(box.name) ?? 0;
+            this.roomTotals.delete(box.name);
+            if (this.totalBox) this.totalBox = this.data.totalTime > 0 ? { ...this.totalBox, text: infoboxText(formatTime(this.data.totalTime)) } : undefined;
+        }
+        this.clearRoom();
     }
 
     private time(): number {
@@ -368,7 +385,9 @@ export class RoomTimers {
         const existing = this.infoBoxes.findIndex((b) => b.name === box.name);
         if (existing >= 0) this.infoBoxes.splice(existing, 1);
         this.infoBoxes.push({ name: box.name, image: box.image, text: infoboxText(formatTime(room)), tooltip });
+        const before = this.data.totalTime;
         this.updateTotalTimeInfoBox();
+        this.roomTotals.set(box.name, (this.roomTotals.get(box.name) ?? 0) + this.data.totalTime - before);
     }
 
     private updateTotalTimeInfoBox(): void {

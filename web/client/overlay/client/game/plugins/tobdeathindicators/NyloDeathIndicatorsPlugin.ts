@@ -10,7 +10,7 @@ import { MenuTargetType } from "../../../rs/MenuEntry";
 import type { SimpleMenuEntry } from "../../../ui/menu/MenuEngine";
 import type { MenuTransformContext } from "../../../ui/menu/menuTransforms";
 import type { OsrsClient } from "../../OsrsClient";
-import { DOOMED_NYLOS, NYLO_DOOM_VARPS, decodeNyloDoom } from "../tobplugins/serverData";
+import { DOOMED_NYLOS, NYLO_DOOM_VARPS, RoomAttemptWatch, decodeNyloDoom } from "../tobplugins/serverData";
 
 const NYLO_DEATH_SPOTANIMS = new Set([
     TOB_NYLOCAS_DEATH_MELEE_STANDARD, TOB_NYLOCAS_DEATH_MELEE_DETONATE, TOB_NYLOCAS_DEATH_RANGED_STANDARD,
@@ -34,6 +34,7 @@ export class NyloDeathIndicatorsPlugin extends Plugin {
     private readonly osrsClient: OsrsClient;
     /** NPC indices of the doomed nylocas. */
     readonly doomed = DOOMED_NYLOS;
+    private readonly attempts = new RoomAttemptWatch();
     private readonly lastValues = new Map<number, number>();
 
     constructor(osrsClient?: OsrsClient) {
@@ -69,6 +70,7 @@ export class NyloDeathIndicatorsPlugin extends Plugin {
     }
 
     onGameTick(): void {
+        if (this.attempts.changed(this.osrsClient)) this.doomed.clear();
         this.readDooms();
     }
 

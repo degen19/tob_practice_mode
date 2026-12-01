@@ -113,3 +113,22 @@ export function hsbToRgb(hue: number, saturation: number, brightness: number): n
     }
     return (r << 16) | (g << 8) | b;
 }
+
+/** tob_room_attempt: changes each time the room starts over (Restart room, or put back after a death). */
+export const ROOM_ATTEMPT_VARP = 7980;
+
+/** Notices `tob_room_attempt` changing: true once per new attempt, never on the first read. */
+export class RoomAttemptWatch {
+    private last: number | undefined;
+
+    changed(client: unknown): boolean {
+        const value = (client as any).varManager?.getVarp?.(ROOM_ATTEMPT_VARP) | 0;
+        const was = this.last;
+        this.last = value;
+        return was !== undefined && was !== value;
+    }
+
+    forget(): void {
+        this.last = undefined;
+    }
+}

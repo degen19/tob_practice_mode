@@ -21,6 +21,7 @@ import { getCurrentTick } from "../../../network/serverConnection/timing";
 import { ClientState } from "../../ClientState";
 import type { HealthBarEvent, WidgetOverlay } from "../ClientPluginManager";
 import { healthBarScale } from "../tobplugins/healthBars";
+import { RoomAttemptWatch } from "../tobplugins/serverData";
 import {
     TobRegion, currentTobRegion, localPlayerIndex, npcId, npcName, partySize, partyStatus, playerSceneTile, realTile, roomStatus,
 } from "../tobplugins/tob";
@@ -92,6 +93,7 @@ export class TobQolPlugin extends Plugin {
 
     region: TobRegion | undefined;
     private regionUpdated = false;
+    private readonly attempts = new RoomAttemptWatch();
     tickCycle = -1;
     nyloTimerShown = false;
     private exhumedsSeen = false;
@@ -185,6 +187,7 @@ export class TobQolPlugin extends Plugin {
             return;
         }
         const region = currentTobRegion(client);
+        if (this.attempts.changed(client)) this.restartRoom();
         this.timers.setRegion(region, `${ClientState.baseX},${ClientState.baseY}`);
         this.timers.onGameTick(roomStatus(client));
         if (region === undefined) {
@@ -196,6 +199,16 @@ export class TobQolPlugin extends Plugin {
         this.tickInstanceCycle();
         if (region === TobRegion.XARPUS) this.watchExhumeds();
         this.maidenIdAtTickStart = this.maidenId();
+    }
+
+    /** The server's Restart room (or a death putting the room back): its timers and NPC tracking start from scratch. */
+    private restartRoom(): void {
+        this.tickCycle = -1;
+        this.exhumedsSeen = false;
+        this.crabs.clear();
+        this.reds.clear();
+        this.maidenIdAtTickStart = -1;
+        this.timers.restartRoom();
     }
 
     private enterRegion(region: TobRegion): void {

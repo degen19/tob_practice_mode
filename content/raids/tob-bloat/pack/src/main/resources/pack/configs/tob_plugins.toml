@@ -306,6 +306,11 @@ id = "varp.tob_party_ping_from_7"
 scope = "Temp"
 transmit = "OnSetAlways"
 
+[[varp]]
+id = "varp.tob_room_attempt"
+scope = "Temp"
+transmit = "OnSetAlways"
+
 # RuneLite Special Attack Counter's weapons (SpecialWeapon, 1.13.7) by their index there: the clients read the index.
 [[enum]]
 isServerOnly = true

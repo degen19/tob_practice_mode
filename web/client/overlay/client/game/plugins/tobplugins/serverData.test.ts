@@ -15,3 +15,16 @@ assert.equal(memberColor("a"), 0x62ff00);
 assert.equal(memberColor("pluginbot1x"), 0xff0037);
 assert.equal(memberColor("X1_w1"), 0x00ffaa);
 console.log("serverData ok");
+
+import { RoomAttemptWatch } from "./serverData";
+const client = { value: 0, varManager: { getVarp: (id: number) => (id === 7980 ? client.value : 0) } };
+const watch = new RoomAttemptWatch();
+assert.equal(watch.changed(client), false);
+assert.equal(watch.changed(client), false);
+client.value = 1;
+assert.equal(watch.changed(client), true);
+assert.equal(watch.changed(client), false);
+watch.forget();
+client.value = 2;
+assert.equal(watch.changed(client), false);
+console.log("room attempt ok");

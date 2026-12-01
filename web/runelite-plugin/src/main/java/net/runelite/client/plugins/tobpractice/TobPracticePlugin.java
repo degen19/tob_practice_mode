@@ -362,6 +362,12 @@ public class TobPracticePlugin extends Plugin
 			onSpecVarp(varp, event.getValue());
 			return;
 		}
+		if (varp == ServerData.ROOM_ATTEMPT)
+		{
+			clearSpecs();
+			reviveAll();
+			return;
+		}
 		if (ServerData.isPartyPingFrom(varp))
 		{
 			onPingVarp(varp, event.getValue());

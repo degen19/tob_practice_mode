@@ -65,7 +65,11 @@ sealed interface TobProcedure {
     data class Saved(val owner: String, val name: String) : TobProcedure
 }
 
-/** The practice switches as a group runs them (the rotten potato's), defaulting to the server's own. */
+/**
+ * The practice switches as a group runs them (the rotten potato's), defaulting to the server's own. [nyloWaveLabels]
+ * and [nyloDeathIndicators] are client plugins now (Nyloer, Nylo Death Indicators) and do nothing; they stay so saved
+ * team setups keep their layout.
+ */
 data class GroupSettings(
     val noDeaths: Boolean = false,
     val infiniteHp: Boolean = false,

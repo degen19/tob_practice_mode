@@ -2,7 +2,6 @@ package org.rsmod.content.raids.tob.solo
 
 import org.rsmod.api.instances.InstanceSession
 import org.rsmod.api.npc.showHealth
-import org.rsmod.api.player.PracticeSettings
 import org.rsmod.api.player.clearInteractionRoute
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.game.entity.Npc
@@ -76,7 +75,6 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         }
         var biting = false
         var hidden = false
-        var labelAt = Int.MIN_VALUE
         val size: Int
             get() = if (big) 2 else 1
     }
@@ -339,7 +337,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
      */
     private fun doom(n: Nylo) {
         if (n.npc.hitpoints <= 0) return
-        val doomed = PracticeSettings.nyloDeathIndicators && n.pending(t) >= n.npc.hitpoints
+        val doomed = n.pending(t) >= n.npc.hitpoints
         if (doomed == n.hidden) return
         n.hidden = doomed
         doomSerial = doomSerial % DOOM_SERIAL_MAX + 1
@@ -349,14 +347,6 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         for (p in (listOf(owner) + helpers + watchers).distinct()) {
             if (p.isSlotAssigned && contains(p.coords)) VarPlayerIntMapSetter.set(p, varp, value)
         }
-        if (!doomed) label(n)
-    }
-
-    /** Nyloer: its wave over it in its colour, `s` and the wave it split out on for a split. */
-    private fun label(n: Nylo) {
-        if (!PracticeSettings.nyloWaveLabels || n.hidden) return
-        n.npc.say("<col=${LABEL_COLOURS.getValue(n.style)}>${if (n.lane == null) "s" else ""}${n.wave}</col>")
-        n.labelAt = t
     }
 
     private fun nearestPillar(c: CoordGrid): Pillar? = pillars.filter { it.up }.minByOrNull { abs(it.cx - c.x) + abs(it.cy - c.z) }
@@ -373,7 +363,6 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         if (npc.hitpoints <= 0) {
             if (n.diedAt < 0) {
                 n.diedAt = t
-                if (n.labelAt != Int.MIN_VALUE) npc.say("")
                 if (FATE_TRACE) println("nylofate ${owner.username} t$t w${n.wave} ${if (n.big) "big" else if (n.lane == null) "split" else "small"} killed age $age${n.spawnTile?.let { " @${it.x - OX},${it.z - OY}" } ?: ""} key ${n.key}")
                 npc.routeDestination.clear()
                 gfx(NyloLooks.deathGfx(n.style), here)
@@ -408,7 +397,6 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             }
             return
         }
-        if (n.labelAt == Int.MIN_VALUE || t - n.labelAt >= LABEL_TICKS) label(n)
         // flickers: halfway down the lane, 2 ticks later, and once more at 26 ticks old (Blert)
         if (n.rot.length >= 3 && n.lane != null) {
             val s = when (age) {
@@ -420,7 +408,6 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             if (s != null && s != n.style) {
                 n.style = s
                 look(n)
-                label(n)
             }
         }
         if (frozen(npc)) return
@@ -857,8 +844,6 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val FLICK_1 = 5
         const val FLICK_2 = 7
         const val FLICK_3 = 26
-        const val LABEL_TICKS = 4
-        val LABEL_COLOURS = mapOf('M' to "ffffff", 'R' to "00ff00", 'G' to "00ffff")
         const val LANE_TICKS = 14
         const val PILLAR_NPC = "npc.tob_nylocas_support"
         const val PILLAR_PRISTINE = "loc.tob_nylocas_support_pristine"

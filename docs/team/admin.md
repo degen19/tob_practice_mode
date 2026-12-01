@@ -214,9 +214,14 @@ this branch touches, all tested (numbers in each commit):
   forms on room tick 0; Xarpus's phase 2 is a one-tile walk, not a telejump (a jump re-added him, which clients saw as
   a respawn). Files: `MaidenSolo`, `NyloSolo`, `SoteSolo`, `XarpusSolo`, `VerzikSolo`.
 - **Nylo death indicators:** `NyloSolo` no longer hides doomed nylos from NPC info (that turned raiders to face
-  south); it writes `tob_nylo_doom_*` varps and the clients hide them. The server's own wave numbers now default off.
-- **New varps** 7900-7977 (`tob_nylo_doom_*`, `tob_party_hit_*`, `tob_party_spec_*`, `tob_party_veng_*`,
-  `tob_party_ping_*`), interface `tob_ping` (1135, opened with the ToB HUD in `toplevel_osrs_stretch:helper`),
+  south); it always writes `tob_nylo_doom_*` varps and the clients' Nylo Death Indicators plugin hides them. The
+  potato's "Nylo wave numbers" and "Nylo death indicators" switches are gone (both are client plugins now; the
+  server's overhead wave labels were removed) - `PracticeSettings.nyloWaveLabels` / `nyloDeathIndicators` deleted
+  (shared file `api/player/.../PracticeSettings.kt`); `GroupSettings` keeps its two fields so saved setups load.
+- **Restart room resets the plugins:** `SoloRoom.reset()` (Restart room, a bot team's restart, or a death) bumps
+  `tob_room_attempt` (7980); the clients drop that attempt's room timers, spec counts and nylo deaths.
+- **New varps** 7900-7980 (`tob_nylo_doom_*`, `tob_party_hit_*`, `tob_party_spec_*`, `tob_party_veng_*`,
+  `tob_party_ping_*`, `tob_room_attempt`), interface `tob_ping` (1135, opened with the ToB HUD in `toplevel_osrs_stretch:helper`),
   clientscript `tob_ping_init` (45627) and
   `enum.tob_special_counter_weapons` (64203) in tob-bloat's `gamevals.toml` and `pack/configs/tob_plugins.toml`:
   deploying needs `rebuild-cache.flag`. Specs are spotted by the raid itself (special energy at `StartCycle` vs at

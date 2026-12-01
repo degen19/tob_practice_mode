@@ -36,6 +36,19 @@ assert.equal(timers.totalBox?.text, "1:30");
 tick = 260; timers.onGameTick(1);
 assert.equal(timers.data.findValue("Room"), 150, "stopped at the wave message");
 
+// Restart room after the clear (tob_room_attempt): Maiden's splits, infobox and total go; the same instance stays.
+timers.restartRoom();
+assert.equal(timers.data.data.length, 0);
+assert.equal(timers.infoBoxes.length, 0);
+assert.equal(timers.totalBox, undefined);
+assert.equal(timers.data.totalTime, 0);
+tick = 300; players = [{ x: MAIDEN_X + 32, y: MAIDEN_Y + 30 }]; timers.onGameTick(1);
+assert.equal(timers.data.findValue("Starting Tick"), 300, "the next attempt starts its own clock");
+tick = 400;
+timers.onChatMessage("Wave 'The Maiden of Sugadinti' (Normal Mode) complete!Duration: 1:00.00Total: 1:00.00");
+assert.equal(timers.infoBoxes.length, 1);
+assert.equal(timers.totalBox?.text, "1:00", "only the new attempt counts");
+
 // Nylocas: pillars start it, the 31st lane wave is "Waves", the last nylocas gone "Cleanup", the boss "Boss".
 timers.setRegion(TobRegion.NYLOCAS, "b");
 assert.equal(timers.data.data.length, 0, "a new room clears");
