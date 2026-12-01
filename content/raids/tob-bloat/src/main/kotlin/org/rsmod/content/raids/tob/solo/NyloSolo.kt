@@ -64,6 +64,9 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         var fighting = false
         var nextAttack = 0
         var diedAt = -1
+
+        /** A hit landed for more than it had left: a big one splits a tick sooner. */
+        var overkilled = false
         var exploding = -1
         val nulledBy = HashSet<Player>()
         /** Damage on its way (queued at, amount): a hit that never lands (its queue cleared) drops out after a while. */
@@ -186,11 +189,11 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val n = nylos.firstOrNull { it.npc === npc } ?: return null
         if (HIT_TRACE && wave >= 28) println("nylohit t$t w${n.wave}${if (n.big) "B" else ""}${n.style} ${hit.type} ${hit.damage} by ${attacker(hit)?.username} nulled ${n.nulledBy.map { it.username }}")
         if (hit.queueTag > 0) n.inbound.firstOrNull { it[1] == hit.queueTag - 1 }?.let { n.inbound.remove(it) }
-        if (hit.type == HitType.Typeless) return hit.damage
-        val p = attacker(hit) ?: return hit.damage
+        if (hit.type == HitType.Typeless) return hit.damage.also { overkill(n, it) }
+        val p = attacker(hit) ?: return hit.damage.also { overkill(n, it) }
         val wrong = if (hit.queueTag != 0) hit.queueTag == WRONG_AT_THROW else hit.type != styleType(n.style)
         if (wrong && n.nulledBy.add(p)) nulls++
-        if (p !in n.nulledBy) return hit.damage
+        if (p !in n.nulledBy) return hit.damage.also { overkill(n, it) }
         npc.spotanim(SHIELDED)
         return 0
     }
@@ -309,6 +312,10 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         nylos += n
     }
 
+    private fun overkill(n: Nylo, damage: Int) {
+        if (damage > n.npc.hitpoints) n.overkilled = true
+    }
+
     private fun split(at: CoordGrid, parent: String) {
         for (i in 0 until 2) {
             val style = "MRG"[rand(3)]
@@ -395,7 +402,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
                 gfx(NyloLooks.deathGfx(n.style), here)
                 if (n.big) {
                     dying += Int.MAX_VALUE
-                    later(BIG_DEATH) {
+                    later(if (n.overkilled) BIG_DEATH - 1 else BIG_DEATH) {
                         dying.remove(Int.MAX_VALUE)
                         split(here, n.key)
                     }
