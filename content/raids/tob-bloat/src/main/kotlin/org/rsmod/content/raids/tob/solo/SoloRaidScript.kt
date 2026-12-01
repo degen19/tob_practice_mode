@@ -6,6 +6,8 @@ import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import jakarta.inject.Inject
 import org.rsmod.api.player.stat.baseHitpointsLvl
+import org.rsmod.api.player.stat.basePrayerLvl
+import org.rsmod.api.player.stat.prayerLvl
 import org.rsmod.api.config.constants
 import org.rsmod.api.game.process.GameLifecycle
 import org.rsmod.api.instances.DEFAULT_EMPTY_INSTANCE_RECLAIM_TICKS
@@ -133,7 +135,7 @@ constructor(
             desc = "Set your prayer points (no number: show them) - ::setprayer 0"
             cheat {
                 args.getOrNull(0)?.toIntOrNull()?.let { player.statMap.setCurrentLevel("stat.prayer", it.coerceIn(0, 255).toByte()) }
-                player.mes("Prayer: ${player.statMap.getCurrentLevel("stat.prayer")}/${player.statMap.getBaseLevel("stat.prayer")}")
+                player.mes("Prayer: ${player.prayerLvl}/${player.basePrayerLvl}")
             }
         }
         for (name in ROOM_COMMANDS) {
