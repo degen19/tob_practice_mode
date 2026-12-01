@@ -450,10 +450,16 @@ constructor(
         return room
     }
 
-    /** A Bloat bot team of [size] in a fresh room, playing the shipped procedure for that size (bots named for its seats). */
-    private fun startBloat(tag: String, size: Int): SoloRoom? {
+    /**
+     * A Bloat bot team of [size] in a fresh room, playing the shipped procedure for that size (bots named for its seats).
+     * With a saved [procedure] ([BloatProcedures]), each of its roles goes to a seat doing the same job (stalling or
+     * not) and that bot plays the role; seats left over play as before.
+     */
+    private fun startBloat(tag: String, size: Int, procedure: String? = System.getenv("TOB_BLOAT_ROLES")): SoloRoom? {
         val plan = BloatProcedure.forTeam(size)
-        val crew = plan.players.map { seat -> seat to bots.spawn("${seat.name.replace(" ", "")}$tag", EXIT, BloatCrew.GEAR, BloatCrew.pack(seat)) }
+        val left = procedure?.let { BloatProcedures.load(size, it) }?.roles?.values?.toMutableList() ?: mutableListOf()
+        val roleOf = plan.players.associateWith { seat -> (left.firstOrNull { it.players.single().stall == seat.stall } ?: left.firstOrNull())?.also { left.remove(it) } }
+        val crew = plan.players.map { seat -> seat to bots.spawn("${seat.name.replace(" ", "")}$tag", EXIT, BloatCrew.GEAR, BloatCrew.pack(seat, roleOf[seat])) }
         if (crew.any { it.second == null }) {
             for ((_, bot) in crew) bot?.let(bots::remove)
             logger.warn { "bloat team $tag: no room for its bots" }
@@ -472,7 +478,7 @@ constructor(
             org.rsmod.game.entity.util.PathingEntityCommon.telejump(bot, d.collision, room.at(room.entry))
         }
         groups[room] = TobGroup.botTeam(owner.username, List(crew.size) { NyloRole.Melee })
-        trios[room] = BloatCrew(room, crew.map { (seat, bot) -> bot!! to seat }, bots, plan)
+        trios[room] = BloatCrew(room, crew.map { (seat, bot) -> bot!! to seat }, bots, plan, crew.mapNotNull { (seat, bot) -> roleOf[seat]?.let { bot!! to it } }.toMap())
         return room
     }
 
@@ -558,7 +564,7 @@ constructor(
             desc = "Watch a bot team of $size play ${where.label}: ::$name$size bots"
             cheat {
                 when (args.getOrNull(0)?.lowercase()) {
-                    "bots" -> watch(player, where, size)
+                    "bots" -> watch(player, where, size, args.getOrNull(1)?.lowercase())
                     "blert" -> player.mes("No Blert replays for ${where.label} yet: ::$name$size bots")
                     else -> player.mes("::$name$size bots")
                 }
@@ -567,13 +573,16 @@ constructor(
     }
 
     /** Watching from your own room (or another team) leaves it first, as ::tob stop does. */
-    private fun watch(player: Player, where: TobRoom, size: Int) {
+    private fun watch(player: Player, where: TobRoom, size: Int, procedure: String? = null) {
+        if (procedure != null && (where != TobRoom.BLOAT || BloatProcedures.load(size, procedure) == null)) {
+            return player.mes("No ${size}s Bloat procedure '$procedure' (::bloat procedures lists them).")
+        }
         watching(player)?.let { endTrio(it) }
         raids.byOwner[player.username]?.let { close(it) }
         val tag = "w${++watchRuns}"
         val room =
             when (where) {
-                TobRoom.BLOAT -> startBloat(tag, size)
+                TobRoom.BLOAT -> startBloat(tag, size, procedure)
                 else -> startBotTeam(tag, where, "", TobGroup.botTeam(player.username, watchRoles(where, size)))
             } ?: return player.mes("No room for a bot team right now.")
         spectators.getOrPut(room) { ArrayList() } += player

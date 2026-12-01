@@ -25,8 +25,20 @@ class BloatCrew(
     private val members: List<Pair<Player, BloatProcedure.Seat>>,
     private val bots: RaidBots,
     private val plan: BloatProcedure,
+    private val roles: Map<Player, BloatLibrary.Room> = emptyMap(),
 ) : BotCrew {
-    private class Bot(val player: Player, val seat: BloatProcedure.Seat) {
+    /** A bot; with a [role] (a player's saved part of a room, [BloatProcedures]) it follows that alone, on its own [own]. */
+    private class Bot(val player: Player, val seat: BloatProcedure.Seat, val role: BloatLibrary.Room?) {
+        var own: Follow? = null
+        var insideTicks = 0
+        var followedTicks = 0
+        var asked: Pair<Int, Int>? = null
+        var onTile = 0
+        var askedTicks = 0
+        var roleSwings = 0
+        var swings = 0
+        var rejoins = 0
+        var dodges = 0
         var nextAttack = 0
         var lastSwing = -1
         var stallCast = -1
@@ -36,19 +48,32 @@ class BloatCrew(
         var minHp = Int.MAX_VALUE
     }
 
-    private val team = members.map { (p, s) -> Bot(p, s) }
+    private val team = members.map { (p, s) -> Bot(p, s, roles[p]) }
+    private val plain = team.filter { it.role == null }
     private var killedAt = -1
     private var leaderClicked = false
     private var flip: Boolean? = null
     private val library = BloatLibrary.forTeam(members.size)
     private var follow: Follow? = null
 
-    /** The Blert room the bots are copying: its tick for ours is [offset] on, turned by [turn], a player per bot. */
-    private class Follow(val room: BloatLibrary.Room, val turn: BloatLibrary.Turn, val offset: Int, val seats: Map<Bot, BloatLibrary.Player>)
+    /** The room bots are copying: its tick for ours is [offset] on, turned by [turn] then moved by [shift], a player per bot. */
+    private class Follow(
+        val room: BloatLibrary.Room,
+        val turn: BloatLibrary.Turn,
+        val offset: Int,
+        val seats: Map<Bot, BloatLibrary.Player>,
+        val shift: Pair<Int, Int> = 0 to 0,
+    ) {
+        fun place(c: Pair<Int, Int>): Pair<Int, Int> = turn.tile(c).let { (x, y) -> x + shift.first to y + shift.second }
+
+        fun bloat(c: Pair<Int, Int>): Pair<Int, Int> = turn.sw(c).let { (x, y) -> x + shift.first to y + shift.second }
+    }
 
     /** What one bot copies this tick from the room it's following. */
     private inner class Copy(val f: Follow, val rec: BloatLibrary.Player) {
-        fun tile(t: Int): Pair<Int, Int>? = rec.track[t + f.offset]?.takeIf { it.first in BloatRules.ROOM_MIN..BloatRules.ROOM_MAX }?.let { f.turn.tile(it) }
+        fun tile(t: Int): Pair<Int, Int>? =
+            rec.track[t + f.offset]?.takeIf { it.first in BloatRules.ROOM_MIN..BloatRules.ROOM_MAX }?.let { f.place(it) }
+                ?.takeIf { (x, y) -> BloatRules.inRoom(x, y) && !BloatRules.inTank(x, y) }
 
         fun next(after: Int): Int = rec.acts.keys.filter { it - f.offset > after && f.room.downAt(it) == null }.minOrNull()?.minus(f.offset) ?: Int.MAX_VALUE
 
@@ -86,7 +111,11 @@ class BloatCrew(
 
     override fun summary(): String {
         val low = team.minOf { it.minHp }
-        return "Bloat ${if (killedAt >= 0) "killed at room tick $killedAt (${raidTime(killedAt)})" else "alive"}, downs ${bloat.walks - if (bloat.mode == BloatRoom.Mode.Walk) 1 else 0}, lowest hp $low, pnecks used ${team.sumOf { pnecksUsed(it) }}"
+        return "Bloat ${if (killedAt >= 0) "killed at room tick $killedAt (${raidTime(killedAt)})" else "alive"}, downs ${bloat.walks - if (bloat.mode == BloatRoom.Mode.Walk) 1 else 0}, lowest hp $low, pnecks used ${team.sumOf { pnecksUsed(it) }}" +
+            team.filter { it.role != null }.joinToString("") {
+                ", ${it.player.username} role: followed ${it.followedTicks}/${it.insideTicks} ticks, on its tile ${it.onTile}/${it.askedTicks}, " +
+                    "swings on the role's ${it.roleSwings}/${it.swings}, rejoins ${it.rejoins}, hand dodges ${it.dodges}"
+            }
     }
 
     /**
@@ -137,9 +166,14 @@ class BloatCrew(
         for ((at, tiles) in bloat.falling) landing.getOrPut(at) { HashSet() }.addAll(tiles)
         val stallers = team.filter { it.seat.stall && inside(it) }.map { local(it) }
         if (flip == null && t >= 0) flip = plan.bloatTrack[0]?.let { (it.second >= MID) != (by >= MID) } ?: false
-        if (follow == null && t == 0) follow = start()
-        follow = follow?.takeIf { synced(it, t, bx, by, down) } ?: if (down == null && t > 0 && team.none { outside(it) }) find(t, bx, by) else null
-        val synced = follow != null
+        if (follow == null && t == 0 && plain.isNotEmpty()) follow = start()
+        follow = follow?.takeIf { synced(it, t, bx, by, down) } ?: if (down == null && t > 0 && plain.isNotEmpty() && team.none { outside(it) }) find(t, bx, by) else null
+        for (b in team) {
+            if (b.role == null) continue
+            val had = b.own
+            b.own = had?.takeIf { synced(it, t, bx, by, down) } ?: if (inside(b)) ownFollow(b, t, bx, by, down) else null
+            if (had != null && b.own !== had && b.own != null) b.rejoins++
+        }
         for (b in team) {
             val p = b.player
             if (!p.isSlotAssigned || p.hitpoints <= 0) continue
@@ -151,7 +185,15 @@ class BloatCrew(
             }
             if (p.vars[PROTECT_MISSILES] != 1) bots.pray(p, PROTECT_MISSILES)
             if (p.isDelayed) continue
-            act(b, t, x to y, bx, by, down, landing, stallers, follow?.let { f -> f.seats[b]?.let { Copy(f, it) } })
+            val copy = if (b.role != null) b.own?.let { Copy(it, it.seats.getValue(b)) } else follow?.let { f -> f.seats[b]?.let { Copy(f, it) } }
+            b.insideTicks++
+            if (copy != null) b.followedTicks++
+            b.asked?.let { want ->
+                b.askedTicks++
+                if (want == x to y) b.onTile++
+            }
+            b.asked = copy?.tile(t)
+            act(b, t, x to y, bx, by, down, landing, stallers, copy)
         }
     }
 
@@ -163,7 +205,7 @@ class BloatCrew(
         val k = if (inDown) DOWN_TICKS - 1 - down!! else -1
         if (inDown && k == 0) {
             val n = bloat.walks
-            b.downSpecs = seat.downSpecs.filter { it.down == null || it.down == n }.associate { it.at to it.weapon }
+            b.downSpecs = b.own?.let { roleDownSpecs(it) } ?: seat.downSpecs.filter { it.down == null || it.down == n }.associate { it.at to it.weapon }
         }
         val rewalk = !inDown && bloat.walks > 1
         val next =
@@ -199,7 +241,7 @@ class BloatCrew(
         val target =
             when {
                 stomp -> OUTER.filter { !BloatRules.rayClear(bx + 2, by + 2, it.first, it.second) && it !in soon }.minWithOrNull(compareBy({ steps(pos, it) }, { if (it in RING) 0 else 1 })) ?: pos
-                track != null -> safeTrack(b, t, pos, track, landing, bx, by, copy!!)
+                track != null -> safeTrack(b, t, pos, track, landing, bx, by, copy!!).also { if (it != track) b.dodges++ }
                 !inDown && t <= firstAct && firstAct - t <= 6 -> planTile(b, t, pos, landing, stallers, firstAct, "any", still = true)
                 next != null && next < Int.MAX_VALUE && t >= seat.firstSwing && !inDown && (!seat.stall || t > b.stallCast + STALL_LOCK) && t < next -> {
                     hiding = true
@@ -212,6 +254,8 @@ class BloatCrew(
         val moving = stomp || track != null || hiding || !seat.stall || inDown || t < seat.firstSwing || t >= b.nextAttack
         val swinging = weapon != null && inReach(pos, bx, by) || weapon != null && moving && inReach(step(pos, target, landing[t + 1].orEmpty(), bx, by), bx, by)
         if (swinging) {
+            b.swings++
+            if (copy != null && (inDown || copy.next(b.lastSwing) == t)) b.roleSwings++
             val handInLock = landing.any { (at, tiles) -> at in t + 1..t + 1 + STALL_LOCK && pos in tiles }
             swing(b, weapon!!, t, inDown, !handInLock && (copy?.castsAt(t + 1) ?: (team.size >= ON_COOLDOWN || seat.walkStalls == null || t in seat.walkStalls)))
         } else {
@@ -246,20 +290,70 @@ class BloatCrew(
 
     private fun start(): Follow? {
         val room = library.rooms.firstOrNull { it.source == plan.source } ?: return null
-        val seats = team.mapNotNull { b -> room.players.firstOrNull { it.name == b.seat.name }?.let { b to it } }.toMap()
+        val seats = plain.mapNotNull { b -> room.players.firstOrNull { it.name == b.seat.name }?.let { b to it } }.toMap()
         return Follow(room, if (flip == true) BloatLibrary.Turn.FLIP_Y else BloatLibrary.Turn.NONE, 0, seats)
     }
 
     private fun synced(f: Follow, t: Int, bx: Int, by: Int, down: Int?): Boolean {
         val rec = f.room.bloat[t + f.offset] ?: return false
-        return f.turn.sw(rec) == (bx to by) && (f.room.downAt(t + f.offset) != null) == (down != null)
+        return f.bloat(rec) == (bx to by) && (f.room.downAt(t + f.offset) != null) == (down != null)
+    }
+
+    /**
+     * Where a bot with a role picks its role up again. Walking: a tick of the role where Bloat stands where ours does
+     * and steps the same way, in any of the room's eight turns and on any walk (so a walk longer than the role's goes
+     * round again from an earlier stretch), the role's player in the room then; of those, the one with the bot
+     * nearest its tile and the role's next swing nearest the bot's own next one. Down: the role's down for this one
+     * (else its last), at the same tick of it, turned to fit and moved to where ours went down.
+     */
+    private fun ownFollow(b: Bot, t: Int, bx: Int, by: Int, down: Int?): Follow? {
+        val room = b.role ?: return null
+        val rec = room.players.single()
+        if (down != null) {
+            val recDown = room.downs.getOrNull(bloat.walks - 1) ?: room.downs.lastOrNull() ?: return null
+            val sw = room.bloat[recDown] ?: return null
+            val k = DOWN_TICKS - 1 - down
+            val turn = BloatLibrary.Turn.entries.minBy { cheb(it.sw(sw), bx to by) }
+            val shift = turn.sw(sw).let { (x, y) -> bx - x to by - y }
+            return Follow(room, turn, recDown + k - t, mapOf(b to rec), shift)
+        }
+        if (t <= 0) return null
+        val next = bloat.ahead(1)
+        val pos = local(b)
+        var best: Follow? = null
+        var bestCost = Int.MAX_VALUE
+        for (turn in BloatLibrary.Turn.entries) {
+            for ((at, sw) in room.bloat) {
+                if (turn.sw(sw) != bx to by) continue
+                val after = room.bloat[at + 1] ?: continue
+                if (turn.sw(after) != next || room.downAt(at) != null || room.downAt(at + 1) != null) continue
+                if (!room.bloat.containsKey(at + FOLLOW_MIN)) continue
+                val tile = rec.track[at]?.takeIf { it.first in BloatRules.ROOM_MIN..BloatRules.ROOM_MAX } ?: continue
+                val f = Follow(room, turn, at - t, mapOf(b to rec))
+                val swing = Copy(f, rec).next(b.lastSwing)
+                val timing = if (swing == Int.MAX_VALUE) ROLE else kotlin.math.abs(swing - maxOf(b.nextAttack, t))
+                val cost = cheb(pos, turn.tile(tile)) + timing
+                if (cost < bestCost) {
+                    bestCost = cost
+                    best = f
+                }
+            }
+        }
+        return best
+    }
+
+    /** The role's specs in its down, by tick of the down. */
+    private fun roleDownSpecs(f: Follow): Map<Int, String> {
+        val rec = f.seats.values.single()
+        val start = f.room.downAt(bloat.t + f.offset) ?: return emptyMap()
+        return rec.acts.filter { (at, w) -> at - start in 0 until DOWN_TICKS && w != SCYTHE && w in WEAPONS }.mapKeys { it.key - start }
     }
 
     /** A Blert room where he stands where ours does, stepping the same way on the same walk, with its players nearest ours. */
     private fun find(t: Int, bx: Int, by: Int): Follow? {
         val next = bloat.ahead(1)
         val walk = bloat.walks
-        val live = team.filter { it.player.isSlotAssigned && it.player.hitpoints > 0 }
+        val live = plain.filter { it.player.isSlotAssigned && it.player.hitpoints > 0 }
         var best: Follow? = null
         var bestCost = Int.MAX_VALUE
         for (room in library.rooms) {
@@ -556,8 +650,9 @@ class BloatCrew(
                 Wearpos.Ring.slot to "obj.ultor_ring",
             )
 
-        fun pack(seat: BloatProcedure.Seat): List<String> {
-            val specs = (seat.walkSpecs.values + seat.downSpecs.map { it.weapon }).distinct().map { WEAPONS.getValue(it) }
+        fun pack(seat: BloatProcedure.Seat, role: BloatLibrary.Room? = null): List<String> {
+            val roleSpecs = role?.players?.single()?.acts?.values?.filter { it != SCYTHE && it in WEAPONS }.orEmpty()
+            val specs = (seat.walkSpecs.values + seat.downSpecs.map { it.weapon } + roleSpecs).distinct().map { WEAPONS.getValue(it) }
             return specs + List(seat.necks) { PNECK } + List(VIALS) { VIAL } + LUNAR_RUNES
         }
 
