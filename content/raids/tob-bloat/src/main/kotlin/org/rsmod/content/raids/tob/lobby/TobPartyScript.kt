@@ -23,7 +23,6 @@ import org.rsmod.api.script.onPlayerLogout
 import org.rsmod.content.raids.tob.solo.SeatBook
 import org.rsmod.content.raids.tob.solo.SoloRaids
 import org.rsmod.content.raids.tob.solo.TobGroup
-import org.rsmod.content.raids.tob.solo.TobRoom
 import org.rsmod.content.raids.tob.solo.TobSeat
 import org.rsmod.game.MapClock
 import org.rsmod.game.entity.Player
@@ -34,8 +33,7 @@ import org.rsmod.plugin.scripts.ScriptContext
 /**
  * Grouping in the lobby: the party board (the game's own Theatre of Blood party list and party details windows, see
  * [board]), and Mr. Mordaut's Build Team, which sets the party's [TobGroup] (size, who sits where, each freezer's spellbook) and its mode (the
- * leader's, for the whole party), gears up its bots to follow the
- * leader round the hall in single file (the same bots go in on Start) and starts it at Maiden.
+ * leader's, for the whole party) and gears up its bots to follow the leader round the hall in single file.
  */
 class TobPartyScript
 @Inject
@@ -335,7 +333,6 @@ constructor(
                 if (leads) add("Freezers' spellbook")
                 if (leads) add("Team setups")
                 if (leads) add("Gear up the team")
-                if (leads) add("Start at Maiden")
                 add("Done")
             }
             val picked = options[menu("Build Team", *options.toTypedArray())]
@@ -347,7 +344,6 @@ constructor(
                 picked == "Freezers' spellbook" -> chooseBook(party)
                 picked == "Team setups" -> teamSetups(party)
                 picked == "Gear up the team" -> return gearUp(party, player)?.let { mes(it) } ?: mes("Your team falls in behind you.")
-                picked == "Start at Maiden" -> return start(party, TobRoom.MAIDEN)
                 else -> return
             }
         }
@@ -443,11 +439,6 @@ constructor(
         party.teamSetup = team
         regear(party)
         tell(party, "${player.displayName} loads a team setup: ${summary(team)}. Load Set from any seat at the gear rack.")
-    }
-
-    private fun ProtectedAccess.start(party: TobParty, room: TobRoom) {
-        val go = raids.startGroup ?: return mes("The Theatre isn't ready.")
-        go(player, party.group, room, this)?.let { mes(it) }
     }
 
     companion object {
