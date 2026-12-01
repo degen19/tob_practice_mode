@@ -1,11 +1,40 @@
 #!/bin/bash
-# release.sh [ref]: builds [ref] of the repo (main by default) and (re)starts the UK world, then purges
-# cache-uk.osrstob.com so browser players get the new cache. Run on the server as root.
+# release.sh [release|release-now] [ref] [message-base64]: builds [ref] of the repo (main by default), then
+# restarts the UK world and purges cache-uk.osrstob.com so browser players get the new cache. "release" gives
+# players a 15 minute in-game countdown before the restart, with the message as the reason; "release-now" doesn't.
+# release.sh notice <message-base64>: broadcasts the message in game.
+# Run on the server as root; the GitHub key's forced command passes its arguments as SSH_ORIGINAL_COMMAND.
 set -euo pipefail
+
+CONTROL=/srv/tob/state/control
+COUNTDOWN=900
+
+compose_for() { echo "docker compose -f /opt/tob/$1/deploy/uk/compose.yml --env-file /opt/tob/.env"; }
+
+decode() { [ -z "${1:-}" ] || printf '%s' "$1" | base64 -d 2>/dev/null | tr -d '\r\n' | cut -c1-200; }
+
+# tells the running world to do something: a file in its control folder (content/other/server-notices)
+signal() {
+    local compose name=$1 text=$2 src
+    for src in build dev; do [ -f "/opt/tob/$src/deploy/uk/compose.yml" ] && break; done
+    compose=$(compose_for "$src")
+    [ -n "$($compose ps -q --status running game 2>/dev/null)" ] || return 1
+    printf '%s\n' "$text" | $compose exec -T game sh -c \
+        "mkdir -p $CONTROL && cat > $CONTROL/$name.tmp && mv $CONTROL/$name.tmp $CONTROL/$name"
+}
+
+notice() {
+    local text
+    text=$(decode "${1:-}")
+    [ -n "$text" ] || { echo "notice needs a message" >&2; exit 1; }
+    signal notice "$text" && echo "Broadcast: $text" || { echo "The world isn't running" >&2; exit 1; }
+}
 
 # all in a function: bash reads it whole before running it, and the checkout below rewrites this file
 release() {
-    local ref=${1:-main} src compose started
+    local countdown=$1 ref=${2:-main} reason src compose started
+    reason=$(decode "${3:-}")
+    [[ $ref =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "bad ref: $ref" >&2; exit 1; }
     cd /opt/tob
     [ -s .env ] && grep -q '^TUNNEL_TOKEN=.' .env || { echo "put the tunnel token in /opt/tob/.env first" >&2; exit 1; }
     set -a; . ./.env; set +a
@@ -26,8 +55,14 @@ release() {
         src=build
     fi
 
-    compose="docker compose -f /opt/tob/$src/deploy/uk/compose.yml --env-file /opt/tob/.env"
+    compose=$(compose_for "$src")
     $compose build
+
+    if [ "$countdown" = yes ] && signal reboot "$COUNTDOWN
+$reason"; then
+        echo "Players have a $((COUNTDOWN / 60)) minute countdown; restarting after it."
+        sleep $((COUNTDOWN + 10))
+    fi
     started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
     $compose up -d --remove-orphans
 
@@ -50,5 +85,14 @@ release() {
     fi
 }
 
-release "$@"
-exit
+main() {
+    case "${1:-release}" in
+        notice) notice "${2:-}" ;;
+        release-now) release no "${2:-}" "${3:-}" ;;
+        release) release yes "${2:-}" "${3:-}" ;;
+        *) release yes "$1" "${2:-}" ;;
+    esac
+}
+
+# shellcheck disable=SC2086
+if [ -n "${SSH_ORIGINAL_COMMAND:-}" ]; then main $SSH_ORIGINAL_COMMAND; else main "$@"; fi; exit

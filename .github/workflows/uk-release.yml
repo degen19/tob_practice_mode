@@ -4,6 +4,20 @@ name: UK - release
 # secret is a key the server only accepts for that one command (deploy/uk/README.md, "Releases from GitHub").
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "release: 15 minute in-game countdown, then restart. release-now: restart straight away. notice: only broadcast the message"
+        type: choice
+        options: [release, release-now, notice]
+        default: release
+      message:
+        description: "Shown in game: the reason for the restart, or the notice. Keep it short"
+        required: false
+        default: ""
+      ref:
+        description: "Branch or commit to release"
+        required: false
+        default: main
 
 concurrency:
   group: uk-release
@@ -12,13 +26,17 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Run release.sh on the UK server
         env:
           KEY: ${{ secrets.UK_SSH_KEY }}
+          MODE: ${{ inputs.mode || 'release' }}
+          MESSAGE: ${{ inputs.message }}
+          REF: ${{ inputs.ref || 'main' }}
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$KEY" > ~/.ssh/uk
           chmod 600 ~/.ssh/uk
-          ssh -i ~/.ssh/uk -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 root@81.0.247.178 release
+          ssh -i ~/.ssh/uk -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 root@81.0.247.178 \
+            "$MODE" "$REF" "$(printf '%s' "$MESSAGE" | base64 -w0)"

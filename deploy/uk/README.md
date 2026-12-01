@@ -73,3 +73,14 @@ cat /root/.ssh/uk_release
 Paste the private key it prints into the repo secret `UK_SSH_KEY`, then delete it from the server
 (`rm /root/.ssh/uk_release /root/.ssh/uk_release.pub`). With `CF_API_TOKEN` and `CF_ZONE_ID` in `/opt/tob/.env` the
 release also purges `cache-uk.osrstob.com` itself.
+
+The workflow's inputs:
+
+- **mode** `release` (default): builds, then gives players a 15 minute in-game countdown (the client's reboot timer,
+  plus a broadcast at 15, 10, 5 and 1 minutes) before restarting. `release-now` restarts without the countdown.
+  `notice` only broadcasts the message (for hot fixes, which need no restart).
+- **message**: the restart reason or the notice text, shown in game.
+- **ref**: what to release, `main` by default.
+
+The world reads these from files in `/srv/tob/state/control` (`content/other/server-notices`), which `release.sh`
+writes with `docker compose exec`.

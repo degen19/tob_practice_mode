@@ -15,6 +15,7 @@ services:
     environment:
       JAVA_OPTS: ${JAVA_OPTS:--Xms1g -Xmx3g}
       RELAY_ORIGINS: ${RELAY_ORIGINS:-https://degen19.github.io}
+      TOB_CONTROL_DIR: /srv/tob/state/control
     ports:
       - "43594:43594"
     volumes:

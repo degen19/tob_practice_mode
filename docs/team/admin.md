@@ -33,6 +33,16 @@ This chat must be linked to the owner's computer (the Claude desktop app). The s
 - Check with `md5sum` that the PC's files match main before and after.
 - Before going live, delete `.data/dev-any-password.flag`.
 
+## Releasing the UK world (the public server)
+
+Actions -> "UK - release" (`deploy/uk/README.md`). The owner's rules for releases you start (not ones he starts):
+
+- **Cold fix** (needs a restart, a launcher reopen or a browser refresh): mode `release`. Players get a 15 minute
+  in-game countdown. The message is the reason, e.g. `Fixes Maiden blood spawns`; the server adds the rest and ends it
+  with "- Server Agent".
+- **Hot fix** (live without a restart): mode `notice`, message `A hot fix for <X> has been deployed. - Server Agent`.
+- The owner may write his own messages for fixes he pushes.
+
 ## verzikSim.JS
 
 - **Parity:** Sotetseg, Xarpus and Verzik on the server are ports of its engines. When either side changes a mechanic,
