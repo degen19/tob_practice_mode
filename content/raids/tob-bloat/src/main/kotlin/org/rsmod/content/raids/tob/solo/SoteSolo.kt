@@ -84,10 +84,6 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         blockPlayers(CoordGrid(X, Y, 0), SIZE, true)
     }
 
-    override fun onStart() {
-        transmog(sote, COMBAT)
-    }
-
     /** The tomato's Maze: the maze is live below with its path lit, for running or skipping it without anyone above. */
     private var crossPractice = false
 
@@ -151,6 +147,8 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         get() = d.mapClock.cycle
 
     override fun step() {
+        // he turns on room tick 0, as in the game: ToB QoL starts Sotetseg on it
+        if (t == 0) transmog(sote, COMBAT)
         if (dead >= 0) {
             if (t - dead == DEATH_TICKS) {
                 cleared = true

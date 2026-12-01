@@ -1,8 +1,8 @@
 # ToB plugins: what the server sends, and the one action it receives
 
-Items 4-7 of the ToB Plugins brief (room splits, Nylo Death Indicators, party features) read raid data the server
-already has. It reaches both clients (the browser and the launcher's bundled RuneLite plugin) through varps in our own
-cache, never custom packets. This file is the spec for the server side (the room agents and the Admin); the plugins
+Items 6-7 of the ToB Plugins brief (Nylo Death Indicators, party features) read raid data the server already has.
+It reaches both clients (the browser and the launcher's bundled RuneLite plugin) through varps in our own cache,
+never custom packets. This file is the spec for the server side (the room agents and the Admin); the plugins
 are written against it once the ids exist.
 
 ## Ids
@@ -13,27 +13,13 @@ and tells the ToB Plugins agent the ids: the RuneLite plugin can't read gamevals
 All of them are transient: 0 outside a raid, reset when a player leaves the raid. "Serial" fields make a repeated
 value still change the varp (a client only sees changes); each counts 1, 2, ... and wraps to 1, never 0.
 
-## 4. Room timer and splits
+## 4. Room timers and splits (no server data)
 
-| Varp | Value |
-| --- | --- |
-| `tob_timer_room` | bits 0-3 the room (1 Maiden, 2 Bloat, 3 Nylocas, 4 Sotetseg, 5 Xarpus, 6 Verzik), bits 4-5 its state (1 running, 2 ended). Set to running on the tick the party passes the room's barrier: that tick is room tick 0. |
-| `tob_timer_end` | the room tick the room ended (0 while running), set on the same tick as the state goes to ended |
-| `tob_timer_split_1` .. `tob_timer_split_8` | the splits below; 0 = not reached yet |
-
-The clients count game ticks from the room's start for the live timer, and show each split as written.
-
-| Room | split 1 | split 2 | split 3 | split 4-8 | end |
-| --- | --- | --- | --- | --- | --- |
-| Maiden | 70s proc tick | 50s proc tick | 30s proc tick | | Maiden's death |
-| Bloat | walk 1's length in ticks | walk 2's length | walk 3's | walks 4-8 | Bloat's death |
-| Nylocas | last wave out | cleanup (last nylocas dead) | boss spawn | | boss death |
-| Sotetseg | 66% proc tick | 33% proc tick | | | death |
-| Xarpus | exhumeds end tick | hitpoints Xarpus healed from exhumeds (an amount, not a tick) | screech tick | | death |
-| Verzik | P1 end (the tick her death animation ends) | reds proc tick | P2 death tick | | end of P3 |
-
-Bloat's walk lengths leave out the downs (they're all the same length): a walk runs from the tick he starts walking
-(room tick 0 for walk 1, the end of the previous down after) to the tick he goes down.
+ToB QoL's room times (in the browser, and the Hub plugin in RuneLite) read only what the game itself sends, so there
+are no varps for them. The server sends those signals as the game does, on room tick 0 (the tick its `Duration`
+counts from): Maiden's NPC appears, the Nylocas pillars' NPCs spawn, Sotetseg, Xarpus and Verzik change to their
+fighting forms, Xarpus's phase 2 is a change of form (with a step, not a jump), and every room ends on "Wave '<room>'
+(<mode> Mode) complete!". Checked against the server's `Duration` in every room: equal to the tick.
 
 ## 6. Nylo Death Indicators (live)
 

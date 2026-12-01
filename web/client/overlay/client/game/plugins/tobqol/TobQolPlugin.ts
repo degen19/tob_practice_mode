@@ -1,5 +1,5 @@
 import { GameState } from "@runelite/api/GameState";
-import type { GameStateChanged, NpcChanged, NpcDespawned, NpcSpawned } from "@runelite/api/events";
+import type { ChatMessage, ConfigChanged, GameStateChanged, NpcChanged, NpcDespawned, NpcSpawned } from "@runelite/api/events";
 import {
     MAIDEN_ELEMENTAL, MAIDEN_ELEMENTAL_HARD, MAIDEN_ELEMENTAL_STORY,
     TOB_MAIDEN_100, TOB_MAIDEN_100_HARD, TOB_MAIDEN_100_STORY, TOB_MAIDEN_50, TOB_MAIDEN_50_HARD, TOB_MAIDEN_50_STORY,
@@ -11,10 +11,14 @@ import {
 import { TOB_XARPUS_EXHUMED } from "@runelite/api/gameval/ObjectID";
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { Plugin, type PluginDescriptor } from "@runelite/client/plugins/Plugin";
+import { TooltipManager } from "@runelite/client/ui/overlay/tooltip/TooltipManager";
 import { CLIENT_TOKEN, inject } from "@runelite/client/plugins/PluginInjector";
 import { subscribeActorHitsplats } from "../../ActorEventHooks";
 import type { HitsplatEventPayload } from "../../GameRenderer";
 import type { OsrsClient } from "../../OsrsClient";
+import type { ActorMutation } from "../../ecs/ActorMutation";
+import { getCurrentTick } from "../../../network/serverConnection/timing";
+import { ClientState } from "../../ClientState";
 import type { HealthBarEvent, WidgetOverlay } from "../ClientPluginManager";
 import { healthBarScale } from "../tobplugins/healthBars";
 import {
@@ -22,6 +26,8 @@ import {
 } from "../tobplugins/tob";
 import { TobQolConfig } from "./TobQolConfig";
 import { TobQolOverlay } from "./TobQolOverlay";
+import { RoomInfoBoxOverlay, RoomTimeOverlay, type TimeOverlayHost } from "./timetracking/RoomTimeOverlays";
+import { RoomTimers } from "./timetracking/RoomTimers";
 
 /** A raid room's entry line (ToB QoL's Region.imaginaryLine): x, y, width, height, plane. */
 const ENTRY_LINES = new Map<TobRegion, [number, number, number, number, number]>([
@@ -57,8 +63,8 @@ export type MaidenCrab = { ecsId: number; base: number; current: number; phaseKe
 export type VerzikRed = { ecsId: number; ratio: number; scale: number; dead: boolean };
 
 /**
- * ToB QoL (damencs/tob-qol): the Nylocas and Xarpus instance timers over your head, and the red crabs'
- * hitpoints at Maiden and Verzik.
+ * ToB QoL (damencs/tob-qol): the Nylocas and Xarpus instance timers over your head, the red crabs'
+ * hitpoints at Maiden and Verzik, and the rooms' times and splits (live, as infoboxes or in chat).
  */
 export class TobQolPlugin extends Plugin {
     static descriptor: PluginDescriptor = {
@@ -75,7 +81,14 @@ export class TobQolPlugin extends Plugin {
     readonly config = this.configManager.getConfig(TobQolConfig);
     private readonly osrsClient: OsrsClient;
     readonly widgetOverlay: WidgetOverlay;
+    private readonly tooltips = inject(TooltipManager);
     private unsubscribeHitsplats?: () => void;
+    readonly timers: RoomTimers;
+    private readonly timeOverlays: [RoomTimeOverlay, RoomInfoBoxOverlay];
+    private readonly onNpcMutation = (event: ActorMutation) => this.npcMutation(event);
+    private readonly onPlayerMutation = (event: ActorMutation) => {
+        if (event.kind === "animation") this.timers.onAnimation((this.osrsClient as any).playerEcs.getAnimSeqId(event.index) | 0, undefined);
+    };
 
     region: TobRegion | undefined;
     private regionUpdated = false;
@@ -90,6 +103,36 @@ export class TobQolPlugin extends Plugin {
         super();
         this.osrsClient = osrsClient ?? inject<OsrsClient>(CLIENT_TOKEN);
         this.widgetOverlay = new TobQolOverlay(this);
+        this.timers = new RoomTimers({
+            tick: () => getCurrentTick(),
+            settings: () => ({
+                displayRoomTimes: String(this.config.displayRoomTimes()),
+                displayTimeSplits: this.config.displayTimeSplits() === true,
+                roomTimeValidation: this.config.roomTimeValidation() === true,
+                displayTotalTime: this.config.displayTotalTime() === true,
+                trackDowns: this.config.trackDowns() === true,
+            }),
+            playerRealTiles: () => this.playerRealTiles(),
+            sendChat: (message) => (this.osrsClient as any).addGameMessage?.(message),
+        });
+        const host: TimeOverlayHost = {
+            timers: this.timers,
+            inRaid: () => partyStatus(this.osrsClient) === 2 || partyStatus(this.osrsClient) === 3,
+            displayRoomTimes: () => String(this.config.displayRoomTimes()),
+            displayTimeSplitDifferences: () => this.config.displayTimeSplitDifferences() === true,
+            shrunkLiveTimerDesign: () => this.config.shrunkLiveTimerDesign() === true,
+            displayTotalTime: () => this.config.displayTotalTime() === true,
+            mouse: () => {
+                const input: any = (this.osrsClient as any).inputManager;
+                const x = Number(input?.mouseX), y = Number(input?.mouseY);
+                return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : undefined;
+            },
+        };
+        this.timeOverlays = [new RoomTimeOverlay(host), new RoomInfoBoxOverlay(host)];
+    }
+
+    widgetOverlays(): WidgetOverlay[] {
+        return this.timeOverlays;
     }
 
     getClient(): OsrsClient {
@@ -98,13 +141,21 @@ export class TobQolPlugin extends Plugin {
 
     protected async startUp(): Promise<void> {
         this.unsubscribeHitsplats = subscribeActorHitsplats((event) => this.onActorHitsplat(event));
+        (this.osrsClient as any).npcEcs?.mutationListeners?.add(this.onNpcMutation);
+        (this.osrsClient as any).playerEcs?.mutationListeners?.add(this.onPlayerMutation);
+        this.tooltips.add(this.timeOverlays[1].tooltipSource);
         this.reset();
+        this.timers.reset();
     }
 
     protected async shutDown(): Promise<void> {
         this.unsubscribeHitsplats?.();
         this.unsubscribeHitsplats = undefined;
+        (this.osrsClient as any).npcEcs?.mutationListeners?.delete(this.onNpcMutation);
+        (this.osrsClient as any).playerEcs?.mutationListeners?.delete(this.onPlayerMutation);
+        this.tooltips.remove(this.timeOverlays[1].tooltipSource);
         this.reset();
+        this.timers.reset();
     }
 
     private reset(): void {
@@ -119,7 +170,10 @@ export class TobQolPlugin extends Plugin {
 
     onGameStateChanged(event: GameStateChanged): void {
         const state = event.getGameState();
-        if (state === GameState.LOGIN_SCREEN) this.reset();
+        if (state === GameState.LOGIN_SCREEN) {
+            this.reset();
+            this.timers.reset();
+        }
         if (state === GameState.LOGGED_IN && this.region === TobRegion.NYLOCAS) this.nyloTimerShown = this.config.nyloInstanceTimer() === true;
     }
 
@@ -127,9 +181,12 @@ export class TobQolPlugin extends Plugin {
         const client = this.osrsClient;
         if (partyStatus(client) <= 1) {
             if (this.region !== undefined || this.tickCycle !== -1) this.reset();
+            this.timers.reset();
             return;
         }
         const region = currentTobRegion(client);
+        this.timers.setRegion(region, `${ClientState.baseX},${ClientState.baseY}`);
+        this.timers.onGameTick(roomStatus(client));
         if (region === undefined) {
             this.reset();
             return;
@@ -232,6 +289,13 @@ export class TobQolPlugin extends Plugin {
     onNpcSpawned(event: NpcSpawned): void {
         const { ecsId, index, id } = event.getNpc();
         const region = currentTobRegion(this.osrsClient);
+        const ecs: any = (this.osrsClient as any).npcEcs;
+        const size = Math.max(1, ecs.getSize(ecsId) | 0);
+        const scene = { x: Math.floor(ecs.getWorldX(ecsId) / 128), y: Math.floor(ecs.getWorldY(ecsId) / 128), plane: ecs.getLevel(ecsId) | 0 };
+        // a room's NPCs arrive before its first tick: the region is known by then, as RuneLite's instance is
+        const status = partyStatus(this.osrsClient);
+        if (status === 2 || status === 3) this.timers.setRegion(region, `${ClientState.baseX},${ClientState.baseY}`);
+        this.timers.onNpcSpawned(index, id, npcName(this.osrsClient, ecsId), size, realTile(scene));
         if (region === TobRegion.NYLOCAS && this.nyloTimerShown) {
             const name = npcName(this.osrsClient, ecsId);
             if (name && NYLO_WAVE_NAMES.has(name)) this.nyloTimerShown = false;
@@ -246,14 +310,40 @@ export class TobQolPlugin extends Plugin {
     }
 
     onNpcChanged(event: NpcChanged): void {
-        const { index, id } = event.getNpc();
+        const { ecsId, index, id } = event.getNpc();
+        this.timers.onNpcChanged(id, npcName(this.osrsClient, ecsId));
         if (!VERZIK_REDS.has(id)) this.reds.delete(index);
     }
 
     onNpcDespawned(event: NpcDespawned): void {
-        const { index } = event.getNpc();
+        const { index, id } = event.getNpc();
+        this.timers.onNpcDespawned(index, id);
         this.crabs.delete(index);
         this.reds.delete(index);
+    }
+
+    onChatMessage(event: ChatMessage): void {
+        if (event.getType() !== 0) return;
+        this.timers.onChatMessage(event.getMessage().replace(/<[^>]*>/g, ""));
+    }
+
+    onConfigChanged(event: ConfigChanged): void {
+        if (event.getGroup() === TobQolConfig.group && event.getKey() === "displayTimeSplits") {
+            this.timers.onSplitsShownChanged(this.config.displayTimeSplits() === true);
+        }
+    }
+
+    private npcMutation(event: ActorMutation): void {
+        if (event.kind !== "animation" && event.kind !== "overhead") return;
+        const ecs: any = (this.osrsClient as any).npcEcs;
+        const name = npcName(this.osrsClient, event.index);
+        if (event.kind === "animation") this.timers.onAnimation(ecs.getSeqId(event.index) | 0, name ?? "");
+        else if (event.text) this.timers.onOverheadText(name);
+    }
+
+    private *playerRealTiles(): Generator<{ x: number; y: number }> {
+        const players: any = (this.osrsClient as any).playerEcs;
+        for (const index of players.getAllActiveIndices()) yield realTile(playerSceneTile(this.osrsClient, index));
     }
 
     onHealthBar(event: HealthBarEvent): void {

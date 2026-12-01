@@ -143,14 +143,18 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         for (p in pillars) {
             p.hp = pillarHp
             p.shaking = false
-            p.npc = spawn(PILLAR_NPC, CoordGrid(p.x, p.y, 0), pillarHp)
+            p.npc = null
             p.loc = standing.firstOrNull { (c, _) -> c.x == p.x && c.z == p.y }?.second
             if (p.loc == null) logger.warn { "nylocas: no support loc at ${p.x}, ${p.y}" }
         }
     }
 
-    override fun onStart() {
-        scalePillars()
+    /** The pillars' NPCs come on room tick 0, as in the game: ToB QoL and Nyloer start the room on them. */
+    private fun raisePillars() {
+        for (p in pillars) {
+            p.hp = pillarHp
+            p.npc = spawn(PILLAR_NPC, CoordGrid(p.x, p.y, 0), pillarHp)
+        }
     }
 
     /** The rotten tomato's Boss Spawn: the party round the middle of the room, the last wave just cleared, Vasilias on his way. */
@@ -159,17 +163,6 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             wave = WAVES.size
             nextWaveAt = Int.MAX_VALUE
             quickBoss = true
-        }
-    }
-
-    /** The room's pillars at the hitpoints for who's in it (they spawn before a team's last members are in). */
-    private fun scalePillars() {
-        for (p in pillars) {
-            p.hp = pillarHp
-            p.npc?.let {
-                it.baseHitpointsLvl = pillarHp
-                it.hitpoints = pillarHp
-            }
         }
     }
 
@@ -244,6 +237,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         NyloLooks.npc(big, fighting, s)
 
     override fun step() {
+        if (t == 0) raisePillars()
         val p = inside()
         val party = party()
         waves()

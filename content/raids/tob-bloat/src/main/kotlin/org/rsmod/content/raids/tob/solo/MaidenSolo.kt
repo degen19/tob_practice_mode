@@ -89,6 +89,8 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         spawns.clear()
         trails.clear()
         maiden = spawn(PHASES[0], CoordGrid(X, Y, 0), hp(HP, entryHp(2500)))
+        // clients first see her on room tick 0, as in the game: ToB QoL and Blert start Maiden on her spawn
+        maiden.infoProtocol.hide()
     }
 
     /** Her hitpoints, her crabs' and her blood spawns' by the party going in: 87.5% of the five's for a four, 75% under. */
@@ -162,6 +164,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         get() = intArrayOf(X, Y, X + SIZE - 1, Y + SIZE - 1)
 
     override fun step() {
+        if (t == 0) maiden.infoProtocol.reveal()
         if (dead >= 0) {
             dying()
             return

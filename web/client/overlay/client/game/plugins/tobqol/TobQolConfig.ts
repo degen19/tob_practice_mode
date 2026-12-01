@@ -1,4 +1,5 @@
 import { ConfigGroup, ConfigItem } from "@runelite/client/config/ConfigItem";
+import { TIME_DISPLAY_LABELS, TIME_DISPLAY_TYPES } from "./timetracking/roomData";
 
 export const HP_DISPLAY_TYPES = { OFF: "OFF", PERCENT: "PERCENT", HITPOINTS: "HITPOINTS" } as const;
 export const FONT_TYPES = {
@@ -8,10 +9,12 @@ export const FONT_TYPES = {
 export const FONT_STYLES = { PLAIN: "PLAIN", BOLD: "BOLD", ITALIC: "ITALIC", BOLD_ITALICIZED: "BOLD_ITALICIZED" } as const;
 
 const MAIDEN = "maidenSection";
+const BLOAT = "bloatSection";
 const NYLO = "nyloSection";
 const XARPUS = "xarpusSection";
 const VERZIK = "verzikSection";
 const FONT = "fontSection";
+const TIME = "timeSection";
 
 /** ToB QoL (damencs/tob-qol): the group, keys, names, defaults and order of the settings ported so far. */
 export const TobQolConfig = ConfigGroup(
@@ -59,6 +62,13 @@ export const TobQolConfig = ConfigGroup(
             color: true,
             alpha: true,
             default: 0xffffffff,
+        }),
+        trackDowns: ConfigItem({
+            name: "Track Downs in Chat/Infobox",
+            description: "- Track the Bloat downs in chat/tooltip after room completion<br>* Must have the Chat/Infobox Data Tracking enabled",
+            section: BLOAT,
+            position: 2,
+            default: false,
         }),
         nyloInstanceTimer: ConfigItem({
             name: "Instance Timer",
@@ -126,14 +136,60 @@ export const TobQolConfig = ConfigGroup(
             range: { min: -12, max: 12 },
             default: 0,
         }),
+        displayRoomTimes: ConfigItem({
+            name: "Display Room Times",
+            description: "- Display live time for each room's boss<br>* Please note that this will not show splits on rooms that reveal mechanics until the room has ended (Bloat downs)",
+            section: TIME,
+            position: 1,
+            enum: TIME_DISPLAY_TYPES,
+            enumLabels: TIME_DISPLAY_LABELS,
+            default: "OFF",
+        }),
+        displayTimeSplits: ConfigItem({
+            name: "Display Splits",
+            description: "- Displays the splits in the room where tracked<br>- Example: [50s - 1:02.4]",
+            section: TIME,
+            position: 2,
+            default: true,
+        }),
+        displayTimeSplitDifferences: ConfigItem({
+            name: "Display Split Differences",
+            description: "- Displays the difference in time between each split<br>- Example: [50s - 1:02.4 (0:24.6)]",
+            section: TIME,
+            position: 3,
+            default: false,
+        }),
+        roomTimeValidation: ConfigItem({
+            name: "Validate Room Completion",
+            description: "- Displays the room completion time that the plugin tracks independently to validate plugin timing",
+            section: TIME,
+            position: 4,
+            default: false,
+        }),
+        shrunkLiveTimerDesign: ConfigItem({
+            name: "Shrunk Live Timer Size",
+            description: "- Live timer overlay with Plain San Serif at a font size of 11 to minimize the overlay size<br>Note: You can use RuneLite's overlay settings in Core 'RuneLite' Settings to configure the overlay",
+            section: TIME,
+            position: 5,
+            default: false,
+        }),
+        displayTotalTime: ConfigItem({
+            name: "Display Total Time",
+            description: "- Display an infobox showing the cumulative time of all completed rooms",
+            section: TIME,
+            position: 6,
+            default: false,
+        }),
     },
     {
         sections: {
             maidenSection: { name: "The Maiden of Sugadinti", position: 2, closedByDefault: true },
+            bloatSection: { name: "Pestilent Bloat", position: 3, closedByDefault: true },
             nyloSection: { name: "Nylocas", position: 4, closedByDefault: true },
             xarpusSection: { name: "Xarpus", position: 6, closedByDefault: true },
             verzikSection: { name: "Verzik Vitur", position: 7, closedByDefault: true },
             fontSection: { name: "Font Settings", position: 8, closedByDefault: true },
+            timeSection: { name: "Time Tracking Settings", position: 9, closedByDefault: true },
         },
     },
 );

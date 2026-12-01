@@ -222,8 +222,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     }
 
     override fun onStart() {
-        val v = verzik ?: return
-        transmog(v, P1)
+        verzik ?: return
         phase = 1
         phaseAt = 0
         nextAttack = P1_FIRST
@@ -326,6 +325,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
 
     override fun step() {
+        // she turns on room tick 0, as in the game: ToB QoL starts Verzik on it
+        if (t == 0) verzik?.let { transmog(it, P1) }
         val v = verzik ?: return
         if (dead >= 0) {
             when (t - dead) {
