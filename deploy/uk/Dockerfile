@@ -4,7 +4,7 @@ FROM eclipse-temurin:21-jdk-noble AS build
 WORKDIR /src
 COPY . .
 RUN --mount=type=cache,target=/root/.gradle \
-    cp deploy/uk/game.yml game.yml \
+    cp deploy/uk/world.yml game.yml \
     && chmod +x gradlew \
     && ./gradlew :or-cache:freshCache :or-cache:mergePluginGamevals :server:app:shadowJar generateRsa --no-daemon \
         -Dorg.gradle.jvmargs=-Xmx3g -Pkotlin.compiler.execution.strategy=in-process \
