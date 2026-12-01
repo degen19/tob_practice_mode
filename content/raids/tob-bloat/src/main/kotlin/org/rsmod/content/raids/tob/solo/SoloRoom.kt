@@ -142,7 +142,8 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         val total = (if (id == TobRoom.MAIDEN) 0 else d.raids.raidTicks[owner.username] ?: 0) + t
         d.raids.raidTicks[owner.username] = total
         val mode = if (entryMode) "Entry" else "Normal"
-        mes("Wave '${id.label}' ($mode Mode) complete! Duration: <col=ff0000>${raidTime(t)}</col> Total: <col=ff0000>${raidTime(total)}</col>")
+        // the game's wording: RuneLite and Blert strip the tags and read "complete!Duration: m:ss.cc"
+        mes("Wave '${id.label}' ($mode Mode) complete!<br>Duration: <col=ff0000>${raidTime(t)}</col><br>Total: <col=ff0000>${raidTime(total)}</col>")
         owner.mes("The vampyres are impressed by your prowess. <col=ff0000>Check the chest</col> to see what they've sent you.")
         refresh(owner)
     }
