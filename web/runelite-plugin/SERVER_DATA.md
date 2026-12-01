@@ -35,21 +35,23 @@ The clients count game ticks from the room's start for the live timer, and show 
 Bloat's walk lengths leave out the downs (they're all the same length): a walk runs from the tick he starts walking
 (room tick 0 for walk 1, the end of the previous down after) to the tick he goes down.
 
-## 6. Nylo Death Indicators
+## 6. Nylo Death Indicators (live)
 
-The server knows on the tick an attack is thrown whether it will kill its nylocas. Instead of hiding the NPC
-(`NyloSolo.doom`: `infoProtocol.hide()`, which turns everyone facing it to face its tile), it keeps every nylocas in
-the NPC info and tells the clients, which hide it on their own screens (RuneLite's Nylo Death Indicators sets the NPC
-dead and stops drawing it; the browser does the same).
+The server knows on the tick an attack is thrown whether it will kill its nylocas. It keeps every nylocas in the NPC
+info and tells the clients, which hide it on their own screens (RuneLite's Nylo Death Indicators sets the NPC dead and
+stops drawing it; the browser's does the same, its menu options and death graphics too). Nobody's facing changes: the
+NPC is still there for the server.
 
-| Varp | Value |
-| --- | --- |
-| `tob_nylo_doom_0` .. `tob_nylo_doom_15` | bits 0-15 the nylocas' NPC index, bits 16-29 a serial, bit 30 set = revealed again (the killing hit never landed) |
+| Varp | Id | Value |
+| --- | --- | --- |
+| `tob_nylo_doom_0` .. `tob_nylo_doom_15` | 7900 .. 7915 | bits 0-15 the nylocas' NPC index, bits 16-29 a serial (1 .. 16383, wrapping to 1, shared by all 16), bit 30 set = revealed again (the killing hit never landed) |
 
 Each doom or reveal is written to the next varp in turn (0, 1, ... 15, 0, ...), so up to 16 a tick (a barrage on a
-full clump is 9). Every player in the Nylocas room gets them.
-
-Once the clients use this, the Nylo room agent removes the hide in `NyloSolo.doom` and `keepFacing`.
+full clump is 9). Every player in the Nylocas room gets them, watchers too, while the practice option "Nylo death
+indicators" is on (with it off, nothing is written). A client applies the varps that changed since it last read them, oldest serial first,
+and ignores what they held when it started reading. Ids sit above the cache's last varp (6270) and below the client's
+varp array size (8000); defined in `content/raids/tob-bloat` (`gamevals.toml`, `pack/configs/tob_plugins.toml`,
+scope Temp, transmit OnSetAlways).
 
 ## 7. Party features
 

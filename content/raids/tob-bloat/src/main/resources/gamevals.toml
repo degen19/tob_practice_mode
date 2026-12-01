@@ -121,6 +121,22 @@ tob_team_11_config = 64721
 tob_team_11_seats = 64722
 tob_team_12_config = 64723
 tob_team_12_seats = 64724
+tob_nylo_doom_0 = 7900
+tob_nylo_doom_1 = 7901
+tob_nylo_doom_2 = 7902
+tob_nylo_doom_3 = 7903
+tob_nylo_doom_4 = 7904
+tob_nylo_doom_5 = 7905
+tob_nylo_doom_6 = 7906
+tob_nylo_doom_7 = 7907
+tob_nylo_doom_8 = 7908
+tob_nylo_doom_9 = 7909
+tob_nylo_doom_10 = 7910
+tob_nylo_doom_11 = 7911
+tob_nylo_doom_12 = 7912
+tob_nylo_doom_13 = 7913
+tob_nylo_doom_14 = 7914
+tob_nylo_doom_15 = 7915
 
 [gamevals.varbit]
 tob_lobby_entry = 64630

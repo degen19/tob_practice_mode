@@ -10,8 +10,10 @@ import org.rsmod.game.entity.Player
  *
  * [infiniteSupplies], [alwaysMaxHit] and [infiniteSpec] are for people only: read them through [infiniteSuppliesFor],
  * [alwaysMaxHitFor] and [infiniteSpecFor], so raid bots (negative account ids) keep playing as real teams do.
- * - [nyloWaveLabels]: each nylocas shows its wave over it in its colour (Nyloer); `s` and the wave for a split.
- * - [nyloDeathIndicators]: a nylocas vanishes for everyone as an attack that kills it is thrown (Nylo Death Indicators).
+ * - [nyloWaveLabels]: each nylocas shows its wave over it in its colour; `s` and the wave for a split. Off by default:
+ *   the clients' Nyloer plugin draws the same labels.
+ * - [nyloDeathIndicators]: as an attack that kills a nylocas is thrown, every raider's client hides it (Nylo Death
+ *   Indicators, sent as the `tob_nylo_doom_*` varps); the NPC itself stays in the room and in the NPC info.
  * - [maxVerzikCrabs]: every wave of Verzik's chasing nylocas comes five strong, as in a five-man, even in a solo.
  */
 public object PracticeSettings {
@@ -21,7 +23,7 @@ public object PracticeSettings {
     @Volatile public var infinitePrayer: Boolean = false
     @Volatile public var alwaysMaxHit: Boolean = false
     @Volatile public var infiniteSpec: Boolean = false
-    @Volatile public var nyloWaveLabels: Boolean = true
+    @Volatile public var nyloWaveLabels: Boolean = false
     @Volatile public var nyloDeathIndicators: Boolean = true
     @Volatile public var maxVerzikCrabs: Boolean = false
 

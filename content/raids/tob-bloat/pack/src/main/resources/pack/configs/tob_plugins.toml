@@ -1,0 +1,82 @@
+# Raid data the ToB client plugins read (web/runelite-plugin/SERVER_DATA.md): Nylo Death Indicators' ring of
+# doomed nylocas. Ids sit between the cache's last varp and the client's varp array size.
+
+[[varp]]
+id = "varp.tob_nylo_doom_0"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_nylo_doom_1"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_nylo_doom_2"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_nylo_doom_3"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_nylo_doom_4"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_nylo_doom_5"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_nylo_doom_6"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_nylo_doom_7"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_nylo_doom_8"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_nylo_doom_9"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_nylo_doom_10"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_nylo_doom_11"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_nylo_doom_12"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_nylo_doom_13"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_nylo_doom_14"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_nylo_doom_15"
+scope = "Temp"
+transmit = "OnSetAlways"

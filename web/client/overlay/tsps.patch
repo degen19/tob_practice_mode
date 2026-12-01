@@ -27,7 +27,7 @@ index 39301b69..b547177e 100644
                  <div className="game-canvas-shell">
                      <div className="game-canvas-stage">
 diff --git a/client/game/OsrsClient.ts b/client/game/OsrsClient.ts
-index 3aa02711..65843fc4 100644
+index 3aa02711..f2642d90 100644
 --- a/client/game/OsrsClient.ts
 +++ b/client/game/OsrsClient.ts
 @@ -1,3 +1,4 @@
@@ -53,6 +53,15 @@ index 3aa02711..65843fc4 100644
              this.loadEditModePlugin();
          }
          // If cache is provided, initialize immediately
+@@ -3508,7 +3509,7 @@ export class OsrsClient {
+                             startCycle,
+                         });
+                         notifyActorGraphic({ type: "npc", serverId: npcServerId, graphic: payload.spotId | 0 });
+-                    } else if (payload.tile) {
++                    } else if (payload.tile && this.clientPlugins.shouldDrawWorldSpot(payload.spotId | 0)) {
+                         this.renderer?.registerWorldSpotAnimation({
+                             spotId: payload.spotId | 0,
+                             tile: payload.tile,
 @@ -8148,7 +8149,7 @@ export class OsrsClient {
              level: decodeBase.level | 0,
          };
@@ -190,6 +199,38 @@ index d04738d4..7f1ad553 100644
                  lodThresholdCap: 20,
                  fpsLimit: 60,
                  sceneMsaaSamples: 0,
+diff --git a/client/game/plugins/ClientPluginManager.ts b/client/game/plugins/ClientPluginManager.ts
+index ca373445..ac76174e 100644
+--- a/client/game/plugins/ClientPluginManager.ts
++++ b/client/game/plugins/ClientPluginManager.ts
+@@ -379,6 +379,10 @@ export interface ClientPlugin {
+     tileMarkersConfig?(): TileMarkersPluginConfig | undefined;
+     /** Hover and interaction outlines on world objects (first answer wins). */
+     interactHighlightConfig?(): InteractHighlightPluginConfig | undefined;
++    /** Whether an NPC's model is drawn (RuneLite's RenderableDrawListener for an NPC); any false hides it. */
++    shouldDrawNpc?(ecsId: number): boolean;
++    /** Whether a graphic played on a tile is shown (RuneLite's RenderableDrawListener for a GraphicsObject). */
++    shouldDrawWorldSpot?(spotId: number): boolean;
+     /** NPC model outlines to draw every frame (RuneLite's ModelOutlineRenderer.drawOutline). */
+     npcOutlines?(): NpcOutline[];
+     /** Loc model outlines to draw every frame (RuneLite's ModelOutlineRenderer for objects). */
+@@ -761,6 +765,16 @@ export class ClientPluginManager {
+         return outlines;
+     }
+ 
++    shouldDrawNpc(ecsId: number): boolean {
++        for (const plugin of this.implementing("shouldDrawNpc")) if (plugin.shouldDrawNpc!(ecsId) === false) return false;
++        return true;
++    }
++
++    shouldDrawWorldSpot(spotId: number): boolean {
++        for (const plugin of this.implementing("shouldDrawWorldSpot")) if (plugin.shouldDrawWorldSpot!(spotId) === false) return false;
++        return true;
++    }
++
+     npcOutlines(): NpcOutline[] {
+         const outlines: NpcOutline[] = [];
+         for (const plugin of this.implementing("npcOutlines")) outlines.push(...plugin.npcOutlines!());
 diff --git a/client/game/plugins/gpu/GpuConfig.ts b/client/game/plugins/gpu/GpuConfig.ts
 index f8742d37..e2860e8e 100644
 --- a/client/game/plugins/gpu/GpuConfig.ts
@@ -312,6 +353,32 @@ index c3e27879..9eaf35b9 100644
              host.effectiveRenderDistanceTiles = Math.max(0, target | 0);
              host.effectiveRenderDistanceFrame = frameId | 0;
              return host.effectiveRenderDistanceTiles | 0;
+diff --git a/client/render/render/frame/render.ts b/client/render/render/frame/render.ts
+index a8e2c9ad..7731c681 100644
+--- a/client/render/render/frame/render.ts
++++ b/client/render/render/frame/render.ts
+@@ -1228,6 +1228,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
+                 try {
+                     const npcEcs = host.osrsClient.npcEcs;
+                     const emitNpcOverlays = (ecsId: number, worldViewId: number): void => {
++                        if (!host.osrsClient.clientPlugins.shouldDrawNpc(ecsId)) return;
+                         const localX = npcEcs.getX(ecsId) | 0;
+                         const localY = npcEcs.getY(ecsId) | 0;
+                         const serverId = npcEcs.getServerId(ecsId) | 0;
+diff --git a/client/render/render/tick2.ts b/client/render/render/tick2.ts
+index 4aab1225..cf508d29 100644
+--- a/client/render/render/tick2.ts
++++ b/client/render/render/tick2.ts
+@@ -362,6 +362,9 @@ export function shouldRenderNpcFromMap(host: WebGLOsrsRendererHost, map: WebGLMa
+         if (!host.shouldRenderNpcOwnershipFromMap(map, ecsId)) {
+             return false;
+         }
++        if (!host.osrsClient.clientPlugins.shouldDrawNpc(ecsId)) {
++            return false;
++        }
+         if (!host.getEffectiveNpcType(host.osrsClient.npcEcs.getNpcTypeId(ecsId) | 0)) {
+             return false;
+         }
 diff --git a/client/render/webgpu/frameConfig.ts b/client/render/webgpu/frameConfig.ts
 index bdc8a518..a19aca00 100644
 --- a/client/render/webgpu/frameConfig.ts
@@ -330,6 +397,18 @@ index bdc8a518..a19aca00 100644
      }
      const capToProfile = gpu ? gpu.overrideDeviceCaps === false : true;
      const target = capToProfile ? Math.min(base, policy.drawDistanceCap) : base;
+diff --git a/client/render/webgpu/overlays/OverlayHost.ts b/client/render/webgpu/overlays/OverlayHost.ts
+index 18637e04..0811ecf9 100644
+--- a/client/render/webgpu/overlays/OverlayHost.ts
++++ b/client/render/webgpu/overlays/OverlayHost.ts
+@@ -1535,6 +1535,7 @@ export class OverlayHost {
+                     // with its deck, its bars and hitsplats where the deck is drawn.
+                     const deckView = npcEcs.getWorldViewId(ecsId) | 0;
+                     if (deckView < 0 && !this.isNpcMapVisible(ecsId)) return;
++                    if (!osrsClient.clientPlugins.shouldDrawNpc(ecsId)) return;
+                     const localX = npcEcs.getX(ecsId) | 0;
+                     const localY = npcEcs.getY(ecsId) | 0;
+                     const serverId = npcEcs.getServerId(ecsId) | 0;
 diff --git a/client/runelite/client/config/ConfigItem.ts b/client/runelite/client/config/ConfigItem.ts
 index c2de513b..9af8b8b2 100644
 --- a/client/runelite/client/config/ConfigItem.ts

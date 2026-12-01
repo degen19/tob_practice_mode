@@ -4,6 +4,7 @@ import org.rsmod.api.instances.InstanceSession
 import org.rsmod.api.npc.showHealth
 import org.rsmod.api.player.PracticeSettings
 import org.rsmod.api.player.clearInteractionRoute
+import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.hit.Hit
@@ -90,6 +91,8 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
     private val pillars = listOf(Pillar("SW", OX + 25, OY + 18), Pillar("NW", OX + 25, OY + 29), Pillar("SE", OX + 36, OY + 18), Pillar("NE", OX + 36, OY + 29))
     private val nylos = ArrayList<Nylo>()
+    private var doomNext = 0
+    private var doomSerial = 0
     private var wave = 0
     private var nextWaveAt = FIRST_WAVE
     private var lastWaveAt = 0
@@ -336,36 +339,23 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     }
 
     /**
-     * Nylo Death Indicators: taken off everyone's screen (nothing to see or click) the moment an attack that kills it is
-     * thrown, back if that never lands. The room still has it until the hit does.
+     * Nylo Death Indicators: the moment an attack that kills it is thrown, every raider's client hides it (only on their
+     * screens: the NPC stays in the room and in the NPC info, so nobody's facing changes), and shows it again if that
+     * hit never lands. Sent as the next varp of the [DOOM_VARPS] ring: the NPC's index, a serial, and a reveal bit.
      */
     private fun doom(n: Nylo) {
         if (n.npc.hitpoints <= 0) return
         val doomed = PracticeSettings.nyloDeathIndicators && n.pending(t) >= n.npc.hitpoints
         if (doomed == n.hidden) return
         n.hidden = doomed
-        if (doomed) {
-            keepFacing(n.npc)
-            n.npc.infoProtocol.hide()
-        } else {
-            n.npc.infoProtocol.reveal()
-            for (p in party()) if ((p.interaction as? org.rsmod.game.interact.InteractionNpc)?.target === n.npc) p.faceNpc(n.npc)
-            label(n)
+        doomSerial = doomSerial % DOOM_SERIAL_MAX + 1
+        val value = (n.npc.slotId and 0xffff) or (doomSerial shl 16) or (if (doomed) 0 else DOOM_REVEALED)
+        val varp = DOOM_VARPS[doomNext]
+        doomNext = (doomNext + 1) % DOOM_VARPS.size
+        for (p in (listOf(owner) + helpers + watchers).distinct()) {
+            if (p.isSlotAssigned && contains(p.coords)) VarPlayerIntMapSetter.set(p, varp, value)
         }
-    }
-
-    /**
-     * A hidden nylocas is gone from the clients, so anyone facing it would stop turning to it (the game's indicator only
-     * hides it on your own screen): they face its tile instead.
-     */
-    private fun keepFacing(npc: Npc) {
-        for (p in party()) {
-            if (!p.faceEntity.isNpc || p.faceEntity.npcSlot != npc.slotId) continue
-            p.resetFaceEntity()
-            // a click that kills on the tick it's made would otherwise lose the turn (no angle goes with a new face target)
-            p.lastFaceEntity = Int.MIN_VALUE
-            p.faceSquare(npc.coords, npc.size, npc.size)
-        }
+        if (!doomed) label(n)
     }
 
     /** Nyloer: its wave over it in its colour, `s` and the wave it split out on for a split. */
@@ -440,9 +430,10 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             }
         }
         if (frozen(npc)) return
-        // down the lane first
+        // it's seen on its spawn tile first (Nyloer reads the lane off it): it moves from the next tick
+        if (age == 0) return
         val laneEnd = n.lane?.takeIf { inLane(it, here) }?.let { laneEnd(it, here) }
-        if (laneEnd != null && age < LANE_TICKS) {
+        if (laneEnd != null && age <= LANE_TICKS) {
             npc.walk(at(stepToward(here, laneEnd, n.size)))
             return
         }
@@ -819,6 +810,15 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     override fun debug(): String = nylos.take(4).joinToString(" ") { "${real(it.npc.coords).x - OX},${real(it.npc.coords).z - OY}${it.style}" } + " wave $wave nylos ${nylos.size} (${nylos.count { it.aggro }} aggro) pillars ${pillars.map { it.hp }} boss ${boss?.hitpoints} $bossStyle"
 
     private companion object {
+        val DOOM_VARPS =
+            listOf(
+                "varp.tob_nylo_doom_0", "varp.tob_nylo_doom_1", "varp.tob_nylo_doom_2", "varp.tob_nylo_doom_3",
+                "varp.tob_nylo_doom_4", "varp.tob_nylo_doom_5", "varp.tob_nylo_doom_6", "varp.tob_nylo_doom_7",
+                "varp.tob_nylo_doom_8", "varp.tob_nylo_doom_9", "varp.tob_nylo_doom_10", "varp.tob_nylo_doom_11",
+                "varp.tob_nylo_doom_12", "varp.tob_nylo_doom_13", "varp.tob_nylo_doom_14", "varp.tob_nylo_doom_15",
+            )
+        const val DOOM_SERIAL_MAX = 0x3fff
+        const val DOOM_REVEALED = 1 shl 30
         const val RANGED_PROJ_DELAY = 39
         const val MAGE_PROJ_DELAY = 25
         const val PROJ_SPEED = 10
