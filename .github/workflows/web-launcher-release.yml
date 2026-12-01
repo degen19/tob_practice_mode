@@ -38,12 +38,18 @@ jobs:
         include:
           - os: windows-latest
             type: msi
+            icon: ico
           - os: macos-latest
             type: dmg
+            icon: icns
           - os: ubuntu-latest
             type: deb
+            icon: png
     runs-on: ${{ matrix.os }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: web/launcher/icons
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -61,6 +67,7 @@ jobs:
           jpackage --type ${{ matrix.type }} --name "ToB Practice" --app-version "${{ inputs.version }}"
           --vendor "ToB Practice" --input input --main-jar tob-launcher.jar
           --main-class tob.launcher.Launcher --runtime-image runtime --dest dist
+          --icon web/launcher/icons/tob.${{ matrix.icon }}
           $( [ "${{ matrix.type }}" = msi ] && echo "--win-menu --win-shortcut --win-upgrade-uuid 3f6c2b1e-6a9d-4b7e-9a51-2d0c7e4b8f10" )
           $( [ "${{ matrix.type }}" = deb ] && echo "--linux-shortcut" )
       - uses: actions/upload-artifact@v4

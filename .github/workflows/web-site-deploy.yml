@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 
 # With the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets set, the site goes to the Cloudflare Pages project
-# tob-site (osrstob.com); without them, to GitHub Pages.
+# tob-site (osrstob.com), and to GitHub Pages as well while that still works (old launchers read server.json there).
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -56,13 +56,13 @@ jobs:
         run: node web/client/scripts/build.mjs --public-url="${{ steps.pages.outputs.base_path }}/play" --out=web/site/play
       - if: steps.target.outputs.cloudflare == 'true'
         run: npx --yes wrangler@4 pages deploy web/site --project-name=tob-site --branch=main --commit-dirty=true
-      - if: steps.target.outputs.cloudflare != 'true'
-        uses: actions/upload-pages-artifact@v3
+      # GitHub Pages too: launchers before 1.0.2 read their server.json from degen19.github.io
+      - uses: actions/upload-pages-artifact@v3
         with:
           path: web/site
   deploy:
     needs: build
-    if: needs.build.outputs.cloudflare != 'true'
+    continue-on-error: ${{ needs.build.outputs.cloudflare == 'true' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
