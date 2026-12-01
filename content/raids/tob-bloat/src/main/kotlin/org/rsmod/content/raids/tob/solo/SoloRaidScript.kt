@@ -853,8 +853,10 @@ constructor(
         val next = room.id.next ?: return room.leftAfterClear()
         val dx = Integer.signum(at.x - player.coords.x)
         val dz = Integer.signum(at.z - player.coords.z)
-        val through = CoordGrid(at.x + dx, at.z + dz, at.level)
-        if ((dx == 0) != (dz == 0) && room.id.onLine(room.real(through))) forcedWalk(through, crossTiles = PASSAGE_CROSS)
+        val through =
+            if (dx == 0 && dz == 0) PASSAGE_STEPS.map { (x, z) -> at.translate(x, z) }.firstOrNull { room.id.onLine(room.real(it)) }
+            else CoordGrid(at.x + dx, at.z + dz, at.level).takeIf { (dx == 0) != (dz == 0) && room.id.onLine(room.real(it)) }
+        if (through != null) forcedWalk(through, crossTiles = PASSAGE_CROSS)
         TobHud.portal(player)
         delay(PASSAGE_FADE_TICKS)
         travel(player, next, this)
@@ -942,6 +944,7 @@ constructor(
         const val PASSAGE = "loc.tob_dungeon_walkway_exit_clickbox"
         const val PASSAGE_CROSS = 2
         const val PASSAGE_FADE_TICKS = 2
+        private val PASSAGE_STEPS = listOf(-1 to 0, 1 to 0, 0 to -1, 0 to 1)
         const val PASSAGE_GRACE = 100
         val ROOM_LOCS =
             listOf(
