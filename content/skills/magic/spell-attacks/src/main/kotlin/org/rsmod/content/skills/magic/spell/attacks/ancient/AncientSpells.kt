@@ -196,7 +196,7 @@ constructor(
                 }
                 if (
                     npc !== primary &&
-                        AncientSpellEffects.overlapsAoe(centre, npc.coords, npc.size) &&
+                        AncientSpellEffects.inAoe(centre, npc.coords) &&
                         primary.hasLineOfSightTo(npc) &&
                         canHitSecondary(npc)
                 ) {

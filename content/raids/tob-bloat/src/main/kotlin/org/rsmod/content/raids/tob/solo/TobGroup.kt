@@ -73,6 +73,6 @@ data class GroupSettings(
     val infinitePrayer: Boolean = false,
     val alwaysMaxHit: Boolean = false,
     val infiniteSpec: Boolean = false,
-    val nyloWaveLabels: Boolean = true,
+    val nyloWaveLabels: Boolean = false,
     val nyloDeathIndicators: Boolean = true,
 )

@@ -27,7 +27,7 @@ public object PracticeSettings {
 
     public fun infiniteSpecFor(player: Player): Boolean = !player.isRaidBot && player.flag("varbit.tob_practice_infinite_spec")
 
-    public fun nyloWaveLabels(player: Player): Boolean = !player.flag("varbit.tob_practice_no_wave_labels")
+    public fun nyloWaveLabels(player: Player): Boolean = player.flag("varbit.tob_practice_wave_labels")
 
     public fun nyloDeathIndicators(player: Player): Boolean = !player.flag("varbit.tob_practice_no_death_indicators")
 
@@ -45,7 +45,7 @@ public object PracticeSettings {
 
     public fun toggleInfiniteSpec(player: Player) { player.toggle("varbit.tob_practice_infinite_spec") }
 
-    public fun toggleNyloWaveLabels(player: Player) { player.toggle("varbit.tob_practice_no_wave_labels") }
+    public fun toggleNyloWaveLabels(player: Player) { player.toggle("varbit.tob_practice_wave_labels") }
 
     public fun toggleNyloDeathIndicators(player: Player) { player.toggle("varbit.tob_practice_no_death_indicators") }
 

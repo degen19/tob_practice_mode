@@ -451,10 +451,10 @@ startBit = 5
 endBit = 5
 
 [[varbit]]
-id = "varbit.tob_practice_no_wave_labels"
+id = "varbit.tob_practice_wave_labels"
 varp = "varp.tob_practice"
-startBit = 6
-endBit = 6
+startBit = 9
+endBit = 9
 
 [[varbit]]
 id = "varbit.tob_practice_no_death_indicators"

@@ -263,19 +263,19 @@ internal class AncientSpellEffectsTest {
         @ParameterizedTest
         @CsvSource("-1, -1", "0, 0", "1, 1", "1, -1", "-1, 0")
         fun `size 1 targets inside the 3x3 are hit`(dx: Int, dz: Int) {
-            assertTrue(AncientSpellEffects.overlapsAoe(centre, centre.translate(dx, dz), 1))
+            assertTrue(AncientSpellEffects.inAoe(centre, centre.translate(dx, dz)))
         }
 
         @ParameterizedTest
         @CsvSource("-2, 0", "2, 0", "0, 2", "2, 2", "0, -2")
         fun `size 1 targets outside the 3x3 are missed`(dx: Int, dz: Int) {
-            assertFalse(AncientSpellEffects.overlapsAoe(centre, centre.translate(dx, dz), 1))
+            assertFalse(AncientSpellEffects.inAoe(centre, centre.translate(dx, dz)))
         }
 
         @Test
-        fun `large npc whose south-west tile is outside but body overlaps is hit`() {
-            assertTrue(AncientSpellEffects.overlapsAoe(centre, centre.translate(-3, -3), 3))
-            assertFalse(AncientSpellEffects.overlapsAoe(centre, centre.translate(-4, -3), 3))
+        fun `large npc whose south-west tile is outside is missed even when its body overlaps`() {
+            assertFalse(AncientSpellEffects.inAoe(centre, centre.translate(-3, -3)))
+            assertTrue(AncientSpellEffects.inAoe(centre, centre.translate(-1, 1)))
         }
     }
 }
