@@ -5,6 +5,7 @@ WORKDIR /src
 COPY . .
 # The cache is built from scratch once per revision and kept in a build-cache mount; later builds update it in place
 # (buildCache repacks only what changed), so a code-only release doesn't download and pack the whole cache again.
+# The cache build also writes api/generated, which the server compiles against, so it gets a Gradle run of its own first.
 RUN --mount=type=cache,target=/root/.gradle --mount=type=cache,target=/stash \
     cp deploy/uk/world.yml game.yml \
     && chmod +x gradlew \
@@ -14,8 +15,9 @@ RUN --mount=type=cache,target=/root/.gradle --mount=type=cache,target=/stash \
         && cp -a "$kept/cache/." .data/cache/ && cp -a "$kept/gamevals-binary/." .data/gamevals-binary/ \
         && cache=:or-cache:buildCache; \
     else cache=:or-cache:freshCache; fi \
-    && ./gradlew $cache :or-cache:mergePluginGamevals :server:app:shadowJar generateRsa --no-daemon \
-        -Dorg.gradle.jvmargs=-Xmx3g -Pkotlin.compiler.execution.strategy=in-process --max-workers=2 \
+    && opts="--no-daemon -Dorg.gradle.jvmargs=-Xmx3g -Pkotlin.compiler.execution.strategy=in-process --max-workers=2" \
+    && ./gradlew $cache :or-cache:mergePluginGamevals $opts \
+    && ./gradlew :server:app:shadowJar generateRsa $opts \
     && rm -rf "$kept" && mkdir -p "$kept" \
     && cp -a .data/cache "$kept/cache" && cp -a .data/gamevals-binary "$kept/gamevals-binary" && touch "$kept/ready" \
     && rm -rf .data/raw-cache .data/postgres .data/recordings .data/*.flag \
