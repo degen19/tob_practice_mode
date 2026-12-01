@@ -46,6 +46,10 @@ jobs:
             type: deb
             icon: png
     runs-on: ${{ matrix.os }}
+    # GitHub's macOS runners are sometimes unavailable for a long time: the release goes out without the .dmg then,
+    # and it can be added by re-running this job
+    continue-on-error: ${{ matrix.type == 'dmg' }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -77,6 +81,7 @@ jobs:
 
   release:
     needs: [jar, installers]
+    if: ${{ !cancelled() && needs.jar.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
