@@ -18,4 +18,23 @@ public class ServerDataTest
 		assertEquals(0, ServerData.vengIndex(1));
 		assertEquals(2047, ServerData.vengIndex(2048));
 	}
+
+	@Test
+	public void pingPairs()
+	{
+		int tile = 10304 | (4416 << 14) | (1 << 28);
+		int from = 37 | (5 << 11);
+		assertTrue(ServerData.isPartyPingFrom(7970));
+		assertTrue(ServerData.isPartyPingFrom(7977));
+		assertFalse(ServerData.isPartyPingFrom(7967));
+		assertEquals(5, ServerData.pingSerial(from));
+		assertEquals(0, ServerData.pingSerial(37));
+		assertEquals(37, ServerData.pingIndex(from));
+		assertEquals(10304, ServerData.pingX(tile));
+		assertEquals(4416, ServerData.pingY(tile));
+		assertEquals(1, ServerData.pingPlane(tile));
+		assertEquals(52, ServerData.pingSlot(52));
+		assertEquals(0, ServerData.pingSlot(256));
+		assertEquals((1135 << 16) | 1, ServerData.TOB_PING_COMPONENT);
+	}
 }

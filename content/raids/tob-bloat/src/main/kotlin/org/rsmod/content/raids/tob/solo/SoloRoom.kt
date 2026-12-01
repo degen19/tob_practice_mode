@@ -707,6 +707,32 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         thrownAt.clear()
     }
 
+    private var pingSerial = 0
+    private var pingNext = 0
+    private val pingedAt = java.util.WeakHashMap<Player, Int>()
+
+    /**
+     * A tile ping from a raider: the tile (bits 0-13 x, 14-27 z, 28-29 level) to `tob_party_ping_*`, then who pinged
+     * (bits 0-10 their index, 11-18 a serial) to `tob_party_ping_from_*`, for everyone in the room. One a tick each,
+     * only on a tile in this room.
+     */
+    fun ping(pinger: Player, tile: CoordGrid) {
+        if (!contains(pinger.coords) || !contains(tile) || !pinger.isSlotAssigned) return
+        val tick = d.mapClock.cycle
+        if (pingedAt[pinger] == tick) return
+        pingedAt[pinger] = tick
+        val viewers = (listOf(owner) + helpers + watchers).distinct().filter { it.isSlotAssigned && contains(it.coords) }
+        pingSerial = pingSerial % PARTY_PING_SERIAL_MAX + 1
+        val where = (tile.x and 0x3fff) or ((tile.z and 0x3fff) shl 14) or ((tile.level and 0x3) shl 28)
+        val from = (pinger.slotId and 0x7ff) or (pingSerial shl 11)
+        val i = pingNext
+        pingNext = (pingNext + 1) % PARTY_PING_VARPS.size
+        for (v in viewers) {
+            org.rsmod.api.player.vars.VarPlayerIntMapSetter.set(v, PARTY_PING_VARPS[i], where)
+            org.rsmod.api.player.vars.VarPlayerIntMapSetter.set(v, PARTY_PING_FROM_VARPS[i], from)
+        }
+    }
+
     /**
      * Vengeance: who in the room has it up, as `tob_party_veng_*` (each a player index + 1, 0 for none, lowest first),
      * to everyone in the room; a varp is only written when it changes.

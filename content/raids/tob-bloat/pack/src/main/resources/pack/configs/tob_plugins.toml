@@ -226,6 +226,86 @@ id = "varp.tob_party_veng_4"
 scope = "Temp"
 transmit = "OnSetAlways"
 
+[[varp]]
+id = "varp.tob_party_ping_0"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_ping_1"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_ping_2"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_ping_3"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_ping_4"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_ping_5"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_ping_6"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_ping_7"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_ping_from_0"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_ping_from_1"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_ping_from_2"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_ping_from_3"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_ping_from_4"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_ping_from_5"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_ping_from_6"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_ping_from_7"
+scope = "Temp"
+transmit = "OnSetAlways"
+
 # RuneLite Special Attack Counter's weapons (SpecialWeapon, 1.13.7) by their index there: the clients read the index.
 [[enum]]
 isServerOnly = true

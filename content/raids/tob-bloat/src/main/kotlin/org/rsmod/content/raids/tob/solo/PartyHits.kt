@@ -46,3 +46,14 @@ internal val SPECIAL_COUNTER_WEAPONS: Map<Int, Int> by lazy {
 /** tob_party_veng_0 .. 4: who in the room has vengeance up (SERVER_DATA.md). */
 internal val PARTY_VENG_VARPS =
     listOf("varp.tob_party_veng_0", "varp.tob_party_veng_1", "varp.tob_party_veng_2", "varp.tob_party_veng_3", "varp.tob_party_veng_4")
+
+/** tob_party_ping_0 .. 7 (the tile) and tob_party_ping_from_0 .. 7 (who, and a serial): tile pings' ring. */
+internal val PARTY_PING_VARPS = listOf(
+    "varp.tob_party_ping_0", "varp.tob_party_ping_1", "varp.tob_party_ping_2", "varp.tob_party_ping_3",
+    "varp.tob_party_ping_4", "varp.tob_party_ping_5", "varp.tob_party_ping_6", "varp.tob_party_ping_7",
+)
+internal val PARTY_PING_FROM_VARPS = listOf(
+    "varp.tob_party_ping_from_0", "varp.tob_party_ping_from_1", "varp.tob_party_ping_from_2", "varp.tob_party_ping_from_3",
+    "varp.tob_party_ping_from_4", "varp.tob_party_ping_from_5", "varp.tob_party_ping_from_6", "varp.tob_party_ping_from_7",
+)
+internal const val PARTY_PING_SERIAL_MAX = 0xff

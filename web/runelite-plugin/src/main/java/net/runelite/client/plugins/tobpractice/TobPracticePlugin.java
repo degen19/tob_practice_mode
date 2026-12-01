@@ -11,7 +11,11 @@ import net.runelite.api.MenuEntry;
 import net.runelite.api.NPC;
 import net.runelite.api.Player;
 import net.runelite.api.Renderable;
+import net.runelite.api.MenuAction;
+import net.runelite.api.Tile;
+import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.GameStateChanged;
+import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.NpcDespawned;
 import net.runelite.api.events.NpcSpawned;
 import net.runelite.api.events.PostMenuSort;
@@ -28,7 +32,14 @@ import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.SpriteManager;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.ui.overlay.infobox.InfoBoxManager;
+import net.runelite.client.input.KeyManager;
+import net.runelite.client.util.ColorUtil;
+import net.runelite.client.util.HotkeyListener;
 import net.runelite.client.util.ImageUtil;
+import java.awt.Color;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.awt.image.BufferedImage;
 import java.util.HashMap;
 import java.util.Map;
@@ -39,12 +50,13 @@ import java.util.Map;
  * nylocas, it's marked dead (NPC.setDead, which Nyloer reads) and no longer drawn or clicked on this screen.
  * Predicted Hits: the damage each raider (or bot) throws on a tick shows over their head as their XP drop comes.
  * Special Attack Counter: every raider's specs on the boss, counted per weapon in infoboxes, with spec drops.
- * Party Status: Party's vengeance icon over every raider who has it up.
+ * Party: Party's vengeance icon over every raider who has it up, and its tile pings, sent as a click on the raid's
+ * tob_ping button and drawn for everyone in the room.
  */
 @PluginDescriptor(
 	name = "ToB Practice",
-	description = "ToB Practice server features: Nylo Death Indicators, Predicted Hits, the raid's spec counter and vengeance",
-	tags = {"tob", "theatre", "nylo", "nylocas", "death", "indicators", "predicted", "hit", "party", "vengeance"}
+	description = "ToB Practice server features: Nylo Death Indicators, Predicted Hits, the raid's spec counter, vengeance and tile pings",
+	tags = {"tob", "theatre", "nylo", "nylocas", "death", "indicators", "predicted", "hit", "party", "vengeance", "ping"}
 )
 public class TobPracticePlugin extends Plugin
 {
@@ -71,6 +83,49 @@ public class TobPracticePlugin extends Plugin
 
 	@Inject
 	private PartyStatusOverlay partyStatusOverlay;
+
+	@Inject
+	private PartyPingOverlay partyPingOverlay;
+
+	@Inject
+	private KeyManager keyManager;
+
+	/** TOB_CLIENT_PARTYSTATUS: 2 while in the raid, the raiders the server takes pings from. */
+	private static final int TOB_CLIENT_PARTYSTATUS = 6440;
+	private static final int IN_RAID = 2;
+	/** The sound PartyPlugin plays on a ping. */
+	private static final int PING_SOUND = 3790;
+
+	static final class TilePing
+	{
+		final WorldPoint point;
+		final Color color;
+		final long created = System.nanoTime();
+		int alpha = 255;
+
+		TilePing(WorldPoint point, Color color)
+		{
+			this.point = point;
+			this.color = color;
+		}
+	}
+
+	private final List<TilePing> pendingPings = Collections.synchronizedList(new ArrayList<>());
+	private boolean pingHotkeyPressed;
+	private final HotkeyListener pingHotkeyListener = new HotkeyListener(() -> config.pingHotkey())
+	{
+		@Override
+		public void hotkeyPressed()
+		{
+			pingHotkeyPressed = true;
+		}
+
+		@Override
+		public void hotkeyReleased()
+		{
+			pingHotkeyPressed = false;
+		}
+	};
 
 	private final PredictedHits predictedHits = new PredictedHits();
 
@@ -116,6 +171,8 @@ public class TobPracticePlugin extends Plugin
 		overlayManager.add(predictedHitsOverlay);
 		overlayManager.add(specDropOverlay);
 		overlayManager.add(partyStatusOverlay);
+		overlayManager.add(partyPingOverlay);
+		keyManager.registerKeyListener(pingHotkeyListener);
 		clientThread.invoke(this::baseline);
 	}
 
@@ -126,6 +183,10 @@ public class TobPracticePlugin extends Plugin
 		overlayManager.remove(predictedHitsOverlay);
 		overlayManager.remove(specDropOverlay);
 		overlayManager.remove(partyStatusOverlay);
+		overlayManager.remove(partyPingOverlay);
+		keyManager.unregisterKeyListener(pingHotkeyListener);
+		pingHotkeyPressed = false;
+		pendingPings.clear();
 		clientThread.invoke(this::clearSpecs);
 		clientThread.invoke(this::reviveAll);
 	}
@@ -155,6 +216,70 @@ public class TobPracticePlugin extends Plugin
 	PredictedHits predictedHits()
 	{
 		return predictedHits;
+	}
+
+	List<TilePing> pendingPings()
+	{
+		return pendingPings;
+	}
+
+	/** PartyPlugin.onTilePing: a ping pair's sender varp changed, its tile already written. */
+	private void onPingVarp(int varp, int from)
+	{
+		if (ServerData.pingSerial(from) == 0 || !config.pings())
+		{
+			return;
+		}
+		int tile = client.getVarpValue(varp - ServerData.PARTY_PING_FROM_FIRST + ServerData.PARTY_PING_FIRST);
+		WorldPoint point = new WorldPoint(ServerData.pingX(tile), ServerData.pingY(tile), ServerData.pingPlane(tile));
+		Player pinger = client.getTopLevelWorldView().players().byIndex(ServerData.pingIndex(from));
+		Color color = pinger != null && pinger.getName() != null ? ColorUtil.fromObject(pinger.getName()) : Color.RED;
+		pendingPings.add(new TilePing(point, color));
+		if (config.pingSounds() && point.getPlane() == client.getTopLevelWorldView().getPlane()
+			&& WorldPoint.isInScene(client.getTopLevelWorldView(), point.getX(), point.getY()))
+		{
+			client.playSoundEffect(PING_SOUND);
+		}
+	}
+
+	/** PartyPlugin.onMenuOptionClicked: with the ping hotkey held, a click on a tile pings it instead. */
+	@Subscribe
+	public void onMenuOptionClicked(MenuOptionClicked event)
+	{
+		if (event.getParam1() == ServerData.TOB_PING_COMPONENT && event.getMenuAction() == MenuAction.CC_OP)
+		{
+			return;
+		}
+		if (!pingHotkeyPressed || client.isMenuOpen() || !config.pings()
+			|| client.getVarbitValue(TOB_CLIENT_PARTYSTATUS) != IN_RAID)
+		{
+			return;
+		}
+		Tile tile = client.getTopLevelWorldView().getSelectedSceneTile();
+		if (tile == null)
+		{
+			return;
+		}
+		boolean walkHere = false;
+		for (MenuEntry entry : client.getMenu().getMenuEntries())
+		{
+			if (entry != null && "walk here".equalsIgnoreCase(entry.getOption()))
+			{
+				walkHere = true;
+			}
+		}
+		if (!walkHere)
+		{
+			return;
+		}
+		event.consume();
+		int x = ServerData.pingSlot(tile.getSceneLocation().getX());
+		int y = ServerData.pingSlot(tile.getSceneLocation().getY());
+		clientThread.invokeLater(() ->
+		{
+			client.menuAction(x, ServerData.TOB_PING_COMPONENT, MenuAction.CC_OP, 1, -1, "", "");
+			client.menuAction(y, ServerData.TOB_PING_COMPONENT, MenuAction.CC_OP, 2, -1, "", "");
+		});
 	}
 
 	/** The player indices of the raiders with vengeance up (tob_party_veng_*). */
@@ -235,6 +360,11 @@ public class TobPracticePlugin extends Plugin
 		if (ServerData.isPartySpec(varp))
 		{
 			onSpecVarp(varp, event.getValue());
+			return;
+		}
+		if (ServerData.isPartyPingFrom(varp))
+		{
+			onPingVarp(varp, event.getValue());
 			return;
 		}
 		if (ServerData.isPartyHit(varp))

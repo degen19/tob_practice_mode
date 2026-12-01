@@ -13,6 +13,11 @@ final class ServerData
 	static final int PARTY_SPEC_COUNT = 8;
 	static final int PARTY_VENG_FIRST = 7950;
 	static final int PARTY_VENG_COUNT = 5;
+	static final int PARTY_PING_FIRST = 7960;
+	static final int PARTY_PING_FROM_FIRST = 7970;
+	static final int PARTY_PING_COUNT = 8;
+	/** tob_ping:ping, interface 1135 component 1 (0 is its root): the button a ping clicks. */
+	static final int TOB_PING_COMPONENT = (1135 << 16) | 1;
 
 	private ServerData()
 	{
@@ -103,5 +108,42 @@ final class ServerData
 	static int vengIndex(int value)
 	{
 		return value > 0 ? (value - 1) & 0x7ff : -1;
+	}
+
+	static boolean isPartyPingFrom(int varp)
+	{
+		return varp >= PARTY_PING_FROM_FIRST && varp < PARTY_PING_FROM_FIRST + PARTY_PING_COUNT;
+	}
+
+	/** A ping sender varp's serial (bits 11-18), 0 if never written. */
+	static int pingSerial(int from)
+	{
+		return (from >>> 11) & 0xff;
+	}
+
+	static int pingIndex(int from)
+	{
+		return from & 0x7ff;
+	}
+
+	static int pingX(int tile)
+	{
+		return tile & 0x3fff;
+	}
+
+	static int pingY(int tile)
+	{
+		return (tile >>> 14) & 0x3fff;
+	}
+
+	static int pingPlane(int tile)
+	{
+		return (tile >>> 28) & 0x3;
+	}
+
+	/** A scene coordinate as one of the ping button's 256 slots (a ping is op 1 on slot x, then op 2 on slot y). */
+	static int pingSlot(int sceneCoord)
+	{
+		return sceneCoord & 0xff;
 	}
 }

@@ -49,19 +49,21 @@ Every player in the room (watchers too) gets everyone's values, their own includ
 | `tob_party_spec_0` .. `_7` (7930-7937), live | spec icons: a special attack from one of RuneLite's Special Attack Counter weapons that did damage, on the tick it's thrown (the attacker's energy dropped that cycle): bits 0-10 the attacker's player index, 11-21 the damage, 22-25 the weapon (its index in RuneLite 1.13.7's SpecialWeapon, from `enum.tob_special_counter_weapons`), 26-29 a serial (1-15) |
 | `tob_party_spec_target_0` .. `_7` (7940-7947), live | written just before the spec varp of the same number: bits 0-15 the NPC it hit (its index), 16-19 the same serial |
 | `tob_party_veng_0` .. `_4` (7950-7954), live | vengeance: the raiders in the room with it up (`varbit.vengeance_rebound`), each as its player index + 1, lowest first, 0 for the rest. Rewritten late in each cycle, only where it changed |
-| `tob_party_ping_0` .. `_4` | member `s`'s last tile ping: bits 0-13 x, bits 14-27 z, bits 28-29 level, all absolute (instance) coordinates |
-| `tob_party_ping_serial` | bits `6s` .. `6s+5`: member `s`'s ping counter (1-63, wrapping to 1), bumped on each ping so a ping on the same tile shows again |
+| `tob_party_ping_0` .. `_7` (7960-7967), live | tile pings: the pinged tile, bits 0-13 x, 14-27 z, 28-29 level, all absolute (instance) coordinates |
+| `tob_party_ping_from_0` .. `_7` (7970-7977), live | written just after the tile of the same number: bits 0-10 the pinger's player index, 11-18 a serial (1-255, wrapping to 1). A change here is a new ping; colour it as RuneLite's Party does, `ColorUtil.fromObject(pinger's name)` |
 
 ### The ping action (client to server)
 
 Pinging is a normal interface click, which RuneLite plugins can make (`client.menuAction` with `CC_OP`) and the
-browser's outbound layer already sends (`IF_BUTTON`):
+browser's menu layer sends the same way (`IF_BUTTON1`/`IF_BUTTON2`):
 
-- An interface `tob_ping` with one component `tob_ping:ping`, size 0x0 and nothing drawn, opened as an overlay for
-  every raider while they're in a raid (the server refuses buttons on interfaces that aren't open).
-- The ping is op 1 on `tob_ping:ping` with the slot (sub) set to the tile in the player's own scene:
-  `sceneX << 7 | sceneY` (both 0-103). The server turns it into an absolute tile with that player's build area,
-  checks it's in the room they're in, and writes `tob_party_ping_s` and bumps the serial for the whole party.
+- An interface `tob_ping` (1135) with one component `tob_ping:ping` (component 1; 0 is its root), size 0x0 and nothing
+  drawn, opened in the `toplevel_osrs_stretch:helper` slot with the ToB HUD for everyone in the raid (the server refuses
+  buttons on interfaces that aren't open). Its `tob_ping_init` script gives it 256 hidden children, because RuneLite's
+  client only clicks a slot that exists.
+- A ping is two clicks in the same tick: op 1 with the slot set to the tile's scene x (0-255), then op 2 with its scene
+  y. The server turns them into an absolute tile with that player's build area, checks the pinger and the tile are in
+  the room they're in (watchers can't ping), and writes the pair above for everyone in the room.
 - Rate limit: at most one ping a tick per player; others that tick are dropped.
 
 ## Chat

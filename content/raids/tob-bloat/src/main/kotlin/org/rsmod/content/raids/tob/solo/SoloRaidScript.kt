@@ -85,6 +85,13 @@ constructor(
         // Hide/Show on the nylocas counter and the instance timer is the client's own (tob_nylo_count_toggle); nothing to do here
         onIfOverlayButton("component.tob_nylo_count:box") {}
         onIfOverlayButton(InstanceTimer.BOX) {}
+        onIfOverlayButton(TobPing.BUTTON) { event ->
+            val tick = d.mapClock.cycle
+            if (event.op == dev.openrune.types.aconverted.interf.IfButtonOp.Op1) return@onIfOverlayButton TobPing.x(player, event.comsub, tick)
+            if (event.op != dev.openrune.types.aconverted.interf.IfButtonOp.Op2) return@onIfOverlayButton
+            val tile = TobPing.tile(player, event.comsub, tick) ?: return@onIfOverlayButton
+            roomOf(player)?.ping(player, tile)
+        }
         raids.travel = { p, r, a -> travel(p, r, a) }
         raids.rewatch = { p -> rewatch(p) }
         raids.returnToLobby = { a -> returnToLobby(a.player, a) }

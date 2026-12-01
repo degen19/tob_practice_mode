@@ -1,0 +1,11 @@
+// Tile pings' button: 256 empty children, one per scene coordinate, so a client plugin can click slot x (op 1) then
+// slot y (op 2). Nothing here is drawn.
+[clientscript,tob_ping_init](component $ping)
+def_int $i = 0;
+cc_deleteall($ping);
+while ($i < 256) {
+    cc_create($ping, ^iftype_rectangle, $i);
+    cc_setsize(0, 0, ^setsize_abs, ^setsize_abs);
+    cc_sethide(true);
+    $i = calc($i + 1);
+}

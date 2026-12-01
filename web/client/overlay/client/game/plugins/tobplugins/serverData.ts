@@ -60,3 +60,56 @@ export function decodeVengeance(values: readonly number[]): Set<number> {
     for (const v of values) if (v > 0) out.add((v - 1) & 0x7ff);
     return out;
 }
+
+/** tob_party_ping_0 .. 7 (the tile) and tob_party_ping_from_0 .. 7 (who): tile pings' ring, written in pairs. */
+export const PARTY_PING_VARPS: readonly number[] = Array.from({ length: 8 }, (_, i) => 7960 + i);
+export const PARTY_PING_FROM_VARPS: readonly number[] = Array.from({ length: 8 }, (_, i) => 7970 + i);
+
+/** `tob_ping:ping` (interface 1135, component 1: 0 is its root): the button a ping clicks. */
+export const TOB_PING_COMPONENT = (1135 << 16) | 1;
+
+export type PartyPing = { index: number; serial: number; x: number; y: number; plane: number };
+
+/** A ping pair: the tile (bits 0-13 x, 14-27 z, 28-29 level) and who (bits 0-10 player index, 11-18 serial). */
+export function decodePartyPing(tile: number, from: number): PartyPing | undefined {
+    const serial = (from >>> 11) & 0xff;
+    if (serial === 0) return undefined;
+    return { index: from & 0x7ff, serial, x: tile & 0x3fff, y: (tile >>> 14) & 0x3fff, plane: (tile >>> 28) & 0x3 };
+}
+
+/** A scene coordinate as one of the ping button's 256 slots (a ping is op 1 on slot x, then op 2 on slot y). */
+export function pingSlot(sceneCoord: number): number {
+    return sceneCoord & 0xff;
+}
+
+/** RuneLite's ColorUtil.fromObject(name): a hue from Java's String.hashCode, full saturation and brightness. */
+export function memberColor(name: string): number {
+    let hash = 0;
+    for (let i = 0; i < name.length; i++) hash = (Math.imul(hash, 31) + name.charCodeAt(i)) | 0;
+    return hsbToRgb(Math.fround((hash % 360) / 360), 1, 1);
+}
+
+/** java.awt.Color.HSBtoRGB in its float arithmetic, as 0xRRGGBB. */
+export function hsbToRgb(hue: number, saturation: number, brightness: number): number {
+    const f32 = Math.fround;
+    const v = (x: number) => Math.trunc(f32(f32(x * 255) + 0.5));
+    let r = 0, g = 0, b = 0;
+    if (saturation === 0) {
+        r = g = b = v(brightness);
+    } else {
+        const h = f32(f32(hue - f32(Math.floor(hue))) * 6);
+        const f = f32(h - f32(Math.floor(h)));
+        const p = f32(brightness * f32(1 - saturation));
+        const q = f32(brightness * f32(1 - f32(saturation * f)));
+        const t = f32(brightness * f32(1 - f32(saturation * f32(1 - f))));
+        switch (Math.trunc(h)) {
+            case 0: r = v(brightness); g = v(t); b = v(p); break;
+            case 1: r = v(q); g = v(brightness); b = v(p); break;
+            case 2: r = v(p); g = v(brightness); b = v(t); break;
+            case 3: r = v(p); g = v(q); b = v(brightness); break;
+            case 4: r = v(t); g = v(p); b = v(brightness); break;
+            case 5: r = v(brightness); g = v(p); b = v(q); break;
+        }
+    }
+    return (r << 16) | (g << 8) | b;
+}

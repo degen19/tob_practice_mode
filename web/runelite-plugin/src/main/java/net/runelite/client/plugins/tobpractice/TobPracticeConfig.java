@@ -6,6 +6,7 @@ import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
 import net.runelite.client.config.ConfigSection;
+import net.runelite.client.config.Keybind;
 import net.runelite.client.config.Range;
 import net.runelite.client.config.Units;
 
@@ -202,11 +203,47 @@ public interface TobPracticeConfig extends Config
 	}
 
 	@ConfigSection(
-		name = "Party Status",
-		description = "RuneLite's Party player status overlay for every raider, without a party",
+		name = "Party",
+		description = "RuneLite's Party vengeance icon and tile pings for every raider, without a party",
 		position = 3
 	)
 	String PARTY_STATUS = "partyStatus";
+
+	@ConfigItem(
+		keyName = "pings",
+		name = "Pings",
+		description = "Enables raid pings (turn off RuneLite's Party pings in the raid, they only reach your party).<br>To ping, hold the ping hotkey down and click on the tile you want to ping.",
+		section = PARTY_STATUS,
+		position = 2
+	)
+	default boolean pings()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "pingSounds",
+		name = "Sound on ping",
+		description = "Enables sound notification on raid ping.",
+		section = PARTY_STATUS,
+		position = 3
+	)
+	default boolean pingSounds()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "pingHotkey",
+		name = "Ping hotkey",
+		description = "Key to hold to send a tile ping.<br>To ping, hold the ping hotkey down and click on the tile you want to ping.",
+		section = PARTY_STATUS,
+		position = 4
+	)
+	default Keybind pingHotkey()
+	{
+		return Keybind.NOT_SET;
+	}
 
 	@ConfigItem(
 		keyName = "statusOverlayVeng",
