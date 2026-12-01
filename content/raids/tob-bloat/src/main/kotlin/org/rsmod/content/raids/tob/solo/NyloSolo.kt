@@ -66,6 +66,9 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         var nextAttack = 0
         var diedAt = -1
 
+        /** The tile beside its pillar it walks to ([NyloStops]), or null to stop at the first tile beside it. */
+        var stop: CoordGrid? = null
+
         /** The last hit that landed on it was melee (a big killed by one splits a tick sooner). */
         var meleeHit = false
         var exploding = -1
@@ -320,6 +323,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         npc.moveRestrict = dev.openrune.types.MoveRestrict.BlockedNormal
         val pillar = if (s.target == "A") null else pillars.first { it.name == s.target }
         val n = Nylo(npc, t, s.big, s.lane, s.rot, s.target == "A", pillar, wave, "w$wave:${s.x}:${s.y}:${if (s.big) "B" else "s"}", CoordGrid(OX + s.x, OY + s.y, 0))
+        if (pillar != null) n.stop = pickStop(NyloStops.forWave(wave, s.x, s.y, if (s.big) 2 else 1, pillar.name), n.key)
         n.seqName = seqName(s)
         shield(n)
         nylos += n
@@ -334,6 +338,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             npc.moveRestrict = dev.openrune.types.MoveRestrict.BlockedNormal
             val pillar = NyloReplayScript.ACTIVE?.pillars?.get("$parent:$i")?.let { name -> pillars.firstOrNull { it.name == name && it.up } } ?: splitPillar(c)
             val n = Nylo(npc, t, false, null, style.toString(), false, pillar, wave, "$parent:$i")
+            if (pillar != null) n.stop = pickStop(NyloStops.forSplit(pillar.name, side(c, pillar), 1), n.key)
             n.style = style
             shield(n)
             nylos += n
@@ -390,6 +395,18 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         if (!PracticeSettings.nyloWaveLabels || n.hidden) return
         n.npc.say("<col=${LABEL_COLOURS.getValue(n.style)}>${if (n.lane == null) "s" else ""}${n.wave}</col>")
         n.labelAt = t
+    }
+
+    /** One of [stops] by Blert's weights, as a real tile (null when there are none: it stops at the first tile beside its pillar). */
+    private fun pickStop(stops: List<NyloStops.Stop>, key: String): CoordGrid? =
+        NyloReplayScript.ACTIVE?.stopAt(key)?.let { (x, z) -> CoordGrid(OX + x, OY + z, 0) } ?:
+        stops.takeIf { it.isNotEmpty() }?.let { NyloStops.pick(it, rand(NyloStops.total(it))) }?.let { CoordGrid(OX + it.x, OY + it.z, 0) }
+
+    /** Which side of [pillar] [c] is on: N, NE, E, SE, S, SW, W, NW (X for over it). */
+    private fun side(c: CoordGrid, pillar: Pillar): String {
+        val ns = if (c.z < pillar.cy - 1) "S" else if (c.z > pillar.cy + 1) "N" else ""
+        val ew = if (c.x < pillar.cx - 1) "W" else if (c.x > pillar.cx + 1) "E" else ""
+        return (ns + ew).ifEmpty { "X" }
     }
 
     private fun nearestPillar(c: CoordGrid): Pillar? = pillars.filter { it.up }.minByOrNull { abs(it.cx - c.x) + abs(it.cy - c.z) }
@@ -500,10 +517,20 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             n.aggro = true
             return
         }
+        val stop = n.stop
+        if (stop != null && here != stop) {
+            val next = NyloSteps.next(here.x - OX, here.z - OY, n.size, stop.x - OX, stop.z - OY)
+                ?.let { (x, z) -> CoordGrid(OX + x, OY + z, 0) }?.takeIf { free(it, n.size) } ?: stepToward(here, stop, n.size)
+            if (next != here) {
+                npc.walk(at(next))
+                return
+            }
+        }
         if (!beside(here, n.size, pillar)) {
             npc.walk(at(stepToward(here, CoordGrid(pillar.cx, pillar.cy, 0), n.size)))
             return
         }
+        if (FATE_TRACE && !n.biting) println("nylostop ${owner.username} t$t ${n.key} ${pillar.name} ${here.x - OX} ${here.z - OY} ${n.size}")
         n.biting = true
         if (t >= n.nextAttack) {
             n.nextAttack = t + NYLO_SPEED
@@ -955,7 +982,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             W(4, S("E", 46, 24, false, "M", "NE"), S("S", 31, 9, true, "G", "SW"), S("W", 17, 25, false, "R", "NW")),
             W(16, S("E", 46, 25, false, "G", "NE"), S("S", 32, 9, false, "M", "SE"), S("W", 17, 24, true, "R", "SW")),
             W(4, S("E", 45, 24, true, "M", "SE"), S("S", 31, 9, false, "R", "NW"), S("W", 17, 25, false, "G", "NE")),
-            W(12, S("E", 46, 25, false, "M", "NW"), S("S", 32, 9, false, "G", "SE"), S("S", 31, 9, true, "R", "A")),
+            W(12, S("E", 46, 25, false, "M", "NW"), S("S", 32, 9, false, "G", "NE"), S("S", 31, 9, true, "R", "A")),
             W(4, S("E", 46, 24, false, "R", "SE"), S("S", 31, 9, false, "M", "NW"), S("W", 17, 24, true, "G", "A")),
             W(12, S("E", 46, 25, false, "G", "NW"), S("W", 17, 24, true, "R", "A"), S("W", 17, 24, false, "M", "NE")),
             W(8, S("E", 46, 25, false, "R", "A"), S("E", 45, 24, true, "R", "NE"), S("S", 32, 9, false, "R", "SE"), S("S", 31, 9, false, "R", "SW"), S("W", 17, 25, false, "R", "NW"), S("W", 17, 24, false, "R", "A")),

@@ -28,6 +28,7 @@ class NyloReplayScript private constructor(
     val ambient: Map<Int, List<Pair<String, Int>>>,
     private val chases: Map<String, Int>,
     val pillars: Map<String, String>,
+    private val stops: Map<String, Pair<Int, Int>>,
 ) {
     class Attack(val tick: Int, val player: Int, val proto: Int, val weapon: Int, val key: String, val name: String, val category: String, val damage: Int, val land: Int, val splash: Map<String, Int>) {
         var landed = false
@@ -57,6 +58,9 @@ class NyloReplayScript private constructor(
     /** Where [player] stood on [tick], room-local, or null when Blert doesn't know. */
     fun posAt(player: Int, tick: Int): Pair<Int, Int>? = pos.getOrNull(player)?.get(tick)
 
+    /** Where a nylo stopped beside its pillar in Blert's room (room-local), or null. */
+    fun stopAt(key: String): Pair<Int, Int>? = stops[key]
+
     /** The tick a big's splits came out in Blert's room, or null. */
     fun splitAt(key: String): Int? = hp["$key:0"]?.firstOrNull()?.get(0)
 
@@ -77,6 +81,7 @@ class NyloReplayScript private constructor(
             val ambient = HashMap<Int, MutableList<Pair<String, Int>>>()
             val chases = HashMap<String, Int>()
             val pillars = HashMap<String, String>()
+            val stops = HashMap<String, Pair<Int, Int>>()
             for (line in text.lineSequence()) {
                 if (line.isBlank()) continue
                 val f = line.split('\t')
@@ -99,11 +104,12 @@ class NyloReplayScript private constructor(
                     "amb" -> ambient.getOrPut(f[2].toInt()) { ArrayList() }.add(f[1] to f[3].toInt())
                     "aggro" -> chases[f[1]] = f[2].toInt()
                     "pillar" -> pillars[f[1]] = f[2]
+                    "stop" -> stops[f[1]] = f[2].toInt() to f[3].toInt()
                 }
             }
             return NyloReplayScript(
                 meta["source"] ?: "?", meta["wave1"]?.toIntOrNull() ?: 4, meta["boss"]?.toIntOrNull() ?: -1,
-                players, pos, attacks, hp, splits, ambient, chases, pillars,
+                players, pos, attacks, hp, splits, ambient, chases, pillars, stops,
             )
         }
     }

@@ -427,7 +427,7 @@ class NyloCrew(
             }
             arriving += spawns.size
         }
-        return if (roomy && POP_EAGER) Planned.Pop else Planned.Either
+        return if (roomy && (POP_EAGER ?: (members.size in EAGER_SIZES))) Planned.Pop else Planned.Either
     }
 
     /** The room count projected at each upcoming wave check: (tick, wave, count before its spawns, cap). */
@@ -489,7 +489,7 @@ class NyloCrew(
         if (popCacheAt != room.t) { popCache.clear(); popCacheAt = room.t }
         return popCache.getOrPut(big.key) {
             val list = projectChecks().filter { it.wave <= room.wavesTotal }
-            val ownSplit = room.t + room.lifeLeft(big) + SPLIT_DELAY
+            val ownSplit = room.t + room.lifeLeft(big) + BOOM
             val first = list.indexOfFirst { it.at > room.t + SPLIT_DELAY }
             if (first < 0) return@getOrPut true
             val natural = list.indexOfFirst { it.at > ownSplit }.let {
@@ -672,7 +672,7 @@ class NyloCrew(
         val count = room.roomAlive
         val standing = everyone.count { room.lifeLeft(it) > untilCheck }
         val pressure = if (cleanup) 0.0 else (standing - cap + 1).coerceAtLeast(0) / 4.0
-        val ends = everyone.map { room.lifeLeft(it) + if (it.big) LIFE else 0 }.sorted()
+        val ends = everyone.map { room.lifeLeft(it) + if (it.big) BOOM + LIFE else 0 }.sorted()
         val latest = ends.last()
         val medEnd = ends[ends.size / 2]
         val late = room.wavesSpawned >= LATE_FROM
@@ -699,7 +699,7 @@ class NyloCrew(
                 val nulls = nulled(bot, weapon, target, here)
                 if (nulls.any { n -> members.all { (m, _) -> m === bot || m in n.nulledBy } }) continue
                 val life = room.lifeLeft(target)
-                val gone = life + if (target.big) LIFE else 0
+                val gone = life + if (target.big) BOOM + LIFE else 0
                 f.fill(0.0)
                 f[0] = 1.0
                 f[1] = if (target.style == seat.style) 1.0 else 0.0
@@ -988,7 +988,7 @@ class NyloCrew(
         private val AGGRO_FIRST = System.getenv("TOB_NYLO_AGGRO_FIRST")?.toDoubleOrNull() ?: 3.0
         private val AGGRO_UNPRAYED = System.getenv("TOB_NYLO_AGGRO_UNPRAYED")?.toDoubleOrNull() ?: 2.0
         private const val BITE_REACH = 2
-        private const val LOOKAHEAD = 3
+        private val LOOKAHEAD = System.getenv("TOB_NYLO_LOOKAHEAD")?.toIntOrNull() ?: 3
         private const val FAR = 20
         private const val POP_SPARE = 4
         private val FOLLOW_EARLY = System.getenv("TOB_NYLO_FOLLOW_EARLY")?.toIntOrNull() ?: 0
@@ -996,8 +996,8 @@ class NyloCrew(
 
         /** Bots leave a teammate's kill and scheduled attacks alone (Blert's players know each other's next click). */
         private val CLAIMS = System.getenv("TOB_NYLO_CLAIMS") != "0"
-        private const val CLAIM_KILL = 0.75
-        private const val RESERVE = 4
+        private val CLAIM_KILL = System.getenv("TOB_NYLO_CLAIM_KILL")?.toDoubleOrNull() ?: 0.75
+        private val RESERVE = System.getenv("TOB_NYLO_RESERVE")?.toIntOrNull() ?: 4
 
         private val PLANNER_GATE = System.getenv("TOB_NYLO_PLANNER_GATE") == "1"
         private val FIT_SLACK = System.getenv("TOB_NYLO_FIT_SLACK")?.toIntOrNull() ?: 1
@@ -1005,7 +1005,7 @@ class NyloCrew(
         private const val MAX_STALLS = 6
         private const val SPLIT_CLEAR = 6
         /** Each size's cleanup on the server (wave 31 to the last nylocas gone): solo to 5s. */
-        private val CLEANUP = intArrayOf(48, 32, 30, 26, 23)
+        private val CLEANUP = (System.getenv("TOB_NYLO_CLEANUP")?.split(',')?.map { it.toInt() } ?: listOf(48, 32, 30, 26, 23)).toIntArray()
         /** Tests: TOB_NYLO_TARGET=0 never leaves a big to go off in the cleanup. */
         private val TARGET = System.getenv("TOB_NYLO_TARGET") != "0"
         private const val SLOTS = true
@@ -1013,14 +1013,20 @@ class NyloCrew(
         private const val RATE_WINDOW = 24
         private const val START_RATE = 0.3
         private const val RATE_FROM_WAVE = 6
-        private const val SPLIT_DELAY = 6
-        private const val HOLD_LIFE = 8
-        private const val HOLD_UNTIL = 29
-        private const val POP_ROOM = 3
+        private const val SPLIT_DELAY = 7
+
+        /** A big left alone splits this long after its life runs out (it blows up at 52 and splits at 55). */
+        private const val BOOM = 3
+        private val HOLD_LIFE = System.getenv("TOB_NYLO_HOLD_LIFE")?.toIntOrNull() ?: 8
+        private val HOLD_UNTIL = System.getenv("TOB_NYLO_HOLD_UNTIL")?.toIntOrNull() ?: 29
+        private val POP_ROOM = System.getenv("TOB_NYLO_POP_ROOM")?.toIntOrNull() ?: 3
         private const val POP_BONUS = 1.0
-        /** Tests: TOB_NYLO_PLANNER=0 plays without the wave planner; TOB_NYLO_POP_EAGER=1 also pops bigs into a roomy room. */
+        /** Tests: TOB_NYLO_PLANNER=0 plays without the wave planner; TOB_NYLO_POP_EAGER=1/0 forces popping bigs into a roomy room on or off. */
         private val PLANNER = System.getenv("TOB_NYLO_PLANNER") != "0"
-        private val POP_EAGER = System.getenv("TOB_NYLO_POP_EAGER") == "1"
+        private val POP_EAGER = System.getenv("TOB_NYLO_POP_EAGER")?.let { it == "1" }
+
+        /** Sizes that pop bigs into a roomy room by default: 4s gained 1.5 ticks a room from it (96 rooms); trio and duo none. */
+        private val EAGER_SIZES = setOf(4)
         /** Tests: TOB_NYLO_TOMESPEC=0 plays without Blert's tome special. */
         private val TOME_SPECS = System.getenv("TOB_NYLO_TOMESPEC") != "0"
         const val AYAK_CHARGES = "varobj.charges_65535"

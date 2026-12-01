@@ -1,3 +1,4 @@
+import gzip
 """extract.py ROOM.json OUT.json: a Blert Nylocas room as a replay script for the server's dev replay mode.
 
   players   Blert's party, in order, with each one's main style (by attack category)
@@ -19,7 +20,7 @@ STYLE = {0: 'M', 1: 'R', 2: 'G'}
 
 
 def extract(path):
-    ev = json.load(open(path))
+    ev = json.load(gzip.open(path, 'rt') if path.endswith('.gz') else open(path))
     ev = [e for e in ev if 'tick' in e]
     wave_at = {e['nyloWave']['wave']: e['tick'] for e in ev if e.get('type') == 120}
     boss = min((e['tick'] for e in ev if e.get('type') in (7, 8) and 8354 <= e['npc']['id'] <= 8357), default=None)
@@ -178,6 +179,22 @@ def damages(s):
 PILLARS = {'SW': (25, 18), 'NW': (25, 29), 'SE': (36, 18), 'NE': (36, 29)}
 
 
+def stop_tiles(s):
+    """The tile each nylo stopped on beside its pillar, alive (it stood there 4 ticks with hitpoints left)."""
+    out = {}
+    for k, p in s['npos'].items():
+        ts = sorted(p)
+        hs = s['hp'].get(k, [])
+        hp_at = lambda t: next((h for tt, h in reversed(hs) if tt <= t), 1)
+        for i in range(len(ts) - 3):
+            if ts[i] - ts[0] >= 3 and all(p[ts[i + j]][:2] == p[ts[i]][:2] for j in range(4)) and all(hp_at(ts[i] + j) > 0 for j in range(4)):
+                x, z, size = p[ts[i]]
+                if any(max(max(px - (x + size - 1), x - (px + 2), 0), max(pz - (z + size - 1), z - (pz + 2), 0)) == 1 for px, pz in PILLARS.values()):
+                    out[k] = (x, z)
+                break
+    return out
+
+
 def split_pillars(s):
     """The pillar each split walks to: the one nearest where it first stops moving (Blert's splits pick one at random,
     near enough, not the nearest)."""
@@ -225,6 +242,8 @@ def tsv(s, path):
                 f.write(f"hp\t{k}\t{t}\t{h}\n")
         for k, st in s['splits'].items():
             f.write(f"split\t{k}\t{st}\n")
+        for k, (x, z) in stop_tiles(s).items():
+            f.write(f"stop\t{k}\t{x}\t{z}\n")
         for k, name in split_pillars(s).items():
             f.write(f"pillar\t{k}\t{name}\n")
         for k, i in chased(s).items():
