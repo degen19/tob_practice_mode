@@ -548,6 +548,17 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
      * The game's NPC step: diagonally toward the target, else along whichever axis is free; failing those, the free step
      * that gets it closest (a big one leaving a lane, whose straight step would clip the lane wall, slides off it).
      */
+    /** Standing under it: it steps the shortest way off the player, so it can see them to attack. */
+    private fun stepOff(from: CoordGrid, under: CoordGrid, size: Int): CoordGrid {
+        val ways = listOf(
+            CoordGrid(from.x + 1, from.z, 0) to under.x - from.x + 1,
+            CoordGrid(from.x - 1, from.z, 0) to from.x + size - under.x,
+            CoordGrid(from.x, from.z + 1, 0) to under.z - from.z + 1,
+            CoordGrid(from.x, from.z - 1, 0) to from.z + size - under.z,
+        )
+        return ways.filter { free(it.first, size) }.minByOrNull { it.second }?.first ?: from
+    }
+
     private fun stepToward(from: CoordGrid, to: CoordGrid, size: Int): CoordGrid {
         val dx = sign(to.x - from.x)
         val dy = sign(to.z - from.z)
@@ -706,9 +717,12 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val here = real(b.coords)
         val pc = real(p.coords)
         val dist = boxDist(pc.x, pc.z, here.x, here.z, here.x + BOSS_SIZE - 1, here.z + BOSS_SIZE - 1)
-        if (bossStyle == 'M' && (dist > 1 || dist == 0) && !frozen(b)) b.walk(at(stepToward(here, pc, BOSS_SIZE)))
+        if (!frozen(b)) {
+            if (dist == 0) b.walk(at(stepOff(here, pc, BOSS_SIZE)))
+            else if (bossStyle == 'M' && dist > 1) b.walk(at(stepToward(here, pc, BOSS_SIZE)))
+        }
         if (t != bossNext) return
-        if (bossStyle == 'M' && dist != 1) {
+        if (dist == 0 || (bossStyle == 'M' && dist != 1)) {
             bossNext = t + 1
             return
         }
