@@ -130,6 +130,12 @@ tob_team_12_seats = 64724
 
 [gamevals.varbit]
 tob_lobby_entry = 64630
+tob_lobby_statue_maiden = 64631
+tob_lobby_statue_bloat = 64632
+tob_lobby_statue_nylocas = 64633
+tob_lobby_statue_sotetseg = 64634
+tob_lobby_statue_xarpus = 64635
+tob_lobby_statue_verzik = 64636
 
 # The lobby's models: written by tools/lobby-models/gen.py, everything below this line.
 [gamevals.models]

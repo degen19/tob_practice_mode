@@ -48,6 +48,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids) : PluginScrip
     private val logger = InlineLogger()
     private var base: CoordGrid? = null
     private val wanderers = ArrayList<Player>()
+    private val pending = HashMap<Player, MutableList<Triple<Int, Int, Int>>>()
     private var wandering = false
     private val trails = HashMap<String, ArrayDeque<CoordGrid>>()
 
@@ -65,12 +66,15 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids) : PluginScrip
             val at = base ?: return@onPlayerLogin
             if (player.accountId < 0) return@onPlayerLogin
             raids.showMode(player)
+            pending.remove(player)
+            for (i in STATUES.indices) setStatue(player, i, if (raids.isEntry(player)) STATUE_ENTRY else STATUE_NORMAL)
             PathingEntityCommon.telejump(player, d.collision, arrival(at))
         }
         for ((i, entrance) in ENTRANCES.withIndex()) {
             val (npc, room) = entrance
-            for (form in listOf(npc, MODE_FORMS[i], RESTING[i])) onOpNpc1(form) { enter(room) }
+            for (form in listOf(npc, MODE_FORMS[i], RESTING[i], CALM[i], RISING[i])) onOpNpc1(form) { enter(room) }
         }
+        raids.onEntryChanged = { player, entry -> switchStatues(player, entry) }
         onOpNpc1(TM19) { mes("TM 19: Behind that door, a random room, role and scale. I'll brief you once it's open.") }
         onOpLoc1(TRAPDOOR) { if (inLobby(player)) mes("The trapdoor's bolted for now: the random raid isn't ready yet.") }
         onOpNpc1(GEAR) { raids.gearStand?.invoke(this) }
@@ -195,6 +199,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids) : PluginScrip
     private fun tick(at: CoordGrid) {
         if (at == NO_LOBBY) return
         val cycle = d.mapClock.cycle
+        settleStatues(cycle)
         if (cycle % POTATO_CHECK == 0) {
             val tile = at.translate(POTATO_SPOT.first, POTATO_SPOT.second)
             if (d.objRepo.findAll(tile).none { it.type == POTATO.asRSCM(RSCMType.OBJ) }) d.objRepo.add(POTATO, tile, Int.MAX_VALUE)
@@ -226,6 +231,38 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids) : PluginScrip
     private fun solid(npc: Npc) {
         val size = npc.type.size
         for (dx in 0 until size) for (dz in 0 until size) d.collision.add(npc.coords.x + dx, npc.coords.z + dz, npc.coords.level, CollisionFlag.BLOCK_WALK)
+    }
+
+    /**
+     * [player]'s mode switched, so the bosses round the hall play it out for them alone: to Entry each plays its attack
+     * into its idle, then rests there; back to Normal each climbs to its pose, then its frozen model takes over. Neither
+     * moving form is left in place: a client restarts an npc's stand animation when it comes back into view.
+     */
+    private fun switchStatues(player: Player, entry: Boolean) {
+        val now = d.mapClock.cycle
+        val due = pending.getOrPut(player) { ArrayList() }
+        due.clear()
+        for (i in STATUES.indices) {
+            val moving = if (entry) CALM[i] else RISING[i]
+            setStatue(player, i, if (entry) STATUE_CALM else STATUE_RISING)
+            val ticks = TobLobbyEnums.tob_lobby_settle_ticks.getOrNull(npcType(moving)) ?: 0
+            due += Triple(now + ticks, i, if (entry) STATUE_ENTRY else STATUE_NORMAL)
+        }
+    }
+
+    private fun settleStatues(cycle: Int) {
+        for ((player, due) in pending.entries.toList()) {
+            if (!player.isSlotAssigned) {
+                pending.remove(player)
+                continue
+            }
+            due.removeAll { (at, i, value) -> (at <= cycle).also { if (it) setStatue(player, i, value) } }
+            if (due.isEmpty()) pending.remove(player)
+        }
+    }
+
+    private fun setStatue(player: Player, i: Int, value: Int) {
+        org.rsmod.api.player.vars.VarPlayerIntMapSetter.set(player, STATUES[i], value)
     }
 
     private fun npcType(name: String) = checkNotNull(ServerCacheManager.getNpc(name.asRSCM(RSCMType.NPC))) { "no npc $name" }
@@ -394,7 +431,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids) : PluginScrip
                 "npc.tob_lobby_verzik" to TobRoom.VERZIK,
             )
 
-        /** Each boss as each player sees it (their party's mode, varbit tob_lobby_entry), in ENTRANCES' order. */
+        /** Each boss as each player sees it (its statue varbit), in ENTRANCES' order. */
         val MODE_FORMS: List<String> =
             listOf(
                 "npc.tob_lobby_maiden_mode",
@@ -403,6 +440,41 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids) : PluginScrip
                 "npc.tob_lobby_sotetseg_mode",
                 "npc.tob_lobby_xarpus_mode",
                 "npc.tob_lobby_verzik_mode",
+            )
+
+        /** Each boss's look for one player (the multi-npcs above): Normal, Entry, and the moves between them. */
+        val STATUES: List<String> =
+            listOf(
+                "varbit.tob_lobby_statue_maiden",
+                "varbit.tob_lobby_statue_bloat",
+                "varbit.tob_lobby_statue_nylocas",
+                "varbit.tob_lobby_statue_sotetseg",
+                "varbit.tob_lobby_statue_xarpus",
+                "varbit.tob_lobby_statue_verzik",
+            )
+        const val STATUE_NORMAL = 0
+        const val STATUE_ENTRY = 1
+        const val STATUE_CALM = 2
+        const val STATUE_RISING = 3
+
+        /** Each boss on the move for a mode switch: to Entry (calm), and back to Normal (rising). */
+        val CALM: List<String> =
+            listOf(
+                "npc.tob_lobby_maiden_calm",
+                "npc.tob_lobby_bloat_calm",
+                "npc.tob_lobby_nylocas_calm",
+                "npc.tob_lobby_sotetseg_calm",
+                "npc.tob_lobby_xarpus_calm",
+                "npc.tob_lobby_verzik_calm",
+            )
+        val RISING: List<String> =
+            listOf(
+                "npc.tob_lobby_maiden_rising",
+                "npc.tob_lobby_bloat_rising",
+                "npc.tob_lobby_nylocas_rising",
+                "npc.tob_lobby_sotetseg_rising",
+                "npc.tob_lobby_xarpus_rising",
+                "npc.tob_lobby_verzik_rising",
             )
 
         /** Each boss on Entry: held still. */

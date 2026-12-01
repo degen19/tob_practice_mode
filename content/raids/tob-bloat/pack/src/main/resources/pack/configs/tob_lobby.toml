@@ -195,42 +195,43 @@ models = ["models.tob_lobby_verzik_live"]
 standAnim = "seq.tob_lobby_verzik_rising"
 walkAnim = "seq.tob_lobby_verzik_rising"
 
-# Each boss as each player sees it, by their party's mode: frozen mid-fight on Normal, resting on Entry.
+# Each boss as each player sees it (its varbit below): frozen mid-fight on Normal, resting on Entry, and for a few ticks
+# after that player's mode switches, playing out the move between the two.
 [[npc]]
 id = "npc.tob_lobby_maiden_mode"
 inherit = "npc.tob_lobby_maiden"
-multiVarBit = "varbit.tob_lobby_entry"
-transforms = ["npc.tob_lobby_maiden", "npc.tob_lobby_maiden_resting"]
+multiVarBit = "varbit.tob_lobby_statue_maiden"
+transforms = ["npc.tob_lobby_maiden", "npc.tob_lobby_maiden_resting", "npc.tob_lobby_maiden_calm", "npc.tob_lobby_maiden_rising"]
 
 [[npc]]
 id = "npc.tob_lobby_bloat_mode"
 inherit = "npc.tob_lobby_bloat"
-multiVarBit = "varbit.tob_lobby_entry"
-transforms = ["npc.tob_lobby_bloat", "npc.tob_lobby_bloat_resting"]
+multiVarBit = "varbit.tob_lobby_statue_bloat"
+transforms = ["npc.tob_lobby_bloat", "npc.tob_lobby_bloat_resting", "npc.tob_lobby_bloat_calm", "npc.tob_lobby_bloat_rising"]
 
 [[npc]]
 id = "npc.tob_lobby_nylocas_mode"
 inherit = "npc.tob_lobby_nylocas"
-multiVarBit = "varbit.tob_lobby_entry"
-transforms = ["npc.tob_lobby_nylocas", "npc.tob_lobby_nylocas_resting"]
+multiVarBit = "varbit.tob_lobby_statue_nylocas"
+transforms = ["npc.tob_lobby_nylocas", "npc.tob_lobby_nylocas_resting", "npc.tob_lobby_nylocas_calm", "npc.tob_lobby_nylocas_rising"]
 
 [[npc]]
 id = "npc.tob_lobby_sotetseg_mode"
 inherit = "npc.tob_lobby_sotetseg"
-multiVarBit = "varbit.tob_lobby_entry"
-transforms = ["npc.tob_lobby_sotetseg", "npc.tob_lobby_sotetseg_resting"]
+multiVarBit = "varbit.tob_lobby_statue_sotetseg"
+transforms = ["npc.tob_lobby_sotetseg", "npc.tob_lobby_sotetseg_resting", "npc.tob_lobby_sotetseg_calm", "npc.tob_lobby_sotetseg_rising"]
 
 [[npc]]
 id = "npc.tob_lobby_xarpus_mode"
 inherit = "npc.tob_lobby_xarpus"
-multiVarBit = "varbit.tob_lobby_entry"
-transforms = ["npc.tob_lobby_xarpus", "npc.tob_lobby_xarpus_resting"]
+multiVarBit = "varbit.tob_lobby_statue_xarpus"
+transforms = ["npc.tob_lobby_xarpus", "npc.tob_lobby_xarpus_resting", "npc.tob_lobby_xarpus_calm", "npc.tob_lobby_xarpus_rising"]
 
 [[npc]]
 id = "npc.tob_lobby_verzik_mode"
 inherit = "npc.tob_lobby_verzik"
-multiVarBit = "varbit.tob_lobby_entry"
-transforms = ["npc.tob_lobby_verzik", "npc.tob_lobby_verzik_resting"]
+multiVarBit = "varbit.tob_lobby_statue_verzik"
+transforms = ["npc.tob_lobby_verzik", "npc.tob_lobby_verzik_resting", "npc.tob_lobby_verzik_calm", "npc.tob_lobby_verzik_rising"]
 
 [[npc]]
 id = "npc.tob_lobby_teacher"
@@ -318,3 +319,41 @@ id = "varbit.tob_lobby_entry"
 varp = "varp.tob_temp_transmit_3"
 startBit = 11
 endBit = 11
+
+# Each boss as one player sees it: 0 Normal, 1 Entry, 2 settling to Entry, 3 rising to Normal. Bits 12-23 of the same
+# varp (Jagex uses 0-10).
+[[varbit]]
+id = "varbit.tob_lobby_statue_maiden"
+varp = "varp.tob_temp_transmit_3"
+startBit = 12
+endBit = 13
+
+[[varbit]]
+id = "varbit.tob_lobby_statue_bloat"
+varp = "varp.tob_temp_transmit_3"
+startBit = 14
+endBit = 15
+
+[[varbit]]
+id = "varbit.tob_lobby_statue_nylocas"
+varp = "varp.tob_temp_transmit_3"
+startBit = 16
+endBit = 17
+
+[[varbit]]
+id = "varbit.tob_lobby_statue_sotetseg"
+varp = "varp.tob_temp_transmit_3"
+startBit = 18
+endBit = 19
+
+[[varbit]]
+id = "varbit.tob_lobby_statue_xarpus"
+varp = "varp.tob_temp_transmit_3"
+startBit = 20
+endBit = 21
+
+[[varbit]]
+id = "varbit.tob_lobby_statue_verzik"
+varp = "varp.tob_temp_transmit_3"
+startBit = 22
+endBit = 23

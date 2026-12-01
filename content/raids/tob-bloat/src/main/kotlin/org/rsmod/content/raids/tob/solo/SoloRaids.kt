@@ -116,9 +116,14 @@ class SoloRaids {
     }
 
     fun setEntry(player: Player, entry: Boolean) {
+        val changed = entry != isEntry(player)
         if (entry) entryMode += player.username else entryMode -= player.username
         player.entryShown = entry
+        if (changed) onEntryChanged?.invoke(player, entry)
     }
+
+    /** Set by the lobby: [Player]'s mode just changed (the bosses round the hall play out the switch for them). */
+    var onEntryChanged: ((Player, Boolean) -> Unit)? = null
 
     /** Tells [player]'s client their mode again (it forgets on login), for Mr. Mordaut's option in the lobby. */
     fun showMode(player: Player) {

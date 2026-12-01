@@ -3,11 +3,21 @@
 FROM eclipse-temurin:21-jdk-noble AS build
 WORKDIR /src
 COPY . .
-RUN --mount=type=cache,target=/root/.gradle \
+# The cache is built from scratch once per revision and kept in a build-cache mount; later builds update it in place
+# (buildCache repacks only what changed), so a code-only release doesn't download and pack the whole cache again.
+RUN --mount=type=cache,target=/root/.gradle --mount=type=cache,target=/stash \
     cp deploy/uk/world.yml game.yml \
     && chmod +x gradlew \
-    && ./gradlew :or-cache:freshCache :or-cache:mergePluginGamevals :server:app:shadowJar generateRsa --no-daemon \
+    && rev=$(sed -n 's/^revision: *//p' game.yml) && kept=/stash/cache-$rev \
+    && if [ -f "$kept/ready" ]; then \
+        mkdir -p .data/cache .data/gamevals-binary \
+        && cp -a "$kept/cache/." .data/cache/ && cp -a "$kept/gamevals-binary/." .data/gamevals-binary/ \
+        && cache=:or-cache:buildCache; \
+    else cache=:or-cache:freshCache; fi \
+    && ./gradlew $cache :or-cache:mergePluginGamevals :server:app:shadowJar generateRsa --no-daemon \
         -Dorg.gradle.jvmargs=-Xmx3g -Pkotlin.compiler.execution.strategy=in-process --max-workers=2 \
+    && rm -rf "$kept" && mkdir -p "$kept" \
+    && cp -a .data/cache "$kept/cache" && cp -a .data/gamevals-binary "$kept/gamevals-binary" && touch "$kept/ready" \
     && rm -rf .data/raw-cache .data/postgres .data/recordings .data/*.flag \
     && mkdir -p /out/relay && javac -d /out/relay web/relay/WsRelay.java
 
