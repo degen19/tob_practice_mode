@@ -370,6 +370,13 @@ class NyloCrew(
         return false
     }
 
+    /** Whether [bot] can swing [weapon] now: it's in the seat's kit, with chins left and the energy for a special. */
+    private fun usable(bot: Player, seat: NyloScales.Role, weapon: Weapon): Boolean =
+        weapon in seat.kit &&
+            (weapon != Weapon.Chins || chinsLeft(bot) > 0) &&
+            (weapon != Weapon.Claws || bot.vars["varp.sa_energy"] >= CLAW_ENERGY) &&
+            (weapon != Weapon.Dinh || bot.vars["varp.sa_energy"] >= DINH_ENERGY)
+
     private var missesReported = false
     private val lost = HashMap<Player, HashMap<String, Int>>()
 
@@ -522,6 +529,9 @@ class NyloCrew(
 
     /** The critical attack each bot is heading for (within its run to the tile plus [CRITICAL_LEAD]), if any. */
     private val heading = HashMap<Player, Due>()
+
+    /** What each bot last aimed at (a cast leaves no interaction behind to read it from). */
+    private val aimed = HashMap<Player, Npc>()
 
     /**
      * A filler [bot] may throw while heading for a critical attack: from where it stands, with its cooldown and the run
@@ -729,7 +739,7 @@ class NyloCrew(
                 f[35] = if (room.wavesSpawned >= END_FROM) f[34] else 0.0
                 f[36] = if (weapon == Weapon.Tome && bot.vars[FLOW_STACKS] > 0) 1.0 else 0.0
                 val label = target.seqLabel(slot.wave)
-                val keyed = keyedFor(bot, seat, target)
+                val keyed = keyedFor(bot, seat, target)?.takeIf { c -> c.weapon == null || c.weapon == weapon || !usable(bot, seat, c.weapon) }
                 if (keyed == null && scripted && !(label == trend && sequenced(bot, seat, slot)) && !fits(bot, weapon, target)) continue
                 f[37] = NyloSequences.share(members.size, seat.key, slot.wave, slot.attack, label)
                 var score = weights[NyloPolicy.FEATURES.size + weapon.ordinal]
@@ -886,6 +896,7 @@ class NyloCrew(
         if (plan.weapon == Weapon.Dinh || plan.weapon == Weapon.Claws || plan.weapon == Weapon.TomeSpec) VarPlayerIntMapSetter.set(bot, "varp.sa_attack", 1)
         if (plan.weapon in ONCE) specced.getOrPut(bot) { HashSet() } += plan.weapon
         val npc = plan.target.npc
+        aimed[bot] = npc
         if (current(bot) == npc && plan.weapon != Weapon.Barrage) return
         if (plan.weapon == Weapon.Barrage) bots.cast(bot, npc, barrage) else bots.attack(bot, npc)
     }
@@ -893,7 +904,7 @@ class NyloCrew(
     private fun current(bot: Player): Npc? = (bot.interaction as? InteractionNpc)?.target
 
     private fun swingTrace(bot: Player, seat: NyloScales.Role) {
-        val target = everyone.firstOrNull { it.npc === current(bot) } ?: return
+        val target = everyone.firstOrNull { it.npc === current(bot) } ?: aimed[bot]?.let { npc -> everyone.firstOrNull { it.npc === npc } } ?: return
         val weapon = Weapon.entries.firstOrNull { wearing(bot, seat.gear(it)) }?.name?.lowercase() ?: "?"
         val at = slot(bot)
         println("nyloswing ${members[0].first.username} ${decided[bot] ?: "?"} t${room.t - 1} k${target.key}")
@@ -987,6 +998,7 @@ class NyloCrew(
         private val CLAIMS = System.getenv("TOB_NYLO_CLAIMS") != "0"
         private const val CLAIM_KILL = 0.75
         private const val RESERVE = 4
+
         private val PLANNER_GATE = System.getenv("TOB_NYLO_PLANNER_GATE") == "1"
         private val FIT_SLACK = System.getenv("TOB_NYLO_FIT_SLACK")?.toIntOrNull() ?: 1
         private const val STALL_TICKS = 4

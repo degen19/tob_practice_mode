@@ -483,7 +483,7 @@ constructor(
     private fun crewFor(room: SoloRoom, members: List<Pair<Player, NyloRole>>, params: String): BotCrew? =
         when (room) {
             is MaidenSolo -> MaidenCrew(room, members, bots, d.mapClock, barrageButton, rushButton, MaidenCrewParams.parse(params))
-            is NyloSolo -> NyloCrew(room, members, bots, d.mapClock, barrageButton)
+            is NyloSolo -> NyloReplayScript.ACTIVE?.let { NyloReplay(room, members, bots, d.mapClock, barrageButton, it) } ?: NyloCrew(room, members, bots, d.mapClock, barrageButton)
             is XarpusSolo -> XarpusCrew(room, members.map { it.first }, bots, d.mapClock)
             else -> null
         }

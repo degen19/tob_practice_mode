@@ -19,14 +19,14 @@ object NyloSequences {
     fun trend(size: Int, seat: String, wave: Int, attack: Int): String? =
         SHARES["$size|$seat|$wave|$attack"]?.maxByOrNull { it.value }?.takeIf { it.value >= STRONG }?.key
 
-    /** One of Blert's critical attacks for a seat: its wave, attack number in that wave, target, tick from the wave's spawn and tile. */
-    class Critical(val wave: Int, val attack: Int, val label: String, val at: Int, val x: Int, val z: Int)
+    /** One of Blert's critical attacks for a seat: its wave, attack number in that wave, target, tick from the wave's spawn, tile and weapon (null: any). */
+    class Critical(val wave: Int, val attack: Int, val label: String, val at: Int, val x: Int, val z: Int, val weapon: NyloCrew.Weapon? = null)
 
     private val CRITICAL: Map<String, List<Critical>> by lazy {
         val text = System.getenv("TOB_NYLO_CRITICAL")?.let { java.io.File(it).readText() }
             ?: NyloSequences::class.java.getResourceAsStream(CRITICAL_FILE)?.bufferedReader()?.readText() ?: return@lazy emptyMap()
         text.lineSequence().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.split('\t') }
-            .groupBy({ "${it[0]}|${it[1]}" }, { Critical(it[2].toInt(), it[3].toInt(), it[4], it[5].toInt(), it[6].toInt(), it[7].toInt()) })
+            .groupBy({ "${it[0]}|${it[1]}" }, { Critical(it[2].toInt(), it[3].toInt(), it[4], it[5].toInt(), it[6].toInt(), it[7].toInt(), it.getOrNull(8)?.takeIf { w -> w.isNotBlank() }?.let { w -> NyloCrew.Weapon.valueOf(w) }) })
     }
 
     /** Blert's critical attacks for [seat] at party size [size] (`tob/nylo_critical.tsv`), in order. */

@@ -65,6 +65,9 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         var fighting = false
         var nextAttack = 0
         var diedAt = -1
+
+        /** The last hit that landed on it was melee (a big killed by one splits a tick sooner). */
+        var meleeHit = false
         var exploding = -1
         val nulledBy = HashSet<Player>()
         /** Damage on its way (queued at, amount): a hit that never lands (its queue cleared) drops out after a while. */
@@ -103,6 +106,13 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     var nulls = 0
         private set
     private var bossAt = -1
+
+    /** The dev replay mode: the room's tick less the Blert room's, lined up when wave 1 spawns. */
+    var replayOffset = 0
+        private set
+
+    /** The live nylocas with this key (the replay mode's way to the Blert room's targets). */
+    fun byKey(key: String): Npc? = nylos.firstOrNull { it.key == key && it.npc.isSlotAssigned && it.npc.hitpoints > 0 }?.npc
     private var boss: Npc? = null
 
     /** Who Vasilias goes for: one of the party, picked the moment his drop-in finishes (he never wanders). */
@@ -172,13 +182,15 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             return hit.damage
         }
         val n = nylos.firstOrNull { it.npc === npc } ?: return null
+        n.meleeHit = hit.type == HitType.Melee
         if (HIT_TRACE && wave >= 28) println("nylohit t$t w${n.wave}${if (n.big) "B" else ""}${n.style} ${hit.type} ${hit.damage} by ${attacker(hit)?.username} nulled ${n.nulledBy.map { it.username }}")
         if (hit.queueTag > 0) n.inbound.firstOrNull { it[1] == hit.queueTag - 1 }?.let { n.inbound.remove(it) }
-        if (hit.type == HitType.Typeless) return hit.damage
-        val p = attacker(hit) ?: return hit.damage
+        val damage = NyloReplayScript.ACTIVE?.let { r -> r.damageFor(attacker(hit), n.key).also { d -> println("nyloreplay hit t$t b${t - replayOffset} ${n.key} ${attacker(hit)?.username} $d hp ${npc.hitpoints}") } } ?: hit.damage
+        if (hit.type == HitType.Typeless) return damage
+        val p = attacker(hit) ?: return damage
         val wrong = if (hit.queueTag != 0) hit.queueTag == WRONG_AT_THROW else hit.type != styleType(n.style)
         if (wrong && n.nulledBy.add(p)) nulls++
-        if (p !in n.nulledBy) return hit.damage
+        if (p !in n.nulledBy) return damage
         npc.spotanim(SHIELDED)
         return 0
     }
@@ -231,7 +243,18 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     override fun step() {
         val p = inside()
         val party = party()
+        // a nylocas killed this tick is dying (and counts) at the wave check, as Blert's rooms count it
+        for (n in nylos.toList()) if (n.npc.isSlotAssigned && n.npc.hitpoints <= 0 && n.diedAt < 0) nylo(n, party)
         waves()
+        NyloReplayScript.ACTIVE?.ambient?.get(t - replayOffset)?.forEach { (k, h) ->
+            val n = nylos.firstOrNull { it.key == k && it.npc.isSlotAssigned }
+            println("nyloreplay amb t$t $k to $h ${if (n == null) "gone" else "hp ${n.npc.hitpoints}"}")
+            if (n != null && n.npc.hitpoints > h) {
+                n.npc.hitpoints = h
+                // a kill no hit made: nothing else takes the body away, so it goes once its death animation is over
+                if (h == 0) later(if (n.big) BIG_DEATH else SMALL_DEATH) { if (n.npc.isSlotAssigned) despawn(n.npc) }
+            }
+        }
         for (n in nylos.toList()) nylo(n, party)
         nylos.removeAll { !it.npc.isSlotAssigned }
         cleanupEnd()
@@ -259,6 +282,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         if (t < nextWaveAt || instanceTick != WAVE_TICK) return
         val cap = if (wave + 1 >= CAP_WAVE) CAP_LATE else CAP_EARLY
         val alive = roomCount()
+        if (NyloReplayScript.ACTIVE != null) println("nylocheck t$t w${wave + 1} count $alive dying ${dying.count { it > t }} " + nylos.filter { it.npc.isSlotAssigned && it.npc.hitpoints > 0 }.joinToString(" ") { "${it.key}${if (t - it.born >= (if (it.big) BIG_LIFE + BIG_BOOM_TICKS else SMALL_LIFE)) "(x)" else ""}" })
         if (alive >= cap) {
             stalls++
             mes("Wave ${wave + 1} - Stall | Total Stalls $stalls")
@@ -268,6 +292,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         }
         val w = WAVES[wave]
         wave++
+        if (wave == 1) NyloReplayScript.ACTIVE?.let { replayOffset = t - it.wave1 }
         recordEvent(120, "\"nyloWave\":{\"wave\":$wave,\"nylosAlive\":$alive,\"roomCap\":$cap}")
         for (s in w.spawns) spawnNylo(s)
         logger.info { "nylocas: wave $wave at t$t, clock ${d.mapClock.cycle}, instance tick $instanceTick" }
@@ -279,9 +304,10 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     /**
      * Nylocas the room counts towards its cap: every one alive, plus each dead one until its death animation is
      * over - a small one for 2 ticks, a big one until its two splits come out (so the count goes 1 -> 2, never
-     * through 0). Blert: a wave stalls when this is at the cap on the wave's tick.
+     * through 0). Blert: a wave stalls when this is at the cap on the wave's tick. One whose time runs out on that tick
+     * doesn't count: it explodes before the check (Blert's solo rooms spawn on time past two expiring wave 1 smalls).
      */
-    private fun roomCount(): Int = nylos.count { it.npc.isSlotAssigned && it.npc.hitpoints > 0 } + dying.count { it > t }
+    private fun roomCount(): Int = nylos.count { it.npc.isSlotAssigned && it.npc.hitpoints > 0 && t - it.born < (if (it.big) BIG_LIFE + BIG_BOOM_TICKS else SMALL_LIFE) } + dying.count { it > t }
 
     /** The tick each dead nylocas stops counting (Int.MAX_VALUE: a big one waiting to split). */
     private val dying = ArrayList<Int>()
@@ -301,12 +327,13 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
     private fun split(at: CoordGrid, parent: String) {
         for (i in 0 until 2) {
-            val style = "MRG"[rand(3)]
+            val style = NyloReplayScript.ACTIVE?.splits?.get("$parent:$i") ?: "MRG"[rand(3)]
             splitStyles[STYLES.indexOf(style)]++
             val c = CoordGrid(at.x + i, at.z + i, 0)
             val npc = spawn(typeOf(false, false, style), c, hp(SMALL_HP[partyIndex()], ENTRY_SMALL_HP))
             npc.moveRestrict = dev.openrune.types.MoveRestrict.BlockedNormal
-            val n = Nylo(npc, t, false, null, style.toString(), false, nearestPillar(c), wave, "$parent:$i")
+            val pillar = NyloReplayScript.ACTIVE?.pillars?.get("$parent:$i")?.let { name -> pillars.firstOrNull { it.name == name && it.up } } ?: splitPillar(c)
+            val n = Nylo(npc, t, false, null, style.toString(), false, pillar, wave, "$parent:$i")
             n.style = style
             shield(n)
             nylos += n
@@ -367,6 +394,16 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
     private fun nearestPillar(c: CoordGrid): Pillar? = pillars.filter { it.up }.minByOrNull { abs(it.cx - c.x) + abs(it.cy - c.z) }
 
+    /**
+     * Where a split walks: its nearest standing pillar about 30% of the time, otherwise any other standing one (Blert:
+     * 2,334 splits, 30% nearest; a client recording of a duo room: 31 of 103).
+     */
+    private fun splitPillar(c: CoordGrid): Pillar? {
+        val nearest = nearestPillar(c) ?: return null
+        val others = pillars.filter { it.up && it !== nearest }
+        return if (others.isEmpty() || rand(100) < SPLIT_NEAREST) nearest else others[rand(others.size)]
+    }
+
     /* ---- one nylocas's tick */
 
     private fun nylo(n: Nylo, party: List<Player>) {
@@ -385,7 +422,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
                 gfx(NyloLooks.deathGfx(n.style), here)
                 if (n.big) {
                     dying += Int.MAX_VALUE
-                    later(BIG_DEATH) {
+                    later(NyloReplayScript.ACTIVE?.splitAt(n.key)?.let { (it + replayOffset - t).coerceAtLeast(1) } ?: if (n.meleeHit) BIG_DEATH_MELEE else BIG_DEATH) {
                         dying.remove(Int.MAX_VALUE)
                         split(here, n.key)
                     }
@@ -441,7 +478,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             look(n)
         }
         if (n.aggro) {
-            val p = party.minByOrNull { q -> real(q.coords).let { c -> chebyshev(here, c) } } ?: return
+            val p = NyloReplayScript.ACTIVE?.chases(n.key)?.takeIf { it in party } ?: party.minByOrNull { q -> real(q.coords).let { c -> chebyshev(here, c) } } ?: return
             val pc = real(p.coords)
             val dist = boxDist(pc.x, pc.z, here.x, here.z, here.x + n.size - 1, here.z + n.size - 1)
             val inPlace = if (n.style == 'M') here in meleeSpots(pc, n.size) else dist in 1..AGGRO_RANGE
@@ -839,10 +876,16 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val PENDING_TICKS = 6
         val HIT_TRACE = System.getenv("TOB_HIT_TRACE") != null
         val FATE_TRACE = System.getenv("TOB_TRIO_TRACE") != null
-        const val BIG_LIFE = 53
+        /** A big starts to blow up at this age and splits [BIG_BOOM_TICKS] later, at 55 (Blert: every big that runs out, 411 of 411). */
+        const val BIG_LIFE = 52
         const val BIG_BOOM_TICKS = 3
         const val DETONATE_TICKS = 2
-        const val BIG_DEATH = 6
+        /** A killed big's splits come out this long after it dies: 7 ticks, or 6 when a melee hit killed it (Blert: 2,250 of 3,195 killed bigs, by the killing hit's style). */
+        const val BIG_DEATH = 7
+
+        /** The share (in 100) of splits that walk to their nearest pillar; the rest pick another at random. */
+        const val SPLIT_NEAREST = 30
+        const val BIG_DEATH_MELEE = 6
         const val SMALL_DEATH = 2
         const val SMALL_BOOM = 18
         const val BIG_BOOM = 21
