@@ -59,6 +59,9 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     private inner class Nylo(val npc: Npc, val born: Int, val big: Boolean, val lane: String?, rot: String, var aggro: Boolean, var pillar: Pillar?, val wave: Int, val key: String, val spawnTile: CoordGrid? = null) {
         val rot = rot
         var style = rot[0]
+
+        /** This wave's name for it in Blert's sequences (null for a split). */
+        var seqName: String? = null
         var fighting = false
         var nextAttack = 0
         var diedAt = -1
@@ -259,6 +262,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         if (alive >= cap) {
             stalls++
             mes("Wave ${wave + 1} - Stall | Total Stalls $stalls")
+            if (System.getenv("TOB_TRIO_TRACE") != null) println("nylostall ${owner.username} w${wave + 1} t$t alive " + nylos.filter { it.npc.isSlotAssigned && it.npc.hitpoints > 0 }.joinToString(" ") { "w${it.wave}${if (it.big) "B" else "s"}${if (it.aggro) "a" else ""}" } + " dying ${dying.count { it > t }}")
             recordEvent(121, "\"nyloWave\":{\"wave\":${wave + 1},\"nylosAlive\":$alive,\"roomCap\":$cap}")
             return
         }
@@ -290,6 +294,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         npc.moveRestrict = dev.openrune.types.MoveRestrict.BlockedNormal
         val pillar = if (s.target == "A") null else pillars.first { it.name == s.target }
         val n = Nylo(npc, t, s.big, s.lane, s.rot, s.target == "A", pillar, wave, "w$wave:${s.x}:${s.y}:${if (s.big) "B" else "s"}", CoordGrid(OX + s.x, OY + s.y, 0))
+        n.seqName = seqName(s)
         shield(n)
         nylos += n
     }
@@ -706,11 +711,30 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
      * A nylocas as a bot sees it ([spawnTile]: the real tile a wave nylocas came in on, null for a split; [key]: `wWAVE:X:Z:B|s`
      * from its spawn, a split its parent's key and `:0` or `:1`, as Blert's timelines name them).
      */
-    class Target(val npc: Npc, val style: Char, val big: Boolean, val born: Int, val aggro: Boolean, val wave: Int, val onPillar: Boolean, val nulledBy: Set<Player>, val doomed: Boolean, val spawnTile: CoordGrid?, val key: String, val pending: Int)
+    class Target(val npc: Npc, val style: Char, val big: Boolean, val born: Int, val aggro: Boolean, val wave: Int, val onPillar: Boolean, val nulledBy: Set<Player>, val doomed: Boolean, val spawnTile: CoordGrid?, val key: String, val pending: Int, val lane: String?, val spawnStyle: Char, val seqName: String?) {
+        /** Its name in Blert's sequences at [now]: this wave's by lane, slot, size and spawn colour; older by age; splits by colour. */
+        fun seqLabel(now: Int): String =
+            when {
+                lane == null -> "split$style"
+                wave < now -> "old$lane${if (big) "B" else "s"}$spawnStyle(-${now - wave})"
+                else -> seqName ?: ""
+            }
+    }
+
+    /** A wave nylocas's sequence name: the slot is n/s (west and east lanes, by row) or w/e (the south lane) when its lane has two. */
+    private fun seqName(s: Spawn): String {
+        val same = WAVES[wave - 1].spawns.filter { it.lane == s.lane }
+        val slot = when {
+            same.size < 2 -> ""
+            s.lane == "S" -> if (s.x == same.minOf { it.x }) "w" else "e"
+            else -> if (s.y == same.maxOf { it.y }) "n" else "s"
+        }
+        return "w$wave${s.lane}$slot${if (s.big) "B" else "s"}${s.rot[0]}"
+    }
 
     fun targets(): List<Target> =
         nylos.filter { it.npc.isSlotAssigned && it.npc.hitpoints > 0 && it.exploding < 0 && it.nulledBy.size < party().size }
-            .map { Target(it.npc, it.style, it.big, it.born, it.aggro, it.wave, it.biting, it.nulledBy, it.pending(t) >= it.npc.hitpoints, it.spawnTile, it.key, it.pending(t)) }
+            .map { Target(it.npc, it.style, it.big, it.born, it.aggro, it.wave, it.biting, it.nulledBy, it.pending(t) >= it.npc.hitpoints, it.spawnTile, it.key, it.pending(t), it.lane, it.rot[0], it.seqName) }
 
     /** The tick Vasilias drops in (-1 until the last nylocas is gone), and the waves spawned so far. */
     val bossTick: Int
@@ -735,6 +759,9 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
     val cap: Int
         get() = if (wave + 1 >= CAP_WAVE) CAP_LATE else CAP_EARLY
+
+    /** The cap wave [n]'s check counts against. */
+    fun capFor(n: Int): Int = if (n >= CAP_WAVE) CAP_LATE else CAP_EARLY
 
     /** The next tick a wave tries to spawn (a cycle start no earlier than its natural stall allows). */
     val nextWaveCheck: Int

@@ -51,6 +51,7 @@ class RottenPotatoScript @Inject constructor(private val solo: SoloRaids) : Plug
                     "Infinite special attack: ${onOff(s.infiniteSpec)}",
                     "Nylo wave numbers: ${onOff(s.nyloWaveLabels)}",
                     "Nylo death indicators: ${onOff(s.nyloDeathIndicators)}",
+                    "Nylo bots' tome spec: ${onOff(s.nyloBotTomeSpec)}",
                     "Done",
                 )
             when (choice) {
@@ -62,6 +63,7 @@ class RottenPotatoScript @Inject constructor(private val solo: SoloRaids) : Plug
                 5 -> s.infiniteSpec = !s.infiniteSpec
                 6 -> s.nyloWaveLabels = !s.nyloWaveLabels
                 7 -> s.nyloDeathIndicators = !s.nyloDeathIndicators
+                8 -> s.nyloBotTomeSpec = !s.nyloBotTomeSpec
                 else -> {
                     ifClose()
                     return

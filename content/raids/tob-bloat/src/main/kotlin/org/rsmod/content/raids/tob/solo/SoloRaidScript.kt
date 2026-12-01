@@ -652,7 +652,7 @@ constructor(
         for (slot in 0 until bot.inv.size) {
             val obj = bot.inv[slot] ?: continue
             val rune = stacks.firstOrNull { it.asRSCM(dev.openrune.rscm.RSCMType.OBJ) == obj.id } ?: continue
-            bot.inv[slot] = org.rsmod.game.inv.InvObj(rune, RUNES)
+            bot.inv[slot] = org.rsmod.game.inv.InvObj(rune, if (rune == NyloLoadout.CHINCHOMPAS) CHINS_CARRIED else RUNES)
         }
         val ammo = if (maiden) NyloLoadout.RUBY_BOLTS else NyloLoadout.BOLTS
         bot.worn[dev.openrune.util.Wearpos.Quiver.slot] = org.rsmod.game.inv.InvObj(ammo, RUNES)
@@ -867,6 +867,9 @@ constructor(
                 "npc.nylocas_boss_spawning", "npc.nylocas_boss_melee", "npc.nylocas_boss_ranged", "npc.nylocas_boss_magic", "npc.tob_xarpus_combat",
                 "npc.tob_xarpus_static", "npc.tob_xarpus_feeding")
         const val RUNES = 100_000
+
+        /** The owner: 15 or fewer go into the Nylocas, and rarely all get thrown. */
+        const val CHINS_CARRIED = 15
         val MELEE_STATS = listOf("stat.attack", "stat.strength", "stat.defence")
         val BOT_STATS = MELEE_STATS + listOf("stat.hitpoints", "stat.ranged", "stat.magic", "stat.prayer")
         const val SUPER_COMBAT_BOOST = 5

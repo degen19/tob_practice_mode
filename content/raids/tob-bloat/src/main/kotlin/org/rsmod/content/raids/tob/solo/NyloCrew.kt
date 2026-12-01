@@ -36,6 +36,10 @@ class NyloCrew(
 
     override fun doneAt(): Int = room.bossTick
 
+    /** Solo bots take the room's hits for real and eat (Blert's solos do); in a team nobody should need to. */
+    override val keepsHp: Boolean
+        get() = members.size <= SURVIVE_SIZE
+
     /** Each member's role for the party's size, seat by seat (people's seats too: the bots plan around them). */
     private val seats: Map<Player, NyloScales.Role> =
         NyloScales.roles(members.size).let { roles -> members.mapIndexed { i, (player, _) -> player to roles[i] }.toMap() }
@@ -44,6 +48,7 @@ class NyloCrew(
     override fun prepare(bot: Player) {
         val seat = seats[bot] ?: return
         chargeAyak(bot)
+        if (members.size <= SURVIVE_SIZE) packFood(bot)
         if (seat.style == 'G') {
             bots.equip(bot, Wearpos.Ring.slot, NyloLoadout.LIGHTBEARER.asRSCM(RSCMType.OBJ))
             return
@@ -51,6 +56,52 @@ class NyloCrew(
         VarPlayerIntMapSetter.set(bot, "varbit.death_charge_scroll_used", 1)
         VarPlayerIntMapSetter.set(bot, "varbit.death_charge_charges", DEATH_CHARGES)
         VarPlayerIntMapSetter.set(bot, DC_ACTIVE, 1)
+    }
+
+    /** Food in the pack's free slots: Blert's solos eat about 4-9 times a room, duos about twice. */
+    private fun packFood(bot: Player) {
+        var left = if (members.size == 1) SOLO_FOOD else DUO_FOOD
+        for (slot in 0 until bot.inv.size) {
+            if (left == 0) break
+            if (bot.inv[slot] == null) {
+                bot.inv[slot] = org.rsmod.game.inv.InvObj(FOOD)
+                left--
+            }
+        }
+    }
+
+    /** Eat below [EAT_AT] with food left, no more than once per [EAT_GAP] ticks. */
+    private fun eat(bot: Player): Boolean {
+        if (bot.hitpoints > EAT_AT || room.t - (ate[bot] ?: Int.MIN_VALUE / 2) < EAT_GAP) return false
+        // between swings, so the food's delay runs under the weapon's cooldown; straight away only when it's dangerous
+        if (EAT_TIMED && bot.hitpoints > EAT_NOW && bot.actionDelay - clock.cycle < EAT_DELAY) return false
+        if (!bots.useItem(bot, FOOD_ID)) return false
+        ate[bot] = room.t
+        if (TRACING) println("nyloeat ${members[0].first.username} ${bot.username} t${room.t} hp ${bot.hitpoints}")
+        return true
+    }
+
+    private val ate = HashMap<Player, Int>()
+    private val lowest = HashMap<Player, Int>()
+    private val reported = HashSet<Player>()
+
+    /** Off any tile beside a nylocas about to go off (it hurts whoever is next to it): the nearest stand tile clear of them all. */
+    private fun dodge(bot: Player): Boolean {
+        val here = room.real(bot.coords)
+        val fuses = everyone.filter { room.lifeLeft(it) in 0..FUSE }
+        if (fuses.none { dist(here, room.real(it.npc.coords), size(it)) <= 1 }) return false
+        var best: CoordGrid? = null
+        var bestD = Int.MAX_VALUE
+        for (x in STAND_X) for (z in STAND_Z) {
+            val c = CoordGrid(x, z, here.level)
+            if (fuses.any { dist(c, room.real(it.npc.coords), size(it)) <= 1 }) continue
+            val d = chebyshev(here, c)
+            if (d < bestD) { bestD = d; best = c }
+        }
+        val dest = best ?: return false
+        bots.walk(bot, room.at(dest))
+        if (TRACING) println("nylododge ${members[0].first.username} ${bot.username} t${room.t}")
+        return true
     }
 
     /** An Eye of Ayak walks in charged: one with no charges turns uncharged on its first cast and only bashes. */
@@ -80,44 +131,384 @@ class NyloCrew(
         Tbow(NyloLoadout.TBOW, 'R', 5, 10, Area.Single, 1),
         Chins(NyloLoadout.CHINS, 'R', 3, 9, Area.Square, 1),
         Crossbows(NyloLoadout.CROSSBOWS, 'R', 2, 6, Area.Single, 1),
-        Ayak(NyloLoadout.AYAK, 'G', 3, 8, Area.Single, 0),
-        Tome(NyloLoadout.TOME, 'G', 3, 10, Area.Single, 0),
+        Ayak(NyloLoadout.AYAK, 'G', 3, 8, Area.Single, 3),
+        Tome(NyloLoadout.TOME, 'G', 3, 9, Area.Single, 3),
         Barrage(NyloLoadout.BARRAGE, 'G', 5, 10, Area.Square, 0),
         Dinh(NyloLoadout.DINH, 'M', 5, 1, Area.Bash, 0),
         Claws(NyloLoadout.CLAWS, 'M', 4, 1, Area.Single, 1),
-        TomeSpec(NyloLoadout.TOME, 'G', 3, 10, Area.Single, 0),
+        TomeSpec(NyloLoadout.TOME, 'G', 3, 9, Area.Single, 3),
         Blades(NyloLoadout.BLADES, 'M', 4, 1, Area.Single, 1),
     }
 
     enum class Area { Single, Square, Line, Scythe, Bash }
 
-    private class Plan(val weapon: Weapon, val target: NyloSolo.Target, val victims: List<NyloSolo.Target>, val score: Double)
+    private class Plan(val weapon: Weapon, val target: NyloSolo.Target, val victims: List<NyloSolo.Target>, val score: Double, val followed: Boolean = false)
 
     override fun tick() {
         val now = clock.cycle
         everyone = room.targets()
+        countDeaths()
+        if (TRACING && PLANNER && room.wavesSpawned < room.wavesTotal) {
+            val f = finishBy(projectChecks().filter { it.wave <= room.wavesTotal })
+            if (f != lastFinish && room.t % 4 == 0) { println("nylotarget ${members[0].first.username} t${room.t} w${room.wavesSpawned} stalls ${room.stalls} finish $f"); lastFinish = f }
+        }
+        val wasPlanned = planned
+        planned = plan()
+        if (TRACING && planned != wasPlanned) println("nyloplan ${members[0].first.username} t${room.t} w${room.wavesSpawned} $planned count ${room.roomAlive}/${room.cap} rate ${"%.2f".format(killRate())} bigs ${everyone.count { it.big && !it.aggro }}")
+        val was = scripted
+        scripted = onScript()
+        if (TRACING && was != scripted) println("nyloscript ${members[0].first.username} t${room.t} w${room.wavesSpawned} ${if (scripted) "on" else "off"} count ${room.roomAlive}/${room.cap}")
         if (TRACING && room.wavesSpawned >= TRACE_FROM && room.bossTick < 0 && room.t % 2 == 0) {
             println("nylo ${members[0].first.username} t${room.t} alive " + everyone.joinToString(" ") { "w${it.wave}${if (it.big) "B" else ""}${it.style}:${it.npc.hitpoints}/${room.lifeLeft(it)}${if (it.nulledBy.isNotEmpty()) "n" + it.nulledBy.joinToString("") { p -> p.username.take(2) } else ""}${if (it.doomed) "d" else ""}${if (it.onPillar) "p" + room.real(it.npc.coords).let { c -> "@${c.x},${c.z}" } + if (meleeReach(it)) "+" else "-" else ""}" })
+        }
+        if (TRACING && room.bossTick >= 0 && !missesReported) {
+            missesReported = true
+            for ((bot, _) in members) { val seat = seats[bot] ?: continue; for ((k, v) in lost[bot].orEmpty()) println("nylolost ${members[0].first.username} ${seat.key} $k $v") }
+            for ((bot, _) in members) { val seat = seats[bot] ?: continue; for (c in NyloSequences.critical(members.size, seat.key)) if (c.attack < 0 && "${c.wave}|${c.label}" !in done[bot].orEmpty()) println("nylokeyedmiss ${members[0].first.username} ${seat.key} ${c.wave} ${c.label}") }
         }
         for ((bot, _) in members) {
             if (!bot.isSlotAssigned || bot.hitpoints <= 0 || bot !in bots.all) continue
             val seat = seats.getValue(bot)
+            if (seat.key == IDLE_SEAT) continue
+            if (bot.actionDelay != lastDelay[bot]) {
+                lastDelay[bot] = bot.actionDelay
+                if (bot.actionDelay > now) {
+                    val ticks = swings.getOrPut(bot) { ArrayDeque() }
+                    ticks.addLast(room.t - 1)
+                    if (ticks.size > SWINGS_KEPT) ticks.removeFirst()
+                    if (TRACING) swingTrace(bot, seat)
+                }
+            }
+            if (members.size <= SURVIVE_SIZE) {
+                lowest[bot] = minOf(lowest[bot] ?: bot.hitpoints, bot.hitpoints)
+                if (TRACING && room.bossTick >= 0 && reported.add(bot)) println("nylosurvive ${members[0].first.username} ${bot.username} lowest ${lowest[bot]} eats ${(if (members.size == 1) SOLO_FOOD else DUO_FOOD) - (0 until bot.inv.size).count { bot.inv[it]?.id == FOOD_ID }} hp ${bot.hitpoints}")
+                if (GUARD_ALWAYS) guard(bot)
+                if (dodge(bot)) continue
+                eat(bot)
+            }
+            val holding = position(bot, seat)
+            if (TRACING && room.wavesSpawned > 0 && bot.actionDelay < now) {
+                val k = heading[bot]?.let { "${it.c.wave}|${it.c.label}" } ?: if (room.wavesSpawned >= room.wavesTotal) "cleanup" else "fill"
+                lost.getOrPut(bot) { HashMap() }.merge(k, 1, Int::plus)
+            }
             if (bot.actionDelay > now + 1) {
+                if (holding) headFor(bot) else approach(bot, seat)
                 if (seat.style != 'G' && bot.vars[DC_COOLDOWN] == 0) bots.spell(bot, DEATH_CHARGE)
                 continue
             }
             guard(bot)
-            val plan = choose(bot, seat)
+            val plan = if (holding) attack(bot, seat, room.real(bot.coords), policy.weights(seat.key, room.wavesSpawned)) else choose(bot, seat)
             if (TRACING && room.wavesSpawned >= TRACE_FROM && room.bossTick < 0) {
                 println("nylo ${members[0].first.username} t${room.t} ${seat.key} " + (plan?.let { "${it.weapon} w${it.target.wave}${if (it.target.big) "B" else ""}${it.target.style}:${it.target.npc.hitpoints} x${it.victims.size}" } ?: "prefire"))
             }
-            if (plan != null) act(bot, seat, plan) else if (bot !in covering) prefire(bot, seat)
+            if (plan != null) act(bot, seat, plan) else if (holding) headFor(bot) else if (bot !in covering) prefire(bot, seat)
         }
+    }
+
+    /** On cooldown, walk into range of what it would attack next, so the walk costs no attack ticks. */
+    private fun approach(bot: Player, seat: NyloScales.Role) {
+        val here = room.real(bot.coords)
+        val plan = attack(bot, seat, here, policy.weights(seat.key, room.wavesSpawned), freeWalk = RUN_TILES * (bot.actionDelay - clock.cycle - 1)) ?: return
+        if (dist(here, room.real(plan.target.npc.coords), size(plan.target)) > plan.weapon.range) act(bot, seat, plan)
     }
 
     /* ---- the choice */
 
     private val policy: NyloPolicy = NyloPolicy.forSize(members.size)
+
+    /** The room ticks of each bot's latest attacks (Blert's sequences go by them), and its last action delay. */
+    private val swings = HashMap<Player, ArrayDeque<Int>>()
+    private val lastDelay = HashMap<Player, Int>()
+
+    private class Slot(val wave: Int, val attack: Int)
+
+    /** A critical attack of Blert's for this bot, when it's due (room tick) and where it's played from. */
+    private class Due(val c: NyloSequences.Critical, val tick: Int, val tile: CoordGrid)
+
+    /**
+     * [bot]'s next critical attack (NyloSequences.critical): one in the current wave it hasn't made yet, or the next
+     * wave's (due from its spawn check). Null: none coming.
+     */
+    private fun nextCritical(bot: Player, seat: NyloScales.Role): Due? {
+        tomeDue(bot, seat)?.let { return it }
+        val list = NyloSequences.critical(members.size, seat.key)
+        if (list.isEmpty()) return null
+        val at = slot(bot)
+        for (c in list) {
+            if (c.x < 0) continue
+            val spawn = when (c.wave) {
+                room.wavesSpawned -> room.waveSpawnedAt
+                room.wavesSpawned + 1 -> room.nextWaveCheck
+                else -> continue
+            }
+            if (c.attack >= 0 && c.wave == at.wave && c.attack < at.attack) continue
+            if (c.attack < 0 && "${c.wave}|${c.label}" in done[bot].orEmpty()) continue
+            val tick = spawn + c.at
+            if (tick < room.t - 1) continue
+            return Due(c, tick, CoordGrid(ROOM_X + c.x, ROOM_Z + c.z, 0))
+        }
+        return null
+    }
+
+    /** Blert's tome special for this party, if the bots play it. */
+    private val tomePlan: NyloScales.TomeSpec?
+        get() = NyloScales.tomeSpec(members.size)?.takeIf { TOME_SPECS && org.rsmod.api.player.PracticeSettings.nyloBotTomeSpec }
+
+    /** [bot]'s tome special still to throw: the party's plan is its seat's and it hasn't specced yet. */
+    private fun tomeOwed(bot: Player, seat: NyloScales.Role): NyloScales.TomeSpec? =
+        tomePlan?.takeIf { it.seat == seat.key && Weapon.TomeSpec !in specced[bot].orEmpty() && Weapon.TomeSpec in seat.kit }
+
+    /** The tome special as a critical attack: due [NyloScales.TomeSpec.age] ticks after its big spawns, on Blert's tile. */
+    private fun tomeDue(bot: Player, seat: NyloScales.Role): Due? {
+        val plan = tomeOwed(bot, seat) ?: return null
+        val spawn = when (plan.wave) {
+            room.wavesSpawned -> room.waveSpawnedAt
+            room.wavesSpawned + 1 -> room.nextWaveCheck
+            else -> return null
+        }
+        if (plan.wave == room.wavesSpawned && tomeTarget(plan) == null) return null
+        val tick = spawn + plan.age
+        if (tick < room.t - TOME_LATE) return null
+        return Due(NyloSequences.Critical(plan.wave, -1, TOME_LABEL, plan.age, plan.x, plan.z), tick, CoordGrid(ROOM_X + plan.x, ROOM_Z + plan.z, 0))
+    }
+
+    private fun tomeTarget(plan: NyloScales.TomeSpec): NyloSolo.Target? =
+        everyone.firstOrNull { it.big && it.wave == plan.wave && it.lane == plan.lane && !it.doomed }
+
+    /** Blert's critical attacks [bot] has made, by wave and target (the ones keyed by target). */
+    private val done = HashMap<Player, MutableSet<String>>()
+
+    /**
+     * The target-keyed critical attack [target] is for [bot] now: its wave is this one or the next, it's not done, and
+     * it's due within [FOLLOW_EARLY] ticks (or overdue by no more than [FOLLOW_LATE]).
+     */
+    private fun keyedFor(bot: Player, seat: NyloScales.Role, target: NyloSolo.Target): NyloSequences.Critical? {
+        for (c in NyloSequences.critical(members.size, seat.key)) {
+            if (c.attack >= 0) continue
+            val spawn = when (c.wave) {
+                room.wavesSpawned -> room.waveSpawnedAt
+                room.wavesSpawned + 1 -> room.nextWaveCheck
+                else -> continue
+            }
+            val due = spawn + c.at
+            if (room.t < due - FOLLOW_EARLY || room.t > due + FOLLOW_LATE) continue
+            if ("${c.wave}|${c.label}" in done[bot].orEmpty()) continue
+            if (target.seqLabel(c.wave) != c.label) continue
+            // a prefire on a big is the planner's call: one it wants held to split later waits
+            if (PLANNER_GATE && target.big && !target.aggro && !popNow(target)) continue
+            return c
+        }
+        return null
+    }
+
+    private var missesReported = false
+    private val lost = HashMap<Player, HashMap<String, Int>>()
+
+    private val keyedPlan = HashMap<Player, Pair<NyloSequences.Critical, NyloSolo.Target>>()
+
+    /** Whether [bot]'s next attack is one of Blert's critical ones (played as Blert's teams play it). */
+    private fun sequenced(bot: Player, seat: NyloScales.Role, slot: Slot): Boolean =
+        NyloSequences.critical(members.size, seat.key).any { it.wave == slot.wave && it.attack == slot.attack }
+
+    private enum class Planned { Hold, Pop, Either }
+
+    /** What the next few wave checks want done with the bigs, from [plan]. */
+    private var planned = Planned.Either
+
+    private val deaths = ArrayDeque<Int>()
+    private var lastKeys: Set<String> = emptySet()
+
+    private fun countDeaths() {
+        val keys = everyone.mapTo(HashSet()) { it.key }
+        for (k in lastKeys) if (k !in keys) deaths.addLast(room.t)
+        lastKeys = keys
+        while (deaths.isNotEmpty() && deaths.first() < room.t - RATE_WINDOW) deaths.removeFirst()
+    }
+
+    /** Nylocas the crew has been clearing a tick, over the last [RATE_WINDOW] ticks. */
+    private fun killRate(): Double =
+        if (room.wavesSpawned < RATE_FROM_WAVE) START_RATE * members.size
+        else deaths.size.toDouble() / RATE_WINDOW
+
+    /**
+     * Plays a few waves ahead, as players who know the waves do. The room's count at each of the next [LOOKAHEAD]
+     * wave checks is the count now, plus what spawns before it, less what the crew clears at its recent rate. A big
+     * popped now puts its two splits in from [SPLIT_DELAY] ticks on, one more than the big: hold the bigs when that
+     * one would put a check that's under the cap at it, and pop them while every check after the splits land has
+     * [POP_ROOM] to spare. Never from wave [HOLD_UNTIL]: their splits would land in the cleanup.
+     */
+    private fun plan(): Planned {
+        if (!PLANNER || room.wavesSpawned >= HOLD_UNTIL || SLOTS) return Planned.Either
+        val rate = killRate()
+        var arriving = 0
+        var roomy = true
+        for ((at, spawns) in room.incoming(LOOKAHEAD).groupBy { it.at }.toSortedMap()) {
+            val limit = room.capFor(spawns[0].wave)
+            val without = room.roomAlive + arriving - (rate * (at - room.t)).toInt()
+            if (at - room.t > SPLIT_DELAY) {
+                if (without < limit && without + 1 >= limit) return Planned.Hold
+                if (without + 1 + POP_ROOM > limit) roomy = false
+            }
+            arriving += spawns.size
+        }
+        return if (roomy && POP_EAGER) Planned.Pop else Planned.Either
+    }
+
+    /** The room count projected at each upcoming wave check: (tick, wave, count before its spawns, cap). */
+    private class Check(val at: Int, val wave: Int, val count: Int, val cap: Int)
+
+    private var checks: List<Check> = emptyList()
+    private var checksAt = -1
+
+    /**
+     * The room's count at each wave check to the end of the waves, if no more bigs are popped early: each one starts
+     * from the last, less what the crew clears at its recent rate in between (never below none), then takes its
+     * spawns.
+     */
+    private fun projectChecks(): List<Check> {
+        if (checksAt == room.t) return checks
+        checksAt = room.t
+        val rate = killRate()
+        var count = room.roomAlive.toDouble()
+        var prev = room.t
+        val out = ArrayList<Check>()
+        var late = 0
+        for ((due, spawns) in room.incoming(FAR).groupBy { it.at }.toSortedMap()) {
+            var at = due + late
+            val cap = room.capFor(spawns[0].wave)
+            count = (count - rate * (at - prev)).coerceAtLeast(0.0)
+            // a check at the cap stalls the wave a cycle, and everything after it with it
+            var stalls = 0
+            while (count >= cap && stalls < MAX_STALLS) {
+                at += STALL_TICKS
+                late += STALL_TICKS
+                count = (count - rate * STALL_TICKS).coerceAtLeast(0.0)
+                stalls++
+            }
+            out += Check(at, spawns[0].wave, count.toInt(), cap)
+            count += spawns.size
+            prev = at
+        }
+        checks = out
+        return out
+    }
+
+    /** When the last nylocas should be gone, as things stand: the projected wave 31 spawn plus this size's cleanup. */
+    private fun finishBy(list: List<Check>): Int = (list.lastOrNull()?.at ?: room.t) + CLEANUP.getOrElse(members.size - 1) { CLEANUP.last() }
+
+    private var lastFinish = -1
+
+    private val popCache = HashMap<String, Boolean>()
+    private var popCacheAt = -1
+
+    /**
+     * When to pop [big], as players who know the waves plan every big by where its splits will land: its two splits
+     * put one more in the room at the first wave check after they come out. Popped now they come out in
+     * [SPLIT_DELAY] ticks; held, any check up to its own split; left alone, the first check after it goes off (a wave
+     * 15 big splitting after the wave 20 cap rise). Pop it now unless a later landing has more room to spare, and
+     * never leave its own split for the cleanup.
+     */
+    private fun popNow(big: NyloSolo.Target): Boolean {
+        if (!PLANNER || room.wavesSpawned >= HOLD_UNTIL) return true
+        if (popCacheAt != room.t) { popCache.clear(); popCacheAt = room.t }
+        return popCache.getOrPut(big.key) {
+            val list = projectChecks().filter { it.wave <= room.wavesTotal }
+            val ownSplit = room.t + room.lifeLeft(big) + SPLIT_DELAY
+            val first = list.indexOfFirst { it.at > room.t + SPLIT_DELAY }
+            if (first < 0) return@getOrPut true
+            val natural = list.indexOfFirst { it.at > ownSplit }.let {
+                if (it >= 0) it
+                // its own split comes after the last wave: leave it if its splits still go before the finish the
+                // room is heading for anyway
+                else return@getOrPut !(TARGET && ownSplit + SPLIT_CLEAR <= finishBy(list))
+            }
+            fun spare(i: Int) = list[i].cap - (list[i].count + 1)
+            val now = spare(first)
+            val best = (first..natural).maxOf { spare(it) }
+            (now >= best || now >= POP_SPARE).also { if (!it && TRACING) println("nyloleave ${members[0].first.username} t${room.t} ${big.key} w${big.wave}${big.lane} now $now best $best natural ${list[natural].wave}") }
+        }
+    }
+
+    /** Whether the room is going as Blert's teams' rooms do, so the crew plays their sequences (see [onScript]). */
+    private var scripted = true
+
+    private var stallsSeen = 0
+    private var offUntilWave = 0
+
+    /**
+     * Off script, the crew drops Blert's sequences and plays the room as it stands: from a stall until the stalled
+     * wave comes in, and whenever the next wave check looks like a stall (the room's count, less the kills the crew
+     * can make before it, at the cap). Back on script once neither holds.
+     */
+    private fun onScript(): Boolean {
+        if (room.stalls > stallsSeen) {
+            stallsSeen = room.stalls
+            offUntilWave = room.wavesSpawned + 1
+        }
+        if (room.wavesSpawned >= room.wavesTotal) return true
+        if (room.wavesSpawned < offUntilWave) return false
+        val until = room.nextWaveCheck - room.t
+        return room.roomAlive - (SCRIPT_KILL_RATE * members.size * until).toInt() < room.cap
+    }
+
+    /** The critical attack each bot is heading for (within its run to the tile plus [CRITICAL_LEAD]), if any. */
+    private val heading = HashMap<Player, Due>()
+
+    /**
+     * A filler [bot] may throw while heading for a critical attack: from where it stands, with its cooldown and the run
+     * on to the tile over before the critical one is due (Blert's players hit, step, hit).
+     */
+    private fun fits(bot: Player, weapon: Weapon, target: NyloSolo.Target): Boolean {
+        val due = heading[bot] ?: return true
+        val here = room.real(bot.coords)
+        val at = room.real(target.npc.coords)
+        val run = (chebyshev(here, due.tile) + 1) / 2
+        // from here, then on to the tile
+        if (dist(here, at, size(target)) <= weapon.range && room.t + weapon.speed + run <= due.tick + FIT_SLACK) return true
+        // or on the tile first, as players wait on their prefire spot hitting what's in range of it
+        return weapon.range > 1 && dist(due.tile, at, size(target)) <= weapon.range && room.t + run + weapon.speed <= due.tick + FIT_SLACK
+    }
+
+    /**
+     * Head for the tile of [bot]'s next critical attack in time: once it's due within the run there (2 tiles a tick)
+     * plus [CRITICAL_LEAD], walk (cooldown or not; walking costs no attack ticks) unless a filler that [fits] goes.
+     * True while heading for one.
+     */
+    private fun position(bot: Player, seat: NyloScales.Role): Boolean {
+        heading -= bot
+        val due = nextCritical(bot, seat)?.takeIf { scripted || it.c.attack < 0 } ?: return false
+        val here = room.real(bot.coords)
+        val run = (chebyshev(here, due.tile) + 1) / 2
+        val left = due.tick - room.t
+        if (TRACING && seat.key == "G" && room.wavesSpawned < 13) println("nylopos ${members[0].first.username} t${room.t} w${room.wavesSpawned} next${room.nextWaveCheck} crit w${due.c.wave}#${due.c.attack} ${due.c.label} due${due.tick} at ${here.x - ROOM_X},${here.z - ROOM_Z} run$run left$left")
+        if (left > run + CRITICAL_LEAD) return false
+        heading[bot] = due
+        return true
+    }
+
+    /** On the way to (or waiting on) the critical attack's tile. */
+    private fun headFor(bot: Player) {
+        val due = heading[bot] ?: return
+        if (room.real(bot.coords) == due.tile) { walkingTo -= bot; return }
+        if (bot.routeDestination.isEmpty() || walkingTo[bot] != due.tile) {
+            bots.walk(bot, room.at(due.tile))
+            walkingTo[bot] = due.tile
+        }
+    }
+
+    private val walkingTo = HashMap<Player, CoordGrid>()
+    private val decided = HashMap<Player, String>()
+
+    /**
+     * Which of Blert's slots [bot]'s next attack is: Blert counts a wave's attacks from 2 ticks before it spawns (the
+     * prefires), so in the 2 ticks before a wave comes the next attack is that wave's.
+     */
+    private fun slot(bot: Player): Slot {
+        val next = room.nextWaveCheck
+        val coming = room.wavesSpawned < room.wavesTotal && next > room.t && next - room.t <= PREFIRE_TICKS && room.roomAlive < room.cap
+        val from = (if (coming) next else room.waveSpawnedAt) - PREFIRE_TICKS
+        return Slot(if (coming) room.wavesSpawned + 1 else room.wavesSpawned, swings[bot].orEmpty().count { it >= from })
+    }
 
     /** Every nylocas someone can still hurt, lanes included: an area hit nulls any of the wrong colour it catches. */
     private var everyone: List<NyloSolo.Target> = emptyList()
@@ -168,7 +559,7 @@ class NyloCrew(
             }
         }
         val attack = attack(bot, seat, here, weights)
-        if (attack != null && attack.score > postScore) {
+        if (attack != null && (attack.followed || attack.score > postScore)) {
             posts -= bot
             return attack
         }
@@ -186,9 +577,15 @@ class NyloCrew(
         return if (blert != null && chebyshev(blert, mouth) <= PREFIRE_SLACK) blert else mouth
     }
 
-    private fun attack(bot: Player, seat: NyloScales.Role, here: CoordGrid, weights: DoubleArray): Plan? {
+    private fun attack(bot: Player, seat: NyloScales.Role, here: CoordGrid, weights: DoubleArray, freeWalk: Int = 0): Plan? {
         val wanted = everyone.filter { bot !in it.nulledBy && !it.doomed }
         if (wanted.isEmpty()) return null
+        tomeOwed(bot, seat)?.let { plan ->
+            val big = tomeTarget(plan)
+            if (big != null && big.style == Weapon.TomeSpec.hits && bot !in big.nulledBy && room.t - big.born >= plan.age - 1 && bot.vars["varp.sa_energy"] >= TOME_ENERGY &&
+                dist(here, room.real(big.npc.coords), size(big)) <= Weapon.TomeSpec.range
+            ) return Plan(Weapon.TomeSpec, big, listOf(big), Double.MAX_VALUE, followed = true)
+        }
         val cleanup = room.wavesSpawned >= room.wavesTotal
         val untilCheck = room.nextWaveCheck - room.t
         val cap = room.cap
@@ -200,15 +597,22 @@ class NyloCrew(
         val medEnd = ends[ends.size / 2]
         val late = room.wavesSpawned >= LATE_FROM
         val f = DoubleArray(NyloPolicy.FEATURES.size)
+        val slot = slot(bot)
+        val trend = NyloSequences.trend(members.size, seat.key, slot.wave, slot.attack)
         var best: Plan? = null
+        var followed: Plan? = null
         for (weapon in seat.kit) {
             if (weapon == Weapon.Dinh && bot.vars["varp.sa_energy"] < DINH_ENERGY) continue
             if (weapon == Weapon.Claws && bot.vars["varp.sa_energy"] < CLAW_ENERGY) continue
+            if ((weapon == Weapon.Claws || weapon == Weapon.Dinh) && tomeOwed(bot, seat) != null && bot.vars["varp.sa_energy"] - CLAW_ENERGY < TOME_ENERGY) continue
+            if (weapon == Weapon.TomeSpec && tomePlan?.seat == seat.key) continue
             if (weapon == Weapon.TomeSpec && bot.vars["varp.sa_energy"] < TOME_ENERGY) continue
             if (weapon in ONCE && weapon in specced[bot].orEmpty()) continue
+            if (weapon == Weapon.Chins && chinsLeft(bot) <= 0) continue
             for (target in wanted) {
                 if (target.style != weapon.hits) continue
                 if (weapon.range <= 1 && !meleeReach(target)) continue
+                if (weapon == Weapon.Scythe && loneSmall(target)) continue
                 val victims = victims(weapon, target, wanted, here)
                 val nulls = nulled(bot, weapon, target, here)
                 if (nulls.any { n -> members.all { (m, _) -> m === bot || m in n.nulledBy } }) continue
@@ -224,7 +628,7 @@ class NyloCrew(
                 f[6] = if (target.aggro) 1.0 else 0.0
                 f[7] = if (target.onPillar) 1.0 else 0.0
                 f[8] = (life / LIFE.toDouble()).coerceIn(0.0, 1.0)
-                f[9] = (dist(here, room.real(target.npc.coords), size(target)) - weapon.range).coerceAtLeast(0) / 2.0
+                f[9] = (dist(here, room.real(target.npc.coords), size(target)) - weapon.range - freeWalk).coerceAtLeast(0) / 2.0
                 f[10] = if (wearing(bot, seat.gear(weapon))) 0.0 else 1.0
                 f[11] = if (current(bot) == target.npc) 1.0 else 0.0
                 f[12] = pressure
@@ -252,12 +656,31 @@ class NyloCrew(
                 f[34] = ((room.wavesSpawned - target.wave) / OLD_WAVES).coerceIn(0.0, 2.0)
                 f[35] = if (room.wavesSpawned >= END_FROM) f[34] else 0.0
                 f[36] = if (weapon == Weapon.Tome && bot.vars[FLOW_STACKS] > 0) 1.0 else 0.0
+                val label = target.seqLabel(slot.wave)
+                val keyed = keyedFor(bot, seat, target)
+                if (keyed == null && scripted && !(label == trend && sequenced(bot, seat, slot)) && !fits(bot, weapon, target)) continue
+                f[37] = NyloSequences.share(members.size, seat.key, slot.wave, slot.attack, label)
                 var score = weights[NyloPolicy.FEATURES.size + weapon.ordinal]
                 for (i in f.indices) score += weights[i] * f[i]
-                if (score > (best?.score ?: 0.0)) best = Plan(weapon, target, victims, score)
+                if (weapon == Weapon.Tome && bot.vars[FLOW_STACKS] > 0) score += FLOW_BONUS
+                if (members.size <= SURVIVE_SIZE && target.aggro && targetOf(target) === bot) {
+                    score += AGGRO_FIRST
+                    if (dist(here, room.real(target.npc.coords), size(target)) <= BITE_REACH && PROTECT.getValue(target.style).let { bot.vars[it] != 1 }) score += AGGRO_UNPRAYED
+                }
+                val plannedBig = target.big && life > HOLD_LIFE && (!target.aggro || room.t - target.born < AGGRO_HOLD)
+                if (plannedBig && planned == Planned.Pop) score += POP_BONUS
+                if (!(plannedBig && (planned == Planned.Hold || !target.aggro && !popNow(target))) && score > (best?.score ?: 0.0)) best = Plan(weapon, target, victims, score)
+                if ((keyed != null || scripted && label == trend && sequenced(bot, seat, slot)) && score > (followed?.score ?: Double.NEGATIVE_INFINITY)) {
+                    followed = Plan(weapon, target, victims, score, followed = true)
+                    if (keyed != null) keyedPlan[bot] = keyed to target else keyedPlan -= bot
+                }
             }
         }
-        return best
+        if (followed != null && ON_TILE) {
+            val due = heading[bot]
+            if (due != null && chebyshev(here, due.tile) > 1 && room.t <= due.tick) return null
+        }
+        return followed ?: best
     }
 
     private fun victims(weapon: Weapon, target: NyloSolo.Target, wanted: List<NyloSolo.Target>, from: CoordGrid): List<NyloSolo.Target> {
@@ -274,6 +697,22 @@ class NyloCrew(
                 wanted.filter { o -> o.style == 'M' && tiles.any { overlaps(room.real(o.npc.coords), size(o), it.x, it.z, it.x, it.z) } }.take(LINE_TILES)
             }
         }
+    }
+
+    /** A small nylo with none beside it while another melee one is up: Blert's scythe goes there only by mistake. */
+    private fun loneSmall(target: NyloSolo.Target): Boolean {
+        if (target.big) return false
+        val at = room.real(target.npc.coords)
+        val beside = everyone.any { o ->
+            val c = room.real(o.npc.coords)
+            o !== target && at.x in c.x - 1..c.x + size(o) && at.z in c.z - 1..c.z + size(o)
+        }
+        return !beside && everyone.any { it !== target && it.style == 'M' }
+    }
+
+    private fun chinsLeft(bot: Player): Int {
+        val chin = NyloLoadout.CHINCHOMPAS.asRSCM(RSCMType.OBJ)
+        return bot.inv.filterNotNull().filter { it.id == chin }.sumOf { it.count } + (bot.worn[Wearpos.RightHand.slot]?.takeIf { it.id == chin }?.count ?: 0)
     }
 
     /** The wrong-coloured nylocas an attack would also catch: each one this bot nulls is one it can't hurt again. */
@@ -331,8 +770,13 @@ class NyloCrew(
     /** Protect from the style of the nearest aggressive nylocas coming for this bot (the closest player is its target). */
     private fun guard(bot: Player) {
         val here = room.real(bot.coords)
-        val near = everyone.filter { it.aggro && targetOf(it) === bot }.minByOrNull { dist(here, room.real(it.npc.coords), size(it)) } ?: return
-        val prayer = PROTECT.getValue(near.style)
+        val coming = everyone.filter { it.aggro && targetOf(it) === bot }
+        if (coming.isEmpty()) return
+        // in a small party, the colour most of them that can reach it are; otherwise the nearest one
+        val on = coming.filter { dist(here, room.real(it.npc.coords), size(it)) <= BITE_REACH }
+        val style = if (members.size <= SURVIVE_SIZE && on.isNotEmpty()) on.groupingBy { it.style }.eachCount().maxBy { it.value }.key
+            else coming.minBy { dist(here, room.real(it.npc.coords), size(it)) }.style
+        val prayer = PROTECT.getValue(style)
         if (bot.vars[prayer] != 1) bots.pray(bot, prayer)
     }
 
@@ -344,6 +788,18 @@ class NyloCrew(
     /* ---- doing it */
 
     private fun act(bot: Player, seat: NyloScales.Role, plan: Plan) {
+        keyedPlan[bot]?.let { (c, t) ->
+            if (plan.followed && plan.target.npc === t.npc && done.getOrPut(bot) { HashSet() }.add("${c.wave}|${c.label}") && TRACING) {
+                val spawn = if (c.wave == room.wavesSpawned) room.waveSpawnedAt else room.nextWaveCheck
+                val me = room.real(bot.coords)
+                println("nylokeyed ${members[0].first.username} ${seat.key} ${c.wave} ${c.label} late ${room.t - (spawn + c.at)} tile ${if (c.x < 0) -1 else maxOf(kotlin.math.abs(me.x - ROOM_X - c.x), kotlin.math.abs(me.z - ROOM_Z - c.z))} big ${t.big} planner ${if (!t.big || t.aggro) "-" else if (popNow(t)) "pop" else "hold"} count ${room.roomAlive}/${room.cap} cleanup ${room.wavesSpawned >= room.wavesTotal}")
+            }
+        }
+        if (TRACING) {
+            val at = slot(bot)
+            val me = room.real(bot.coords)
+            decided[bot] = "${seat.key} ${at.wave} ${at.attack} ${plan.target.seqLabel(at.wave)} ${plan.weapon} ${room.t - room.waveSpawnedAt} ${me.x - ROOM_X},${me.z - ROOM_Z}${if (plan.followed) " followed" else ""}"
+        }
         val gear = seat.gear(plan.weapon)
         for ((slot, obj) in gear.worn) {
             val id = obj.asRSCM(RSCMType.OBJ)
@@ -362,6 +818,13 @@ class NyloCrew(
     }
 
     private fun current(bot: Player): Npc? = (bot.interaction as? InteractionNpc)?.target
+
+    private fun swingTrace(bot: Player, seat: NyloScales.Role) {
+        val target = everyone.firstOrNull { it.npc === current(bot) } ?: return
+        val weapon = Weapon.entries.firstOrNull { wearing(bot, seat.gear(it)) }?.name?.lowercase() ?: "?"
+        val at = slot(bot)
+        println("nyloswing ${members[0].first.username} ${decided[bot] ?: "?"} t${room.t - 1}")
+    }
 
     private fun wearing(bot: Player, set: GearSet): Boolean = set.worn.all { (slot, obj) -> bot.worn[slot.slot]?.id == obj.asRSCM(RSCMType.OBJ) }
 
@@ -390,7 +853,16 @@ class NyloCrew(
         const val LINE_TILES = 3
         const val LIFE = 52
         val TRACING = System.getenv("TOB_TRIO_TRACE") != null
-        const val TRACE_FROM = 20
+        const val TRACE_FROM = 99
+        /** Tests: a seat whose bot does nothing all room (a player who is completely lost). */
+        private val IDLE_SEAT = System.getenv("TOB_NYLO_IDLE_SEAT")
+        private const val SCRIPT_KILL_RATE = 0.3
+        private const val RUN_TILES = 2
+        const val SWINGS_KEPT = 16
+        const val PREFIRE_TICKS = 2
+        val CRITICAL_LEAD = System.getenv("TOB_NYLO_LEAD")?.toIntOrNull() ?: 2
+        const val ROOM_X = 3264
+        const val ROOM_Z = 4224
         const val PREFIRE_SLACK = 3
         val MOUTHS = mapOf("W" to CoordGrid(3290, 4248, 0), "E" to CoordGrid(3301, 4248, 0), "S" to CoordGrid(3295, 4243, 0))
         const val BASH_RADIUS = 5
@@ -404,6 +876,55 @@ class NyloCrew(
         const val DC_ACTIVE = "varbit.arceuus_death_charge_active"
         const val DC_COOLDOWN = "varbit.arceuus_death_charge_cooldown"
         const val FLOW_STACKS = "varp.zoryas_tome_stacks"
+        private const val TOME_LABEL = "tomespec"
+        private const val TOME_LATE = 6
+        private const val FLOW_BONUS = 3.0
+        private val SURVIVE_SIZE = System.getenv("TOB_NYLO_SURVIVE_SIZE")?.toIntOrNull() ?: 1
+        private val GUARD_ALWAYS = System.getenv("TOB_NYLO_GUARD_ALWAYS") == "1"
+        /** Tests: TOB_NYLO_ONTILE=1 walks onto a critical attack's Blert tile before throwing it. */
+        private val ON_TILE = System.getenv("TOB_NYLO_ONTILE") == "1"
+        private const val FOOD = "obj.anglerfish"
+        private val FOOD_ID = FOOD.asRSCM(RSCMType.OBJ)
+        private const val SOLO_FOOD = 10
+        private const val DUO_FOOD = 6
+        private val EAT_AT = System.getenv("TOB_NYLO_EAT_AT")?.toIntOrNull() ?: 45
+        private const val EAT_GAP = 3
+        private const val EAT_NOW = 20
+        private const val EAT_DELAY = 2
+        private val EAT_TIMED = System.getenv("TOB_NYLO_EAT_TIMED") != "0"
+        private val FUSE = System.getenv("TOB_NYLO_FUSE")?.toIntOrNull() ?: 2
+        private val AGGRO_FIRST = System.getenv("TOB_NYLO_AGGRO_FIRST")?.toDoubleOrNull() ?: 3.0
+        private val AGGRO_UNPRAYED = System.getenv("TOB_NYLO_AGGRO_UNPRAYED")?.toDoubleOrNull() ?: 2.0
+        private const val BITE_REACH = 2
+        private const val LOOKAHEAD = 3
+        private const val FAR = 20
+        private const val POP_SPARE = 4
+        private val FOLLOW_EARLY = System.getenv("TOB_NYLO_FOLLOW_EARLY")?.toIntOrNull() ?: 0
+        private const val FOLLOW_LATE = 4
+        private val PLANNER_GATE = System.getenv("TOB_NYLO_PLANNER_GATE") == "1"
+        private val FIT_SLACK = System.getenv("TOB_NYLO_FIT_SLACK")?.toIntOrNull() ?: 1
+        private const val STALL_TICKS = 4
+        private const val MAX_STALLS = 6
+        private const val SPLIT_CLEAR = 6
+        /** Each size's cleanup on the server (wave 31 to the last nylocas gone): solo to 5s. */
+        private val CLEANUP = intArrayOf(48, 32, 30, 26, 23)
+        /** Tests: TOB_NYLO_TARGET=0 never leaves a big to go off in the cleanup. */
+        private val TARGET = System.getenv("TOB_NYLO_TARGET") != "0"
+        private const val SLOTS = true
+        private const val AGGRO_HOLD = 6
+        private const val RATE_WINDOW = 24
+        private const val START_RATE = 0.3
+        private const val RATE_FROM_WAVE = 6
+        private const val SPLIT_DELAY = 6
+        private const val HOLD_LIFE = 8
+        private const val HOLD_UNTIL = 29
+        private const val POP_ROOM = 3
+        private const val POP_BONUS = 1.0
+        /** Tests: TOB_NYLO_PLANNER=0 plays without the wave planner; TOB_NYLO_POP_EAGER=1 also pops bigs into a roomy room. */
+        private val PLANNER = System.getenv("TOB_NYLO_PLANNER") != "0"
+        private val POP_EAGER = System.getenv("TOB_NYLO_POP_EAGER") == "1"
+        /** Tests: TOB_NYLO_TOMESPEC=0 plays without Blert's tome special. */
+        private val TOME_SPECS = System.getenv("TOB_NYLO_TOMESPEC") != "0"
         const val AYAK_CHARGES = "varobj.charges_65535"
         const val AYAK_CHARGE_COUNT = 20_000
         private val CHARGES = ObjChargeManager()

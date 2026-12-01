@@ -1,4 +1,8 @@
 # Nylocas roles by party size, from the sim's scales.json (Blert's 50 fastest rooms of each size)
+# tomespec: Blert's Zorya's tome special (100 recent fast rooms a size, Nov 2026): seat, the wave and lane of the big it's thrown at, ticks after that big spawns, the thrower's tile (room-local)
+tomespec	3	G	26	W	2	26	24
+tomespec	4	G	26	W	2	26	24
+tomespec	5	GW	26	W	2	26	24
 role	1	0	S	S	Crossbows,Ayak,Tbow,Chins,Smash,Scythe,Claws
 prefire	1	S	1	3290	4249
 prefire	1	S	2	3294	4249
