@@ -29,4 +29,6 @@ for n in $names; do
 done
 if [ -n "$leaks" ]; then printf "bot code left in the export:$leaks\n" >&2; exit 1; fi
 git add -A
-git commit -q -m "Sync with dev $(git -C "$here" rev-parse --short "$ref")" && git log --oneline -1
+if git diff --cached --quiet; then echo "No changes since the last export."; else
+    git commit -q -m "Sync with dev $(git -C "$here" rev-parse --short "$ref")" && git log --oneline -1
+fi
