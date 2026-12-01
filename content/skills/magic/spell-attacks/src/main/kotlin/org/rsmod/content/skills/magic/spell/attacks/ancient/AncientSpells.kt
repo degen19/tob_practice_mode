@@ -30,7 +30,6 @@ import org.rsmod.api.spells.attack.SpellAttackRepository
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.PathingEntity
 import org.rsmod.game.entity.Player
-import org.rsmod.game.interact.InteractionOp
 import org.rsmod.game.proj.ProjAnim
 import org.rsmod.game.queue.WorldQueueList
 import org.rsmod.game.type.getOrNull
@@ -227,7 +226,7 @@ constructor(
         }
 
         private fun ProtectedAccess.canHitSecondary(npc: Npc): Boolean {
-            if (!npc.isValidTarget() || !npc.visType.hasOp(InteractionOp.Op2.slot)) {
+            if (!npc.isValidTarget() || !npc.visType.hasAttackOp()) {
                 return false
             }
             if (!npc.mapMultiway(areaChecker)) {

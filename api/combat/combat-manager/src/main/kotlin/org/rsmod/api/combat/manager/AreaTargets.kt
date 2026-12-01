@@ -7,7 +7,6 @@ import org.rsmod.api.npc.isValidTarget
 import org.rsmod.api.repo.npc.NpcRepository
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
-import org.rsmod.game.interact.InteractionOp
 import org.rsmod.map.util.Bounds
 import org.rsmod.map.zone.ZoneKey
 
@@ -42,7 +41,7 @@ constructor(
             .filter { it.coords.level == area.level }
             .filter { it.bounds().isWithinDistance(area, 0) }
             .filter { it.isValidTarget() }
-            .filter { it.visType.hasOp(InteractionOp.Op2.slot) }
+            .filter { it.visType.hasAttackOp() }
             .filter { canAttack(player, it) }
             .sortedBy { it.bounds().distanceTo(Bounds(centre)) }
             .take(limit)
