@@ -102,7 +102,7 @@ public final class Agent {
     }
 
     static boolean isCandidate(String className, byte[] bytes) {
-        return Patches.CLIENT_LOADER.equals(className) || contains(bytes, INVALID_HOST) || contains(bytes, BIG_INTEGER);
+        return Patches.CLIENT_LOADER.equals(className) || Patches.SESSION_STORE.equals(className) || contains(bytes, INVALID_HOST) || contains(bytes, BIG_INTEGER);
     }
 
     private static boolean contains(byte[] haystack, byte[] needle) {

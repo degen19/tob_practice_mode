@@ -26,6 +26,54 @@ class PatchesTest {
     private final Patches patches = new Patches(HOST, OUR_MODULUS);
 
     @Test
+    void savedJagexLoginsReadAsEmptyAndAreNeverWritten() throws Exception {
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS);
+        cw.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, Patches.SESSION_STORE, null, "java/lang/Object", null);
+        MethodVisitor init = cw.visitMethod(Opcodes.ACC_PUBLIC, "<init>", "()V", null, null);
+        init.visitCode();
+        init.visitVarInsn(Opcodes.ALOAD, 0);
+        init.visitMethodInsn(Opcodes.INVOKESPECIAL, "java/lang/Object", "<init>", "()V", false);
+        init.visitInsn(Opcodes.RETURN);
+        init.visitMaxs(0, 0);
+        init.visitEnd();
+        MethodVisitor load = cw.visitMethod(Opcodes.ACC_PUBLIC, "load", "()Ljava/util/List;", null, new String[] {"java/io/IOException"});
+        load.visitCode();
+        load.visitTypeInsn(Opcodes.NEW, "java/io/IOException");
+        load.visitInsn(Opcodes.DUP);
+        load.visitLdcInsn("saved Jagex session read");
+        load.visitMethodInsn(Opcodes.INVOKESPECIAL, "java/io/IOException", "<init>", "(Ljava/lang/String;)V", false);
+        load.visitInsn(Opcodes.ATHROW);
+        load.visitMaxs(0, 0);
+        load.visitEnd();
+        MethodVisitor save = cw.visitMethod(Opcodes.ACC_PUBLIC, "save", "(Ljava/util/List;)V", null, new String[] {"java/io/IOException"});
+        save.visitCode();
+        save.visitTypeInsn(Opcodes.NEW, "java/io/IOException");
+        save.visitInsn(Opcodes.DUP);
+        save.visitLdcInsn("saved Jagex session written");
+        save.visitMethodInsn(Opcodes.INVOKESPECIAL, "java/io/IOException", "<init>", "(Ljava/lang/String;)V", false);
+        save.visitInsn(Opcodes.ATHROW);
+        save.visitMaxs(0, 0);
+        save.visitEnd();
+        cw.visitEnd();
+
+        List<Patches.Hit> hits = new ArrayList<>();
+        byte[] patched = patches.transform(cw.toByteArray(), hits);
+        assertEquals(2, hits.size());
+        Class<?> type = new ClassLoader(getClass().getClassLoader()) {
+            Class<?> define() {
+                return defineClass(Patches.SESSION_STORE.replace('/', '.'), patched, 0, patched.length);
+            }
+        }.define();
+        Object store = type.getConstructor().newInstance();
+        assertEquals(List.of(), type.getMethod("load").invoke(store));
+        type.getMethod("save", List.class).invoke(store, List.of("session"));
+        assertNull(Patches.check(List.of(
+            new Patches.Hit(Patches.Kind.JAV_CONFIG_HOST, "a", "b"),
+            new Patches.Hit(Patches.Kind.GAME_HOST, "a", "b"),
+            new Patches.Hit(Patches.Kind.RSA_MODULUS, "a", "b"))));
+    }
+
+    @Test
     void javConfigCheckAcceptsLoopbackOnlyInClientLoader() {
         byte[] loader = classWith(Patches.CLIENT_LOADER, "downloadConfig", m -> ldc(m, ".jagex.com"));
         byte[] other = classWith("aa", "x", m -> ldc(m, ".jagex.com"));
