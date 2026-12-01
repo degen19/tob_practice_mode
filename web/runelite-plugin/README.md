@@ -6,7 +6,8 @@ Everything else players get from their own RuneLite and Plugin Hub plugins.
 - **Nylo Death Indicators** (on by default; the plugin's settings can turn it off): when any raider throws an attack
   that will kill a nylocas, it's marked dead (`NPC.setDead`, which the Hub's Nyloer reads) and this client stops
   drawing it, its hitsplats and health bar, its menu options and the nylocas death graphics. It comes back if the
-  hit never lands. The server writes the `tob_nylo_doom_*` varps (7900-7915) to everyone in the room.
+  hit never lands. Its minimap dot stays (checked: `setDead` leaves minimap dots alone). The server writes the
+  `tob_nylo_doom_*` varps (7900-7915) to everyone in the room.
 - **Predicted Hits** (on by default, its own settings section): the damage each raider or bot throws on a tick shows
   over their head in Arial as their XP drop comes, and fades. Font size, height offset, colour, duration, and your
   own on or off. From the `tob_party_hit_*` varps (7920-7927).
