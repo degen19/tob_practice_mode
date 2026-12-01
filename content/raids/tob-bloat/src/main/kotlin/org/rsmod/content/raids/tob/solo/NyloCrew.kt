@@ -340,6 +340,36 @@ class NyloCrew(
         return null
     }
 
+    /** A teammate is already on [t] with a weapon that should kill it. */
+    private fun claimedByOther(bot: Player, t: NyloSolo.Target): Boolean {
+        for ((other, _) in members) {
+            if (other === bot || current(other) !== t.npc) continue
+            val seat = seats[other] ?: continue
+            val weapon = Weapon.entries.firstOrNull { wearing(other, seat.gear(it)) } ?: continue
+            if (weapon.hits == t.style && policy.killP(weapon, t.big, t.npc.hitpoints - t.pending) >= CLAIM_KILL) return true
+        }
+        return false
+    }
+
+    /** [t] is a teammate's scheduled attack, due within [RESERVE] ticks. */
+    private fun reservedForOther(bot: Player, t: NyloSolo.Target): Boolean {
+        for ((other, _) in members) {
+            if (other === bot) continue
+            val seat = seats[other] ?: continue
+            for (c in NyloSequences.critical(members.size, seat.key)) {
+                if (c.attack >= 0 || "${c.wave}|${c.label}" in done[other].orEmpty()) continue
+                val spawn = when (c.wave) {
+                    room.wavesSpawned -> room.waveSpawnedAt
+                    room.wavesSpawned + 1 -> room.nextWaveCheck
+                    else -> continue
+                }
+                val due = spawn + c.at
+                if (room.t in due - RESERVE..due + FOLLOW_LATE && t.seqLabel(c.wave) == c.label) return true
+            }
+        }
+        return false
+    }
+
     private var missesReported = false
     private val lost = HashMap<Player, HashMap<String, Int>>()
 
@@ -617,7 +647,8 @@ class NyloCrew(
     }
 
     private fun attack(bot: Player, seat: NyloScales.Role, here: CoordGrid, weights: DoubleArray, freeWalk: Int = 0): Plan? {
-        val wanted = everyone.filter { bot !in it.nulledBy && !it.doomed }
+        val open = everyone.filter { bot !in it.nulledBy && !it.doomed }
+        val wanted = if (!CLAIMS) open else open.filter { keyedFor(bot, seat, it) != null || !claimedByOther(bot, it) && !reservedForOther(bot, it) }.ifEmpty { open }
         if (wanted.isEmpty()) return null
         tomeOwed(bot, seat)?.let { plan ->
             val big = tomeTarget(plan)
@@ -865,7 +896,7 @@ class NyloCrew(
         val target = everyone.firstOrNull { it.npc === current(bot) } ?: return
         val weapon = Weapon.entries.firstOrNull { wearing(bot, seat.gear(it)) }?.name?.lowercase() ?: "?"
         val at = slot(bot)
-        println("nyloswing ${members[0].first.username} ${decided[bot] ?: "?"} t${room.t - 1}")
+        println("nyloswing ${members[0].first.username} ${decided[bot] ?: "?"} t${room.t - 1} k${target.key}")
     }
 
     private fun wearing(bot: Player, set: GearSet): Boolean = set.worn.all { (slot, obj) -> bot.worn[slot.slot]?.id == obj.asRSCM(RSCMType.OBJ) }
@@ -932,7 +963,7 @@ class NyloCrew(
         private val SURVIVE_SIZE = System.getenv("TOB_NYLO_SURVIVE_SIZE")?.toIntOrNull() ?: 1
         private val GUARD_ALWAYS = System.getenv("TOB_NYLO_GUARD_ALWAYS") == "1"
         /** Tests: TOB_NYLO_ONTILE=1 walks onto a critical attack's Blert tile before throwing it. */
-        private val ON_TILE = System.getenv("TOB_NYLO_ONTILE") == "1"
+        private val ON_TILE = System.getenv("TOB_NYLO_ONTILE") != "0"
         private const val FOOD = "obj.anglerfish"
         private val FOOD_ID = FOOD.asRSCM(RSCMType.OBJ)
         private const val SOLO_FOOD = 10
@@ -951,6 +982,11 @@ class NyloCrew(
         private const val POP_SPARE = 4
         private val FOLLOW_EARLY = System.getenv("TOB_NYLO_FOLLOW_EARLY")?.toIntOrNull() ?: 0
         private const val FOLLOW_LATE = 4
+
+        /** Bots leave a teammate's kill and scheduled attacks alone (Blert's players know each other's next click). */
+        private val CLAIMS = System.getenv("TOB_NYLO_CLAIMS") != "0"
+        private const val CLAIM_KILL = 0.75
+        private const val RESERVE = 4
         private val PLANNER_GATE = System.getenv("TOB_NYLO_PLANNER_GATE") == "1"
         private val FIT_SLACK = System.getenv("TOB_NYLO_FIT_SLACK")?.toIntOrNull() ?: 1
         private const val STALL_TICKS = 4

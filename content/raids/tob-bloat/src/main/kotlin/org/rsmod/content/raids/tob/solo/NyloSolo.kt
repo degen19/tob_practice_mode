@@ -721,13 +721,12 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             }
     }
 
-    /** A wave nylocas's sequence name: the slot is n/s (west and east lanes, by row) or w/e (the south lane) when its lane has two. */
+    /** A wave nylocas's sequence name, as Blert's are made: the slot is n/s (west and east lanes, by row) or w/e (the south lane) when its lane's spawns differ in that. */
     private fun seqName(s: Spawn): String {
         val same = WAVES[wave - 1].spawns.filter { it.lane == s.lane }
         val slot = when {
-            same.size < 2 -> ""
-            s.lane == "S" -> if (s.x == same.minOf { it.x }) "w" else "e"
-            else -> if (s.y == same.maxOf { it.y }) "n" else "s"
+            s.lane == "S" -> if (same.map { it.x }.distinct().size < 2) "" else if (s.x == same.minOf { it.x }) "w" else "e"
+            else -> if (same.map { it.y }.distinct().size < 2) "" else if (s.y == same.maxOf { it.y }) "n" else "s"
         }
         return "w$wave${s.lane}$slot${if (s.big) "B" else "s"}${s.rot[0]}"
     }
