@@ -27,8 +27,23 @@ constructor(
             throw IllegalStateException("World not found in database: world_id=$worldId")
         }
         realm.updateConfig(config)
+        serverConfig.devMode?.let { applyDevMode(config.id, it) }
         clearGhostOnlineSessions(worldId)
         logger.info { "Loaded world $worldId configuration: $config" }
+    }
+
+    /**
+     * game.yml's `dev-mode` written to the realm's row too: the embedded central reads it from there when it hands an
+     * account its rights at login, so the override alone would still log everyone in as an administrator.
+     */
+    private suspend fun applyDevMode(realmId: Int, devMode: Boolean) {
+        database.withTransaction { connection ->
+            connection.prepareStatement("UPDATE realms SET dev_mode = ? WHERE realm_id = ?").use { ps ->
+                ps.setInt(1, if (devMode) 1 else 0)
+                ps.setInt(2, realmId)
+                ps.executeUpdate()
+            }
+        }
     }
 
     /**
