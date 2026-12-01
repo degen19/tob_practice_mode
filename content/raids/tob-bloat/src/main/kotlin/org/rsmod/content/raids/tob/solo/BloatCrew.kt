@@ -226,7 +226,6 @@ class BloatCrew(
             bots.spell(p, HUMIDIFY)
             walk(b, pos)
             b.castAt = t
-            room.recordEvent(SPELL, "\"player\":{\"name\":\"${p.username}\"},\"spell\":{\"type\":\"HUMIDIFY\"}")
         }
     }
 
@@ -238,7 +237,6 @@ class BloatCrew(
         if (weapon != SCYTHE) bots.spec(p)
         bots.attack(p, room.boss)
         if (TRACE) println("bloatcrew t$t ${p.username} swings $weapon down ${bloat.down} at ${local(b)}")
-        room.recordEvent(ATTACK, "\"player\":{\"name\":\"${p.username}\"},\"attack\":{\"type\":\"$weapon\"}")
         b.nextAttack = t + SPEED.getValue(weapon)
         b.lastSwing = t
         if (b.seat.stall && !inDown && stallAfter) b.stallCast = t + 1
@@ -581,9 +579,7 @@ class BloatCrew(
         private const val STALL_LOCK = 3
         private const val EMPTY_OP = 4
         private const val RUNES = 1000
-        private const val ATTACK = 5
         private val TRACE = System.getenv("TOB_TRIO_TRACE") != null
-        private const val SPELL = 11
         private const val LUNARS = 2
         private const val DOWN_TICKS = BloatRules.DOWN_TICKS
         private const val SAFE_SALVE_HP = 35

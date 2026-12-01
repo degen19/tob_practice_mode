@@ -1,6 +1,9 @@
 package org.rsmod.content.raids.tob.solo
 
+import dev.openrune.rscm.RSCM
+import dev.openrune.rscm.RSCMType
 import org.rsmod.api.instances.InstanceSession
+import org.rsmod.api.player.righthand
 import org.rsmod.content.raids.tob.bloat.BloatRoom
 import org.rsmod.content.raids.tob.bloat.BloatRules
 import org.rsmod.game.entity.Npc
@@ -53,6 +56,7 @@ class BloatSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Co
     override fun land(npc: Npc, hit: Hit): Int? {
         if (npc !== bloat) return null
         if (dead >= 0) return 0
+        attacker(hit)?.let { p -> pending.remove(p)?.let { swing(p, it, hit.righthandType()?.let { w -> RSCM.getReverseMapping(RSCMType.OBJ, w.id) }) } }
         val dealt = room.land(hit.damage)
         if (HIT_TRACE) println("bloathit t${room.t} down ${room.down} dmg ${hit.damage} dealt $dealt by ${attacker(hit)?.username}")
         return dealt
@@ -82,12 +86,56 @@ class BloatSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Co
             return
         }
         val was = room.mode
+        recordSwings()
         room.tick((listOf(owner) + helpers).filter { it.isSlotAssigned })
         if (room.mode != was) recordEvent(if (room.mode == BloatRoom.Mode.Down) 110 else 111, "\"bloatDown\":{}")
         recordHands()
     }
 
     private val handsFalling = HashMap<Int, String>()
+
+    private class Seen(var attackClock: Int, var energy: Int)
+
+    private class Swing(val tick: Int, val spec: Boolean, val holding: String?)
+
+    private val seen = HashMap<Player, Seen>()
+    private val pending = HashMap<Player, Swing>()
+
+    /**
+     * Everyone's swings as Blert has them (5, on the tick the attack goes off, named as Blert names it): a player's
+     * next-attack clock moves on the tick they swing, and a spec takes special energy the same tick. The rooms tick
+     * first in a cycle, so what moved since the last look happened on the tick just gone, the room's [t] still. The
+     * weapon is the one its first hit carries (a switch straight after the swing doesn't rename it), or the one in hand
+     * if no hit lands within [NAME_TICKS].
+     */
+    private fun recordSwings() {
+        for ((p, s) in pending.entries.filter { t - it.value.tick >= NAME_TICKS }) {
+            pending.remove(p)
+            swing(p, s, s.holding)
+        }
+        for (p in listOf(owner) + helpers) {
+            if (!p.isSlotAssigned || !contains(p.coords)) continue
+            val energy = p.vars["varp.sa_energy"]
+            val was = seen.getOrPut(p) { Seen(p.actionDelay, energy) }
+            if (p.actionDelay != was.attackClock) {
+                pending.remove(p)?.let { swing(p, it, it.holding) }
+                pending[p] = Swing(t, energy < was.energy, p.righthand?.let { RSCM.getReverseMapping(RSCMType.OBJ, it.id) })
+            }
+            was.attackClock = p.actionDelay
+            was.energy = energy
+        }
+    }
+
+    private fun swing(p: Player, s: Swing, weapon: String?) {
+        recordEvent(ATTACK, "\"player\":{\"name\":\"${p.username}\"},\"attack\":{\"type\":\"${attackName(weapon, s.spec)}\"}", tick = s.tick)
+    }
+
+    /** A stall cast (11) by anyone in the room, as Blert names the spell by how long it locks. */
+    fun stalled(p: Player, locked: Int) {
+        if (!contains(p.coords)) return
+        val spell = if (locked == CONTACT_LOCK) "NPC_CONTACT" else "HUMIDIFY"
+        recordEvent(SPELL, "\"player\":{\"name\":\"${p.username}\"},\"spell\":{\"type\":\"$spell\"}")
+    }
 
     /** Hands into the room's recording as Blert has them: the drop (112) and the splat (113), with their tiles. */
     private fun recordHands() {
@@ -123,5 +171,22 @@ class BloatSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Co
         const val HANDS_DROP = 112
         val HIT_TRACE = System.getenv("TOB_HIT_TRACE") != null
         const val HANDS_SPLAT = 113
+        const val ATTACK = 5
+        const val SPELL = 11
+        const val CONTACT_LOCK = 7
+        const val NAME_TICKS = 3
+        private val SCYTHES = setOf("obj.scythe_of_vitur", "obj.scythe_of_vitur_bl", "obj.scythe_of_vitur_or")
+        private val CLAWS = setOf("obj.dragon_claws")
+        private val BGS = setOf("obj.bgs", "obj.bgsg")
+        private val HALBERDS = setOf("obj.crystal_halberd", "obj.crystal_halberd_2500")
+
+        fun attackName(weapon: String?, spec: Boolean): String =
+            when (weapon) {
+                in SCYTHES -> "SCYTHE"
+                in CLAWS -> if (spec) "CLAW_SPEC" else "CLAW_SCRATCH"
+                in BGS -> if (spec) "BGS_SPEC" else "BGS"
+                in HALBERDS -> if (spec) "CHALLY_SPEC" else "CHALLY_SWIPE"
+                else -> weapon?.removePrefix("obj.")?.uppercase() ?: "UNARMED"
+            }
     }
 }

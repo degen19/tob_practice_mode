@@ -81,6 +81,7 @@ constructor(
     override fun ScriptContext.startup() {
         // of the Theatre's rooms only Bloat and Maiden stop you moving through a stall (the owner)
         org.rsmod.game.entity.StallRules.holdIn { p -> raids.byOwner.values.any { it.id in STALL_ROOMS && it.contains(p.coords) } }
+        org.rsmod.game.entity.StallRules.onStall { p, locked -> raids.byOwner.values.firstOrNull { it is BloatSolo && it.contains(p.coords) }?.let { (it as BloatSolo).stalled(p, locked) } }
         // Hide/Show on the nylocas counter and the instance timer is the client's own (tob_nylo_count_toggle); nothing to do here
         onIfOverlayButton("component.tob_nylo_count:box") {}
         onIfOverlayButton(InstanceTimer.BOX) {}
