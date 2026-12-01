@@ -103,12 +103,10 @@ If OpenRS2 is unreachable from your workspace, tell the owner. The Admin has a w
 
 ## The shared to-do list
 
-- **Queued for the next release, the owner's call when (1 Dec: "wait for a larger batch").** On main, not yet on
-  the UK world or the owner's PC: Maiden's auto drains no stats in the tomato's freeze practices (11da3f1a). Lobby statues and Mr. Mordaut's forms no longer wander (tob_lobby.toml: defaultMode None and wanderRange 0 on
-  every form; a cache change, so players restart their client). Return to lobby on the vyrewatch and on Verzik works again with a ranged or
-  magic weapon on (a non-Attack op2 no longer starts combat from range). The bosses no longer drop the room books. The party board shows applicants (all five member rows drawn).
-  Still open before the batch: Mr. Mordaut's Switch mode flips twice per click on the UK world (two messages, same
-  tick; `::tob mode` flips once), and the lobby statues keep animating with it.
+- **Shipped 1 Dec (UK 19:51Z):** Maiden's tomato stat drain off, lobby npcs stand still, Return to lobby with a ranged or
+  magic weapon on, no room books, party board applicants. Launcher 1.0.3: RuneLite's script overlays always apply
+  (Spellbook reordering, Key Remapping). Still open: Mr. Mordaut's double Switch mode; the party window updating
+  live; Nylo splits one tick off Blert (kill -> split 6 vs 7, timed-out big 56 vs 55), awaiting the owner's call.
 - **Barriers and the "ready to fight?" prompt, every room (the owner, 29 Nov; the lobby agent, who owns
   `SoloRaidScript.kt` / `SoloBarrier`, with each room agent for their crew's entry tick).** References in
   `docs/team/refs/` (real game): `real_bloat_entry.mp4`, `real_verzik_entry.mp4`, `real_ready_prompt.png`,
