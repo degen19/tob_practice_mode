@@ -12,6 +12,7 @@ docs
 tools/*
 !tools/osrs-mcp
 !tools/wiki-dumping
+!tools/hotfix-agent
 web/client/*
 !web/client/scripts
 web/launcher

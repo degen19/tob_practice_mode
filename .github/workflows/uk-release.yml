@@ -6,12 +6,12 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "release: 15 minute in-game countdown, then restart. release-now: restart straight away. notice: only broadcast the message"
+        description: "release: 15 minute in-game countdown, then restart. release-now: restart straight away. hotfix: swap the changed code in, nobody logged out (refused when it needs a restart). notice: only broadcast the message"
         type: choice
-        options: [release, release-now, notice]
+        options: [release, release-now, hotfix, notice]
         default: release
       message:
-        description: "Shown in game: the reason for the restart, or the notice. Keep it short"
+        description: "Shown in game: the reason for the restart, what the hotfix fixes (\"A hotfix for <this> has been deployed\"), or the notice. Keep it short"
         required: false
         default: ""
       ref:

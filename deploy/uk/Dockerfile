@@ -19,15 +19,48 @@ RUN --mount=type=cache,target=/root/.gradle --mount=type=cache,target=/stash \
     && ./gradlew $cache :or-cache:mergePluginGamevals $opts \
     && ./gradlew :server:app:shadowJar generateRsa $opts \
     && rm -rf "$kept" && mkdir -p "$kept" \
-    && cp -a .data/cache "$kept/cache" && cp -a .data/gamevals-binary "$kept/gamevals-binary" && touch "$kept/ready" \
+    && cp -a .data/cache "$kept/cache" && cp -a .data/gamevals-binary "$kept/gamevals-binary" \
+    && cp -a api/generated/src "$kept/generated" && touch "$kept/ready" \
     && rm -rf .data/raw-cache .data/postgres .data/recordings .data/*.flag \
-    && mkdir -p /out/relay && javac -d /out/relay web/relay/WsRelay.java
+    && mkdir -p /out/relay && javac -d /out/relay web/relay/WsRelay.java \
+    && mkdir -p /out/agent && javac -d /out/agent tools/hotfix-agent/src/org/rsmod/hotfix/HotfixAgent.java \
+    && printf 'Premain-Class: org.rsmod.hotfix.HotfixAgent\nCan-Redefine-Classes: true\n' > /out/agent.mf \
+    && jar cfm /out/hotfix-agent.jar /out/agent.mf -C /out/agent .
 
-FROM eclipse-temurin:21-jre-noble AS game
+# A hotfix's build: the code only, against the cache and generated tables the last release kept (release.sh hotfix
+# refuses anything that changes those). Exported as a bare server.jar with --target hotfix-out.
+FROM eclipse-temurin:21-jdk-noble AS hotfix
+WORKDIR /src
+COPY . .
+RUN --mount=type=cache,target=/root/.gradle --mount=type=cache,target=/stash \
+    cp deploy/uk/world.yml game.yml \
+    && chmod +x gradlew \
+    && rev=$(sed -n 's/^revision: *//p' game.yml) && kept=/stash/cache-$rev \
+    && { [ -f "$kept/ready" ] && [ -d "$kept/generated" ] || { echo "nothing kept from a release yet: release once first"; exit 1; }; } \
+    && mkdir -p .data/cache .data/gamevals-binary api/generated/src \
+    && cp -a "$kept/cache/." .data/cache/ && cp -a "$kept/gamevals-binary/." .data/gamevals-binary/ \
+    && cp -a "$kept/generated/." api/generated/src/ \
+    && ./gradlew :server:app:shadowJar --no-daemon -Dorg.gradle.jvmargs=-Xmx3g \
+        -Pkotlin.compiler.execution.strategy=in-process --max-workers=2 \
+    && mkdir -p /out && cp server/app/build/libs/server.jar /out/server.jar
+
+FROM scratch AS hotfix-out
+COPY --from=hotfix /out/server.jar /server.jar
+
+# The JetBrains Runtime: OpenJDK 21 that can also redefine classes structurally (-XX:+AllowEnhancedClassRedefinition),
+# so a hotfix can add methods and classes, not only change method bodies.
+FROM ubuntu:noble AS jbr
+ADD https://cache-redirector.jetbrains.com/intellij-jbr/jbr-21.0.8-linux-x64-b1038.73.tar.gz /tmp/jbr.tgz
+RUN echo "8083809defe27fca376d03d1b127a43f1b70807216903429cfc8a5bdd91d0f76a57803fb5ec40e165f214eeac95cd740dc64d8a2cb76e623896ca7b4ef96a018  /tmp/jbr.tgz" | sha512sum -c \
+    && mkdir -p /opt/jbr && tar xzf /tmp/jbr.tgz -C /opt/jbr --strip-components=1 && rm /tmp/jbr.tgz
+
+FROM ubuntu:noble AS game
+COPY --from=jbr /opt/jbr /opt/jbr
+ENV JAVA_HOME=/opt/jbr PATH=/opt/jbr/bin:$PATH
 RUN useradd --system --uid 10001 --home-dir /srv/tob --create-home tob
 WORKDIR /srv/tob
 RUN mkdir -p /srv/tob/state && chown tob:tob /srv/tob/state
-COPY --from=build --chown=tob:tob /src/server/app/build/libs/server.jar /src/game.yml ./
+COPY --from=build --chown=tob:tob /src/server/app/build/libs/server.jar /src/game.yml /out/hotfix-agent.jar ./
 COPY --from=build --chown=tob:tob /src/.data ./.data
 COPY --from=build /out/relay /opt/relay
 COPY --chmod=755 deploy/uk/entrypoint.sh /usr/local/bin/entrypoint.sh

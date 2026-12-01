@@ -3,6 +3,8 @@
 # restarts the UK world and purges cache-uk.osrstob.com so browser players get the new cache. "release" gives
 # players a 15 minute in-game countdown before the restart, with the message as the reason; "release-now" doesn't.
 # release.sh notice <message-base64>: broadcasts the message in game.
+# release.sh hotfix [ref] [message-base64]: swaps [ref]'s changed classes into the running world, nobody logged out
+# (tools/hotfix-agent); refuses anything a class swap can't carry (the cache, resources, static data, fields).
 # Run on the server as root; the GitHub key's forced command passes its arguments as SSH_ORIGINAL_COMMAND.
 set -euo pipefail
 
@@ -73,6 +75,7 @@ $reason"; then
     done
     $compose logs --since "$started" game | grep -E "Modulus for server.json|Server ready in" || {
         echo "The server didn't report ready in 5 minutes: $compose logs game" >&2; exit 1; }
+    git -C dev rev-parse HEAD > /opt/tob/running.ref
 
     if [ -n "${CF_API_TOKEN:-}" ] && [ -n "${CF_ZONE_ID:-}" ]; then
         curl -fsS -X POST "https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID/purge_cache" \
@@ -85,9 +88,62 @@ $reason"; then
     fi
 }
 
+# the build release() would make, but swapped into the running world class by class instead of restarting it
+hotfix() {
+    local ref=${1:-main} reason src compose running work name result
+    reason=$(decode "${2:-}")
+    [[ $ref =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "bad ref: $ref" >&2; exit 1; }
+    cd /opt/tob
+    [ -s running.ref ] || { echo "no record of what's running: release once first" >&2; exit 1; }
+    running=$(cat running.ref)
+
+    git -C dev fetch -q origin
+    git -C dev checkout -q --detach "origin/$ref" 2>/dev/null || git -C dev checkout -q --detach "$ref"
+    echo "Hotfixing $(git -C dev log --oneline -1) over ${running:0:8}"
+    local blocked
+    blocked=$(git -C dev diff --name-only "$running" HEAD -- | grep -E '(^|/)pack/|gamevals\.toml$|^or-cache/|^\.data/|^deploy/|^web/relay/|\.gradle\.kts$|^gradle' || true)
+    if [ -n "$blocked" ]; then
+        echo "Not hotfixable (the cache or the build changed), release instead:" >&2
+        printf '  %s\n' $blocked >&2
+        exit 3
+    fi
+
+    src=dev
+    if [ -x dev/scripts/export-public.sh ]; then dev/scripts/export-public.sh /opt/tob/build HEAD; src=build; fi
+    compose=$(compose_for "$src")
+    [ -n "$($compose ps -q --status running game 2>/dev/null)" ] || { echo "The world isn't running" >&2; exit 1; }
+
+    work=$(mktemp -d)
+    trap 'rm -rf "$work"' RETURN
+    DOCKER_BUILDKIT=1 docker build -f "/opt/tob/$src/deploy/uk/Dockerfile" --target hotfix-out -o "type=local,dest=$work/new" "/opt/tob/$src"
+    $compose exec -T game cat /srv/tob/server.jar > "$work/running.jar"
+    mkdir -p "$work/applied"
+    $compose exec -T game sh -c 'cd /srv/tob/state/hotfix 2>/dev/null && tar -cf - applied || tar -cf - -T /dev/null' | tar -xf - -C "$work"
+    docker run --rm -v "$work:/w" -v "/opt/tob/$src/tools/hotfix-agent/src:/t:ro" eclipse-temurin:21-jdk-noble \
+        java /t/org/rsmod/hotfix/HotfixDiff.java /w/running.jar /w/applied /w/new/server.jar /w/hotfix.jar || exit $?
+
+    name="hotfix-$(date -u +%Y%m%d%H%M%S)"
+    $compose exec -T game sh -c "mkdir -p /srv/tob/state/hotfix/incoming && cat > /srv/tob/state/hotfix/incoming/$name.jar" < "$work/hotfix.jar"
+    $compose exec -T game touch "/srv/tob/state/hotfix/incoming/$name.go"
+    for _ in $(seq 1 60); do
+        result=$($compose exec -T game cat "/srv/tob/state/hotfix/incoming/$name.result" 2>/dev/null || true)
+        [ -n "$result" ] && break
+        sleep 1
+    done
+    echo "Agent: ${result:-no answer in 60 seconds}"
+    case "$result" in
+        ok*)
+            git -C dev rev-parse HEAD > /opt/tob/running.ref
+            [ -n "$reason" ] && signal notice "A hotfix for $reason has been deployed. - Server Agent" && echo "Broadcast the hotfix notice."
+            ;;
+        *) exit 1 ;;
+    esac
+}
+
 main() {
     case "${1:-release}" in
         notice) notice "${2:-}" ;;
+        hotfix) hotfix "${2:-}" "${3:-}" ;;
         release-now) release no "${2:-}" "${3:-}" ;;
         release) release yes "${2:-}" "${3:-}" ;;
         *) release yes "$1" "${2:-}" ;;

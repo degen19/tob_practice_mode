@@ -55,7 +55,10 @@ Actions -> "UK - release" (`deploy/uk/README.md`). The owner's rules for release
 - **Cold fix** (needs a restart, a launcher reopen or a browser refresh): mode `release`. Players get a 15 minute
   in-game countdown. The message is the reason, e.g. `Fixes Maiden blood spawns`; the server adds the rest and ends it
   with "- Server Agent".
-- **Hot fix** (live without a restart): mode `notice`, message `A hot fix for <X> has been deployed. - Server Agent`.
+- **Hot fix** (live without a restart): mode `hotfix`, message `<X>` (the world says "A hotfix for <X> has been
+  deployed. - Server Agent"). It swaps the changed classes into the running world; when the change can't be swapped
+  (cache, resources, static data, new fields) it says why and changes nothing, and that fix is a `release`.
+- Fetch every branch: the clone's fetch refspec was main-only until 1 Dec, which hid every room push.
 - The owner may write his own messages for fixes he pushes.
 
 ## verzikSim.JS
