@@ -105,7 +105,8 @@ If OpenRS2 is unreachable from your workspace, tell the owner. The Admin has a w
 
 - **Queued for the next release, the owner's call when (1 Dec: "wait for a larger batch").** On main, not yet on
   the UK world or the owner's PC: Maiden's auto drains no stats in the tomato's freeze practices (11da3f1a). Lobby statues and Mr. Mordaut's forms no longer wander (tob_lobby.toml: defaultMode None and wanderRange 0 on
-  every form; a cache change, so players restart their client).
+  every form; a cache change, so players restart their client). Return to lobby on the vyrewatch and on Verzik works again with a ranged or
+  magic weapon on (a non-Attack op2 no longer starts combat from range).
   Still open before the batch: Mr. Mordaut's Switch mode flips twice per click on the UK world (two messages, same
   tick; `::tob mode` flips once), and the lobby statues keep animating with it.
 - **Barriers and the "ready to fight?" prompt, every room (the owner, 29 Nov; the lobby agent, who owns
