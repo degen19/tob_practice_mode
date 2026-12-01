@@ -848,9 +848,9 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val HIT_TRACE = System.getenv("TOB_HIT_TRACE") != null
         val FATE_TRACE = System.getenv("TOB_TRIO_TRACE") != null
         const val BIG_LIFE = 53
-        const val BIG_BOOM_TICKS = 3
+        const val BIG_BOOM_TICKS = 2
         const val DETONATE_TICKS = 2
-        const val BIG_DEATH = 6
+        const val BIG_DEATH = 7
         const val SMALL_DEATH = 2
         const val SMALL_BOOM = 18
         const val BIG_BOOM = 21
