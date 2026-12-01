@@ -79,3 +79,13 @@ walk-in is tuned on the old hold somewhere; retune it so the crew keeps Blert's 
 ## From the owner (30 Nov 17:43, via Admin): stalls hold movement at Maiden too
 SBS (and the other stalls: NPC Contact, commorb, humidify, hunter kit) now stop you moving in Maiden's room as at
 Bloat (`SoloRaidScript.STALL_ROOMS`, `StallRules`). Check your bots' SBS barrage pathing still works with that.
+
+## For the Admin: 4s freeze practice split (the owner, 1 Dec) - release after the build is fixed
+The owner's ask: "Notify admin to release this after fixing build." Main at 032249e5 doesn't compile
+(`SoloRaidScript.kt:136`, `::setprayer` calls the internal `statMap.getBaseLevel`), so this branch's freeze-practice
+commit isn't compiled or tested here. Once main builds, build it, try both 4s choices in the tomato's Maiden freeze
+practice, and ship it.
+- The splits are N1 + S2, or S1 + N2 + the 3s and 4s; the bot freezes the other one. Choosing S1 and N2 gave the bot
+  N1, S2 and every 3 and 4 (the owner's video: it barraged the 3s and 4s as they came in).
+- `MaidenSolo.BOT_FREEZES_FOR_S1_N2` is now just N1 and S2. The menu names both sides
+  (`RottenTomatoScript.kt`, a shared file: three menu strings).

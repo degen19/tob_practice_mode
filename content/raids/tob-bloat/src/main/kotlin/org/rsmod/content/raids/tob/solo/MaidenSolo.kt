@@ -635,7 +635,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         /** 4s freeze practice: the tick after a set comes in that Blert's 4s freezers most often barrage each spot. */
         val BOT_FREEZE_TICKS = mapOf("N1" to 1, "N2" to 2, "N3" to 7, "N4a" to 6, "N4b" to 11, "S1" to 11, "S2" to 16, "S3" to 16, "S4a" to 16, "S4b" to 16)
         val BOT_FREEZES_FOR_N1_S2 = setOf("S1", "N2", "N3", "S3", "N4a", "N4b", "S4a", "S4b")
-        val BOT_FREEZES_FOR_S1_N2 = setOf("N1", "S2", "N3", "S3", "N4a", "N4b", "S4a", "S4b")
+        val BOT_FREEZES_FOR_S1_N2 = setOf("N1", "S2")
         const val BARRAGE_FREEZE_TICKS = 32
         const val BOT_SOUND_RADIUS = 10
         const val THRALL_SLACK = 3
