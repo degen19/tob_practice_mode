@@ -27,8 +27,8 @@ import kotlin.math.max
  *   that player does hurts it - every hit of theirs shows its shield and a blue 0 (Blert's mechanics guide).
  * - A flicker changes style halfway down its lane (5 ticks in), and again 2 ticks later to its last style.
  * - A big one splits into two small ones of random styles when it dies, killed or gone off. Every nylocas explodes
- *   52 ticks after it spawns (a big one 53), hurting anyone next to it.
- * - A pillar that falls hurts you for up to 50, and the nylocas that were on it come for you. When all four are down
+ *   52 ticks after it spawns (a big one 53), hurting anyone next to it (a big one: the 4x4 reaching 2 tiles west and south of its south-west tile).
+ * - A pillar that falls hurts you for 25 to 35, and the nylocas that were on it come for you. When all four are down
  *   the game wipes the room; for practice the waves carry on and Vasilias still comes.
  * - Vasilias drops in 16 ticks after the last nylocas goes (a 2-tick descent), melee first, and goes for one of the party
  *   straight away; every 10 ticks he changes to another style.
@@ -425,7 +425,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
                 npc.anim(NyloLooks.detonateSeq(n.style))
                 gfx(NyloLooks.detonateGfx(n.style), here)
                 val max = if (n.big) BIG_BOOM else SMALL_BOOM
-                for (q in party) if (boxDist(real(q.coords).x, real(q.coords).z, here.x, here.z, here.x + n.size - 1, here.z + n.size - 1) <= 1) hurt(q, rand(0, max), source = npc).also { if (FATE_TRACE) println("nyloboom ${q.username} t$t w${n.wave} $it") }
+                for (q in party) if (inBoom(real(q.coords), here, n.big)) hurt(q, rand(0, max), source = npc).also { if (FATE_TRACE) println("nyloboom ${q.username} t$t w${n.wave} $it") }
             }
             if (t - n.exploding >= (if (n.big) BIG_BOOM_TICKS else DETONATE_TICKS)) {
                 despawn(npc)
@@ -576,6 +576,11 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
                 CoordGrid(pc.x - i, pc.z + 1, 0),
             )
         }
+
+    private fun inBoom(c: CoordGrid, sw: CoordGrid, big: Boolean): Boolean {
+        val reach = if (big) BIG_BOOM_REACH else 1
+        return c.x - sw.x in -reach..1 && c.z - sw.z in -reach..1
+    }
 
     private fun chebyshev(a: CoordGrid, b: CoordGrid): Int = maxOf(abs(a.x - b.x), abs(a.z - b.z))
 
@@ -863,6 +868,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val SMALL_DEATH = 2
         const val SMALL_BOOM = 18
         const val BIG_BOOM = 21
+        const val BIG_BOOM_REACH = 2
         const val SMALL_MAX = 17
         const val BIG_MAX = 24
         const val NYLO_SPEED = 4
@@ -897,7 +903,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val PILLAR_HIT_MIN = 0
         const val PILLAR_HIT_MAX = 2
         const val PILLAR_FALL_MIN = 25
-        const val PILLAR_FALL_MAX = 50
+        const val PILLAR_FALL_MAX = 35
         const val BOSS_SPAWNING = "npc.nylocas_boss_spawning"
         const val BOSS_X = 3293
         const val BOSS_Y = 4246
