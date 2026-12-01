@@ -201,6 +201,31 @@ id = "varp.tob_party_spec_target_7"
 scope = "Temp"
 transmit = "OnSetAlways"
 
+[[varp]]
+id = "varp.tob_party_veng_0"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_veng_1"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_veng_2"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_veng_3"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_veng_4"
+scope = "Temp"
+transmit = "OnSetAlways"
+
 # RuneLite Special Attack Counter's weapons (SpecialWeapon, 1.13.7) by their index there: the clients read the index.
 [[enum]]
 isServerOnly = true

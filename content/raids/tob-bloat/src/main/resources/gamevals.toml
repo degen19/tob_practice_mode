@@ -162,6 +162,11 @@ tob_party_spec_target_4 = 7944
 tob_party_spec_target_5 = 7945
 tob_party_spec_target_6 = 7946
 tob_party_spec_target_7 = 7947
+tob_party_veng_0 = 7950
+tob_party_veng_1 = 7951
+tob_party_veng_2 = 7952
+tob_party_veng_3 = 7953
+tob_party_veng_4 = 7954
 
 [gamevals.varbit]
 tob_lobby_entry = 64630

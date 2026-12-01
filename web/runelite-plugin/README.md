@@ -14,6 +14,9 @@ Everything else players get from their own RuneLite and Plugin Hub plugins.
   with each raider's share in the tooltip, and spec drops, as RuneLite's Special Attack Counter shows them (its
   thresholds too). RuneLite's own counter only sees yours without a party, so turn it off. From the
   `tob_party_spec_*` varps (7930-7947).
+- **Party Status** (its own settings section): Party's vengeance icon over every raider (and bot) who has it up, with its
+  Show vengeance and Show on self settings. RuneLite's Party only sees a party you've made. From the `tob_party_veng_*`
+  varps (7950-7954).
 
 ## How it ships
 

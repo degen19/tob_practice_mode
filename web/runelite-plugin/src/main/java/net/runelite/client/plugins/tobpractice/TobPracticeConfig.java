@@ -200,4 +200,35 @@ public interface TobPracticeConfig extends Config
 	{
 		return 0;
 	}
+
+	@ConfigSection(
+		name = "Party Status",
+		description = "RuneLite's Party player status overlay for every raider, without a party",
+		position = 3
+	)
+	String PARTY_STATUS = "partyStatus";
+
+	@ConfigItem(
+		keyName = "statusOverlayVeng",
+		name = "Show vengeance",
+		description = "Show vengeance status (active/inactive) of raiders on the player model (turn off RuneLite's Party one in the raid, it only sees your party)",
+		section = PARTY_STATUS,
+		position = 0
+	)
+	default boolean statusOverlayVeng()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "statusOverlayRenderSelf",
+		name = "Show on self",
+		description = "Show above activated status overlays on your local player.",
+		section = PARTY_STATUS,
+		position = 1
+	)
+	default boolean statusOverlayRenderSelf()
+	{
+		return true;
+	}
 }

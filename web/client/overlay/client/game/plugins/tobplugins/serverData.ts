@@ -50,3 +50,13 @@ export function decodePartySpec(value: number): PartySpec | undefined {
 export function decodeSpecTarget(value: number, serial: number): number | undefined {
     return ((value >>> 16) & 0xf) === serial ? value & 0xffff : undefined;
 }
+
+/** tob_party_veng_0 .. 4: who in the room has vengeance up, each a player index + 1 (0 for none). */
+export const PARTY_VENG_VARPS: readonly number[] = Array.from({ length: 5 }, (_, i) => 7950 + i);
+
+/** The player indices the vengeance varps name. */
+export function decodeVengeance(values: readonly number[]): Set<number> {
+    const out = new Set<number>();
+    for (const v of values) if (v > 0) out.add((v - 1) & 0x7ff);
+    return out;
+}

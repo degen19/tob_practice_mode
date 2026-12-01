@@ -708,6 +708,22 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     }
 
     /**
+     * Vengeance: who in the room has it up, as `tob_party_veng_*` (each a player index + 1, 0 for none, lowest first),
+     * to everyone in the room; a varp is only written when it changes.
+     */
+    fun sendVengeance() {
+        val viewers = (listOf(owner) + helpers + watchers).distinct().filter { it.isSlotAssigned && contains(it.coords) }
+        if (viewers.isEmpty()) return
+        val up = (listOf(owner) + helpers).distinct()
+            .filter { it.isSlotAssigned && contains(it.coords) && it.vars["varbit.vengeance_rebound"] == 1 }
+            .map { it.slotId + 1 }.sorted()
+        for ((i, varp) in PARTY_VENG_VARPS.withIndex()) {
+            val value = up.getOrElse(i) { 0 }
+            for (v in viewers) if (v.vars[varp] != value) org.rsmod.api.player.vars.VarPlayerIntMapSetter.set(v, varp, value)
+        }
+    }
+
+    /**
      * Spec icons: a special attack from one of RuneLite's Special Attack Counter weapons that did damage, as a pair of
      * `tob_party_spec_*` varps: bits 0-10 the attacker's player index, 11-21 the damage, 22-25 the weapon (its index
      * in the counter), 26-29 a serial; and `tob_party_spec_target_*`: bits 0-15 the NPC's index, 16-19 the serial.

@@ -39,11 +39,12 @@ import java.util.Map;
  * nylocas, it's marked dead (NPC.setDead, which Nyloer reads) and no longer drawn or clicked on this screen.
  * Predicted Hits: the damage each raider (or bot) throws on a tick shows over their head as their XP drop comes.
  * Special Attack Counter: every raider's specs on the boss, counted per weapon in infoboxes, with spec drops.
+ * Party Status: Party's vengeance icon over every raider who has it up.
  */
 @PluginDescriptor(
 	name = "ToB Practice",
-	description = "ToB Practice server features: Nylo Death Indicators, Predicted Hits and the raid's spec counter",
-	tags = {"tob", "theatre", "nylo", "nylocas", "death", "indicators", "predicted", "hit", "party"}
+	description = "ToB Practice server features: Nylo Death Indicators, Predicted Hits, the raid's spec counter and vengeance",
+	tags = {"tob", "theatre", "nylo", "nylocas", "death", "indicators", "predicted", "hit", "party", "vengeance"}
 )
 public class TobPracticePlugin extends Plugin
 {
@@ -67,6 +68,9 @@ public class TobPracticePlugin extends Plugin
 
 	@Inject
 	private PredictedHitsOverlay predictedHitsOverlay;
+
+	@Inject
+	private PartyStatusOverlay partyStatusOverlay;
 
 	private final PredictedHits predictedHits = new PredictedHits();
 
@@ -111,6 +115,7 @@ public class TobPracticePlugin extends Plugin
 		renderCallbackManager.register(renderCallback);
 		overlayManager.add(predictedHitsOverlay);
 		overlayManager.add(specDropOverlay);
+		overlayManager.add(partyStatusOverlay);
 		clientThread.invoke(this::baseline);
 	}
 
@@ -120,6 +125,7 @@ public class TobPracticePlugin extends Plugin
 		renderCallbackManager.unregister(renderCallback);
 		overlayManager.remove(predictedHitsOverlay);
 		overlayManager.remove(specDropOverlay);
+		overlayManager.remove(partyStatusOverlay);
 		clientThread.invoke(this::clearSpecs);
 		clientThread.invoke(this::reviveAll);
 	}
@@ -149,6 +155,25 @@ public class TobPracticePlugin extends Plugin
 	PredictedHits predictedHits()
 	{
 		return predictedHits;
+	}
+
+	/** The player indices of the raiders with vengeance up (tob_party_veng_*). */
+	Set<Integer> vengeance()
+	{
+		Set<Integer> out = new java.util.HashSet<>();
+		if (client.getGameState() != GameState.LOGGED_IN)
+		{
+			return out;
+		}
+		for (int i = 0; i < ServerData.PARTY_VENG_COUNT; i++)
+		{
+			int index = ServerData.vengIndex(client.getVarpValue(ServerData.PARTY_VENG_FIRST + i));
+			if (index >= 0)
+			{
+				out.add(index);
+			}
+		}
+		return out;
 	}
 
 	private void reviveAll()

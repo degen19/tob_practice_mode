@@ -93,7 +93,12 @@ constructor(
         SoloBarrier.onStarted = { room -> followIn(room) }
         SoloBarrier.partyOf = { p -> raids.partyOf?.invoke(p) }
         if (System.getenv("TOB_NODEATH") != null) org.rsmod.api.player.PracticeSettings.noDeaths = true
-        onEvent<GameLifecycle.LateCycle> { for (room in raids.byOwner.values) room.sendThrownHits() }
+        onEvent<GameLifecycle.LateCycle> {
+            for (room in raids.byOwner.values) {
+                room.sendThrownHits()
+                room.sendVengeance()
+            }
+        }
         onEvent<GameLifecycle.StartCycle> {
             for (room in raids.byOwner.values) room.noteSpecialEnergy()
             for (p in raids.teleportedOut.toList()) if (p.isSlotAssigned) returnToLobby(p)

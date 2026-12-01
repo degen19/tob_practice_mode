@@ -42,3 +42,7 @@ internal const val PARTY_SPEC_SERIAL_MAX = 0xf
 internal val SPECIAL_COUNTER_WEAPONS: Map<Int, Int> by lazy {
     tob_special_counter_weapons.backing.entries.associate { it.key.id to checkNotNull(it.value) }
 }
+
+/** tob_party_veng_0 .. 4: who in the room has vengeance up (SERVER_DATA.md). */
+internal val PARTY_VENG_VARPS =
+    listOf("varp.tob_party_veng_0", "varp.tob_party_veng_1", "varp.tob_party_veng_2", "varp.tob_party_veng_3", "varp.tob_party_veng_4")

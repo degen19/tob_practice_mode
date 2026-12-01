@@ -11,6 +11,8 @@ final class ServerData
 	static final int PARTY_SPEC_FIRST = 7930;
 	static final int PARTY_SPEC_TARGET_FIRST = 7940;
 	static final int PARTY_SPEC_COUNT = 8;
+	static final int PARTY_VENG_FIRST = 7950;
+	static final int PARTY_VENG_COUNT = 5;
 
 	private ServerData()
 	{
@@ -90,5 +92,16 @@ final class ServerData
 	static int specTarget(int targetValue, int serial)
 	{
 		return ((targetValue >>> 16) & 0xf) == serial ? targetValue & 0xffff : -1;
+	}
+
+	static boolean isPartyVeng(int varp)
+	{
+		return varp >= PARTY_VENG_FIRST && varp < PARTY_VENG_FIRST + PARTY_VENG_COUNT;
+	}
+
+	/** A vengeance varp's player index, or -1 for none. */
+	static int vengIndex(int value)
+	{
+		return value > 0 ? (value - 1) & 0x7ff : -1;
 	}
 }
