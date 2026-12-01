@@ -111,7 +111,6 @@ class SoloRaids {
             setEntry(p, entry)
             p.mes(if (entry) "The Theatre is now on Entry mode: weaker bosses, unlimited deaths." else "The Theatre is now on Normal mode.")
         }
-        onModeSwitch?.invoke(entry)
         val room = byOwner[player.username] ?: return
         travel?.invoke(player, room.id, null)
     }
@@ -128,9 +127,6 @@ class SoloRaids {
 
     /** Set by the lobby's parties: the online members of [Player]'s party, leader first (null when they're on their own). */
     var partyOf: ((Player) -> List<Player>?)? = null
-
-    /** Set by the lobby: someone has switched mode (true: to Entry), for the bosses round the hall to show it. */
-    var onModeSwitch: ((Boolean) -> Unit)? = null
 
     /** Set by [SoloRaidScript]: take a player to a room (closing the one they're in); pass the script's access from inside one. */
     var travel: ((Player, TobRoom, ProtectedAccess?) -> Unit)? = null

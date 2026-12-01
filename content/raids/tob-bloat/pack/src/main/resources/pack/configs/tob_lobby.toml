@@ -195,6 +195,43 @@ models = ["models.tob_lobby_verzik_live"]
 standAnim = "seq.tob_lobby_verzik_rising"
 walkAnim = "seq.tob_lobby_verzik_rising"
 
+# Each boss as each player sees it, by their party's mode: frozen mid-fight on Normal, resting on Entry.
+[[npc]]
+id = "npc.tob_lobby_maiden_mode"
+inherit = "npc.tob_lobby_maiden"
+multiVarBit = "varbit.tob_lobby_entry"
+transforms = ["npc.tob_lobby_maiden", "npc.tob_lobby_maiden_resting"]
+
+[[npc]]
+id = "npc.tob_lobby_bloat_mode"
+inherit = "npc.tob_lobby_bloat"
+multiVarBit = "varbit.tob_lobby_entry"
+transforms = ["npc.tob_lobby_bloat", "npc.tob_lobby_bloat_resting"]
+
+[[npc]]
+id = "npc.tob_lobby_nylocas_mode"
+inherit = "npc.tob_lobby_nylocas"
+multiVarBit = "varbit.tob_lobby_entry"
+transforms = ["npc.tob_lobby_nylocas", "npc.tob_lobby_nylocas_resting"]
+
+[[npc]]
+id = "npc.tob_lobby_sotetseg_mode"
+inherit = "npc.tob_lobby_sotetseg"
+multiVarBit = "varbit.tob_lobby_entry"
+transforms = ["npc.tob_lobby_sotetseg", "npc.tob_lobby_sotetseg_resting"]
+
+[[npc]]
+id = "npc.tob_lobby_xarpus_mode"
+inherit = "npc.tob_lobby_xarpus"
+multiVarBit = "varbit.tob_lobby_entry"
+transforms = ["npc.tob_lobby_xarpus", "npc.tob_lobby_xarpus_resting"]
+
+[[npc]]
+id = "npc.tob_lobby_verzik_mode"
+inherit = "npc.tob_lobby_verzik"
+multiVarBit = "varbit.tob_lobby_entry"
+transforms = ["npc.tob_lobby_verzik", "npc.tob_lobby_verzik_resting"]
+
 [[npc]]
 id = "npc.tob_lobby_teacher"
 inherit = "npc.pattern_teacher"
