@@ -31,8 +31,15 @@ players group together. Nothing runs on the host per player beyond the game serv
 - Play in browser is hidden for launch (the owner's call): `server.json`'s `browser` fields are empty, so the site
   deploy builds no `play/`. Put them back (`wss://play-uk.osrstob.com`, `https://cache-uk.osrstob.com`) when the
   client is ready. The owner found it slow and buggy in the lobby (videos in the Admin's chat, 1 Dec 01:40-01:48).
-- Ground Markers marks a tile on shift + left-click. It must be shift + right-click only, as in RuneLite: shift-click
-  is how Menu Entry Swapper players force Walk here.
+- Ground Markers marked a tile on shift + left-click. Fixed (1 Dec): its options now sit below Walk here, so
+  shift + left-click walks (Menu Entry Swapper's forced walk) and the options are only in the shift + right-click menu.
+- Live builds drop `console.log`/`console.debug` (craco's Terser `pure_funcs`): the scene code logged every loc and
+  chunk, about 12,000 lines from login to the lobby, and the browser keeps each logged object alive for DevTools.
+- Local test stack (Admin, 1 Dec): login to lobby in about 11 s, Maiden's room loads in about 3 s. Still to do: the
+  client asks the relay's host for `/api/world-info`, `/api/login-screen`, `/api/item-prices` and
+  `/api/item-alchemy` (TSPS server endpoints our relay doesn't have; harmless but noisy), and these packets aren't
+  translated yet: `CAM_RESET`, `MINIMAP_TOGGLE`, `RESET_ANIMS`, `HIDELOCOPS`, `VARP_RESET`, the friend and ignore
+  lists, `WORLDENTITY_INFO_V7`.
 - The UK cache host serves a defragmented copy (`web/client/scripts/defrag-cache.mjs`): the sparse loader's range
   spans assume each group is contiguous, and an incrementally built cache isn't ("Sector index id mismatch").
 - Launcher 1.0.1: RuneLite 1.13's saved Jagex logins (`SessionStore`) read as empty and are never written, so the

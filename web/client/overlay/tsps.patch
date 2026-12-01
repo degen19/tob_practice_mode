@@ -1,3 +1,21 @@
+diff --git a/client/craco.config.js b/client/craco.config.js
+index 5f064519..7d50003f 100644
+--- a/client/craco.config.js
++++ b/client/craco.config.js
+@@ -164,6 +164,13 @@ module.exports = {
+             };
+ 
+             webpackConfig.optimization.minimizer.push(new JsonMinimizerPlugin());
++            // The scene code logs every loc and chunk (thousands of lines per region): the browser keeps each logged
++            // object alive for DevTools, so live builds drop console.log/debug and keep warnings and errors.
++            for (const minimizer of webpackConfig.optimization.minimizer) {
++                const terser = minimizer?.options?.minimizer?.options;
++                if (minimizer.constructor.name !== "TerserPlugin" || !terser) continue;
++                terser.compress = { ...(terser.compress ?? {}), pure_funcs: ["console.log", "console.debug"] };
++            }
+             webpackConfig.ignoreWarnings = [
+                 ...(webpackConfig.ignoreWarnings ?? []),
+                 (warning) =>
 diff --git a/client/game/GameContainer.tsx b/client/game/GameContainer.tsx
 index 39301b69..b547177e 100644
 --- a/client/game/GameContainer.tsx
@@ -151,6 +169,20 @@ index f8742d37..e2860e8e 100644
      }),
      fpsLimit: ConfigItem({
          name: "FPS limit",
+diff --git a/client/game/plugins/groundmarkers/GroundMarkerPlugin.ts b/client/game/plugins/groundmarkers/GroundMarkerPlugin.ts
+index 417f026f..a893a0c3 100644
+--- a/client/game/plugins/groundmarkers/GroundMarkerPlugin.ts
++++ b/client/game/plugins/groundmarkers/GroundMarkerPlugin.ts
+@@ -235,7 +235,8 @@ export class GroundMarkerPlugin extends Plugin {
+             color.subEntries = submenu;
+             added.push(color);
+         }
+-        return [...entries.slice(0, walkIndex), ...added, ...entries.slice(walkIndex)];
++        // Below "Walk here", never the left-click: Shift + left-click must still walk (Menu Entry Swapper's forced walk).
++        return [...entries.slice(0, walkIndex + 1), ...added, ...entries.slice(walkIndex + 1)];
+     }
+ 
+     private entry(option: string, onClick: () => void): SimpleMenuEntry {
 diff --git a/client/network/serverConnection/connection/init.ts b/client/network/serverConnection/connection/init.ts
 index dc4f0e09..ef8519d7 100644
 --- a/client/network/serverConnection/connection/init.ts
@@ -404,6 +436,89 @@ index 64f3932f..537cc668 100644
  
  type View = { kind: "list" } | { kind: "client" } | { kind: "plugin"; pluginClass: PluginClass };
  
+diff --git a/client/tests/ground-markers.test.ts b/client/tests/ground-markers.test.ts
+index 9611711c..1478c798 100644
+--- a/client/tests/ground-markers.test.ts
++++ b/client/tests/ground-markers.test.ts
+@@ -92,48 +92,48 @@ async function main(): Promise<void> {
+     assert.equal(world(54, 50).length, 2, "nothing without Shift");
+     ClientState.setKeybindState(81, true);
+     let menu = world(54, 50);
+-    assert.deepEqual(menu.map((e) => `${e.option} ${e.target}`), ["Mark Tile", "Walk here ", "Cancel "], "just above Walk here");
++    assert.deepEqual(menu.map((e) => `${e.option} ${e.target}`), ["Walk here ", "Mark Tile", "Cancel "], "below Walk here: Shift + left-click still walks");
+     ClientState.setKeybindState(82, true);
+     assert.deepEqual(world(54, 50).map((e) => e.option), ["Walk here", "Cancel"], "Ctrl+Shift keeps Walk here on top, for the staff teleport");
+     ClientState.setKeybindState(82, false);
+-    menu[0].onClick!();
++    menu[1].onClick!();
+     assert.equal(config.getConfiguration(GROUP, "region_12850"), '[{"regionId":12850,"regionX":22,"regionY":18,"z":0,"color":"#FFFFFF00"}]',
+         "saved as RuneLite saves it, in the marker colour");
+     assert.equal(plugin.points.length, 1);
+ 
+     menu = world(54, 50);
+-    assert.deepEqual(menu.map((e) => e.option), ["Unmark", "Label", "Color", "Walk here", "Cancel"]);
+-    assert.deepEqual(menu[2].subEntries!.map((e) => e.option), ["Pick"], "one tile: no Reset all, no other colours");
++    assert.deepEqual(menu.map((e) => e.option), ["Walk here", "Unmark", "Label", "Color", "Cancel"]);
++    assert.deepEqual(menu[3].subEntries!.map((e) => e.option), ["Pick"], "one tile: no Reset all, no other colours");
+ 
+     // Label: a chatbox text input, prefilled; empty clears it.
+-    menu[1].onClick!();
++    menu[2].onClick!();
+     let prompt = prompts.pop()!;
+     assert.deepEqual([prompt.kind, prompt.title, prompt.value], ["text", "Tile label", ""]);
+     prompt.onDone!("Safe spot");
+     assert.equal(plugin.getPoints(LUMBRIDGE)[0].label, "Safe spot");
+-    world(54, 50)[1].onClick!();
++    world(54, 50)[2].onClick!();
+     prompt = prompts.pop()!;
+     assert.equal(prompt.value, "Safe spot");
+     prompt.onDone!("");
+     assert.equal(plugin.getPoints(LUMBRIDGE)[0].label, undefined);
+ 
+     // A second tile, recoloured: colours in use, Pick, then Reset all (shown in that order).
+-    world(55, 50)[0].onClick!();
++    world(55, 50)[1].onClick!();
+     plugin.colorTile(plugin.getPoints(LUMBRIDGE)[1], 0xffff0000);
+     menu = world(54, 50);
+-    assert.deepEqual(menu[2].subEntries!.map((e) => e.option), ["<col=ff0000>Color", "Pick", "Reset all"]);
+-    menu[2].subEntries![0].onClick!();
++    assert.deepEqual(menu[3].subEntries!.map((e) => e.option), ["<col=ff0000>Color", "Pick", "Reset all"]);
++    menu[3].subEntries![0].onClick!();
+     assert.equal(plugin.getPoints(LUMBRIDGE).find((p) => p.regionX === 22)!.color, 0xffff0000, "a colour in use");
+-    world(54, 50)[2].subEntries!.find((e) => e.option === "Reset all")!.onClick!();
++    world(54, 50)[3].subEntries!.find((e) => e.option === "Reset all")!.onClick!();
+     assert.equal(prompts.at(-1)!.title, "Are you sure you want to reset the color of 2 tiles?");
+     answer("No");
+     assert.equal(plugin.getPoints(LUMBRIDGE)[1].color, 0xffff0000, "No leaves them");
+-    world(54, 50)[2].subEntries!.find((e) => e.option === "Reset all")!.onClick!();
++    world(54, 50)[3].subEntries!.find((e) => e.option === "Reset all")!.onClick!();
+     answer("Yes");
+     assert.ok(plugin.getPoints(LUMBRIDGE).every((p) => p.color === 0xffffff00), "Yes resets them to the marker colour");
+ 
+     // Drawing: the tile, fill and label, on the plane, within 32 tiles; the minimap when on.
+-    world(54, 50)[1].onClick!();
++    world(54, 50)[2].onClick!();
+     prompts.pop()!.onDone!("Here");
+     const [scene, minimap] = plugin.widgetOverlays() as any[];
+     let [shapes, texts] = JSON.parse(scene.signature());
+@@ -190,7 +190,7 @@ async function main(): Promise<void> {
+     assert.equal(messages.at(-1), "You have no ground markers to clear.");
+     await plugin.sharingManager.exportGroundMarkers();
+     assert.equal(messages.at(-1), "You have no ground markers to export.");
+-    world(54, 50)[0].onClick!();
++    world(54, 50)[1].onClick!();
+     plugin.sharingManager.promptForClear();
+     answer("Yes");
+     assert.equal(messages.at(-1), "1 ground marker was cleared.");
+@@ -211,7 +211,7 @@ async function main(): Promise<void> {
+     player.x = 6400 + 20;
+     player.y = 6400 + 26;
+     plugin.onGameTick();
+-    plugin.transformMenuEntries([{ option: "Walk here", target: "", mapX: 16 + 6, mapY: 24 + 2 }], { surface: "world", menu: true })[0].onClick!();
++    plugin.transformMenuEntries([{ option: "Walk here", target: "", mapX: 16 + 6, mapY: 24 + 2 }], { surface: "world", menu: true })[1].onClick!();
+     assert.deepEqual(plugin.getPoints(LUMBRIDGE).map((p) => [p.regionX, p.regionY]), [[22, 18]], "the template tile");
+     assert.deepEqual(plugin.points.map((p) => p.worldPoint), [{ x: 6422, y: 6426, plane: 0 }], "drawn at the copy");
+     const rotated = templates.map((plane) => plane.map((column) => column.slice()));
 diff --git a/client/tests/low-end-device.test.ts b/client/tests/low-end-device.test.ts
 index d8c28ee6..fbe96db7 100644
 --- a/client/tests/low-end-device.test.ts
