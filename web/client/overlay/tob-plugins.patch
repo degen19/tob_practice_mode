@@ -1,0 +1,20 @@
+diff --git a/client/runelite/client/plugins/index.ts b/client/runelite/client/plugins/index.ts
+index 601e02b..efa0fe3 100644
+--- a/client/runelite/client/plugins/index.ts
++++ b/client/runelite/client/plugins/index.ts
+@@ -80,6 +80,7 @@ import { migrateGroundItemsConfig } from "../../../game/plugins/grounditems/migr
+ import { TooltipPlugin } from "../ui/overlay/tooltip/TooltipOverlay";
+ import { OsrsTranslatePlugin } from "../../../game/plugins/osrstranslate/OsrsTranslatePlugin";
+ import { ConfigPlugin } from "./config/ConfigPlugin";
++import { TOB_PLUGINS } from "../../../game/plugins/tobplugins/TobPlugins";
+ import type { PluginClass } from "./Plugin";
+ 
+ /** Static core plugin list (RuneLite's `PluginManager.loadCorePlugins`). */
+@@ -164,6 +165,7 @@ export const CORE_PLUGINS: ReadonlyArray<PluginClass> = [
+     BugReportPlugin,
+     MouseHighlightPlugin,
+     WikiPlugin,
++    ...TOB_PLUGINS,
+     // Last: draws the tooltips the plugins above add (RuneLite's TooltipOverlay).
+     TooltipPlugin,
+ ];
