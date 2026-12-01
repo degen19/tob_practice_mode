@@ -1,0 +1,60 @@
+# The UK world (uk.osrstob.com)
+
+Contabo Cloud VPS 10, Portsmouth: 81.0.247.178, Ubuntu 24.04, 4 vCPU / 8 GB / 100 GB, daily Auto Backup.
+Root login with the owner's SSH key.
+
+| Container | What it is | Reached at |
+| --- | --- | --- |
+| `game` | The game server (the public build: no bot code), with the browser relay running beside it | `uk.osrstob.com:43594` (launcher), relay on `relay:43595` inside |
+| `cache` | `web/client/scripts/cache-host.mjs` serving the image's own cache | `cache:8090` inside |
+| `tunnel` | `cloudflared`, tunnel `tob-uk` | `play-uk.osrstob.com` -> `http://relay:43595`, `cache-uk.osrstob.com` -> `http://cache:8090` |
+
+The relay runs in the game's container because the server trusts a PROXY line (each browser player's address) only
+from loopback. Only 43594 and SSH are open on the server; the relay and the cache host are only reached through the
+tunnel.
+
+What outlives a rebuild is in the `tob-uk_state` volume: the RSA keys (so the modulus in `server.json` stays good),
+the database (accounts) and the room recordings. The world's `game.yml` is `world.yml` here.
+
+## First time
+
+```
+ssh root@81.0.247.178
+git clone https://github.com/degen19/tob_practice_mode.git /opt/tob/dev
+bash /opt/tob/dev/deploy/uk/setup.sh
+nano /opt/tob/.env        # TUNNEL_TOKEN= the token from Zero Trust -> Networks -> Tunnels -> tob-uk -> Overview
+bash /opt/tob/dev/deploy/uk/release.sh
+```
+
+`setup.sh` installs Docker (Ubuntu's own packages), adds a 4 GB swap file, opens SSH and 43594 in ufw and copies
+`env.example` to `/opt/tob/.env` (mode 600). The first `release.sh` takes about half an hour (it builds the cache
+from OpenRS2 and the whole server); later ones reuse Gradle's cache. It ends with the line
+`Modulus for server.json: ...`.
+
+## A release
+
+```
+ssh root@81.0.247.178 bash /opt/tob/dev/deploy/uk/release.sh        # main; or release.sh <branch or commit>
+```
+
+It fetches the repo, writes the public tree (`scripts/export-public.sh` into `/opt/tob/build`; once the server
+clones the public mirror instead, it builds the clone as it is), builds the images while the old world keeps
+running, swaps the containers (players are logged out), waits for "Server ready" and purges
+`cache-uk.osrstob.com` so browser players get the new cache. That purge needs `CF_API_TOKEN` and `CF_ZONE_ID` in
+`.env` (a token with only Zone -> Cache Purge -> Purge, on osrstob.com); without them it prints the dashboard step
+instead (Caching -> Configuration -> Custom Purge -> Hostname: `cache-uk.osrstob.com`).
+
+## Looking at it
+
+```
+cd /opt/tob/build/deploy/uk
+docker compose --env-file /opt/tob/.env ps
+docker compose --env-file /opt/tob/.env logs -f game
+docker compose --env-file /opt/tob/.env restart game      # a restart without a rebuild
+```
+
+## When the dev repo goes private
+
+The server can't fetch the dev repo once it's private. Point `/opt/tob/dev` at the public mirror
+(`git -C /opt/tob/dev remote set-url origin https://github.com/<owner>/<public repo>.git`); `release.sh` then builds it
+directly (the mirror has no export script).
