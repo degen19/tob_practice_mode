@@ -16,12 +16,6 @@ import org.rsmod.game.entity.Player
 public val sotetsegDropTable: RSDropTable<Player, DropRollItem> = RSDropTable(
     tableIdentifier = "Sotetseg Drops",
     npcs = npcs("npc.tob_sotetseg_combat", "npc.tob_sotetseg_combat_hard", "npc.tob_sotetseg_combat_story", "npc.tob_sotetseg_noncombat", "npc.tob_sotetseg_noncombat_hard", "npc.tob_sotetseg_noncombat_story"),
-    guaranteed = rsPlayerGuaranteedTable {
-        "obj.tob_book_sotetseg" count 1 condition { player ->
-            // Drops Need Manual: No longer dropped after reading the book.
-             true
-        }
-    },
     mainTable = rsPlayerWeightedTable(total = 400) {
         name("Sotetseg Drops")
         1 weight "obj.dorgesh_construction_bone" count 1
