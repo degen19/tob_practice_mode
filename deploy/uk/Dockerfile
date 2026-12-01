@@ -7,7 +7,7 @@ RUN --mount=type=cache,target=/root/.gradle \
     cp deploy/uk/world.yml game.yml \
     && chmod +x gradlew \
     && ./gradlew :or-cache:freshCache :or-cache:mergePluginGamevals :server:app:shadowJar generateRsa --no-daemon \
-        -Dorg.gradle.jvmargs=-Xmx3g -Pkotlin.compiler.execution.strategy=in-process \
+        -Dorg.gradle.jvmargs=-Xmx3g -Pkotlin.compiler.execution.strategy=in-process --max-workers=2 \
     && rm -rf .data/raw-cache .data/postgres .data/recordings .data/*.flag \
     && mkdir -p /out/relay && javac -d /out/relay web/relay/WsRelay.java
 
