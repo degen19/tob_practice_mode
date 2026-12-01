@@ -142,6 +142,9 @@ class NyloCrew(
 
     enum class Area { Single, Square, Line, Scythe, Bash }
 
+    private fun bashWorth(target: NyloSolo.Target, victims: List<NyloSolo.Target>): Boolean =
+        room.t - target.born <= BASH_FRESH && (victims.size >= BASH_MIN || victims.size >= BASH_MIN_BIG && victims.any { it.big })
+
     private class Plan(val weapon: Weapon, val target: NyloSolo.Target, val victims: List<NyloSolo.Target>, val score: Double, val followed: Boolean = false)
 
     override fun tick() {
@@ -614,6 +617,7 @@ class NyloCrew(
                 if (weapon.range <= 1 && !meleeReach(target)) continue
                 if (weapon == Weapon.Scythe && loneSmall(target)) continue
                 val victims = victims(weapon, target, wanted, here)
+                if (weapon == Weapon.Dinh && !bashWorth(target, victims)) continue
                 val nulls = nulled(bot, weapon, target, here)
                 if (nulls.any { n -> members.all { (m, _) -> m === bot || m in n.nulledBy } }) continue
                 val life = room.lifeLeft(target)
@@ -867,6 +871,11 @@ class NyloCrew(
         val MOUTHS = mapOf("W" to CoordGrid(3290, 4248, 0), "E" to CoordGrid(3301, 4248, 0), "S" to CoordGrid(3295, 4243, 0))
         const val BASH_RADIUS = 5
         const val BASH_MAX = 10
+
+        /** Blert's Dinh's go into a fresh clump: a big and one more, or five melee, swung on one no older than this. */
+        const val BASH_FRESH = 24
+        const val BASH_MIN_BIG = 2
+        const val BASH_MIN = 5
         const val DINH_ENERGY = 500
         const val CLAW_ENERGY = 500
         const val TOME_ENERGY = 500

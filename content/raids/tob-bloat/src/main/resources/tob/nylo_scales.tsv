@@ -35,8 +35,8 @@ prefire	1	S	28	3295	4249
 prefire	1	S	29	3295	4248
 prefire	1	S	30	3295	4248
 prefire	1	S	31	3295	4249
-role	2	0	G	G	Ayak,Smash,Crossbows,Barrage,Tbow,Claws
-role	2	1	R	R	Tbow,Chins,Crossbows,Ayak,Scythe,Claws
+role	2	0	G	G	Ayak,Smash,Dinh,Crossbows,Barrage,Tbow,Claws
+role	2	1	R	R	Tbow,Chins,Crossbows,Ayak,Scythe,Dinh,Claws
 prefire	2	G	1	3295	4248
 prefire	2	G	2	3294	4248
 prefire	2	G	3	3293	4248
@@ -197,7 +197,7 @@ prefire	3	M	30	3296	4245
 prefire	3	M	31	3296	4245
 role	4	0	G	G	Barrage,Tome,Crossbows,Tbow,Scythe,Claws,TomeSpec
 role	4	1	R	R	Tbow,Chins,Crossbows,Ayak,Scythe,Claws
-role	4	2	M	M	Scythe,Smash,Thrust,Dinh,Crossbows,Ayak,Tbow
+role	4	2	M	M	Scythe,Smash,Thrust,Crossbows,Ayak,Tbow
 role	4	3	F	G	Barrage,Ayak,Smash,Crossbows,Claws
 prefire	4	G	1	3295	4248
 prefire	4	G	2	3294	4246
@@ -326,8 +326,8 @@ prefire	4	F	31	3299	4249
 role	5	0	GE	G	Barrage,Tome,Crossbows,Tbow,Scythe,Claws,TomeSpec
 role	5	1	GW	G	Barrage,Tome,Crossbows,Tbow,Scythe,Claws,TomeSpec
 role	5	2	R	R	Tbow,Chins,Crossbows,Ayak,Scythe,Claws
-role	5	3	ME	M	Scythe,Smash,Thrust,Dinh,Crossbows,Ayak,Tbow
-role	5	4	MW	M	Scythe,Smash,Thrust,Dinh,Crossbows,Ayak,Tbow
+role	5	3	ME	M	Scythe,Smash,Thrust,Crossbows,Ayak,Tbow
+role	5	4	MW	M	Scythe,Smash,Thrust,Crossbows,Ayak,Tbow
 prefire	5	GE	1	3296	4248
 prefire	5	GE	2	3296	4246
 prefire	5	GE	3	3297	4249
