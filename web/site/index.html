@@ -162,7 +162,9 @@
   </div>
 </div>
 <script>
-  fetch("play/", { method: "HEAD" }).then((r) => {
+  // play/ only when server.json names the relay and cache host (it's built from them; an old copy may linger in caches)
+  fetch("server.json").then((r) => r.json()).then((c) => c.browser && c.browser.websocket && c.browser.cache
+    ? fetch("play/", { method: "HEAD" }) : { ok: false }).then((r) => {
     if (!r.ok) return;
     const play = document.getElementById("play");
     play.href = "play/";
