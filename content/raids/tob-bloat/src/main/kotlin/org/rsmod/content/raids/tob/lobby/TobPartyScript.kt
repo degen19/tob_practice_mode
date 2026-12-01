@@ -299,7 +299,7 @@ constructor(
 
     /** Gear up: the team's bot seats spawn by the leader in their kit and fall in behind them (replacing any already out). */
     private fun gearUp(party: TobParty, leader: Player): String? {
-        val spawn = raids.gearUp ?: return "There are no bots on this world."
+        val spawn = raids.gearUp ?: return "Not available yet."
         dismiss(party.leader)
         if (party.group.bots.isEmpty()) return "Everyone's a person: there are no bots to gear up."
         val line = spawn(party.group, leader.coords) ?: return "There's no room for the bots right now."

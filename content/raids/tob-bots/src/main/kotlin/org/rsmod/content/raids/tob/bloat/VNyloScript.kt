@@ -1,5 +1,6 @@
 package org.rsmod.content.raids.tob.bloat
 
+import org.rsmod.content.raids.tob.solo.TobBotsSwitch
 import com.github.michaelbull.logging.InlineLogger
 import dev.openrune.types.MoveRestrict
 import jakarta.inject.Inject
@@ -60,7 +61,7 @@ constructor(
         onCommand("simnylo") {
             desc = "ToB Nylo boss, 5s: the sim's plan run live with bots - ::simnylo [median | top10 | slow | time m:ss.t | seed s | stats | stop]"
             invalidArgs = "Usage: ::simnylo [median | top10 | slow | time m:ss.t | seed s | stats | stop]"
-            cheat { xarpus() }
+            cheat { if (!TobBotsSwitch.refuse(player)) xarpus() }
         }
         System.getenv("NYLO_SELFTEST")?.let {
             val seeds = ArrayDeque(it.ifBlank { "n1" }.split(','))

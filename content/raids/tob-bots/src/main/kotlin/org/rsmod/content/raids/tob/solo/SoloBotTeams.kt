@@ -64,11 +64,14 @@ constructor(
     private val protectedAccess: ProtectedAccessLauncher,
     private val bots: RaidBots,
     private val spells: MagicSpellRegistry,
+    private val config: org.rsmod.api.server.config.ServerConfig,
 ) : PluginScript(), TobBotHooks {
     private val auto = HashSet<Player>()
     private val logger = InlineLogger()
 
     override fun ScriptContext.startup() {
+        for ((name, where) in WATCH_ROOMS) for (size in WATCH_SIZES.getValue(where)) watchCommand(name, where, size)
+        if (!config.gameplay.tobBots) return
         raids.bots = this@SoloBotTeams
         raids.rewatch = { p -> rewatch(p) }
         raids.gearUp = { group, at -> gearUp(group, at) }
@@ -109,7 +112,6 @@ constructor(
                 selfTestQueue = rooms
             }
         }
-        for ((name, where) in WATCH_ROOMS) for (size in WATCH_SIZES.getValue(where)) watchCommand(name, where, size)
     }
 
     private fun travel(player: Player, room: TobRoom, access: ProtectedAccess? = null) {
@@ -347,6 +349,7 @@ constructor(
         onCommand("$name$size") {
             desc = "Watch a bot team of $size play ${where.label}: ::$name$size bots"
             cheat {
+                if (TobBotsSwitch.refuse(player)) return@cheat
                 when (args.getOrNull(0)?.lowercase()) {
                     "bots" -> watch(player, where, size)
                     "blert" -> player.mes("No Blert replays for ${where.label} yet: ::$name$size bots")

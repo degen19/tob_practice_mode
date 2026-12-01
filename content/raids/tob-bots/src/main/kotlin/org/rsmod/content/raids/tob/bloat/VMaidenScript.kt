@@ -1,5 +1,6 @@
 package org.rsmod.content.raids.tob.bloat
 
+import org.rsmod.content.raids.tob.solo.TobBotsSwitch
 import com.github.michaelbull.logging.InlineLogger
 import dev.openrune.types.MoveRestrict
 import jakarta.inject.Inject
@@ -61,7 +62,7 @@ constructor(
         onCommand("simmaiden") {
             desc = "ToB Maiden, 5s: the sim's plan run live with bots - ::simmaiden help"
             invalidArgs = "Usage: ::simmaiden help"
-            cheat { maiden() }
+            cheat { if (!TobBotsSwitch.refuse(player)) maiden() }
         }
         System.getenv("MAIDEN_SELFTEST")?.let {
             // seeds, comma-separated: run one after another (each logs its result against the sim's)

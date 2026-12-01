@@ -75,10 +75,12 @@ constructor(
     private val raids: SoloRaids,
     private val d: SoloDeps,
     private val protectedAccess: ProtectedAccessLauncher,
+    private val config: org.rsmod.api.server.config.ServerConfig,
 ) : PluginScript() {
     private val logger = InlineLogger()
 
     override fun ScriptContext.startup() {
+        TobBotsSwitch.enabled = config.gameplay.tobBots
         // of the Theatre's rooms only Bloat and Maiden stop you moving through a stall (the owner)
         org.rsmod.game.entity.StallRules.holdIn { p -> raids.byOwner.values.any { it.id in STALL_ROOMS && it.contains(p.coords) } }
         // Hide/Show on the nylocas counter and the instance timer is the client's own (tob_nylo_count_toggle); nothing to do here
@@ -112,10 +114,11 @@ constructor(
         onCommand("tob") {
             desc = "Theatre of Blood, solo: ::tob maiden | bloat | nylo | sote | xarpus | verzik | stop"
             invalidArgs = "Usage: ::tob <room> | stop"
-            cheat { tob() }
+            cheat { if (!TobBotsSwitch.refuse(player)) tob() }
         }
         onCommand("sethp") {
             desc = "Sotetseg Maze practice only: set your hitpoints for practising shark skips - ::sethp 40"
+            requiredRights = null
             invalidArgs = "Usage: ::sethp <hitpoints>, e.g. ::sethp 40"
             cheat {
                 val room = raids.byOwner.values.firstOrNull { it.contains(player.coords) && (it as? SoteSolo)?.mazePractice == true }
@@ -129,7 +132,7 @@ constructor(
         for (name in ROOM_COMMANDS) {
             onCommand(name) {
                 desc = "Theatre of Blood, solo: ::$name (same as ::tob $name)"
-                cheat { copy(args = listOf(name)).tob() }
+                cheat { if (!TobBotsSwitch.refuse(player)) copy(args = listOf(name)).tob() }
             }
         }
         for (type in QUEUE_WATCHED) {

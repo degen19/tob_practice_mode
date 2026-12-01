@@ -1,5 +1,6 @@
 package org.rsmod.content.raids.tob.bloat
 
+import org.rsmod.content.raids.tob.solo.TobBotsSwitch
 import org.rsmod.api.player.clearInteractionRoute
 import org.rsmod.api.player.PracticeSettings
 import com.github.michaelbull.logging.InlineLogger
@@ -130,7 +131,7 @@ constructor(
         onCommand("simbloat") {
             desc = "ToB Bloat practice room: ::simbloat [team size] | enter | bots [n] | los | stop"
             invalidArgs = "Usage: ::simbloat [team size] | enter | bots [n] | los | stop"
-            cheat { bloat() }
+            cheat { if (!TobBotsSwitch.refuse(player)) bloat() }
         }
         System.getenv("BLOAT_SELFTEST")?.toIntOrNull()?.let { n ->
             onEvent<GameLifecycle.StartCycle> {

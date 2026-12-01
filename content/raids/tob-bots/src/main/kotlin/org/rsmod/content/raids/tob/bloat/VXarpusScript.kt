@@ -1,5 +1,6 @@
 package org.rsmod.content.raids.tob.bloat
 
+import org.rsmod.content.raids.tob.solo.TobBotsSwitch
 import dev.openrune.rscm.RSCMType
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.ServerCacheManager
@@ -63,7 +64,7 @@ constructor(
         onCommand("simxarpus") {
             desc = "ToB Xarpus, 5s: the sim's plan run live with bots - ::simxarpus [median | top10 | slow | time m:ss.t | seed s | stats | stop]"
             invalidArgs = "Usage: ::simxarpus [median | top10 | slow | time m:ss.t | seed s | stats | stop]"
-            cheat { xarpus() }
+            cheat { if (!TobBotsSwitch.refuse(player)) xarpus() }
         }
         System.getenv("XARPUS_SELFTEST")?.let {
             val seeds = ArrayDeque(it.ifBlank { "x1" }.split(','))

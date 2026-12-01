@@ -1,5 +1,6 @@
 package org.rsmod.content.raids.tob.bloat
 
+import org.rsmod.content.raids.tob.solo.TobBotsSwitch
 import com.github.michaelbull.logging.InlineLogger
 import dev.openrune.types.MoveRestrict
 import jakarta.inject.Inject
@@ -73,12 +74,13 @@ constructor(
         onCommand("simsote") {
             desc = "ToB Sotetseg: the sim's plan run live with bots - ::simsote [1-5] [way] [median | top10 | top50 | slow | time m:ss.t | seed s | stats | stop]"
             invalidArgs = "Usage: ::simsote [1-5] [pneck | shark | noneck | redemption | run] [median | top10 | top50 | slow | time m:ss.t | seed s | stats | stop]"
-            cheat { xarpus() }
+            cheat { if (!TobBotsSwitch.refuse(player)) xarpus() }
         }
         for (size in 1..5) {
             onCommand("simsote$size") {
                 desc = "ToB Sotetseg, ${size}s: the sim's plan run live with bots - ::simsote$size bots [way] [median | top10 | top50 | slow | time m:ss.t | seed s]"
                 cheat {
+                    if (TobBotsSwitch.refuse(player)) return@cheat
                     when (args.getOrNull(0)?.lowercase()) {
                         "bots" -> copy(args = listOf("$size") + args.drop(1)).xarpus()
                         "blert" -> player.mes("No Blert replays for Sotetseg yet: ::simsote$size bots")

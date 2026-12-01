@@ -13,7 +13,8 @@ private val logger = InlineLogger()
 @CheatBuilderDsl
 public class CheatHandlerBuilder(public val command: String) {
     public var desc: String? = null
-    public var requiredRights: Rights? = null
+    /** Administrators only unless a command is meant for every player (set it to null). */
+    public var requiredRights: Rights? = Rights.ADMINISTRATOR
     public var invalidArgs: String? = null
     public var invalidRights: String? = null
     public var exception: String? = DEFAULT_EXCEPTION

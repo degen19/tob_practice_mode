@@ -1,5 +1,6 @@
 package org.rsmod.content.raids.tob.bloat
 
+import org.rsmod.content.raids.tob.solo.TobBotsSwitch
 import com.github.michaelbull.logging.InlineLogger
 import jakarta.inject.Inject
 import org.rsmod.api.game.process.GameLifecycle
@@ -63,12 +64,13 @@ constructor(
         onCommand("simverzik") {
             desc = "ToB Verzik with bots: ::simverzik [2-5] [median | top10 | slow | fail | time m:ss.t | seed vN] | blert <2-5> [rank] | stats | stop"
             invalidArgs = "Usage: ::simverzik [2-5] [median | top10 | slow | fail | time m:ss.t | seed vN] | blert <2-5> [rank] | stats | stop"
-            cheat { verzik() }
+            cheat { if (!TobBotsSwitch.refuse(player)) verzik() }
         }
         for (scale in 2..5) {
             onCommand("simverzik$scale") {
                 desc = "ToB Verzik, ${scale}s: ::simverzik$scale bots [median | top10 | slow | fail | time m:ss.t | seed vN] | blert [rank]"
                 cheat {
+                    if (TobBotsSwitch.refuse(player)) return@cheat
                     when (args.getOrNull(0)?.lowercase()) {
                         "bots" -> copy(args = listOf("$scale") + args.drop(1)).verzik()
                         "blert" -> copy(args = listOf("blert", "$scale") + args.drop(1)).verzik()

@@ -20,6 +20,9 @@ world: 255
 # shattered_relics_league, trailblazer_reloaded_league, raging_echoes_league, gridmaster.
 world-types: ["main"]
 
+# a public world: nobody is made an administrator just for logging in
+dev-mode: false
+
 gameplay:
   # Farming growth speed: integer 1-100. 1 is normal, 5 is five times faster.
   # Applies to patches, weeds and saplings, including offline growth.
@@ -43,6 +46,8 @@ gameplay:
   random-events: true
   # Allow cosmetic bots, including manual spawns through ::bots.
   bots-enabled: false
+  # the Theatre's bots stay on the owner's test server
+  tob-bots: false
   gravestones:
     # Lost items go to a gravestone the player can reclaim; false drops them on the floor instead.
     enabled: true
