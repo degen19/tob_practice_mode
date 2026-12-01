@@ -243,6 +243,9 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         recording.append("{\"type\":$type,\"stage\":$stage,\"tick\":$tick,\"xCoord\":${at?.x ?: 0},\"yCoord\":${at?.z ?: 0},$json}\n")
     }
 
+    /** The attempt's recording so far (what [saveRecording] writes out). */
+    fun recordingText(): String = recording.toString()
+
     /** Writes the recording to .data/recordings (one file per attempt at the room). */
     private fun saveRecording() {
         if (recording.isEmpty()) return

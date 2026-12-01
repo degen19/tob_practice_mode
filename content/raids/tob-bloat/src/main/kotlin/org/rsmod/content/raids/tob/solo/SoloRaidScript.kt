@@ -167,7 +167,10 @@ constructor(
         for (name in ROOM_COMMANDS) {
             onCommand(name) {
                 desc = "Theatre of Blood, solo: ::$name (same as ::tob $name)"
-                cheat { copy(args = listOf(name)).tob() }
+                cheat {
+                    if (name == "bloat" && args.getOrNull(0)?.lowercase() in BLOAT_PROCEDURE_ARGS) bloatProcedures()
+                    else copy(args = listOf(name)).tob()
+                }
             }
         }
         for ((name, where) in WATCH_ROOMS) for (size in WATCH_SIZES.getValue(where)) watchCommand(name, where, size)
@@ -189,6 +192,25 @@ constructor(
         onOpNpc2("npc.verzik_initial") { returnToLobby(player, this) }
         onOpLoc2(VERZIK_TREASURE_ENTRY) { returnToLobby(player, this) }
         onOpNpc3("npc.verzik_initial") { (raids.forPlayer(player) as? VerzikSolo)?.begin(this) }
+    }
+
+    /** `::bloat save <procedure> <role>`: your part of your last Bloat room, saved as a role bots can play; `::bloat procedures` lists them. */
+    private fun Cheat.bloatProcedures() {
+        if (args[0].lowercase() == "procedures") {
+            val all = BloatProcedures.list()
+            if (all.isEmpty()) player.mes("No saved Bloat procedures yet: ::bloat save <procedure> <role>") else all.forEach(player::mes)
+            return
+        }
+        val procedure = args.getOrNull(1)?.lowercase()
+        val role = args.getOrNull(2)?.lowercase()
+        if (procedure == null || role == null || !BloatProcedures.validName(procedure) || !BloatProcedures.validName(role)) {
+            return player.mes("::bloat save <procedure> <role> (up to 24 letters, digits, - or _)")
+        }
+        val recording =
+            (raids.forPlayer(player) as? BloatSolo)?.recordingText()?.takeIf { it.isNotEmpty() }
+                ?: BloatProcedures.latestRecording(player.username)
+                ?: return player.mes("No Bloat room recorded for you yet.")
+        player.mes(BloatProcedures.save(player.username, recording, procedure, role))
     }
 
     private fun Cheat.tob() {
@@ -890,6 +912,7 @@ constructor(
         const val SELF_TEST_AT = 30
         const val XARPUS_MAX = 5
         val STALL_ROOMS = setOf(TobRoom.BLOAT, TobRoom.MAIDEN)
+        val BLOAT_PROCEDURE_ARGS = setOf("save", "procedures")
         val ROOM_COMMANDS = listOf("maiden", "bloat", "nylo", "sote", "xarpus", "verzik")
         val WATCH_ROOMS = listOf("maiden" to TobRoom.MAIDEN, "bloat" to TobRoom.BLOAT, "nylo" to TobRoom.NYLOCAS, "xarpus" to TobRoom.XARPUS)
         val WATCH_SIZES = mapOf(TobRoom.MAIDEN to 3..4, TobRoom.BLOAT to 1..5, TobRoom.NYLOCAS to 1..5, TobRoom.XARPUS to 1..XARPUS_MAX)
