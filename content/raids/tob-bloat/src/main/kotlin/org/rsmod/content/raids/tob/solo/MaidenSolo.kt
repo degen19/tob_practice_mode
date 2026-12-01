@@ -209,9 +209,13 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     /** 4s freeze practice: the spots a bot freezes for you, the other side of the split. */
     private var botSide: Set<String> = emptySet()
 
+    /** One of the rotten tomato's freeze practices is on: her auto drains no stats. */
+    private var tomatoPractice = false
+
     fun freezePractice(scale: Int, botFreezes: Set<String> = emptySet()) {
         freezeScale = scale
         botSide = botFreezes
+        tomatoPractice = true
         freezeArmed = true
         rearmedFor = -1
         lastSetAt = -1
@@ -377,7 +381,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val max = floor(BASE_MAX + PER_LEAK * leaks).toInt()
         val roll = rand(0, max)
         // the drain is set on her attack tick, by the gear worn then (players flick a crossbow and quiver on for it)
-        val drained = if (!chance(0.5)) emptyList() else if (p in flicks) FLICKED_DRAIN else drainStats(p)
+        val drained = if (tomatoPractice || !chance(0.5)) emptyList() else if (p in flicks) FLICKED_DRAIN else drainStats(p)
         autos[p] = d.mapClock.cycle + lands - 1 to (if (entryMode) max / 2 else max)
         later(lands) {
             val q = p.takeIf { it in party() } ?: return@later
