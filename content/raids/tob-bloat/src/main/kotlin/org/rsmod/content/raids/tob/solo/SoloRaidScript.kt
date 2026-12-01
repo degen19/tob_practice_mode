@@ -95,6 +95,7 @@ constructor(
         if (System.getenv("TOB_NODEATH") != null) org.rsmod.api.player.PracticeSettings.noDeaths = true
         onEvent<GameLifecycle.LateCycle> { for (room in raids.byOwner.values) room.sendThrownHits() }
         onEvent<GameLifecycle.StartCycle> {
+            for (room in raids.byOwner.values) room.noteSpecialEnergy()
             for (p in raids.teleportedOut.toList()) if (p.isSlotAssigned) returnToLobby(p)
             raids.teleportedOut.clear()
             tickRooms()

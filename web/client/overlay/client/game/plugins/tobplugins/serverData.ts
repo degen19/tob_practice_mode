@@ -32,3 +32,21 @@ export function decodePartyHit(value: number): PartyHit | undefined {
     if (serial === 0) return undefined;
     return { index: value & 0x7ff, damage: (value >>> 11) & 0x7ff, serial };
 }
+
+/** tob_party_spec_0 .. 7 and tob_party_spec_target_0 .. 7: the spec icons' rings, written in pairs. */
+export const PARTY_SPEC_VARPS: readonly number[] = Array.from({ length: 8 }, (_, i) => 7930 + i);
+export const PARTY_SPEC_TARGET_VARPS: readonly number[] = Array.from({ length: 8 }, (_, i) => 7940 + i);
+
+export type PartySpec = { index: number; damage: number; weapon: number; serial: number };
+
+/** A spec varp: bits 0-10 the attacker's player index, 11-21 the damage, 22-25 the weapon, 26-29 a serial. */
+export function decodePartySpec(value: number): PartySpec | undefined {
+    const serial = (value >>> 26) & 0xf;
+    if (serial === 0) return undefined;
+    return { index: value & 0x7ff, damage: (value >>> 11) & 0x7ff, weapon: (value >>> 22) & 0xf, serial };
+}
+
+/** Its target varp: bits 0-15 the NPC's index, 16-19 the same serial (undefined if it isn't that spec's). */
+export function decodeSpecTarget(value: number, serial: number): number | undefined {
+    return ((value >>> 16) & 0xf) === serial ? value & 0xffff : undefined;
+}

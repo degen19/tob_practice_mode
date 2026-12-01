@@ -12,6 +12,7 @@ import org.rsmod.api.npc.heal
 import org.rsmod.api.player.clearInteractionRoute
 import org.rsmod.api.player.combatClearQueue
 import org.rsmod.api.player.hit.queueHit
+import org.rsmod.api.player.righthand
 import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.stat.baseHitpointsLvl
@@ -667,12 +668,23 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     val watchers = ArrayList<Player>()
 
     private val thrown = LinkedHashMap<Player, Int>()
+    private val thrownAt = HashMap<Player, Npc>()
+    private val energyAtStart = HashMap<Player, Int>()
     private var hitNext = 0
     private var hitSerial = 0
+    private var specNext = 0
+    private var specSerial = 0
 
-    /** [damage] that [attacker] queued on one of the room's NPCs this tick (their XP drop's hit). */
-    fun thrownBy(attacker: Player, damage: Int) {
+    /** [damage] that [attacker] queued on [npc], one of the room's NPCs, this tick (their XP drop's hit). */
+    fun thrownBy(attacker: Player, damage: Int, npc: Npc) {
         thrown.merge(attacker, damage.coerceAtLeast(0), Int::plus)
+        thrownAt[attacker] = npc
+    }
+
+    /** Everyone's special energy as the cycle starts: a drop by the time their hits go out is a special attack. */
+    fun noteSpecialEnergy() {
+        energyAtStart.clear()
+        for (p in listOf(owner) + helpers) if (p.isSlotAssigned) energyAtStart[p] = p.vars["varp.sa_energy"]
     }
 
     /**
@@ -689,8 +701,31 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
             val varp = PARTY_HIT_VARPS[hitNext]
             hitNext = (hitNext + 1) % PARTY_HIT_VARPS.size
             for (v in viewers) org.rsmod.api.player.vars.VarPlayerIntMapSetter.set(v, varp, value)
+            sendSpecial(attacker, damage, viewers)
         }
         thrown.clear()
+        thrownAt.clear()
+    }
+
+    /**
+     * Spec icons: a special attack from one of RuneLite's Special Attack Counter weapons that did damage, as a pair of
+     * `tob_party_spec_*` varps: bits 0-10 the attacker's player index, 11-21 the damage, 22-25 the weapon (its index
+     * in the counter), 26-29 a serial; and `tob_party_spec_target_*`: bits 0-15 the NPC's index, 16-19 the serial.
+     */
+    private fun sendSpecial(attacker: Player, damage: Int, viewers: List<Player>) {
+        val before = energyAtStart[attacker] ?: return
+        if (damage <= 0 || attacker.vars["varp.sa_energy"] >= before) return
+        val weapon = attacker.righthand?.id?.let { SPECIAL_COUNTER_WEAPONS[it] } ?: return
+        val npc = thrownAt[attacker] ?: return
+        specSerial = specSerial % PARTY_SPEC_SERIAL_MAX + 1
+        val value = (attacker.slotId and 0x7ff) or (damage.coerceAtMost(PARTY_HIT_DAMAGE_MAX) shl 11) or (weapon shl 22) or (specSerial shl 26)
+        val target = (npc.slotId and 0xffff) or (specSerial shl 16)
+        val i = specNext
+        specNext = (specNext + 1) % PARTY_SPEC_VARPS.size
+        for (v in viewers) {
+            org.rsmod.api.player.vars.VarPlayerIntMapSetter.set(v, PARTY_SPEC_TARGET_VARPS[i], target)
+            org.rsmod.api.player.vars.VarPlayerIntMapSetter.set(v, PARTY_SPEC_VARPS[i], value)
+        }
     }
 
     fun rand(n: Int): Int = d.random.of(0, n - 1)

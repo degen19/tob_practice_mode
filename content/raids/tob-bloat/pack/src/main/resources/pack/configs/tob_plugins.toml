@@ -120,3 +120,113 @@ transmit = "OnSetAlways"
 id = "varp.tob_party_hit_7"
 scope = "Temp"
 transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_spec_0"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_spec_1"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_spec_2"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_spec_3"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_spec_4"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_spec_5"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_spec_6"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_spec_7"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_spec_target_0"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_spec_target_1"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_spec_target_2"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_spec_target_3"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_spec_target_4"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_spec_target_5"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_spec_target_6"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+[[varp]]
+id = "varp.tob_party_spec_target_7"
+scope = "Temp"
+transmit = "OnSetAlways"
+
+# RuneLite Special Attack Counter's weapons (SpecialWeapon, 1.13.7) by their index there: the clients read the index.
+[[enum]]
+isServerOnly = true
+id = "enum.tob_special_counter_weapons"
+keyType = "OBJ"
+valueType = "INT"
+
+[enum.values]
+"obj.dragon_warhammer" = 0
+"obj.bh_dragon_warhammer_corrupted" = 0
+"obj.arclight" = 1
+"obj.darklight" = 2
+"obj.bgs" = 3
+"obj.bgsg" = 3
+"obj.brain_anchor" = 4
+"obj.dttd_bone_dagger" = 5
+"obj.dttd_bone_dagger_p" = 5
+"obj.dttd_bone_dagger_p+" = 5
+"obj.dttd_bone_dagger_p++" = 5
+"obj.dttd_bone_crossbow" = 6
+"obj.dinhs_bulwark" = 7
+"obj.wild_cave_accursed_charged" = 8
+"obj.wild_cave_accursed_charged_recol" = 8
+"obj.tonalztics_of_ralos_charged" = 9
+"obj.elder_maul" = 10
+"obj.elder_maul_ornament" = 10
+"obj.daganoth_cave_magic_shortbow" = 11
+"obj.emberlight" = 12
+"obj.eye_of_ayak" = 13

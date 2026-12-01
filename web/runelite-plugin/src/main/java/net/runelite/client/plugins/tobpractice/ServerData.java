@@ -8,6 +8,9 @@ final class ServerData
 
 	static final int PARTY_HIT_FIRST = 7920;
 	static final int PARTY_HIT_COUNT = 8;
+	static final int PARTY_SPEC_FIRST = 7930;
+	static final int PARTY_SPEC_TARGET_FIRST = 7940;
+	static final int PARTY_SPEC_COUNT = 8;
 
 	private ServerData()
 	{
@@ -55,5 +58,37 @@ final class ServerData
 	static int hitDamage(int value)
 	{
 		return (value >>> 11) & 0x7ff;
+	}
+
+	static boolean isPartySpec(int varp)
+	{
+		return varp >= PARTY_SPEC_FIRST && varp < PARTY_SPEC_FIRST + PARTY_SPEC_COUNT;
+	}
+
+	/** A spec varp: bits 0-10 the attacker, 11-21 the damage, 22-25 the weapon, 26-29 a serial (never 0). */
+	static int specSerial(int value)
+	{
+		return (value >>> 26) & 0xf;
+	}
+
+	static int specIndex(int value)
+	{
+		return value & 0x7ff;
+	}
+
+	static int specDamage(int value)
+	{
+		return (value >>> 11) & 0x7ff;
+	}
+
+	static int specWeapon(int value)
+	{
+		return (value >>> 22) & 0xf;
+	}
+
+	/** Its target varp: bits 0-15 the NPC's index, or -1 if its serial (bits 16-19) isn't this spec's. */
+	static int specTarget(int targetValue, int serial)
+	{
+		return ((targetValue >>> 16) & 0xf) == serial ? targetValue & 0xffff : -1;
 	}
 }

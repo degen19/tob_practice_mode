@@ -109,4 +109,95 @@ public interface TobPracticeConfig extends Config
 	{
 		return true;
 	}
+
+	@ConfigSection(
+		name = "Special Attack Counter",
+		description = "Every raider's specs on the boss, as RuneLite's Special Attack Counter shows them",
+		position = 2
+	)
+	String SPEC_COUNTER = "specCounter";
+
+	@ConfigItem(
+		keyName = "specCounter",
+		name = "Infobox",
+		description = "An infobox per weapon counting every raider's special attacks (turn off RuneLite's own Special Attack Counter, which only sees yours)",
+		section = SPEC_COUNTER,
+		position = 0
+	)
+	default boolean specCounter()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "specDrops",
+		name = "Spec drops",
+		description = "Draws an overlay over the player when a special attack hits.",
+		section = SPEC_COUNTER,
+		position = 1
+	)
+	default boolean specDrops()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "specDropColor",
+		name = "Spec drop color",
+		description = "Text color for spec drops.",
+		section = SPEC_COUNTER,
+		position = 2
+	)
+	default Color specDropColor()
+	{
+		return Color.WHITE;
+	}
+
+	@ConfigItem(keyName = "dragonWarhammerThreshold", name = "Dragon warhammer", description = "Threshold for Dragon warhammer (0 to disable).", section = SPEC_COUNTER, position = 10)
+	default int dragonWarhammerThreshold()
+	{
+		return 0;
+	}
+
+	@ConfigItem(keyName = "elderMaulThreshold", name = "Elder maul", description = "Threshold for Elder maul (0 to disable).", section = SPEC_COUNTER, position = 15)
+	default int elderMaulThreshold()
+	{
+		return 0;
+	}
+
+	@ConfigItem(keyName = "arclightThreshold", name = "Arclight", description = "Threshold for Arclight (0 to disable).", section = SPEC_COUNTER, position = 20)
+	default int arclightThreshold()
+	{
+		return 0;
+	}
+
+	@ConfigItem(keyName = "darklightThreshold", name = "Darklight", description = "Threshold for Darklight (0 to disable).", section = SPEC_COUNTER, position = 30)
+	default int darklightThreshold()
+	{
+		return 0;
+	}
+
+	@ConfigItem(keyName = "emberlightThreshold", name = "Emberlight", description = "Threshold for Emberlight (0 to disable).", section = SPEC_COUNTER, position = 31)
+	default int emberlightThreshold()
+	{
+		return 0;
+	}
+
+	@ConfigItem(keyName = "bandosGodswordThreshold", name = "Bandos godsword", description = "Threshold for Bandos godsword (0 to disable).", section = SPEC_COUNTER, position = 40)
+	default int bandosGodswordThreshold()
+	{
+		return 0;
+	}
+
+	@ConfigItem(keyName = "bulwarkThreshold", name = "Dinh's bulwark", description = "Threshold for Dinh's bulwark (0 to disable).", section = SPEC_COUNTER, position = 50)
+	default int bulwarkThreshold()
+	{
+		return 0;
+	}
+
+	@ConfigItem(keyName = "ayakThreshold", name = "Eye of Ayak", description = "Threshold for Eye of Ayak (0 to disable).", section = SPEC_COUNTER, position = 60)
+	default int ayakThreshold()
+	{
+		return 0;
+	}
 }

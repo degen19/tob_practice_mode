@@ -10,6 +10,10 @@ Everything else players get from their own RuneLite and Plugin Hub plugins.
 - **Predicted Hits** (on by default, its own settings section): the damage each raider or bot throws on a tick shows
   over their head in Arial as their XP drop comes, and fades. Font size, height offset, colour, duration, and your
   own on or off. From the `tob_party_hit_*` varps (7920-7927).
+- **Special Attack Counter** (its own settings section): every raider's specs on the boss, an infobox per weapon
+  with each raider's share in the tooltip, and spec drops, as RuneLite's Special Attack Counter shows them (its
+  thresholds too). RuneLite's own counter only sees yours without a party, so turn it off. From the
+  `tob_party_spec_*` varps (7930-7947).
 
 ## How it ships
 

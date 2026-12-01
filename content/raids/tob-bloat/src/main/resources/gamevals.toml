@@ -40,6 +40,7 @@ combo_rune_aether = 65408
 tob_lobby_tiles = 64200
 tob_lobby_void_stars = 64201
 tob_lobby_settle_ticks = 64202
+tob_special_counter_weapons = 64203
 
 [gamevals.dbtable]
 tob_xarpus_scales = 63000
@@ -145,6 +146,22 @@ tob_party_hit_4 = 7924
 tob_party_hit_5 = 7925
 tob_party_hit_6 = 7926
 tob_party_hit_7 = 7927
+tob_party_spec_0 = 7930
+tob_party_spec_1 = 7931
+tob_party_spec_2 = 7932
+tob_party_spec_3 = 7933
+tob_party_spec_4 = 7934
+tob_party_spec_5 = 7935
+tob_party_spec_6 = 7936
+tob_party_spec_7 = 7937
+tob_party_spec_target_0 = 7940
+tob_party_spec_target_1 = 7941
+tob_party_spec_target_2 = 7942
+tob_party_spec_target_3 = 7943
+tob_party_spec_target_4 = 7944
+tob_party_spec_target_5 = 7945
+tob_party_spec_target_6 = 7946
+tob_party_spec_target_7 = 7947
 
 [gamevals.varbit]
 tob_lobby_entry = 64630

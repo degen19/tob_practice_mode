@@ -215,7 +215,9 @@ this branch touches, all tested (numbers in each commit):
   a respawn). Files: `MaidenSolo`, `NyloSolo`, `SoteSolo`, `XarpusSolo`, `VerzikSolo`.
 - **Nylo death indicators:** `NyloSolo` no longer hides doomed nylos from NPC info (that turned raiders to face
   south); it writes `tob_nylo_doom_*` varps and the clients hide them. The server's own wave numbers now default off.
-- **New varps** 7900-7927 (`tob_nylo_doom_*`, `tob_party_hit_*`) in tob-bloat's `gamevals.toml` and
-  `pack/configs/tob_plugins.toml`: deploying needs `rebuild-cache.flag`.
+- **New varps** 7900-7947 (`tob_nylo_doom_*`, `tob_party_hit_*`, `tob_party_spec_*`) and
+  `enum.tob_special_counter_weapons` (64203) in tob-bloat's `gamevals.toml` and `pack/configs/tob_plugins.toml`:
+  deploying needs `rebuild-cache.flag`. Specs are spotted by the raid itself (special energy at `StartCycle` vs at
+  `LateCycle`), with no change to the specials code.
 - **Launcher:** includes `web/runelite-plugin` and bundles `tob-plugins.jar` onto RuneLite's classpath; the release
   workflow runs its tests.

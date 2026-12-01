@@ -1,6 +1,7 @@
 package org.rsmod.content.raids.tob.solo
 
 import jakarta.inject.Inject
+import org.rsmod.api.enums.NamedEnums.tob_special_counter_weapons
 import org.rsmod.api.npc.hit.NpcHitQueueHook
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.hit.HitBuilder
@@ -10,7 +11,7 @@ class PartyHits @Inject constructor(private val raids: SoloRaids) : NpcHitQueueH
     override fun queued(npc: Npc, hit: HitBuilder) {
         val room = raids.forNpc(npc) ?: return
         val attacker = room.attacker(hit) ?: return
-        room.thrownBy(attacker, hit.damage)
+        room.thrownBy(attacker, hit.damage, npc)
     }
 }
 
@@ -22,3 +23,22 @@ internal val PARTY_HIT_VARPS =
     )
 internal const val PARTY_HIT_SERIAL_MAX = 0xff
 internal const val PARTY_HIT_DAMAGE_MAX = 0x7ff
+
+/** tob_party_spec_0 .. 7 and their targets: the spec icons' ring (web/runelite-plugin/SERVER_DATA.md). */
+internal val PARTY_SPEC_VARPS =
+    listOf(
+        "varp.tob_party_spec_0", "varp.tob_party_spec_1", "varp.tob_party_spec_2", "varp.tob_party_spec_3",
+        "varp.tob_party_spec_4", "varp.tob_party_spec_5", "varp.tob_party_spec_6", "varp.tob_party_spec_7",
+    )
+internal val PARTY_SPEC_TARGET_VARPS =
+    listOf(
+        "varp.tob_party_spec_target_0", "varp.tob_party_spec_target_1", "varp.tob_party_spec_target_2",
+        "varp.tob_party_spec_target_3", "varp.tob_party_spec_target_4", "varp.tob_party_spec_target_5",
+        "varp.tob_party_spec_target_6", "varp.tob_party_spec_target_7",
+    )
+internal const val PARTY_SPEC_SERIAL_MAX = 0xf
+
+/** Obj id to its weapon's index in RuneLite's Special Attack Counter (enum.tob_special_counter_weapons). */
+internal val SPECIAL_COUNTER_WEAPONS: Map<Int, Int> by lazy {
+    tob_special_counter_weapons.backing.entries.associate { it.key.id to checkNotNull(it.value) }
+}

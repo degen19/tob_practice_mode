@@ -46,7 +46,8 @@ Every player in the room (watchers too) gets everyone's values, their own includ
 | Varp | Value |
 | --- | --- |
 | `tob_party_hit_0` .. `_7` (7920-7927), live | predicted hits: the damage a raider (or bot) threw on a tick, all their hits together (a scythe's three, a claw spec's four), written on that tick (late in the cycle, with their XP drop) to the next varp in turn: bits 0-10 their player index, bits 11-21 the damage (capped at 2047), bits 22-29 a serial (1-255, wrapping to 1). Applied like the doom varps: only a change counts, oldest serial first |
-| `tob_party_spec_0` .. `_4` | a defence-reducing special attack of member `s` that landed (hit, not splashed): bits 0-15 the weapon's obj id, bits 16-29 a serial. Written on the tick it lands. |
+| `tob_party_spec_0` .. `_7` (7930-7937), live | spec icons: a special attack from one of RuneLite's Special Attack Counter weapons that did damage, on the tick it's thrown (the attacker's energy dropped that cycle): bits 0-10 the attacker's player index, 11-21 the damage, 22-25 the weapon (its index in RuneLite 1.13.7's SpecialWeapon, from `enum.tob_special_counter_weapons`), 26-29 a serial (1-15) |
+| `tob_party_spec_target_0` .. `_7` (7940-7947), live | written just before the spec varp of the same number: bits 0-15 the NPC it hit (its index), 16-19 the same serial |
 | `tob_party_veng` | bit `s` set while member `s` has vengeance active |
 | `tob_party_ping_0` .. `_4` | member `s`'s last tile ping: bits 0-13 x, bits 14-27 z, bits 28-29 level, all absolute (instance) coordinates |
 | `tob_party_ping_serial` | bits `6s` .. `6s+5`: member `s`'s ping counter (1-63, wrapping to 1), bumped on each ping so a ping on the same tile shows again |
