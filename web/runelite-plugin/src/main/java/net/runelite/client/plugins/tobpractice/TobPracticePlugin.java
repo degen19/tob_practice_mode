@@ -147,10 +147,15 @@ public class TobPracticePlugin extends Plugin
 		}
 	}
 
+	/** A doom can come before its nylocas is in view (a despawn clears it, so this is the same one). */
 	@Subscribe
 	public void onNpcSpawned(NpcSpawned event)
 	{
-		dooms.forget(event.getNpc().getIndex());
+		NPC npc = event.getNpc();
+		if (dooms.isDoomed(npc.getIndex()) && config.nyloDeathIndicators())
+		{
+			npc.setDead(true);
+		}
 	}
 
 	@Subscribe

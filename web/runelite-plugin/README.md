@@ -25,5 +25,7 @@ cd web/launcher && ../../gradlew test jar     # bundles the plugin
 Compiled against RuneLite 1.13.7 (`repo.runelite.net`), the version `server.json` pins; move both together.
 
 Tested: RuneLite 1.13.7 started by the launcher (under Xvfb) lists ToB Practice, enabled, with its settings; its
-varp array is 65660 long on this server's cache (the highest varp id + 1), so 7900-7915 fit. The doom logic has unit
-tests (6). Not yet run in a raid in RuneLite: logging in needs the client's terms prompt accepted.
+varp array is 65660 long on this server's cache (the highest varp id + 1), so 7900-7915 fit. In a bot Nylocas raid
+watched from RuneLite (debug build): 198 dooms arrived, 196 found their nylocas and set it dead, all 196 were still
+dead when they despawned, and the draw callback skipped them throughout; the other 2 came before their nylocas was in
+view, which a spawn now picks up. Unit tests for the doom logic (6).

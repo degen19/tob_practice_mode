@@ -1,4 +1,4 @@
-import type { GameStateChanged, NpcDespawned, NpcSpawned } from "@runelite/api/events";
+import type { GameStateChanged, NpcDespawned } from "@runelite/api/events";
 import { GameState } from "@runelite/api/GameState";
 import {
     TOB_NYLOCAS_DEATH_MAGIC_DETONATE, TOB_NYLOCAS_DEATH_MAGIC_STANDARD, TOB_NYLOCAS_DEATH_MELEE_DETONATE,
@@ -88,10 +88,6 @@ export class NyloDeathIndicatorsPlugin extends Plugin {
             if (doom.revealed) this.doomed.delete(doom.index);
             else this.doomed.add(doom.index);
         }
-    }
-
-    onNpcSpawned(event: NpcSpawned): void {
-        this.doomed.delete(event.getNpc().index);
     }
 
     onNpcDespawned(event: NpcDespawned): void {
