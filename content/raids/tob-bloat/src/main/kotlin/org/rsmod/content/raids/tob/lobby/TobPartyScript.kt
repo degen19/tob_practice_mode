@@ -131,7 +131,10 @@ constructor(
         val applicants = party.applicants.take(MAX_APPLICANTS)
         ifOpenMainModal("interface.tob_partydetails")
         ifSetEvents("component.$UNIVERSE", 0 until DETAILS_SUBS, IfEvent.PauseButton)
-        for (name in party.members) script(ADD_MEMBER, role, record(name))
+        // all five member rows, empty ones too: the applicant rows sit below them (tob_partydetails_addapplicant
+        // places and sizes its list from the row count less five)
+        val members = party.members.toList()
+        for (seat in 0 until TobGroup.MAX_SIZE) script(ADD_MEMBER, role, members.getOrNull(seat)?.let(::record) ?: EMPTY_ROW)
         for (name in applicants) script(ADD_APPLICANT, record(name))
         val entry = online(party.leader)?.let(raids::isEntry) == true
         script(FINALISE, role, party.preferredSize, party.preferredLevel, if (entry) MODE_ENTRY else MODE_NORMAL)
@@ -449,6 +452,7 @@ constructor(
         private const val LIST_MY_PARTY = 1
         private const val LIST_FILTER = 2
         private const val ADD_LINE = "clientscript.[clientscript,tob_partylist_addline]"
+        private val EMPTY_ROW = List(10) { "" }.joinToString("|")
         private const val ADD_MEMBER = "clientscript.[clientscript,tob_partydetails_addmember]"
         private const val ADD_APPLICANT = "clientscript.[clientscript,tob_partydetails_addapplicant]"
         // tob_partydetails_finalise in osrs-dumps; the cache's names table leaves it unnamed
