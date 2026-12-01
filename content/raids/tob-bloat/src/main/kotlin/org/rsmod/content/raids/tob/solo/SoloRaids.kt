@@ -142,7 +142,7 @@ class SoloRaids {
     var rewatch: ((Player) -> Boolean)? = null
 
     /** Set by [SoloRaidScript]: the lobby's Start, a team's [TobGroup] taken to a room; null once done, else why not. */
-    var startGroup: ((Player, TobGroup, TobRoom) -> String?)? = null
+    var startGroup: ((Player, TobGroup, TobRoom, ProtectedAccess?) -> String?)? = null
 
     /** Set by the lobby once it's built: a tile to arrive on (a random one round its spawn), where leaving the Theatre takes you. */
     var lobby: (() -> CoordGrid)? = null
