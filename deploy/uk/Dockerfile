@@ -34,8 +34,10 @@ EXPOSE 43594 43595
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 
 FROM node:22-alpine AS cache
-COPY web/client/scripts/cache-host.mjs /opt/cache-host.mjs
-COPY --from=build /src/.data/cache/LIVE /srv/cache
+COPY web/client/scripts/cache-host.mjs web/client/scripts/defrag-cache.mjs /opt/
+COPY --from=build /src/.data/cache/LIVE /tmp/cache-built
+# the browser client fetches dat2 in ranges that assume each group is one contiguous run of sectors
+RUN node /opt/defrag-cache.mjs /tmp/cache-built /srv/cache && rm -rf /tmp/cache-built
 USER node
 EXPOSE 8090
 ENTRYPOINT ["node", "/opt/cache-host.mjs", "/srv/cache", "8090"]
