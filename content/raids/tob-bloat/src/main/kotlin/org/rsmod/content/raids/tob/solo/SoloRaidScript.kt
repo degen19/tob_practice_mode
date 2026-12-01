@@ -129,6 +129,13 @@ constructor(
                 logger.info { "sote maze practice: ${player.username} set hitpoints to $hp in ${room.owner.username}'s room" }
             }
         }
+        onCommand("setprayer") {
+            desc = "Set your prayer points (no number: show them) - ::setprayer 0"
+            cheat {
+                args.getOrNull(0)?.toIntOrNull()?.let { player.statMap.setCurrentLevel("stat.prayer", it.coerceIn(0, 255).toByte()) }
+                player.mes("Prayer: ${player.statMap.getCurrentLevel("stat.prayer")}/${player.statMap.getBaseLevel("stat.prayer")}")
+            }
+        }
         for (name in ROOM_COMMANDS) {
             onCommand(name) {
                 desc = "Theatre of Blood, solo: ::$name (same as ::tob $name)"

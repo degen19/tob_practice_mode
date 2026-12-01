@@ -1,0 +1,32 @@
+// Prayer at 0: a super restore brings it back, and so does the rotten potato's Prepot.
+import { connect, report, wait } from "./lib.mjs";
+const INVENTORY = (149 << 16) | 0;
+const SUPER_RESTORE = 3024;
+const POTATO = 5733;
+const client = await connect(process.argv[2], "restoretest");
+const prayer = async () => {
+    client.clear();
+    client.cheat("setprayer");
+    await wait(1500);
+    const m = /Prayer: (\d+)\//.exec(client.messages.join(" "));
+    return m ? +m[1] : undefined;
+};
+const held = (slot, obj, op) => client.ifButtonX(INVENTORY, slot, obj, op);
+client.cheat("invclear");
+await wait(1000);
+client.cheat(`item ${SUPER_RESTORE} 1`);
+client.cheat(`item ${POTATO} 1`);
+await wait(1500);
+client.cheat("setprayer 0");
+await wait(1500);
+held(0, SUPER_RESTORE, 1);
+await wait(2500);
+const afterRestore = await prayer();
+report("super restore restores prayer", afterRestore > 0, `prayer ${afterRestore}; ${client.messages.join(" | ")}`);
+client.cheat("setprayer 0");
+await wait(1500);
+held(1, POTATO, 2);
+await wait(3000);
+const afterPrepot = await prayer();
+report("prepot fills prayer", afterPrepot >= 99, `prayer ${afterPrepot}`);
+process.exit(0);

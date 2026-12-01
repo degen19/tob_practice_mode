@@ -57,6 +57,11 @@ export async function connect(tree, username, password = "testtest1") {
     client.opLoc1 = (id, x, z) => stream.send(50, new Uint8Array([
         (z + 128) & 255, (z >> 8) & 255, 128, 0, (id >> 8) & 255, (id + 128) & 255, (x >> 8) & 255, (x + 128) & 255,
     ]));
+    /** IF_BUTTONX: [op] on [obj] in [slot] of component [widget] (packed group << 16 | child). */
+    client.ifButtonX = (widget, slot, obj, op) => stream.send(71, new Uint8Array([
+        (widget >>> 24) & 255, (widget >> 16) & 255, (widget >> 8) & 255, widget & 255,
+        (slot >> 8) & 255, slot & 255, (obj >> 8) & 255, obj & 255, op & 255,
+    ]));
     await wait(4000);
     return client;
 }
