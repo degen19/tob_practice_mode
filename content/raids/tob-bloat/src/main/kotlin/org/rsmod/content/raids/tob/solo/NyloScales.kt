@@ -39,6 +39,20 @@ object NyloScales {
 
     private val TOME_SPECS = HashMap<Int, TomeSpec>()
 
+    /** The Dinh's model's weights by feature name (NyloCrew.dinhChance), and the chance a party of [size] throws it at. */
+    fun dinhWeights(): Map<String, Double> {
+        BY_SIZE.size
+        return DINH_WEIGHTS
+    }
+
+    fun dinhAt(size: Int): Double? {
+        BY_SIZE.size
+        return DINH_AT[size]
+    }
+
+    private val DINH_WEIGHTS = HashMap<String, Double>()
+    private val DINH_AT = HashMap<Int, Double>()
+
     private val BY_SIZE: Map<Int, List<Role>> by lazy {
         val text = checkNotNull(NyloScales::class.java.getResourceAsStream(FILE)) { "missing $FILE" }.bufferedReader().readText()
         val seats = HashMap<Int, MutableList<Triple<String, Char, List<NyloCrew.Weapon>>>>()
@@ -49,6 +63,8 @@ object NyloScales {
             when (f[0]) {
                 "role" -> seats.getOrPut(f[1].toInt()) { ArrayList() }.add(f[2].toInt(), Triple(f[3], f[4][0], f[5].split(',').map { NyloCrew.Weapon.valueOf(it) }))
                 "tomespec" -> TOME_SPECS[f[1].toInt()] = TomeSpec(f[2], f[3].toInt(), f[4], f[5].toInt(), f[6].toInt(), f[7].toInt())
+                "dinh" -> DINH_WEIGHTS[f[1]] = f[2].toDouble()
+                "dinhat" -> DINH_AT[f[1].toInt()] = f[2].toDouble()
                 "prefire" -> tiles.getOrPut(f[1].toInt() to f[2]) { HashMap() }[f[3].toInt()] = CoordGrid(f[4].toInt(), f[5].toInt(), 0)
             }
         }

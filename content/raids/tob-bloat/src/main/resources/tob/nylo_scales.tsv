@@ -36,7 +36,7 @@ prefire	1	S	29	3295	4248
 prefire	1	S	30	3295	4248
 prefire	1	S	31	3295	4249
 role	2	0	G	G	Ayak,Smash,Dinh,Crossbows,Barrage,Tbow,Claws
-role	2	1	R	R	Tbow,Chins,Crossbows,Ayak,Scythe,Dinh,Claws
+role	2	1	R	R	Tbow,Chins,Crossbows,Ayak,Scythe,Claws
 prefire	2	G	1	3295	4248
 prefire	2	G	2	3294	4248
 prefire	2	G	3	3293	4248
@@ -483,3 +483,26 @@ prefire	5	MW	28	3293	4245
 prefire	5	MW	29	3292	4247
 prefire	5	MW	30	3293	4246
 prefire	5	MW	31	3295	4245
+# dinh: when a Dinh's goes, by room state (logistic, trained on every tick a Blert duo/trio Dinh's player had a melee nylo
+# within 2: the melee in their bash (5 tiles), how fresh it is (<= 24 ticks), live count against the cap, the 4-tick check cycle;
+# no wave numbers). work/ticks/dinh_train.py + dinh_fit.py. dinhat: the chance a size throws it at.
+dinh	bias	-3.4199
+dinh	bigs	-1.6781
+dinh	freshBigs	2.5292
+dinh	twoBigs	-2.6130
+dinh	smalls	-0.7124
+dinh	freshSmalls	0.5914
+dinh	bigAdj	0.6913
+dinh	adj	0.7292
+dinh	oldBig	0.7558
+dinh	meleeHp	1.0070
+dinh	others	-0.0522
+dinh	over	0.1372
+dinh	cyc0	-1.0979
+dinh	cyc1	0.5248
+dinh	cyc2	-0.2879
+dinh	cyc3	-1.1614
+dinh	cleanup	-1.1950
+dinh	trio	0.2431
+dinhat	2	0.50
+dinhat	3	0.85

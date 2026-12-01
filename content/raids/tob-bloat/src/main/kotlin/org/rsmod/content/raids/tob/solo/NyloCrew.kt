@@ -12,6 +12,7 @@ import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.interact.InteractionNpc
 import org.rsmod.map.CoordGrid
+import kotlin.math.exp
 import kotlin.math.max
 
 /**
@@ -142,8 +143,43 @@ class NyloCrew(
 
     enum class Area { Single, Square, Line, Scythe, Bash }
 
-    private fun bashWorth(target: NyloSolo.Target, victims: List<NyloSolo.Target>): Boolean =
-        room.t - target.born <= BASH_FRESH && (victims.size >= BASH_MIN || victims.size >= BASH_MIN_BIG && victims.any { it.big })
+    /**
+     * How likely a Blert player is to Dinh's from [here] right now (NyloScales' logistic model): the melee nylos in the
+     * bash, how many are bigs and how fresh, what's within reach, the live count against the cap, and where the room is
+     * in its 4-tick check cycle.
+     */
+    private fun dinhChance(here: CoordGrid): Double {
+        val w = NyloScales.dinhWeights()
+        val live = everyone.filter { it.npc.hitpoints > 0 }
+        val bash = live.filter { it.style == 'M' && dist(here, room.real(it.npc.coords), size(it)) <= BASH_RADIUS }
+        val near = bash.filter { dist(here, room.real(it.npc.coords), size(it)) <= DINH_REACH }
+        val bigs = bash.filter { it.big }
+        val smalls = bash.filter { !it.big }
+        val cleanup = room.wavesSpawned >= room.wavesTotal
+        val cycle = if (cleanup) -1 else (room.t - room.waveSpawnedAt).mod(4)
+        val features = mapOf(
+            "bias" to 1.0,
+            "bigs" to bigs.size.toDouble(),
+            "freshBigs" to bigs.count { room.t - it.born <= BASH_FRESH }.toDouble(),
+            "twoBigs" to if (bigs.size >= 2) 1.0 else 0.0,
+            "smalls" to smalls.size.toDouble(),
+            "freshSmalls" to smalls.count { room.t - it.born <= BASH_FRESH }.toDouble(),
+            "bigAdj" to near.count { it.big }.toDouble(),
+            "adj" to near.size.toDouble(),
+            "oldBig" to if (bigs.isEmpty()) 0.0 else minOf(bigs.minOf { room.t - it.born }, OLD_BIG).toDouble() / OLD_BIG,
+            "meleeHp" to bash.sumOf { it.npc.hitpoints } / 10.0,
+            "others" to (live.size - bash.size).toDouble(),
+            "over" to (live.size - room.cap).toDouble(),
+            "cyc0" to if (cycle == 0) 1.0 else 0.0,
+            "cyc1" to if (cycle == 1) 1.0 else 0.0,
+            "cyc2" to if (cycle == 2) 1.0 else 0.0,
+            "cyc3" to if (cycle == 3) 1.0 else 0.0,
+            "cleanup" to if (cleanup) 1.0 else 0.0,
+            "trio" to if (members.size == 3) 1.0 else 0.0,
+        )
+        val z = features.entries.sumOf { (name, value) -> (w[name] ?: 0.0) * value }
+        return 1.0 / (1.0 + exp(-z))
+    }
 
     private class Plan(val weapon: Weapon, val target: NyloSolo.Target, val victims: List<NyloSolo.Target>, val score: Double, val followed: Boolean = false)
 
@@ -604,6 +640,7 @@ class NyloCrew(
         val trend = NyloSequences.trend(members.size, seat.key, slot.wave, slot.attack)
         var best: Plan? = null
         var followed: Plan? = null
+        val dinhNow = Weapon.Dinh in seat.kit && (NyloScales.dinhAt(members.size)?.let { at -> dinhChance(here).also { p -> if (TRACING && p >= at) println("nylodinh ${members[0].first.username} ${seat.key} t${room.t} w${room.wavesSpawned} p ${"%.2f".format(p)}") } >= at } ?: false)
         for (weapon in seat.kit) {
             if (weapon == Weapon.Dinh && bot.vars["varp.sa_energy"] < DINH_ENERGY) continue
             if (weapon == Weapon.Claws && bot.vars["varp.sa_energy"] < CLAW_ENERGY) continue
@@ -617,7 +654,7 @@ class NyloCrew(
                 if (weapon.range <= 1 && !meleeReach(target)) continue
                 if (weapon == Weapon.Scythe && loneSmall(target)) continue
                 val victims = victims(weapon, target, wanted, here)
-                if (weapon == Weapon.Dinh && !bashWorth(target, victims)) continue
+                if (weapon == Weapon.Dinh && !dinhNow) continue
                 val nulls = nulled(bot, weapon, target, here)
                 if (nulls.any { n -> members.all { (m, _) -> m === bot || m in n.nulledBy } }) continue
                 val life = room.lifeLeft(target)
@@ -673,6 +710,7 @@ class NyloCrew(
                 }
                 val plannedBig = target.big && life > HOLD_LIFE && (!target.aggro || room.t - target.born < AGGRO_HOLD)
                 if (plannedBig && planned == Planned.Pop) score += POP_BONUS
+                if (weapon == Weapon.Dinh) score += DINH_BONUS
                 if (!(plannedBig && (planned == Planned.Hold || !target.aggro && !popNow(target))) && score > (best?.score ?: 0.0)) best = Plan(weapon, target, victims, score)
                 if ((keyed != null || scripted && label == trend && sequenced(bot, seat, slot)) && score > (followed?.score ?: Double.NEGATIVE_INFINITY)) {
                     followed = Plan(weapon, target, victims, score, followed = true)
@@ -872,14 +910,17 @@ class NyloCrew(
         const val BASH_RADIUS = 5
         const val BASH_MAX = 10
 
-        /** Blert's Dinh's go into a fresh clump: a big and one more, or five melee, swung on one no older than this. */
+        /** A nylo this young is fresh to the Dinh's model; within [DINH_REACH] it's in reach; [OLD_BIG] caps a big's age. */
         const val BASH_FRESH = 24
-        const val BASH_MIN_BIG = 2
-        const val BASH_MIN = 5
+        const val DINH_REACH = 2
+        const val OLD_BIG = 60
+
+        /** When the room says Dinh's, the Dinh's goes (a scheduled attack still comes first). */
+        const val DINH_BONUS = 1000.0
         const val DINH_ENERGY = 500
         const val CLAW_ENERGY = 500
         const val TOME_ENERGY = 500
-        val ONCE = setOf(Weapon.Dinh, Weapon.TomeSpec)
+        val ONCE = setOf(Weapon.TomeSpec)
         const val DEATH_CHARGE = "component.magic_spellbook:death_charge"
         const val DEATH_CHARGES = 2
         const val DC_ACTIVE = "varbit.arceuus_death_charge_active"
