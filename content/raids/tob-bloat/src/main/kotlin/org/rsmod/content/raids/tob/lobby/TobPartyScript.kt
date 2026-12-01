@@ -449,7 +449,7 @@ constructor(
 
     private fun ProtectedAccess.start(party: TobParty, room: TobRoom) {
         val go = raids.startGroup ?: return mes("The Theatre isn't ready.")
-        go(player, party.group, room)?.let { mes(it) }
+        go(player, party.group, room, this)?.let { mes(it) }
     }
 
     companion object {

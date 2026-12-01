@@ -87,7 +87,7 @@ constructor(
         raids.travel = { p, r, a -> travel(p, r, a) }
         raids.rewatch = { p -> rewatch(p) }
         raids.returnToLobby = { a -> returnToLobby(a.player, a) }
-        raids.startGroup = { leader, group, room -> startGroup(leader, group, room) }
+        raids.startGroup = { leader, group, room, access -> startGroup(leader, group, room, access) }
         raids.gearUp = { group, at -> gearUp(group, at) }
         SoloBarrier.onStarted = { room -> followIn(room) }
         SoloBarrier.partyOf = { p -> raids.partyOf?.invoke(p) }
@@ -464,7 +464,7 @@ constructor(
      * kitted for it, in every other one. The bots wait outside for one of the people to start the room. Null once it's
      * done, else why it can't be.
      */
-    private fun startGroup(leader: Player, group: TobGroup, where: TobRoom): String? {
+    private fun startGroup(leader: Player, group: TobGroup, where: TobRoom, access: ProtectedAccess? = null): String? {
         val people = group.people.map { name -> d.players.firstOrNull { it.username == name } ?: return "$name isn't online." }
         if (people.any { roomOf(it) != null || watching(it) != null }) return "Someone in the team is already in the Theatre."
         if (group.bots.isNotEmpty()) {
@@ -491,7 +491,7 @@ constructor(
         }
         val team = members.map { it!! }
         for (p in team) if (p in bots.all) raids.undying += p
-        travel(leader, where)
+        travel(leader, where, access)
         val room = raids.byOwner[leader.username]
         if (room == null) {
             for (p in team) if (p in bots.all) bots.remove(p)
