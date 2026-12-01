@@ -12,11 +12,20 @@ concurrency:
   group: pages
   cancel-in-progress: false
 
+# With the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets set, the site goes to the Cloudflare Pages project
+# tob-site (osrstob.com); without them, to GitHub Pages.
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      cloudflare: ${{ steps.target.outputs.cloudflare }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
+      - id: target
+        run: echo "cloudflare=$([ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       - name: Refuse an unfilled server.json
         run: |
           python3 - <<'EOF'
@@ -27,6 +36,7 @@ jobs:
               sys.exit("server.json is missing " + ", ".join(missing))
           EOF
       - id: pages
+        if: steps.target.outputs.cloudflare != 'true'
         uses: actions/configure-pages@v5
       - name: Browser client into play/ when server.json names the relay and cache
         id: browser
@@ -44,11 +54,15 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=4096
         run: node web/client/scripts/build.mjs --public-url="${{ steps.pages.outputs.base_path }}/play" --out=web/site/play
-      - uses: actions/upload-pages-artifact@v3
+      - if: steps.target.outputs.cloudflare == 'true'
+        run: npx --yes wrangler@4 pages deploy web/site --project-name=tob-site --branch=main --commit-dirty=true
+      - if: steps.target.outputs.cloudflare != 'true'
+        uses: actions/upload-pages-artifact@v3
         with:
           path: web/site
   deploy:
     needs: build
+    if: needs.build.outputs.cloudflare != 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
