@@ -31,7 +31,6 @@ import org.rsmod.game.loc.LocShape
 import org.rsmod.api.repo.world.WorldRepository
 import org.rsmod.api.script.onCommand
 import org.rsmod.api.script.onEvent
-import org.rsmod.api.script.onOpLoc1
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import dev.openrune.util.Wearpos
@@ -126,7 +125,7 @@ constructor(
     override fun ScriptContext.startup() {
         org.rsmod.game.entity.StallRules.holdIn { p -> rooms.forPlayer(p) != null }
         onEvent<GameLifecycle.StartCycle> { tickRooms() }
-        onOpLoc1(BARRIER) { barrier(it.loc) }
+        solo.practiceBarrier = { loc -> barrier(loc) }
         if (System.getenv("TOB_BARRIERS") != null) onEvent<GameLifecycle.StartCycle> { if (mapClock.cycle == 5) scanBarriers() }
         onCommand("simbloat") {
             desc = "ToB Bloat practice room: ::simbloat [team size] | enter | bots [n] | los | stop"
@@ -265,7 +264,6 @@ constructor(
      * on the tick you want, as in the game. Once someone is inside, Pass just takes you through.
      */
     private suspend fun ProtectedAccess.barrier(loc: org.rsmod.game.loc.BoundLocInfo) {
-        solo.around(player)?.let { return org.rsmod.content.raids.tob.solo.SoloBarrier.pass(this, it, loc.bounds()) }
         val barrier = loc.coords
         val room = rooms.forPlayer(player)
         if (room != null && room.fightOn && room.entrants(listOf(player)).isNotEmpty()) {

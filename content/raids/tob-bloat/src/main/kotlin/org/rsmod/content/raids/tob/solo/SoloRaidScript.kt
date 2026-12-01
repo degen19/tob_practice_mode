@@ -139,6 +139,7 @@ constructor(
             onEvent<org.rsmod.api.npc.events.NpcHitEvents.Modify>(type.asRSCM(RSCMType.NPC).toLong()) { raids.forNpc(npc)?.queued(npc, hit) }
         }
         for (loc in ROOM_LOCS) onOpLoc1(loc) { roomLoc(loc, it.loc.coords, 1) }
+        onOpLoc1(BARRIER) { barrier(it.loc) }
         onOpLoc1(PASSAGE) { passage(it.loc.coords) }
         onOpLoc2(PASSAGE) { passage(it.loc.coords) }
         onOpNpc1(VYREWATCH) {
@@ -153,6 +154,12 @@ constructor(
         onOpNpc2("npc.verzik_initial") { returnToLobby(player, this) }
         onOpLoc2(VERZIK_TREASURE_ENTRY) { returnToLobby(player, this) }
         onOpNpc3("npc.verzik_initial") { (raids.forPlayer(player) as? VerzikSolo)?.begin(this) }
+    }
+
+    private suspend fun ProtectedAccess.barrier(loc: org.rsmod.game.loc.BoundLocInfo) {
+        raids.around(player)?.let { return SoloBarrier.pass(this, it, loc.bounds()) }
+        raids.practiceBarrier?.let { return it(this, loc) }
+        player.mes("Nothing interesting happens.")
     }
 
     private fun Cheat.tob() {
@@ -434,6 +441,7 @@ constructor(
                 "npc.nylocas_boss_spawning", "npc.nylocas_boss_melee", "npc.nylocas_boss_ranged", "npc.nylocas_boss_magic", "npc.tob_xarpus_combat",
                 "npc.tob_xarpus_static", "npc.tob_xarpus_feeding", "npc.tob_verzik_phase2_armourednylocas")
         val EXIT = CoordGrid(3676, 3219, 0)
+        const val BARRIER = "loc.tob_arena_barrier"
         const val PASSAGE = "loc.tob_dungeon_walkway_exit_clickbox"
         const val PASSAGE_CROSS = 2
         const val PASSAGE_FADE_TICKS = 2

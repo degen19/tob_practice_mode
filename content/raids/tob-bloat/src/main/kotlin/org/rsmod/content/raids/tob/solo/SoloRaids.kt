@@ -136,6 +136,9 @@ class SoloRaids {
     /** Set by [SoloRaidScript]: take a player to a room (closing the one they're in); pass the script's access from inside one. */
     var travel: ((Player, TobRoom, ProtectedAccess?) -> Unit)? = null
 
+    /** Set by the bots module: Pass on a barrier of one of its own practice rooms (`::simbloat` and friends). */
+    var practiceBarrier: (suspend ProtectedAccess.(org.rsmod.game.loc.BoundLocInfo) -> Unit)? = null
+
     /** Set by [SoloRaidScript]: leave the room you're in (or a bot team you're watching) for the lobby. */
     var returnToLobby: ((ProtectedAccess) -> Unit)? = null
 
