@@ -35,6 +35,8 @@ players group together. Nothing runs on the host per player beyond the game serv
   shift + left-click walks (Menu Entry Swapper's forced walk) and the options are only in the shift + right-click menu.
 - Live builds drop `console.log`/`console.debug` (craco's Terser `pure_funcs`): the scene code logged every loc and
   chunk, about 12,000 lines from login to the lobby, and the browser keeps each logged object alive for DevTools.
+- `UPDATE_REBOOT_TIMER_V2` is translated (1 Dec): browser players see "System update in: m:ss" during the UK release
+  countdown, as the launcher's players do.
 - Local test stack (Admin, 1 Dec): login to lobby in about 11 s, Maiden's room loads in about 3 s. Still to do: the
   client asks the relay's host for `/api/world-info`, `/api/login-screen`, `/api/item-prices` and
   `/api/item-alchemy` (TSPS server endpoints our relay doesn't have; harmless but noisy), and these packets aren't

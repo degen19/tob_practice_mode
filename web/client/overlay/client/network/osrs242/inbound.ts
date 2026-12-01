@@ -71,6 +71,12 @@ export class Inbound {
     translate(name: string, data: Uint8Array): Translated | undefined {
         const b = new Buf(data);
         switch (name) {
+            case "UPDATE_REBOOT_TIMER_V2": {
+                // the update message comes first; the countdown, in game ticks, is the last two bytes
+                if (b.remaining < 2) return { messages: [] };
+                b.pos = data.length - 2;
+                return one({ type: "system_update", payload: { remainingCentis: b.g2() * 60 } });
+            }
             case "SERVER_TICK_END":
                 return one({ type: "tick", payload: { tick: ++this.tick, time: Date.now() } });
             case "REBUILD_NORMAL_V2":
