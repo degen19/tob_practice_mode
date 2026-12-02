@@ -24,7 +24,7 @@ the module table at the bottom before reading a 0 as "nothing exists".
 | 🟢 | <img src="https://oldschool.runescape.wiki/images/Defence_icon.png?ca0cd" height="20" alt=""> Defence | in `api/combat` | [wiki](https://oldschool.runescape.wiki/w/Defence) |
 | 🟢 | <img src="https://oldschool.runescape.wiki/images/Ranged_icon.png?01b0e" height="20" alt=""> Ranged | in `api/combat` | [wiki](https://oldschool.runescape.wiki/w/Ranged) |
 | 🟢 | <img src="https://oldschool.runescape.wiki/images/Hitpoints_icon.png?a4819" height="20" alt=""> Hitpoints | in `api/combat` | [wiki](https://oldschool.runescape.wiki/w/Hitpoints) |
-| 🟢 | <img src="https://oldschool.runescape.wiki/images/Magic_icon.png?334cf" height="20" alt=""> [Magic](content/skills/magic) | 6,316 loc | [wiki](https://oldschool.runescape.wiki/w/Magic) |
+| 🟢 | <img src="https://oldschool.runescape.wiki/images/Magic_icon.png?334cf" height="20" alt=""> [Magic](content/skills/magic) | 6,369 loc | [wiki](https://oldschool.runescape.wiki/w/Magic) |
 | 🟢 | <img src="https://oldschool.runescape.wiki/images/Prayer_icon.png?7e70b" height="20" alt=""> [Prayer](content/skills/prayer) | 2,607 loc | [wiki](https://oldschool.runescape.wiki/w/Prayer) |
 | 🟢 | <img src="https://oldschool.runescape.wiki/images/Runecraft_icon.png?c278c" height="20" alt=""> [Runecraft](content/skills/runecrafting) | 2,751 loc | [wiki](https://oldschool.runescape.wiki/w/Runecraft) |
 | 🟢 | <img src="https://oldschool.runescape.wiki/images/Slayer_icon.png?cd34f" height="20" alt=""> [Slayer](content/skills/slayer) | 6,033 loc | [wiki](https://oldschool.runescape.wiki/w/Slayer) |
@@ -73,7 +73,7 @@ the module table at the bottom before reading a 0 as "nothing exists".
 | 🟢 | <img src="https://oldschool.runescape.wiki/images/thumb/Kree%27arra.png/48px-Kree%27arra.png?ba75c" height="20" alt=""> [Kree'arra](content/bosses/kreearra) | 229 loc | [wiki](https://oldschool.runescape.wiki/w/Kree'arra) |
 | 🟢 | <img src="https://oldschool.runescape.wiki/images/thumb/Neypotzli.png/48px-Neypotzli.png?36269" height="20" alt=""> [Moons of Peril](content/bosses/moons-of-peril) | 5,345 loc | [wiki](https://oldschool.runescape.wiki/w/Moons_of_Peril) |
 | 🟢 | <img src="https://oldschool.runescape.wiki/images/thumb/Nylocas_Vasilias_%28melee%29.png/48px-Nylocas_Vasilias_%28melee%29.png?52075" height="20" alt=""> Nylocas Vasilias | no module, code in content/raids/tob-bloat | [wiki](https://oldschool.runescape.wiki/w/Nylocas_Vasilias) |
-| 🟢 | <img src="https://oldschool.runescape.wiki/images/thumb/Pestilent_Bloat.png/48px-Pestilent_Bloat.png?b1ab7" height="20" alt=""> Pestilent Bloat | no module, code in content/raids/tob-bloat | [wiki](https://oldschool.runescape.wiki/w/Pestilent_Bloat) |
+| 🟢 | <img src="https://oldschool.runescape.wiki/images/thumb/Pestilent_Bloat.png/48px-Pestilent_Bloat.png?b1ab7" height="20" alt=""> Pestilent Bloat | no module, code in content/raids/tob-bloat, content/raids/tob-bots | [wiki](https://oldschool.runescape.wiki/w/Pestilent_Bloat) |
 | 🟢 | <img src="https://oldschool.runescape.wiki/images/thumb/Phantom_Muspah_%28ranged%29.png/48px-Phantom_Muspah_%28ranged%29.png?9cf6a" height="20" alt=""> [Phantom Muspah](content/bosses/muspah) | 1,295 loc | [wiki](https://oldschool.runescape.wiki/w/Phantom_Muspah) |
 | 🟢 | <img src="https://oldschool.runescape.wiki/images/thumb/Revenant_maledictus.png/48px-Revenant_maledictus.png?73c48" height="20" alt=""> Revenant maledictus | no module, code in content/areas/wilderness | [wiki](https://oldschool.runescape.wiki/w/Revenant_maledictus) |
 | 🟢 | <img src="https://oldschool.runescape.wiki/images/thumb/Scurrius.png/48px-Scurrius.png?e66a5" height="20" alt=""> [Scurrius](content/bosses/scurrius) | 652 loc | [wiki](https://oldschool.runescape.wiki/w/Scurrius) |
@@ -310,7 +310,7 @@ Found the same way `settings.gradle.kts` finds them: any dir with a `build.gradl
 | `bosses/vardorvis` | 7 | 1,287 | 0 | 0 | 2026-11-22 |
 | `bosses/whisperer` | 5 | 1,853 | 0 | 0 | 2026-11-22 |
 | `bosses/zilyana` | 2 | 164 | 0 | 0 | 2026-11-22 |
-| `drops` | 254 | 14,388 | 1 | 0 | 2026-11-22 |
+| `drops` | 249 | 14,257 | 1 | 0 | 2026-12-01 |
 | `events/raging-echoes-league` | 2 | 49 | 0 | 0 | 2026-11-22 |
 | `events/random-events` | 1 | 370 | 1 | 0 | 2026-11-24 |
 | `events/random-events/pack` | 1 | 6 | 0 | 0 | 2026-11-22 |
@@ -336,23 +336,23 @@ Found the same way `settings.gradle.kts` finds them: any dir with a `build.gradl
 | `interfaces/logout-tab` | 1 | 30 | 0 | 0 | 2026-11-22 |
 | `interfaces/menu` | 1 | 23 | 0 | 1 | 2026-11-22 |
 | `interfaces/omnishop` | 3 | 342 | 1 | 0 | 2026-11-22 |
-| `interfaces/prayer-tab` | 12 | 901 | 0 | 0 | 2026-11-23 |
-| `interfaces/settings` | 10 | 1,126 | 2 | 0 | 2026-11-22 |
+| `interfaces/prayer-tab` | 12 | 901 | 0 | 0 | 2026-12-01 |
+| `interfaces/settings` | 10 | 1,132 | 2 | 0 | 2026-12-01 |
 | `interfaces/settings/pack` | 2 | 222 | 0 | 0 | 2026-11-22 |
 | `interfaces/skill-guides` | 1 | 114 | 0 | 0 | 2026-11-22 |
 | `interfaces/spellbook` | 1 | 63 | 0 | 0 | 2026-11-22 |
 | `interfaces/worldmap` | 1 | 104 | 0 | 0 | 2026-11-22 |
 | `interfaces/xp-drops` | 1 | 44 | 0 | 0 | 2026-11-22 |
 | `minigames/gauntlet` | 35 | 3,514 | 2 | 0 | 2026-11-22 |
-| `minigames/giants-foundry` | 17 | 4,125 | 5 | 2 | 2026-11-22 |
+| `minigames/giants-foundry` | 17 | 4,125 | 5 | 2 | 2026-11-29 |
 | `minigames/giants-foundry/pack` | 2 | 345 | 0 | 0 | 2026-11-22 |
 | `other/bots` | 9 | 1,237 | 1 | 0 | 2026-11-22 |
 | `other/bots/pack` | 3 | 686 | 0 | 0 | 2026-11-22 |
-| `other/commands` | 5 | 1,580 | 0 | 0 | 2026-11-22 |
-| `other/consumables` | 45 | 8,927 | 6 | 0 | 2026-11-29 |
+| `other/commands` | 5 | 1,581 | 0 | 0 | 2026-11-30 |
+| `other/consumables` | 45 | 8,937 | 6 | 0 | 2026-11-30 |
 | `other/dave/pack` | 1 | 6 | 0 | 0 | 2026-11-22 |
 | `other/dev-restart` | 1 | 38 | 0 | 0 | 2026-11-22 |
-| `other/discord` | 2 | 80 | 0 | 0 | 2026-11-22 |
+| `other/discord` | 2 | 81 | 0 | 0 | 2026-11-30 |
 | `other/dwarf-multicannon` | 1 | 923 | 0 | 0 | 2026-11-22 |
 | `other/dwarf-multicannon/pack` | 2 | 161 | 0 | 0 | 2026-11-22 |
 | `other/gravestones` | 8 | 934 | 2 | 2 | 2026-11-22 |
@@ -367,10 +367,11 @@ Found the same way `settings.gradle.kts` finds them: any dir with a `build.gradl
 | `other/sandstorm` | 2 | 364 | 0 | 0 | 2026-11-22 |
 | `other/sawmill` | 4 | 268 | 1 | 0 | 2026-11-22 |
 | `other/sawmill/pack` | 3 | 111 | 0 | 0 | 2026-11-22 |
+| `other/server-notices` | 1 | 100 | 0 | 0 | 2026-12-01 |
 | `other/spawn` | 1 | 333 | 0 | 0 | 2026-11-22 |
 | `other/spawn/pack` | 1 | 6 | 0 | 0 | 2026-11-22 |
-| `other/special-attacks` | 13 | 2,351 | 0 | 0 | 2026-11-27 |
-| `other/special-weapons` | 33 | 3,903 | 2 | 1 | 2026-11-28 |
+| `other/special-attacks` | 13 | 2,392 | 0 | 0 | 2026-11-30 |
+| `other/special-weapons` | 33 | 3,907 | 2 | 1 | 2026-12-01 |
 | `other/travel-coverage` | 9 | 922 | 2 | 0 | 2026-11-22 |
 | `other/windmill` | 2 | 133 | 0 | 0 | 2026-11-22 |
 | `other/windmill/pack` | 1 | 6 | 0 | 0 | 2026-11-22 |
@@ -378,11 +379,12 @@ Found the same way `settings.gradle.kts` finds them: any dir with a `build.gradl
 | `quest/pack` | 5 | 475 | 0 | 0 | 2026-11-22 |
 | `raids/toa` | 159 | 22,808 | 3 | 1 | 2026-11-22 |
 | `raids/toa/pack` | 8 | 1,629 | 0 | 0 | 2026-11-22 |
-| `raids/tob-bloat` | 89 | 25,257 | 3 | 0 | 2026-11-29 |
-| `raids/tob-bloat/pack` | 2 | 52 | 0 | 0 | 2026-11-29 |
+| `raids/tob-bloat` | 71 | 16,356 | 3 | 0 | 2026-12-01 |
+| `raids/tob-bloat/pack` | 2 | 52 | 0 | 0 | 2026-12-01 |
+| `raids/tob-bots` | 32 | 11,983 | 0 | 0 | 2026-12-01 |
 | `skills/cooking` | 13 | 1,412 | 0 | 0 | 2026-11-22 |
 | `skills/cooking/pack` | 1 | 6 | 0 | 0 | 2026-11-22 |
-| `skills/crafting` | 29 | 3,373 | 1 | 0 | 2026-11-22 |
+| `skills/crafting` | 29 | 3,373 | 1 | 0 | 2026-11-30 |
 | `skills/crafting/pack` | 2 | 2,684 | 0 | 0 | 2026-11-22 |
 | `skills/farming` | 15 | 1,573 | 8 | 0 | 2026-11-22 |
 | `skills/farming/pack` | 6 | 698 | 0 | 0 | 2026-11-22 |
@@ -391,11 +393,11 @@ Found the same way `settings.gradle.kts` finds them: any dir with a `build.gradl
 | `skills/fishing/pack` | 3 | 206 | 0 | 0 | 2026-11-22 |
 | `skills/herblore` | 12 | 1,233 | 1 | 1 | 2026-11-22 |
 | `skills/magic/alchemy` | 1 | 253 | 0 | 0 | 2026-11-22 |
-| `skills/magic/arceuus-spells` | 15 | 1,659 | 1 | 1 | 2026-11-27 |
-| `skills/magic/lunar-spells` | 13 | 1,847 | 0 | 0 | 2026-11-29 |
+| `skills/magic/arceuus-spells` | 15 | 1,681 | 1 | 1 | 2026-11-30 |
+| `skills/magic/lunar-spells` | 13 | 1,880 | 0 | 0 | 2026-12-01 |
 | `skills/magic/lunar-spells/pack` | 1 | 10 | 0 | 0 | 2026-11-28 |
 | `skills/magic/rune-pouch` | 2 | 299 | 1 | 0 | 2026-11-22 |
-| `skills/magic/spell-attacks` | 8 | 1,538 | 3 | 0 | 2026-11-26 |
+| `skills/magic/spell-attacks` | 8 | 1,536 | 3 | 0 | 2026-12-01 |
 | `skills/magic/spell-teleports` | 2 | 673 | 2 | 1 | 2026-11-22 |
 | `skills/magic/spellbook-altars` | 1 | 37 | 0 | 0 | 2026-11-22 |
 | `skills/mining` | 13 | 1,269 | 0 | 0 | 2026-11-22 |
