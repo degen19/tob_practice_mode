@@ -200,7 +200,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             recordAttack(sote, 7)
             val roll = rand(0, MELEE_MAX)
             val e = epoch
-            later(1) {
+            later(1 + HIT_LAG) {
                 val q = inside() ?: return@later
                 if (e != epoch) return@later
                 val r = real(q.coords)
@@ -225,7 +225,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val roll = rand(0, ORB_MAX)
         val prayer = if (magic) "magic" else "missiles"
         val e = epoch
-        later(lands) {
+        later(lands + HIT_LAG) {
             val q = inside() ?: return@later
             if (e != epoch) return@later
             q.soundSynth(ORB_HIT_SOUND)
@@ -262,7 +262,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         skip = true
         val lands = projLanding("spotanim.tob_sotetseg_sharedattack", p, DEATH_BALL_TICKS, SoteRules.BALL_PROJ)
         val e = epoch
-        later(lands) {
+        later(lands + HIT_LAG) {
             val q = inside() ?: return@later
             if (e != epoch) return@later
             q.spotanim("spotanim.tob_sotetseg_sharedattack_impact")
@@ -522,6 +522,9 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val FIRST_ATTACK = 6
         const val ATTACK_EVERY = 5
         const val ORB_TICKS = 7
+
+        /** Her hits are rolled on her tick, and a room queue started then fires a tick early (the world queue runs after it). */
+        const val HIT_LAG = 1
         const val ORB_MAX = 50
         const val MELEE_MAX = 45
         const val PRAYER_OFF = 5
