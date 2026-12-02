@@ -1,0 +1,45 @@
+// A spectator watching a bot: a click cross glides to what the bot clicks next (an inventory slot, a spell, a prayer)
+// and flashes red on the click, with what it does written beside it. No target: only the words change.
+[clientscript,tob_pov_cursor](component $target, int $slot, string $label)
+def_component $layer = tob_hud:universe;
+if (cc_find($layer, 0) = false) {
+    cc_create($layer, ^iftype_graphic, 0);
+    cc_setsize(16, 16, ^setsize_abs, ^setsize_abs);
+    cc_setgraphic("cross_interface,0");
+    cc_setposition(calc(if_getwidth($layer) / 2), calc(if_getheight($layer) / 2), ^setpos_abs_left, ^setpos_abs_top);
+    cc_create($layer, ^iftype_text, 1);
+    cc_setsize(220, 14, ^setsize_abs, ^setsize_abs);
+    cc_settextfont(p11_full);
+    cc_settextshadow(true);
+    cc_settextalign(^settextalign_left, ^settextalign_centre, 0);
+    cc_setcolour(0xffff00);
+}
+if (cc_find($layer, 1) = true) {
+    cc_settext($label);
+}
+if ($target = null) {
+    return;
+}
+def_int $x = calc(if_getwidth($target) / 2);
+def_int $y = calc(if_getheight($target) / 2);
+if ($slot >= 0) {
+    if (cc_find($target, $slot) = true) {
+        $x = calc(cc_getx + cc_getwidth / 2);
+        $y = calc(cc_gety + cc_getheight / 2);
+    }
+}
+def_component $at = $target;
+while ($at ! null) {
+    $x = calc($x + if_getx($at));
+    $y = calc($y + if_gety($at));
+    $at = if_getparentlayer($at);
+}
+$at = $layer;
+while ($at ! null) {
+    $x = calc($x - if_getx($at));
+    $y = calc($y - if_gety($at));
+    $at = if_getparentlayer($at);
+}
+if (cc_find($layer, 0) = true) {
+    cc_setontimer("tob_pov_cursor_step(calc($x - 8), calc($y - 8), calc(clientclock + 20))");
+}

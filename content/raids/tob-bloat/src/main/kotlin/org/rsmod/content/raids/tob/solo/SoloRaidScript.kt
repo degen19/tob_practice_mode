@@ -118,11 +118,11 @@ constructor(
         }
         onIfOverlayButton(TobHud.SPECTATOR_EXIT) { raids.sendSpectatorHome?.invoke(player, "You stop spectating.") }
         onCommand("spectate") {
-            desc = "Spectate a player's raid unseen - ::spectate name (no name: stop)"
+            desc = "Spectate a player's raid unseen - ::spectate name, ::spectate any (no name: stop)"
             cheat {
                 val name = args.joinToString(" ").trim()
                 if (name.isEmpty()) return@cheat raids.sendSpectatorHome?.invoke(player, "You stop spectating.") ?: Unit
-                val room = raids.byOwner.values.firstOrNull { it.owner.username.equals(name, true) || it.owner.displayName.equals(name, true) || it.helpers.any { h -> h.displayName.equals(name, true) } }
+                val room = raids.byOwner.values.firstOrNull { name.equals("any", true) && it.owner !== player || it.owner.username.equals(name, true) || it.owner.displayName.equals(name, true) || it.helpers.any { h -> h.displayName.equals(name, true) } }
                     ?: return@cheat player.mes("$name isn't raiding.")
                 spectate(player, room, null)?.let { player.mes(it) }
             }

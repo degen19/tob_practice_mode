@@ -1,0 +1,35 @@
+// Every client cycle: the cross eases toward its target, reaching it on $clickat, then plays the red click frames.
+[clientscript,tob_pov_cursor_step](int $tx, int $ty, int $clickat)
+def_component $layer = tob_hud:universe;
+if (cc_find($layer, 0) = false) {
+    return;
+}
+def_int $left = calc($clickat - clientclock);
+def_int $x = cc_getx;
+def_int $y = cc_gety;
+if ($left > 0) {
+    cc_setposition(calc($x + ($tx - $x) * 2 / ($left + 1)), calc($y + ($ty - $y) * 2 / ($left + 1)), ^setpos_abs_left, ^setpos_abs_top);
+    cc_setgraphic("cross_interface,0");
+    if (cc_find($layer, 1) = true) {
+        cc_setposition(calc($x + 18), $y, ^setpos_abs_left, ^setpos_abs_top);
+    }
+    return;
+}
+cc_setposition($tx, $ty, ^setpos_abs_left, ^setpos_abs_top);
+def_int $frame = calc((0 - $left) / 3);
+switch_int ($frame) {
+    case 0 :
+        cc_setgraphic("cross_interface,4");
+    case 1 :
+        cc_setgraphic("cross_interface,5");
+    case 2 :
+        cc_setgraphic("cross_interface,6");
+    case 3 :
+        cc_setgraphic("cross_interface,7");
+    case default :
+        cc_setgraphic("cross_interface,0");
+        cc_setontimer(null);
+}
+if (cc_find($layer, 1) = true) {
+    cc_setposition(calc($tx + 18), $ty, ^setpos_abs_left, ^setpos_abs_top);
+}

@@ -24,6 +24,7 @@ import org.rsmod.content.other.bots.BotLooks
 import org.rsmod.events.EventBus
 import org.rsmod.game.MapClock
 import org.rsmod.game.entity.Npc
+import org.rsmod.content.raids.tob.solo.BotClickFeed
 import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.PlayerList
 import org.rsmod.game.entity.player.SessionStateEvent
@@ -112,16 +113,20 @@ constructor(
     /* Clicks: what a client would send, through the same handlers. */
 
     fun walk(player: Player, dest: CoordGrid) {
+        BotClickFeed.emit(player, BotClickFeed.OnTile(dest, "Walk here"))
         moveClick.handle(player, MoveGameClick(dest.x, dest.z, 0))
     }
 
     fun attack(player: Player, npc: Npc) {
         val op = (1..5).firstOrNull { npc.visType.actions.getOpOrNull(it - 1).equals("Attack", ignoreCase = true) } ?: return
+        BotClickFeed.emit(player, BotClickFeed.OnNpc(npc, "Attack ${npc.visType.name}"))
         opNpc.handle(player, OpNpcV2(npc.slotId, false, op, -1))
     }
 
     /** Cast the spell on [component] (a spellbook button, packed) on [npc]. */
     fun cast(player: Player, npc: Npc, component: Int) {
+        BotClickFeed.emit(player, BotClickFeed.Button(component, -1, spellName(component)))
+        BotClickFeed.emit(player, BotClickFeed.OnNpc(npc, "${spellName(component)} -> ${npc.visType.name}"))
         opNpcT.handle(player, OpNpcT(npc.slotId, false, CombinedId(component ushr 16, component and 0xFFFF), -1, -1))
     }
 
@@ -131,11 +136,14 @@ constructor(
     /** Click the special attack orb: an instant special (the Soulflame horn's) goes off at once. */
     fun spec(player: Player) {
         val packed = dev.openrune.rscm.RSCM.run { "component.orbs:specbutton".asRSCM(dev.openrune.rscm.RSCMType.COMPONENT) }
+        BotClickFeed.emit(player, BotClickFeed.Button(packed, -1, "Special attack"))
         click(player, packed ushr 16, packed and 0xFFFF)
     }
 
     /** Cast the spell on [component] (a spellbook button, packed) on another player. */
     fun cast(player: Player, target: Player, component: Int) {
+        BotClickFeed.emit(player, BotClickFeed.Button(component, -1, spellName(component)))
+        BotClickFeed.emit(player, BotClickFeed.OnPlayer(target, "${spellName(component)} -> ${target.displayName}"))
         opPlayerT.handle(player, net.rsprot.protocol.game.incoming.players.OpPlayerT(target.slotId, false, CombinedId(component ushr 16, component and 0xFFFF), -1, -1))
     }
 
@@ -147,6 +155,7 @@ constructor(
     fun equip(player: Player, slot: Int, obj: Int): Boolean {
         val from = (0 until player.inv.size).firstOrNull { player.inv[it]?.id == obj } ?: return false
         val type = dev.openrune.ServerCacheManager.getItem(obj) ?: return false
+        BotClickFeed.emit(player, BotClickFeed.Button(INVENTORY_ITEMS, from, "Wield ${type.name}"))
         val left = dev.openrune.util.Wearpos.LeftHand.slot
         val right = dev.openrune.util.Wearpos.RightHand.slot
         val twoHanded = type.wearpos2 == left || type.wearpos3 == left
@@ -171,6 +180,7 @@ constructor(
     /** Wield or wear the first [obj] in the inventory (its second option, as a click on the inventory would). */
     fun wield(player: Player, obj: Int): Boolean {
         val slot = (0 until player.inv.size).firstOrNull { player.inv[it]?.id == obj } ?: return false
+        BotClickFeed.emit(player, BotClickFeed.Button(INVENTORY_ITEMS, slot, "Wield ${itemName(obj)}"))
         click(player, INVENTORY_ITEMS ushr 16, INVENTORY_ITEMS and 0xFFFF, slot, obj, WIELD_OP)
         return true
     }
@@ -179,6 +189,7 @@ constructor(
     fun useItem(player: Player, obj: Int, heldOp: Int = 1): Boolean {
         val slot = (0 until player.inv.size).firstOrNull { player.inv[it]?.id == obj } ?: return false
         val button = if (heldOp >= 4) heldOp + 2 else heldOp + 1
+        BotClickFeed.emit(player, BotClickFeed.Button(INVENTORY_ITEMS, slot, itemName(obj)))
         click(player, INVENTORY_ITEMS ushr 16, INVENTORY_ITEMS and 0xFFFF, slot, obj, button)
         return true
     }
@@ -186,22 +197,33 @@ constructor(
     /** Click a spell on the spellbook (a self-cast one, e.g. "component.magic_spellbook:vengeance"). */
     fun spell(player: Player, component: String, op: Int = 1) {
         val packed = dev.openrune.rscm.RSCM.run { component.asRSCM(dev.openrune.rscm.RSCMType.COMPONENT) }
+        BotClickFeed.emit(player, BotClickFeed.Button(packed, -1, spellName(packed)))
         click(player, packed ushr 16, packed and 0xFFFF, op = op)
     }
 
     fun opLoc(player: Player, loc: Int, at: CoordGrid, op: Int = 1) {
+        BotClickFeed.emit(player, BotClickFeed.OnTile(at, dev.openrune.ServerCacheManager.getObject(loc)?.name ?: "Object"))
         opLoc.handle(player, OpLocV2(loc, at.x, at.z, false, op, -1))
     }
 
     /** Click a prayer on the prayer tab, e.g. "varbit.prayer_protectfrommissiles". */
     fun pray(player: Player, prayerVarbit: String) {
         val component = prayers.prayerComponents.entries.firstOrNull { it.value.enabled == prayerVarbit }?.key ?: return
+        BotClickFeed.emit(player, BotClickFeed.Button(component.packed, -1, humanize(prayerVarbit.substringAfter("prayer_"))))
         click(player, component.packed ushr 16, component.packed and 0xFFFF)
     }
 
     fun click(player: Player, iface: Int, comp: Int, sub: Int = -1, obj: Int = -1, op: Int = 1) {
         button.handle(player, If3Button(CombinedId(iface, comp), sub, obj, op))
     }
+
+    private fun itemName(obj: Int): String = dev.openrune.ServerCacheManager.getItem(obj)?.name ?: "Item"
+
+    /** "component.magic_spellbook:ice_barrage" -> "Ice barrage", from the component's gameval name. */
+    private fun spellName(component: Int): String =
+        dev.openrune.rscm.RSCM.getReverseMapping(dev.openrune.rscm.RSCMType.COMPONENT, component)?.substringAfter(':')?.let(::humanize) ?: "Spell"
+
+    private fun humanize(name: String): String = name.replace('_', ' ').replaceFirstChar { it.uppercase() }
 
     private companion object {
         const val BOT_ID_BASE = 9_000_000_000L
