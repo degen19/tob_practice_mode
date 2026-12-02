@@ -73,8 +73,12 @@ $reason"; then
         if $compose logs --since "$started" game 2>/dev/null | grep -q "Server ready in"; then break; fi
         sleep 5
     done
-    $compose logs --since "$started" game | grep -E "Modulus for server.json|Server ready in" || {
-        echo "The server didn't report ready in 5 minutes: $compose logs game" >&2; exit 1; }
+    $compose logs --since "$started" game | grep -m1 "Modulus for server.json" || true
+    $compose logs --since "$started" game | grep -m1 "Server ready in" || {
+        echo "The server didn't report ready in 5 minutes: $compose logs game" >&2
+        $compose logs --since "$started" --tail 80 game >&2
+        exit 1
+    }
     git -C dev rev-parse HEAD > /opt/tob/running.ref
 
     if [ -n "${CF_API_TOKEN:-}" ] && [ -n "${CF_ZONE_ID:-}" ]; then
