@@ -57,7 +57,8 @@ Actions -> "UK - release" (`deploy/uk/README.md`). The owner's rules for release
   with "- Server Agent".
 - **Hot fix** (live without a restart): mode `hotfix`, message `<X>` (the world says "A hotfix for <X> has been
   deployed. - Server Agent"). It swaps the changed classes into the running world; when the change can't be swapped
-  (cache, resources, static data, new fields) it says why and changes nothing, and that fix is a `release`.
+  (cache, resources, static data, new fields, added or removed methods) it says why and changes nothing, and that fix is
+  a `release`. Hotfixes work after the first release that has the agent back on Temurin (admin/hotfix).
 - Fetch every branch: the clone's fetch refspec was main-only until 1 Dec, which hid every room push.
 - The owner may write his own messages for fixes he pushes.
 

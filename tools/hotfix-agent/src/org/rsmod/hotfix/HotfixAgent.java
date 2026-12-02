@@ -26,8 +26,8 @@ import java.util.jar.JarFile;
  * Swaps changed classes into the running server without a restart (deploy/uk/release.sh hotfix).
  *
  * <p>The agent's argument is its state folder. A hotfix arrives as {@code incoming/<name>.jar} plus an empty
- * {@code incoming/<name>.go}: classes the server already has are redefined in place (structural changes need the
- * JetBrains Runtime's {@code -XX:+AllowEnhancedClassRedefinition}), new ones are put on the classpath, and the
+ * {@code incoming/<name>.go}: classes the server already has get their method bodies swapped in place (the standard JVM's
+ * redefinition: HotfixDiff refuses anything more), new ones are put on the classpath, and the
  * outcome is written to {@code incoming/<name>.result}. Applied jars move to {@code applied/} and are put back at
  * every start of the same server.jar, so a container restart keeps them; a new server.jar starts clean.
  */

@@ -52,14 +52,16 @@ ssh root@81.0.247.178 bash /opt/tob/dev/deploy/uk/release.sh hotfix main "$(prin
 
 Builds only the server jar (the `hotfix-out` target, against the cache and generated tables the last release kept),
 compares it with what's running (the image's `server.jar` plus the hotfixes already applied) and hands the changed
-classes to the hotfix agent in the running world (`tools/hotfix-agent`, a `-javaagent` on the JetBrains Runtime with
-`-XX:+AllowEnhancedClassRedefinition`, so methods and classes can be added, not only changed). The world then
-broadcasts "A hotfix for <message> has been deployed. - Server Agent".
+classes to the hotfix agent in the running world (`tools/hotfix-agent`, a `-javaagent` on the standard Temurin JVM:
+it swaps method bodies and adds new classes). The world then broadcasts "A hotfix for <message> has been deployed. -
+Server Agent". (The JetBrains Runtime, which could also add methods, was tried and dropped: its image never started on
+the UK box - the JVM died without a word, 1 Dec.)
 
 It refuses, and you release instead, when the change since the running build (`/opt/tob/running.ref`) touches the
 cache (`pack/`, `gamevals.toml`, `or-cache`), the build (`*.gradle.kts`, `deploy/`, the relay) or resources, changes a
-static initialiser (static data is set once, when its class loads) or adds or removes fields on a class the server
-already has (live objects would get null or 0 rather than their initial value). Applied hotfixes live in the state
+static initialiser (static data is set once, when its class loads), adds or removes fields on a class the server
+already has (live objects would get null or 0 rather than their initial value), or adds or removes a method or changes a
+class's header (the standard JVM only swaps bodies; a new or dropped Kotlin lambda counts too). Applied hotfixes live in the state
 volume (`hotfix/applied`) and are put back if the same container restarts; the next release's new `server.jar`
 starts clean. Hotfixes need one release with this setup first (it keeps the generated tables and writes
 `running.ref`).
