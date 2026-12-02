@@ -60,8 +60,10 @@ class NyloCrew(
     }
 
     /** Food in the pack's free slots: Blert's solos eat about 4-9 times a room, duos about twice. */
+    /** Food in the free slots, leaving one empty: a two-handed switch (tome, scythe) puts the worn shield there. */
     private fun packFood(bot: Player) {
-        var left = if (members.size == 1) SOLO_FOOD else DUO_FOOD
+        val free = (0 until bot.inv.size).count { bot.inv[it] == null }
+        var left = minOf(if (members.size == 1) SOLO_FOOD else DUO_FOOD, free - 1)
         for (slot in 0 until bot.inv.size) {
             if (left == 0) break
             if (bot.inv[slot] == null) {
@@ -139,6 +141,7 @@ class NyloCrew(
         Claws(NyloLoadout.CLAWS, 'M', 4, 1, Area.Single, 1),
         TomeSpec(NyloLoadout.TOME, 'G', 3, 9, Area.Single, 3),
         Blades(NyloLoadout.BLADES, 'M', 4, 1, Area.Single, 1),
+        Blowpipe(NyloLoadout.BLOWPIPE, 'R', 2, 5, Area.Single, 1),
     }
 
     enum class Area { Single, Square, Line, Scythe, Bash }
@@ -187,6 +190,7 @@ class NyloCrew(
         val now = clock.cycle
         everyone = room.targets()
         countDeaths()
+        decideLeaves()
         if (TRACING && PLANNER && room.wavesSpawned < room.wavesTotal) {
             val f = finishBy(projectChecks().filter { it.wave <= room.wavesTotal })
             if (f != lastFinish && room.t % 4 == 0) { println("nylotarget ${members[0].first.username} t${room.t} w${room.wavesSpawned} stalls ${room.stalls} finish $f"); lastFinish = f }
@@ -598,6 +602,24 @@ class NyloCrew(
     /** The specs each bot gets once a room (the mage's Zorya's flow, the melee's Shield Bash) it has used. */
     private val specced = HashMap<Player, HashSet<Weapon>>()
 
+    /** Wave nylocas this team leaves to run out, rolled once each against Blert's share for the room it came into ([NyloLeave]). */
+    private val leaving = HashSet<String>()
+    private val rolled = HashSet<String>()
+    private val aliveAtSpawn = HashMap<Int, Int>()
+
+    private fun decideLeaves() {
+        if (!LEAVE) return
+        aliveAtSpawn.getOrPut(room.wavesSpawned) { room.roomAlive }
+        for (n in everyone) {
+            if (n.spawnTile == null || !rolled.add(n.key)) continue
+            val share = NyloLeave.share(members.size, n.key, n.wave, aliveAtSpawn[n.wave] ?: room.roomAlive, room.stalls)
+            if (share > 0 && kotlin.random.Random.nextInt(100) < share) {
+                leaving += n.key
+                if (TRACING) println("nyloleaveit ${members[0].first.username} t${room.t} ${n.key} share $share alive ${aliveAtSpawn[n.wave]} stalls ${room.stalls}")
+            }
+        }
+    }
+
     /** Bots whose choice this tick was a lane to cover: walking there, no prefire. */
     private val covering = HashSet<Player>()
 
@@ -657,7 +679,7 @@ class NyloCrew(
     }
 
     private fun attack(bot: Player, seat: NyloScales.Role, here: CoordGrid, weights: DoubleArray, freeWalk: Int = 0): Plan? {
-        val open = everyone.filter { bot !in it.nulledBy && !it.doomed }
+        val open = everyone.filter { bot !in it.nulledBy && (!it.doomed || KEYED_DOOMED && members.size in KEYED_DOOMED_SIZES && keyedFor(bot, seat, it) != null) && (it.key !in leaving || it.aggro || keyedFor(bot, seat, it) != null) }
         val wanted = if (!CLAIMS) open else open.filter { keyedFor(bot, seat, it) != null || !claimedByOther(bot, it) && !reservedForOther(bot, it) }.ifEmpty { open }
         if (wanted.isEmpty()) return null
         tomeOwed(bot, seat)?.let { plan ->
@@ -1001,6 +1023,13 @@ class NyloCrew(
 
         /** Bots leave a teammate's kill and scheduled attacks alone (Blert's players know each other's next click). */
         private val CLAIMS = System.getenv("TOB_NYLO_CLAIMS") != "0"
+
+        /** Tests: TOB_NYLO_LEAVE_ON=0 kills every nylo instead of leaving some to run out as Blert's teams do. */
+        private val LEAVE = System.getenv("TOB_NYLO_LEAVE_ON") != "0"
+
+        /** Blert's keyed attacks are thrown even at a nylo a teammate's hit already covers (they can't see it coming either). */
+        private val KEYED_DOOMED = System.getenv("TOB_NYLO_KEYED_DOOMED") != "0"
+        private val KEYED_DOOMED_SIZES = setOf(3)
         private val CLAIM_KILL = System.getenv("TOB_NYLO_CLAIM_KILL")?.toDoubleOrNull() ?: 0.75
         private val RESERVE = System.getenv("TOB_NYLO_RESERVE")?.toIntOrNull() ?: 4
 

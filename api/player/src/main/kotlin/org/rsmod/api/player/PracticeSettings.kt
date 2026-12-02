@@ -10,6 +10,7 @@ import org.rsmod.game.entity.Player
  * - [infiniteSuppliesFor], [infinitePrayer], [alwaysMaxHitFor], [infiniteSpecFor]: for the player themself; raid bots
  *   (negative account ids) never get them, so they keep playing as real teams do.
  * - [nyloWaveLabels], [nyloDeathIndicators], [maxVerzikCrabs]: a whole room's, so a room reads its leader's.
+ * - [nyloBotTomeSpec]: the Nylocas bots throw Zorya's flow as Blert's teams do (the wave 26 west big).
  */
 public object PracticeSettings {
     /** Test runs (`TOB_NODEATH` and the bot harnesses): everyone as if they had deaths off. */
@@ -17,6 +18,8 @@ public object PracticeSettings {
 
     /** Set by the raids: whether a player's prayer doesn't drain where they are now (a practice that freezes it). */
     @Volatile public var prayerHeld: (Player) -> Boolean = { false }
+
+    @Volatile public var nyloBotTomeSpec: Boolean = true
 
     public fun noDeaths(player: Player): Boolean = forceNoDeaths || player.flag("varbit.tob_practice_no_deaths")
 
