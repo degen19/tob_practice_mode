@@ -525,13 +525,12 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         source: Npc? = null,
         delay: Int = 1,
         hitmark: dev.openrune.types.HitmarkTypeGroup = org.rsmod.api.config.refs.done.hitmark_groups.regular_damage,
-        strong: Boolean = true,
     ): Int {
         var dmg = if (entryMode) damage / 2 else damage
         if (prayer != null && p.vars[protectVarbit(prayer)] == 1) dmg = (dmg * (1.0 - blocks)).toInt()
         dmg = dmg.coerceAtLeast(0)
         val delay = delay.coerceAtLeast(1)
-        if (source != null && source.isSlotAssigned) p.queueHit(source, delay, HitType.Typeless, dmg, d.playerHits, hitmark) else p.queueHit(delay, HitType.Typeless, dmg, d.playerHits, hitmark, strongQueue = strong)
+        if (source != null && source.isSlotAssigned) p.queueHit(source, delay, HitType.Typeless, dmg, d.playerHits, hitmark) else p.queueHit(delay, HitType.Typeless, dmg, d.playerHits, hitmark)
         return dmg
     }
 
