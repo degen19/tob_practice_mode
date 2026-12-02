@@ -490,6 +490,8 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
                 label(n)
             }
         }
+        val freezeEnd = npc.vars["varn.freeze_end_clock"]
+        if (freezeEnd > d.mapClock.cycle + NYLO_FREEZE_TICKS) npc.vars["varn.freeze_end_clock"] = d.mapClock.cycle + NYLO_FREEZE_TICKS
         if (frozen(npc)) return
         // down the lane first
         val laneEnd = n.lane?.takeIf { inLane(it, here) }?.let { laneEnd(it, here) }
@@ -546,12 +548,13 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             return
         }
         if (FATE_TRACE && !n.biting) println("nylostop ${owner.username} t$t ${n.key} ${pillar.name} ${here.x - OX} ${here.z - OY} ${n.size}")
+        if (!n.biting) n.nextAttack = maxOf(n.nextAttack, t + PILLAR_BITE_SPEED - 1)
         n.biting = true
         if (t >= n.nextAttack) {
             n.nextAttack = t + PILLAR_BITE_SPEED
             npc.faceSquare(at(pillar.x, pillar.y), 3, 3)
             npc.anim(attackSeq(n.style, true))
-            pillar.hp -= rand(PILLAR_HIT_MIN, PILLAR_HIT_MAX)
+            pillar.hp -= PILLAR_BITE
         }
     }
 
@@ -1032,7 +1035,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val REROUTE = System.getenv("TOB_NYLO_REROUTE")?.toIntOrNull() ?: 70
         val SMALL_SQUEEZE = System.getenv("TOB_NYLO_SMALL_SQUEEZE")?.toIntOrNull() ?: 6
 
-        /** Nylocas bite a pillar every 3 ticks (tob-recorder: 26,668 of 26,725 gaps between bites). */
+        /** Nylocas bite a pillar every 3 ticks, the first 3 ticks after arriving beside it (tob-recorder: 26,668 of 26,725 gaps between bites; 79% of 4,052 first bites). */
         const val PILLAR_BITE_SPEED = 3
         const val MAX_PARTY = 5
         const val PILLAR_SCALE_BASE = 2
@@ -1046,8 +1049,18 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val FLOOR_NARROW_X = 3292..3299
         val FLOOR_NARROW_Z = 4243..4254
         const val ENTRY_PILLAR_HP = 155
-        const val PILLAR_HIT_MIN = 0
-        const val PILLAR_HIT_MAX = 2
+        /**
+         * One hitpoint a bite at every size: the tob-recorder's solo pillars (330 hp, 16,371 bites over 618 windows) lose
+         * 0.976 a bite with a spread of 0.07 a bite (an even 0-2 roll would spread 0.67). tools/nylo-sim/pillar/perbite.py.
+         */
+        const val PILLAR_BITE = 1
+
+        /**
+         * A barraged nylocas stays frozen this long from the tick after the freeze lands, not the spell's 32-35: of 45
+         * walking nylos Blert saw frozen (600 rooms), 35 moved again 12-13 ticks after the cast, 4 after 33-36.
+         * tools/nylo-sim/pillar/freeze_blert.py.
+         */
+        const val NYLO_FREEZE_TICKS = 10
         const val PILLAR_FALL_MIN = 25
         const val PILLAR_FALL_MAX = 35
         const val BOSS_SPAWNING = "npc.nylocas_boss_spawning"
