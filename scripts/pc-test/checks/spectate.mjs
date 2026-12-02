@@ -16,6 +16,18 @@ const watcherAt = await watcher.pos();
 report("spectate joins the raid", /You're spectating/.test(joined), joined || "no messages");
 report("spectator lands beside the raid", !!(raiderAt && watcherAt && Math.abs(raiderAt.x - watcherAt.x) < 20 && Math.abs(raiderAt.z - watcherAt.z) < 20), `raider ${JSON.stringify(raiderAt)} watcher ${JSON.stringify(watcherAt)}`);
 
+// Watch on the raider's orb (tob_hud:0_container): the camera goes to them and their inventory comes over
+const ORB0 = (28 << 16) | 16;
+watcher.clear();
+watcher.ifButtonX(ORB0, 65535, 65535, 1);
+await wait(2500);
+const pov = [...watcher.packets];
+report("watching an orb targets the camera and mirrors their tabs", pov.includes("CAM_TARGET_V4") && pov.includes("UPDATE_INV_FULL"), `${watcher.messages.join(" | ")} packets ${pov.join(",")}`);
+watcher.clear();
+watcher.ifButtonX(ORB0, 65535, 65535, 1);
+await wait(2500);
+report("watching it again looks around on your own", /on your own again/.test(watcher.messages.join(" ")), watcher.messages.join(" | ") || "no messages");
+
 watcher.clear();
 watcher.cheat("tob maiden");
 await wait(2000);
