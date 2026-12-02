@@ -2,15 +2,16 @@
 import { connect, wait } from "./lib.mjs";
 const tree = process.argv[2];
 const sizes = (process.env.NYLO_SIZES || "1,2,3").split(",");
+const c = await connect(tree, "pillarwatch");
+await wait(1500);
 for (const size of sizes) {
-    const c = await connect(tree, `pillar${size}watch`);
-    await wait(2000);
     c.clear();
     c.cheat(`nylo${size} bots`);
-    await wait(330000);
-    console.log(`nylo${size}: ${c.messages.slice(0, 2).join(" | ")}`);
+    await wait(5000);
+    console.log(`nylo${size} start: ${c.messages.join(" | ")}`);
+    await wait(325000);
     c.cheat("tob stop");
-    await wait(3000);
+    await wait(4000);
 }
 console.log("done");
 process.exit(0);
