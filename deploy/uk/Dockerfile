@@ -54,9 +54,7 @@ ADD https://cache-redirector.jetbrains.com/intellij-jbr/jbr-21.0.8-linux-x64-b10
 RUN echo "8083809defe27fca376d03d1b127a43f1b70807216903429cfc8a5bdd91d0f76a57803fb5ec40e165f214eeac95cd740dc64d8a2cb76e623896ca7b4ef96a018  /tmp/jbr.tgz" | sha512sum -c \
     && mkdir -p /opt/jbr && tar xzf /tmp/jbr.tgz -C /opt/jbr --strip-components=1 && rm /tmp/jbr.tgz
 
-FROM ubuntu:noble AS game
-COPY --from=jbr /opt/jbr /opt/jbr
-ENV JAVA_HOME=/opt/jbr PATH=/opt/jbr/bin:$PATH
+FROM eclipse-temurin:21-jre-noble AS game
 RUN useradd --system --uid 10001 --home-dir /srv/tob --create-home tob
 WORKDIR /srv/tob
 RUN mkdir -p /srv/tob/state && chown tob:tob /srv/tob/state

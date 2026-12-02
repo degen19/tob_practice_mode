@@ -18,6 +18,4 @@ echo "Modulus for server.json: $(sed -n 's/.*Modulus: *//p' "$state/client.key")
         sleep 5
     done
 ) &
-# the hotfix agent swaps classes in while the world runs (release.sh hotfix); its state outlives the container
-exec java -XX:+AllowEnhancedClassRedefinition -javaagent:hotfix-agent.jar="$state/hotfix" -Dhotfix.base=server.jar \
-    $JAVA_OPTS -jar server.jar
+exec java $JAVA_OPTS -jar server.jar
