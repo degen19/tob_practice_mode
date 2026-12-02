@@ -3,6 +3,7 @@ package org.rsmod.content.skills.magic.lunar
 import dev.openrune.definition.type.widget.IfEvent
 import dev.openrune.types.aconverted.interf.IfButtonOp
 import jakarta.inject.Inject
+import org.rsmod.annotations.InternalApi
 import org.rsmod.api.player.dialogue.mesanims
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.protect.ProtectedAccessLauncher
@@ -53,6 +54,7 @@ constructor(
         player.ifSetEvents(LIST, 0 until Contact.entries.size * CHILDREN_PER_CONTACT, IfEvent.Op1)
     }
 
+    @OptIn(InternalApi::class)
     private suspend fun ProtectedAccess.contact(id: Int) {
         val contact = Contact.of(id) ?: return
         val spell = caster.spell(SPELL_OBJ) ?: return
