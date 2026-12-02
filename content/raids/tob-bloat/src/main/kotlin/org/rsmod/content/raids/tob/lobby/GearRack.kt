@@ -4,6 +4,10 @@ import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import jakarta.inject.Inject
 import org.rsmod.api.combat.commons.magic.Spellbook
+import org.rsmod.api.player.stat.stat
+import org.rsmod.api.player.stat.statAdd
+import org.rsmod.api.player.stat.statRestore
+import org.rsmod.api.player.stat.statSub
 import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.protect.ProtectedAccessLauncher
@@ -145,7 +149,7 @@ constructor(
         hearts.activate(access, HeartType.Saturated)
         for (row in afterHeart) potions.apply(access, row.effect)
         setHitpoints(player)
-        player.statMap.setCurrentLevel(PRAYER, access.statBase(PRAYER).toByte())
+        player.statRestore(PRAYER)
         player.mes("You're pre-potted: 121 Hitpoints, full prayer, and a menaphite remedy, divine ranging, divine super combat, saturated heart, stamina and extended anti-venom+.")
     }
 
@@ -154,8 +158,10 @@ constructor(
         return PotionRow.all().first { row -> row.items.any { it.id == id } }
     }
 
+    /** Through statAdd/statSub, not the stat map: those send the client the new level. */
     private fun setHitpoints(player: Player) {
-        player.statMap.setCurrentLevel(HITPOINTS, PRE_POT_HITPOINTS.toByte())
+        val delta = PRE_POT_HITPOINTS - player.stat(HITPOINTS)
+        if (delta > 0) player.statAdd(HITPOINTS, delta, 0) else if (delta < 0) player.statSub(HITPOINTS, -delta, 0)
     }
 
     private val Spellbook.label: String

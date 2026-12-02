@@ -15,6 +15,7 @@ import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.player.vars.boolVarBit
 import org.rsmod.api.player.vars.intVarBit
 import org.rsmod.api.script.onDialogInput
+import org.rsmod.api.script.onIfClose
 import org.rsmod.api.script.onIfOpen
 import org.rsmod.api.script.onIfOverlayButton
 import org.rsmod.api.script.onPlayerLogin
@@ -81,6 +82,7 @@ constructor(
 
         onPlayerLogin {
             player.setDefaultOptions()
+            player.endSearch()
         }
 
         onDialogInput {
@@ -97,11 +99,15 @@ constructor(
             player.settingsColourModalOpened = 0
         }
 
+        // A search left on blocks every key press while anything sits in the floater (keypress_permit).
+        onIfClose("interface.settings") { player.endSearch() }
+
         onIfOpen("interface.colour_pallet") {
             player.updateColourPickerEvents()
         }
 
         onIfOverlayButton("component.settings:close") {
+            player.endSearch()
             player.ifCloseOverlay("interface.settings", eventBus)
             runClientScript(2158)
             player.settingsColourModalOpened = 0
