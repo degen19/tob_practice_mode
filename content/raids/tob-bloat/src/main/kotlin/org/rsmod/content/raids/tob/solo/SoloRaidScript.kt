@@ -81,6 +81,8 @@ constructor(
 ) : PluginScript() {
     private val logger = InlineLogger()
 
+    private val stallWatchers = java.util.Collections.newSetFromMap(java.util.WeakHashMap<Player, Boolean>())
+
     override fun ScriptContext.startup() {
         TobBotsSwitch.enabled = config.gameplay.tobBots
         // of the Theatre's rooms only Bloat and Maiden stop you moving through a stall (the owner)
@@ -103,6 +105,7 @@ constructor(
         onEvent<GameLifecycle.LateCycle> {
             for (room in raids.byOwner.values.toList()) runCatching { room.late() }.onFailure { e -> logger.error(e) { "tob room late tick" } }
             SoloBarrier.settle()
+            for (p in stallWatchers) if (p.isSlotAssigned) p.mes("stall c=${d.mapClock.cycle} delayed=${p.isDelayed}")
         }
         SoloBarrier.collision = d.collision
         // ToB practice is at the game's own experience rates: no boosted XP
@@ -129,6 +132,17 @@ constructor(
                 player.statMap.setCurrentLevel("stat.hitpoints", hp.toByte())
                 player.mes("Hitpoints set to $hp.")
                 logger.info { "sote maze practice: ${player.username} set hitpoints to $hp in ${room.owner.username}'s room" }
+            }
+        }
+        onCommand("stalldebug") {
+            desc = "Each tick, whether you're delayed (locked) next tick - for timing stalls"
+            cheat { if (!stallWatchers.remove(player)) stallWatchers += player }
+        }
+        onCommand("gamevalid") {
+            desc = "A gameval's id (a component's packed) - ::gamevalid component.magic_spellbook:spellbook_swap"
+            cheat {
+                val type = if (args[0].startsWith("component.")) RSCMType.COMPONENT else RSCMType.OBJ
+                player.mes("gamevalid ${args[0]}=${args[0].asRSCM(type)}")
             }
         }
         onCommand("setprayer") {
