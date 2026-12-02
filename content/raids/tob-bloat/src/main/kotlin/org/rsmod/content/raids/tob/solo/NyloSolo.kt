@@ -522,12 +522,16 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             val next = NyloSteps.next(here.x - OX, here.z - OY, n.size, stop.x - OX, stop.z - OY)
                 ?.let { (x, z) -> CoordGrid(OX + x, OY + z, 0) }?.takeIf { free(it, n.size) } ?: stepToward(here, stop, n.size)
             if (next != here) {
-                npc.walk(at(next))
-                return
+                if (!jostled(n, here, next, pillar)) {
+                    npc.walk(at(next))
+                    return
+                }
+                if (n.stop != here) return
             }
         }
         if (!beside(here, n.size, pillar)) {
-            npc.walk(at(stepToward(here, CoordGrid(pillar.cx, pillar.cy, 0), n.size)))
+            val next = stepToward(here, CoordGrid(pillar.cx, pillar.cy, 0), n.size)
+            if (!jostled(n, here, next, pillar)) npc.walk(at(next))
             return
         }
         if (FATE_TRACE && !n.biting) println("nylostop ${owner.username} t$t ${n.key} ${pillar.name} ${here.x - OX} ${here.z - OY} ${n.size}")
@@ -577,6 +581,23 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
      * The game's NPC step: diagonally toward the target, else along whichever axis is free; failing those, the free step
      * that gets it closest (a big one leaving a lane, whose straight step would clip the lane wall, slides off it).
      */
+    /**
+     * A small nylo whose next step is onto another live nylo's south-west tile is blocked (Blert: it takes the step
+     * 19% of the time against 91% onto a free tile; bigs and a big's other tiles don't block). A blocked nylo beside its
+     * pillar settles where it is; elsewhere it steps to a random walkable neighbour, which is the back-and-forth at a
+     * crowded pillar. True when it was blocked (and has moved or settled).
+     */
+    private fun jostled(n: Nylo, here: CoordGrid, next: CoordGrid, pillar: Pillar): Boolean {
+        if (n.size != 1 || nylos.none { o -> o !== n && o.diedAt < 0 && o.npc.isSlotAssigned && o.npc.hitpoints > 0 && real(o.npc.coords) == next }) return false
+        if (beside(here, 1, pillar)) {
+            n.stop = here
+            return true
+        }
+        val around = (-1..1).flatMap { x -> (-1..1).map { z -> CoordGrid(here.x + x, here.z + z, 0) } }.filter { it != here && free(it, 1) }
+        if (around.isNotEmpty()) n.npc.walk(at(around[rand(around.size)]))
+        return true
+    }
+
     private fun stepToward(from: CoordGrid, to: CoordGrid, size: Int): CoordGrid {
         val dx = sign(to.x - from.x)
         val dy = sign(to.z - from.z)
