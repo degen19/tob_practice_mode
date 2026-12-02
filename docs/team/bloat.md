@@ -45,3 +45,14 @@ re-run and get `OK`. Heights are as sent (unscaled). Lead = ticks from the anima
 
 - `1568` tob_bloat_flies_large (recorded n=1519): server differs in: off 320->12.
   Recorded: sent 0 tick(s) after anim 8082 (3%), delay 0, heights 0→0, slope 0, offset 12, flight 30 fixed.
+
+
+## From the Admin (2 Dec): every mechanic for the whole party, not just the leader (the owner)
+
+The owner: Bloat must fly anyone in his line of sight. `BloatRoom.tick` keeps sight per player (`inSight`) and
+picks the swarm's target from it: check with 2+ players that every sighted player gets flies (not just the first in
+the list), and that stomps and hands land on everyone under him.
+
+The owner: all rooms must play to everyone in the party, as Verzik had to be fixed for. `SoloRoom.inside()` /
+`player()` / `present()` are the leader only; use `party()` (everyone standing in the arena) and pick targets the way
+the game does. When it's in, say so here: the Admin tests with 2+ players on the PC loop and folds.

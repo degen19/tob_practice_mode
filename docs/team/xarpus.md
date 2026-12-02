@@ -40,3 +40,14 @@ re-run and get `OK`. Heights are as sent (unscaled). Lead = ticks from the anima
   Recorded: sent 0 tick(s) after anim 8059 (84%), delay 30, heights 400→0, slope 16, offset 32, flight unclear: ~30 per tile from Xarpus's edge fits only half; the two populations (d3≈30, d6≈195) need splitting by phase/target.
 - `1550` tob_xarpus_exhumed_energyorb (recorded n=141): server differs in: h [0, 80]->[0, 270]; slope 16->50; flight d3:12->30.0 d5:20.0->50 d6:24.0->60 d7:28->70.
   Recorded: sent ? tick(s) after anim ? (0%), delay 0, heights 0→270, slope 50, offset 0, flight 10 per tile (start→end tile).
+
+
+## From the Admin (2 Dec): every mechanic for the whole party, not just the leader (the owner)
+
+His spits go through `order()` (the party, the leader first) and spit-backs through the attacker: looks right.
+Check with 2+ players: the exhumed heal targets, the P2 spit bounces, and the P3 stare's spit-back for each player in
+the stared quarter (192 falls back to the leader).
+
+The owner: all rooms must play to everyone in the party, as Verzik had to be fixed for. `SoloRoom.inside()` /
+`player()` / `present()` are the leader only; use `party()` (everyone standing in the arena) and pick targets the way
+the game does. When it's in, say so here: the Admin tests with 2+ players on the PC loop and folds.

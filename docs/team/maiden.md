@@ -89,3 +89,14 @@ practice, and ship it.
   N1, S2 and every 3 and 4 (the owner's video: it barraged the 3s and 4s as they came in).
 - `MaidenSolo.BOT_FREEZES_FOR_S1_N2` is now just N1 and S2. The menu names both sides
   (`RottenTomatoScript.kt`, a shared file: three menu strings).
+
+
+## From the Admin (2 Dec): every mechanic for the whole party, not just the leader (the owner)
+
+Maiden targets via `target(party)` and her blood throw covers every player plus three on the furthest: looks
+right. Check with 2+ real players: the auto's target, the drained stats, blood spawns' trails, and the freeze
+practice keeping everyone's hitpoints.
+
+The owner: all rooms must play to everyone in the party, as Verzik had to be fixed for. `SoloRoom.inside()` /
+`player()` / `present()` are the leader only; use `party()` (everyone standing in the arena) and pick targets the way
+the game does. When it's in, say so here: the Admin tests with 2+ players on the PC loop and folds.

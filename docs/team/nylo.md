@@ -241,3 +241,14 @@ tob-bots. Bot solos: 415.0 -> 425.6 mean and they now lose 1-3 pillars (bots lac
 Heads-up: main's tob-bots doesn't compile before or after this merge: NyloCrew.kt:294 reads
 `PracticeSettings.nyloBotTomeSpec`, which main's PracticeSettings doesn't have (from a52b3ccaf). The UK export has no
 bot code, so its build isn't affected.
+
+
+## From the Admin (2 Dec): every mechanic for the whole party, not just the leader (the owner)
+
+`NyloSolo.step()` 268 keeps `inside()` (check what still reads it), `autoTarget` 939 measures from the leader
+(test helper only), and the death indicators / wave labels read the leader's settings (that one's by design: a room's
+settings are its leader's). Vasilias already picks from the party; check his melee/range/mage target swaps with 2+.
+
+The owner: all rooms must play to everyone in the party, as Verzik had to be fixed for. `SoloRoom.inside()` /
+`player()` / `present()` are the leader only; use `party()` (everyone standing in the arena) and pick targets the way
+the game does. When it's in, say so here: the Admin tests with 2+ players on the PC loop and folds.

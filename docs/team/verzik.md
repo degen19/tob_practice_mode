@@ -322,3 +322,16 @@ you pick up again, `git pull` main first and work from there; leave these unless
 - Yellow safe message. End-of-P1 pillars: +4 ticks after her death, collapsing-pillar NPCs + 5x5 blockers for 6 ticks.
 - P2 sounds: peak_winch (r10) with every cast, the bounce's 100_cauldron_explodes at 25 + peak_winch at 10, the heal's
   penance_spawn_spawn (r7) at 10. P1 hit: tob_verzik_human_defend.
+
+
+## From the Admin (2 Dec): every mechanic for the whole party, not just the leader (the owner)
+
+Still leader-only in `VerzikSolo.kt` (`inside()`): P1 attacks (`p1` 368), the P1 orb (`orb` 386/421), pillar
+collapse damage (`collapse` 472), webs (`web` 1213, `walkIntoWebs` 1232, `websTick` 1253 - the snap hits only the
+leader), the green ball's bounce (`greenBall` 1292) and the crawlers (`crawlersTick` 1373/1408). Each should go to
+the party: P1 hits everyone not behind a pillar, webs and pillars hurt whoever stands there, crawlers pick their own
+targets.
+
+The owner: all rooms must play to everyone in the party, as Verzik had to be fixed for. `SoloRoom.inside()` /
+`player()` / `present()` are the leader only; use `party()` (everyone standing in the arena) and pick targets the way
+the game does. When it's in, say so here: the Admin tests with 2+ players on the PC loop and folds.

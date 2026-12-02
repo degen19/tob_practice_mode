@@ -81,3 +81,16 @@ re-run and get `OK`. Heights are as sent (unscaled). Lead = ticks from the anima
 ## Maze: no floor light-up on a wrong tile (the owner, 29 Nov 22:58, clip to the Admin)
 Stepping on a wrong maze tile should light the floor (the game's loc/graphic on that tile); ours shows nothing. The raid
 recordings (data/tob-recorder, "Sotetseg maze" scenes) log every obj and graphic on the tile you step on - match them.
+
+
+## From the Admin (2 Dec): every mechanic for the whole party, not just the leader (the owner)
+
+Still leader-only in `SoteSolo.kt`: her attacks (`step()` 181: `inside()` is the only target), the follow-up
+landings (204, 229, 266), the death ball (`deathBall`), the hold before the maze teleport (297) and the whole maze
+(`mazeTick` 340: `present()`): one player is sent below, everyone else runs it above, and tornadoes chase the
+runners. Her autos go to a random player in range; the death ball to the one she picks; the maze picks one player for
+the realm below.
+
+The owner: all rooms must play to everyone in the party, as Verzik had to be fixed for. `SoloRoom.inside()` /
+`player()` / `present()` are the leader only; use `party()` (everyone standing in the arena) and pick targets the way
+the game does. When it's in, say so here: the Admin tests with 2+ players on the PC loop and folds.
