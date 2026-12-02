@@ -506,6 +506,7 @@ constructor(
         val ammo = if (maiden) NyloLoadout.RUBY_BOLTS else NyloLoadout.BOLTS
         bot.worn[dev.openrune.util.Wearpos.Quiver.slot] = org.rsmod.game.inv.InvObj(ammo, RUNES)
         org.rsmod.content.raids.tob.bloat.fillCharges(bot.inv)
+        org.rsmod.content.raids.tob.bloat.fillCharges(bot.worn)
         val arrows = if (maiden) NyloLoadout.SEEKING_ARROWS else NyloLoadout.ARROWS
         org.rsmod.api.player.worn.DizanasQuiver.store(bot, arrows.asRSCM(dev.openrune.rscm.RSCMType.OBJ), RUNES)
         val book = if (seat.book == SeatBook.LunarSwap) LUNARS else if (role.freezes) ANCIENTS else if (maiden) LUNARS else ARCEUUS

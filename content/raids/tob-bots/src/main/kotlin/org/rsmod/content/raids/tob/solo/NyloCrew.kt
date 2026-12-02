@@ -60,8 +60,10 @@ class NyloCrew(
     }
 
     /** Food in the pack's free slots: Blert's solos eat about 4-9 times a room, duos about twice. */
+    /** Food in the free slots, leaving one empty: a two-handed switch (tome, scythe) puts the worn shield there. */
     private fun packFood(bot: Player) {
-        var left = if (members.size == 1) SOLO_FOOD else DUO_FOOD
+        val free = (0 until bot.inv.size).count { bot.inv[it] == null }
+        var left = minOf(if (members.size == 1) SOLO_FOOD else DUO_FOOD, free - 1)
         for (slot in 0 until bot.inv.size) {
             if (left == 0) break
             if (bot.inv[slot] == null) {
@@ -139,6 +141,7 @@ class NyloCrew(
         Claws(NyloLoadout.CLAWS, 'M', 4, 1, Area.Single, 1),
         TomeSpec(NyloLoadout.TOME, 'G', 3, 9, Area.Single, 3),
         Blades(NyloLoadout.BLADES, 'M', 4, 1, Area.Single, 1),
+        Blowpipe(NyloLoadout.BLOWPIPE, 'R', 2, 5, Area.Single, 1),
     }
 
     enum class Area { Single, Square, Line, Scythe, Bash }

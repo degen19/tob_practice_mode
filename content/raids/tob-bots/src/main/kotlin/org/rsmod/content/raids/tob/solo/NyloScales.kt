@@ -9,7 +9,12 @@ import org.rsmod.map.CoordGrid
  */
 object NyloScales {
     class Role(val key: String, val style: Char, val kit: List<NyloCrew.Weapon>, val prefires: List<CoordGrid>) {
-        fun gear(weapon: NyloCrew.Weapon): GearSet = if (weapon == NyloCrew.Weapon.Ayak) NyloLoadout.ayak(style) else weapon.set
+        fun gear(weapon: NyloCrew.Weapon): GearSet =
+            when (weapon) {
+                NyloCrew.Weapon.Ayak -> NyloLoadout.ayak(style)
+                NyloCrew.Weapon.Tome, NyloCrew.Weapon.TomeSpec -> NyloLoadout.tome(style)
+                else -> weapon.set
+            }
 
         val sets: List<GearSet>
             get() = kit.map(::gear).distinct()

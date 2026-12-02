@@ -84,6 +84,14 @@ object NyloLoadout {
             else -> AYAK
         }
 
+    /** The set a [style] of player casts Zorya's tome in: the mage in its magic pieces, the others in their own gear. */
+    fun tome(style: Char): GearSet =
+        when (style) {
+            'G' -> TOME
+            'R' -> GearSet(RANGED_ARMOUR + (Wearpos.RightHand to "obj.zoryas_tome"))
+            else -> GearSet(MELEE_ARMOUR + (Wearpos.RightHand to "obj.zoryas_tome"))
+        }
+
     /** Barrage in the ranged gear with the magic pieces over it: the highest magic accuracy the team has (as the sim). */
     val BARRAGE = GearSet(RANGED_ARMOUR.filter { (slot, _) -> MAGE_ARMOUR.none { it.first == slot } } + MAGE_ARMOUR + (Wearpos.RightHand to "obj.ancient_sceptre_ice"))
     val TBOW = GearSet(RANGED_ARMOUR + (Wearpos.RightHand to "obj.twisted_bow"))
