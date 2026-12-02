@@ -484,25 +484,48 @@ prefire	5	MW	29	3292	4247
 prefire	5	MW	30	3293	4246
 prefire	5	MW	31	3295	4245
 # dinh: when a Dinh's goes, by room state (logistic, trained on every tick a Blert duo/trio Dinh's player had a melee nylo
-# within 2: the melee in their bash (5 tiles), how fresh it is (<= 24 ticks), live count against the cap, the 4-tick check cycle;
-# no wave numbers). work/ticks/dinh_train.py + dinh_fit.py. dinhat: the chance a size throws it at.
-dinh	bias	-3.4199
-dinh	bigs	-1.6781
-dinh	freshBigs	2.5292
-dinh	twoBigs	-2.6130
-dinh	smalls	-0.7124
-dinh	freshSmalls	0.5914
-dinh	bigAdj	0.6913
-dinh	adj	0.7292
-dinh	oldBig	0.7558
-dinh	meleeHp	1.0070
-dinh	others	-0.0522
-dinh	over	0.1372
-dinh	cyc0	-1.0979
-dinh	cyc1	0.5248
-dinh	cyc2	-0.2879
-dinh	cyc3	-1.1614
-dinh	cleanup	-1.1950
-dinh	trio	0.2431
+# within reach: the fastest quarter of 600 Dec 2026 rooms each, 35,820 ticks, 645 specs; CV AUC duo 0.945, trio 0.919),
+# with the wave stretch (mid 10-19, late 20-30). tools/nylo-sim/analysis/ticks/dinh_train.py + dinh_fit.py. dinhat: the chance a size throws it at.
+dinh	bias	-7.7617
+dinh	mid	2.5693
+dinh	late	0.4811
+dinh	bigs	-1.3926
+dinh	freshBigs	2.7227
+dinh	twoBigs	-2.6355
+dinh	smalls	-0.1974
+dinh	freshSmalls	0.3647
+dinh	bigAdj	0.7249
+dinh	adj	0.6882
+dinh	oldBig	0.3147
+dinh	meleeHp	0.7196
+dinh	others	0.1077
+dinh	over	-0.0592
+dinh	cyc0	-0.6937
+dinh	cyc1	0.9630
+dinh	cyc2	0.3549
+dinh	cyc3	-0.0829
+dinh	cleanup	-0.5705
+dinh	trio	-0.4022
+# dinh3: the same model fitted on trios alone (188 rooms, CV AUC 0.932); trio reads these.
+dinh3	bias	-10.8156
+dinh3	mid	4.3447
+dinh3	late	1.9788
+dinh3	bigs	-2.9540
+dinh3	freshBigs	2.6697
+dinh3	twoBigs	0.6574
+dinh3	smalls	0.2266
+dinh3	freshSmalls	0.1473
+dinh3	bigAdj	3.0436
+dinh3	adj	0.5915
+dinh3	oldBig	1.0499
+dinh3	meleeHp	0.6897
+dinh3	others	0.1104
+dinh3	over	-0.1506
+dinh3	cyc0	-0.2099
+dinh3	cyc1	0.4749
+dinh3	cyc2	1.0470
+dinh3	cyc3	0.7652
+dinh3	cleanup	-2.1308
+dinh3	trio	-0.0536
 dinhat	2	0.50
 dinhat	3	0.85

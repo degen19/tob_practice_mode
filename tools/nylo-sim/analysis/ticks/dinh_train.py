@@ -1,7 +1,7 @@
 """dinh_train.py OUT.tsv SIZE:GLOB...: a row per tick for each Blert player who swings a Dinh's in that room, whenever a
 melee nylo is within reach - the bash around them (melee bigs and smalls within 5, fresh and old), the room (live count,
-cap, the 4-tick check cycle), and y=1 on the tick they swung it. No wave numbers."""
-import json, glob, sys
+cap, the 4-tick check cycle, the wave), and y=1 on the tick they swung it."""
+import json, glob, sys, gzip
 from collections import defaultdict
 
 DINH = 21015
@@ -10,7 +10,7 @@ IDS = {8342: (0, 0, 0), 8343: (1, 0, 0), 8344: (2, 0, 0), 8345: (0, 1, 0), 8346:
 FRESH = 24
 REACH = 2
 KEYS = ['size', 'room', 'player', 'tick', 'y', 'bigs', 'freshBigs', 'smalls', 'freshSmalls', 'bigAdj', 'adj', 'minBigAge',
-        'meleeHp', 'others', 'alive', 'over', 'cycle', 'cleanup']
+        'meleeHp', 'others', 'alive', 'over', 'cycle', 'cleanup', 'wave']
 
 
 def dist(px, py, x, y, size):
@@ -20,7 +20,7 @@ def dist(px, py, x, y, size):
 
 
 def room(size, path):
-    ev = json.load(open(path))
+    ev = json.load(gzip.open(path, 'rt') if path.endswith('.gz') else open(path))
     by = defaultdict(list)
     for e in ev:
         if 'tick' in e:
@@ -66,7 +66,7 @@ def room(size, path):
                             freshSmalls=sum(1 for r, _ in smalls if age(r) <= FRESH), bigAdj=sum(1 for r, v in adj if v[3]),
                             adj=len(adj), minBigAge=min((age(r) for r, _ in bigs), default=99),
                             meleeHp=sum(v[5] for _, v in mel), others=len(state) - len(mel), alive=len(state),
-                            over=len(state) - cap, cycle=(t - waveAt) % 4 if wave < 31 else 4, cleanup=1 if wave >= 31 else 0))
+                            over=len(state) - cap, cycle=(t - waveAt) % 4 if wave < 31 else 4, cleanup=1 if wave >= 31 else 0, wave=wave))
         prev = cur
     return out
 

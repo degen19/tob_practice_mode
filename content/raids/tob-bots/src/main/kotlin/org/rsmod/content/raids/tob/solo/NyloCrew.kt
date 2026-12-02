@@ -148,11 +148,11 @@ class NyloCrew(
 
     /**
      * How likely a Blert player is to Dinh's from [here] right now (NyloScales' logistic model): the melee nylos in the
-     * bash, how many are bigs and how fresh, what's within reach, the live count against the cap, and where the room is
-     * in its 4-tick check cycle.
+     * bash, how many are bigs and how fresh, what's within reach, the live count against the cap, where the room is in its
+     * 4-tick check cycle, and how far through the waves it is.
      */
     private fun dinhChance(here: CoordGrid): Double {
-        val w = NyloScales.dinhWeights()
+        val w = NyloScales.dinhWeights(members.size)
         val live = everyone.filter { it.npc.hitpoints > 0 }
         val bash = live.filter { it.style == 'M' && dist(here, room.real(it.npc.coords), size(it)) <= BASH_RADIUS }
         val near = bash.filter { dist(here, room.real(it.npc.coords), size(it)) <= DINH_REACH }
@@ -162,6 +162,8 @@ class NyloCrew(
         val cycle = if (cleanup) -1 else (room.t - room.waveSpawnedAt).mod(4)
         val features = mapOf(
             "bias" to 1.0,
+            "mid" to if (room.wavesSpawned in 10..19) 1.0 else 0.0,
+            "late" to if (room.wavesSpawned in 20..30) 1.0 else 0.0,
             "bigs" to bigs.size.toDouble(),
             "freshBigs" to bigs.count { room.t - it.born <= BASH_FRESH }.toDouble(),
             "twoBigs" to if (bigs.size >= 2) 1.0 else 0.0,
@@ -709,7 +711,7 @@ class NyloCrew(
         val trend = NyloSequences.trend(members.size, seat.key, slot.wave, slot.attack)
         var best: Plan? = null
         var followed: Plan? = null
-        val dinhNow = Weapon.Dinh in seat.kit && (NyloScales.dinhAt(members.size)?.let { at -> dinhChance(here).also { p -> if (TRACING && p >= at) println("nylodinh ${members[0].first.username} ${seat.key} t${room.t} w${room.wavesSpawned} p ${"%.2f".format(p)}") } >= at } ?: false)
+        val dinhNow = Weapon.Dinh in seat.kit && room.wavesSpawned >= (DINH_FROM[members.size] ?: 0) && (NyloScales.dinhAt(members.size)?.let { at -> dinhChance(here).also { p -> if (TRACING && p >= at) println("nylodinh ${members[0].first.username} ${seat.key} t${room.t} w${room.wavesSpawned} p ${"%.2f".format(p)}") } >= at } ?: false)
         for (weapon in seat.kit) {
             if (weapon == Weapon.Dinh && bot.vars["varp.sa_energy"] < DINH_ENERGY) continue
             if (weapon == Weapon.Claws && bot.vars["varp.sa_energy"] < CLAW_ENERGY) continue
@@ -1067,6 +1069,9 @@ class NyloCrew(
         /** Settings trained per size on the room (work/train/search.py): trio plays best without the wave planner, claiming a kill from 60%. */
         private val NO_PLANNER_SIZES = setOf(3)
         private val CLAIM_KILL_BY_SIZE = mapOf(3 to 0.6)
+
+        /** Fast trios Dinh's from wave 20 (75 of 85 specs in 188 rooms; the model alone fired at 14-15). */
+        private val DINH_FROM = mapOf(3 to 20)
         private val POP_EAGER = System.getenv("TOB_NYLO_POP_EAGER")?.let { it == "1" }
 
         /** Sizes that pop bigs into a roomy room by default: 4s gained 1.5 ticks a room from it (96 rooms); trio and duo none. */
