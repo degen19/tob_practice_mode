@@ -1,5 +1,6 @@
 package org.rsmod.content.skills.magic.spell.attacks.ancient
 
+import kotlin.math.abs
 import org.rsmod.api.combat.commons.CombatEffects
 import org.rsmod.api.config.refs.params
 import org.rsmod.api.mechanics.toxins.impl.NpcPoison
@@ -114,10 +115,8 @@ internal class AncientSpellEffects(private val random: GameRandom) {
         /** `varn.freeze_guaranteed` at this value: ice spells can't splash on the NPC given an accurate enough caster. */
         const val SURE_ON_ROLL = 2
 
-        fun overlapsAoe(centre: CoordGrid, coords: CoordGrid, size: Int): Boolean =
-            coords.x <= centre.x + AOE_RADIUS &&
-                coords.x + size - 1 >= centre.x - AOE_RADIUS &&
-                coords.z <= centre.z + AOE_RADIUS &&
-                coords.z + size - 1 >= centre.z - AOE_RADIUS
+        /** Only an NPC's true (south-west) tile counts: a big body reaching into the 3x3 isn't hit. */
+        fun inAoe(centre: CoordGrid, coords: CoordGrid): Boolean =
+            abs(coords.x - centre.x) <= AOE_RADIUS && abs(coords.z - centre.z) <= AOE_RADIUS
     }
 }

@@ -279,8 +279,17 @@ The build needs about 4 GB of memory (`NODE_OPTIONS=--max-old-space-size=4096`).
 Tested: built against a local `server.json`, served from a plain static server, logged in
 through the relay with `proxy=v1` to a server with HAProxy AUTO, walked: 2,810 packets, 0 errors.
 
-The cache (about 240 MB per new player, once) is served by `scripts/cache-host.mjs` from the
-server's `.data/cache/LIVE`; where it's hosted for the public is the owner's call.
+The cache is served by `scripts/cache-host.mjs` from the server's `.data/cache/LIVE`. A new
+player downloads about 33 MB at startup and the rest (models, animations, sounds) as needed; the
+browser keeps it, so returning players download nothing until the cache changes (Safari doesn't
+keep the dat2). On the UK server it sits behind Cloudflare at `cache-uk.osrstob.com`, with a cache
+rule making that host eligible for caching. The cache host sends `no-store` for `caches.json` and
+`keys.json` and `public, max-age=0, s-maxage=86400` for the cache files, so Cloudflare keeps the
+files for a day and the 200 Mbit/s server port isn't carrying every first-time download.
+
+On a release that changes the cache, purge Cloudflare's copy of `cache-uk.osrstob.com` when the
+server restarts (Caching → Configuration → Purge, or the API with a token limited to Cache Purge).
+Otherwise players could get day-old files against a new `caches.json` and see broken models.
 
 ### The site's Play page
 

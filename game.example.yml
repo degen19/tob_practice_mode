@@ -42,6 +42,8 @@ gameplay:
   random-events: true
   # Allow cosmetic bots, including manual spawns through ::bots.
   bots-enabled: true
+  # The Theatre's bots (bot teams, watching, bots filling a party, the bot sims). Off unless turned on here.
+  tob-bots: false
   gravestones:
     # Lost items go to a gravestone the player can reclaim; false drops them on the floor instead.
     enabled: true

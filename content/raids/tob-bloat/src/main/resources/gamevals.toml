@@ -86,6 +86,12 @@ tob_lobby_xarpus_resting = 64627
 tob_lobby_verzik_resting = 64628
 tob_lobby_teacher_normal = 64629
 tob_lobby_teacher_entry = 64630
+tob_lobby_maiden_mode = 64631
+tob_lobby_bloat_mode = 64632
+tob_lobby_nylocas_mode = 64633
+tob_lobby_sotetseg_mode = 64634
+tob_lobby_xarpus_mode = 64635
+tob_lobby_verzik_mode = 64636
 
 [gamevals.obj]
 tob_fun_smelling_salts = 63480
@@ -186,9 +192,25 @@ tob_party_ping_from_5 = 7975
 tob_party_ping_from_6 = 7976
 tob_party_ping_from_7 = 7977
 tob_room_attempt = 7980
+tob_practice = 64725
 
 [gamevals.varbit]
 tob_lobby_entry = 64630
+tob_lobby_statue_maiden = 64631
+tob_lobby_statue_bloat = 64632
+tob_lobby_statue_nylocas = 64633
+tob_lobby_statue_sotetseg = 64634
+tob_lobby_statue_xarpus = 64635
+tob_lobby_statue_verzik = 64636
+tob_practice_no_deaths = 64637
+tob_practice_infinite_hp = 64638
+tob_practice_infinite_supplies = 64639
+tob_practice_infinite_prayer = 64640
+tob_practice_always_max_hit = 64641
+tob_practice_infinite_spec = 64642
+tob_practice_no_death_indicators = 64644
+tob_practice_max_verzik_crabs = 64645
+tob_practice_wave_labels = 64646
 
 # The lobby's models: written by tools/lobby-models/gen.py, everything below this line.
 [gamevals.models]

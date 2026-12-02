@@ -1,0 +1,23 @@
+// 39: mouse-wheel zoom with RuneLite's two callbacks, as in its own patch of this script. RuneLite
+// only swaps its patch in over the live script's exact bytes, so on this cache the hooks live here:
+// "scrollWheelZoom" lets the Camera plugin block a zoom, "scrollWheelZoomIncrement" sets the step.
+[clientscript,camera_zoom](int $int0)
+def_int $int4 = 1;
+def_int $int5 = 0;
+$int4, $int5 = runelite_zoom_block(1, 0, "scrollWheelZoom");
+if ($int4 = $int5) {
+    return;
+}
+def_int $int6 = runelite_zoom_increment(25, "scrollWheelZoomIncrement");
+def_int $int1 = calc(0 - $int0 * $int6);
+def_int $int2 = 512;
+def_int $int3 = 512;
+if (%camera_zoom_mouse_disabled = 0) {
+    if (%fov_clamp ! 0) {
+        return;
+    }
+    $int3, $int2 = viewport_getfov;
+    $int3 = calc($int3 + $int1);
+    $int2 = calc($int2 + $int1);
+    ~camera_do_zoom($int3, $int2);
+}

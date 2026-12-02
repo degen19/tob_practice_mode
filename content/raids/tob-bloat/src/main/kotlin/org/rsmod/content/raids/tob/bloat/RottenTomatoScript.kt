@@ -28,14 +28,22 @@ import org.rsmod.plugin.scripts.ScriptContext
  */
 class RottenTomatoScript @Inject constructor(private val solo: SoloRaids) : PluginScript() {
     override fun ScriptContext.startup() {
-        onOpHeld1(TOMATO) { practice() }
-        onOpHeld2(TOMATO) { reset() }
-        onOpHeld3(TOMATO) { solo.prePot?.invoke(this) ?: mes("Pre-potting isn't ready yet.") }
+        onOpHeld1(TOMATO) { if (alone()) practice() }
+        onOpHeld2(TOMATO) { if (alone()) reset() }
+        onOpHeld3(TOMATO) { if (alone()) solo.prePot?.invoke(this) ?: mes("Pre-potting isn't ready yet.") }
         onOpHeld4(TOMATO) {
-            PracticeSettings.noDeaths = !PracticeSettings.noDeaths
-            mes("Player deaths: ${if (PracticeSettings.noDeaths) "<col=ff0000>off</col>" else "<col=00ff00>on</col>"}.")
+            if (!alone()) return@onOpHeld4
+            PracticeSettings.toggleNoDeaths(player)
+            mes("Player deaths: ${if (PracticeSettings.noDeaths(player)) "<col=ff0000>off</col>" else "<col=00ff00>on</col>"}.")
         }
         onOpHeld5(TOMATO) { solo.returnToLobby?.invoke(this) }
+    }
+
+    /** Tomato practice is solo only for now: true, or tells a party member why not. */
+    private fun ProtectedAccess.alone(): Boolean {
+        if (solo.partyOf?.invoke(player) == null) return true
+        mes("Tomato practice is solo only for now: leave your party to use it.")
+        return false
     }
 
     private fun ProtectedAccess.reset() {
@@ -72,13 +80,13 @@ class RottenTomatoScript @Inject constructor(private val solo: SoloRaids) : Plug
     private suspend fun ProtectedAccess.maiden() {
         when (menu(MAIDEN, "Solo freeze practice", "Dinh's practice", "Back")) {
             0 -> {
-                val scale = menu("Freeze practice: which scale?", "Solo (2 crabs a set)", "Duo (4 crabs a set)", "Trio (6 crabs a set)", "4s (8 crabs a set, a bot freezes 6)", "Back")
+                val scale = menu("Freeze practice: which scale?", "Solo (2 crabs a set)", "Duo (4 crabs a set)", "Trio (6 crabs a set)", "4s (8 crabs a set, a bot freezes the other side)", "Back")
                 if (scale !in 0..3) return maiden()
                 val bot =
                     if (scale < 3) {
                         emptySet()
                     } else {
-                        when (menu("4s: which crabs do you freeze?", "N1 and S2 (a bot freezes the rest)", "S1 and N2 (a bot freezes the rest)", "Back")) {
+                        when (menu("4s: which crabs do you freeze?", "N1 and S2 (a bot freezes S1, N2, 3s and 4s)", "S1, N2, 3s and 4s (a bot freezes N1 and S2)", "Back")) {
                             0 -> MaidenSolo.BOT_FREEZES_FOR_N1_S2
                             1 -> MaidenSolo.BOT_FREEZES_FOR_S1_N2
                             else -> return maiden()

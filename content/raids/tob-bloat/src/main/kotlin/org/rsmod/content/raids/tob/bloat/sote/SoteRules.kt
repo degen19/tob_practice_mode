@@ -89,6 +89,12 @@ object SoteRules {
     /** The maze column under her centre: past the path's end on the last row, the tornado slides along it to here. */
     const val TORNADO_END_COLUMN = X + SIZE / 2 - MAZE_X
 
+    /** Up top, the tick after a player steps onto a wrong tile: this tile there for that tick, the blast and its sound. */
+    const val TRIGGERED_TILE = "loc.tob_sotetseg_triggeredtile"
+    const val TRIGGERED_GFX = "spotanim.devious_explosion"
+    const val TRIGGERED_SOUND = "synth.tob_sotetseg_player_tile_explosion_impact_2"
+    const val TRIGGERED_SOUND_RADIUS = 8
+
     /**
      * The shadow realm (region 13379, level 3): its maze is this one's 81 tiles east and 1 north. The player under lands
      * south of it, runs north to the portal and comes out west of her 17 ticks after the proc (Blert, every scale) - the

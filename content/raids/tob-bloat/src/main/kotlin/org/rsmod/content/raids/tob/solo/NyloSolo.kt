@@ -25,10 +25,10 @@ import kotlin.math.max
  *   into the "fighting" form there and come for you (melee ones to a tile straight beside you, ranged and magic ones to
  *   within 2). Only their own style hurts them; a wrong-style hit nulls one for whoever threw it, and after that nothing
  *   that player does hurts it - every hit of theirs shows its shield and a blue 0 (Blert's mechanics guide).
- * - A flicker changes style halfway down its lane (5 ticks in), and again 2 ticks later to its last style.
+ * - A flicker changes style halfway down its lane (5 ticks in), again 2 ticks later, and many once more at 26 ticks old.
  * - A big one splits into two small ones of random styles when it dies, killed or gone off. Every nylocas explodes
- *   52 ticks after it spawns (a big one 53), hurting anyone next to it.
- * - A pillar that falls hurts you for up to 50, and the nylocas that were on it come for you. When all four are down
+ *   52 ticks after it spawns (a big one 53), hurting anyone next to it (a big one: the 4x4 reaching 2 tiles west and south of its south-west tile).
+ * - A pillar that falls hurts you for 25 to 35, and the nylocas that were on it come for you. When all four are down
  *   the game wipes the room; for practice the waves carry on and Vasilias still comes.
  * - Vasilias drops in 16 ticks after the last nylocas goes (a 2-tick descent), melee first, and goes for one of the party
  *   straight away; every 10 ticks he changes to another style.
@@ -64,6 +64,10 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         var fighting = false
         var nextAttack = 0
         var diedAt = -1
+
+        /** Overkilled: it died with another hit of the party's still on its way (a scythe's later splats, a second
+         * attacker's), so a big one splits a tick sooner. */
+        var overkilled = false
         var exploding = -1
         val nulledBy = HashSet<Player>()
         /** Damage on its way (queued at, amount): a hit that never lands (its queue cleared) drops out after a while. */
@@ -180,11 +184,11 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val n = nylos.firstOrNull { it.npc === npc } ?: return null
         if (HIT_TRACE && wave >= 28) println("nylohit t$t w${n.wave}${if (n.big) "B" else ""}${n.style} ${hit.type} ${hit.damage} by ${attacker(hit)?.username} nulled ${n.nulledBy.map { it.username }}")
         if (hit.queueTag > 0) n.inbound.firstOrNull { it[1] == hit.queueTag - 1 }?.let { n.inbound.remove(it) }
-        if (hit.type == HitType.Typeless) return hit.damage
-        val p = attacker(hit) ?: return hit.damage
+        if (hit.type == HitType.Typeless) return hit.damage.also { overkill(n, it) }
+        val p = attacker(hit) ?: return hit.damage.also { overkill(n, it) }
         val wrong = if (hit.queueTag != 0) hit.queueTag == WRONG_AT_THROW else hit.type != styleType(n.style)
         if (wrong && n.nulledBy.add(p)) nulls++
-        if (p !in n.nulledBy) return hit.damage
+        if (p !in n.nulledBy) return hit.damage.also { overkill(n, it) }
         npc.spotanim(SHIELDED)
         return 0
     }
@@ -304,6 +308,11 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         nylos += n
     }
 
+    private fun overkill(n: Nylo, damage: Int) {
+        val left = n.npc.hitpoints
+        if (left <= 0 || (damage >= left && n.pending(t) > 0)) n.overkilled = true
+    }
+
     private fun split(at: CoordGrid, parent: String) {
         for (i in 0 until 2) {
             val style = "MRG"[rand(3)]
@@ -368,7 +377,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
                 gfx(NyloLooks.deathGfx(n.style), here)
                 if (n.big) {
                     dying += Int.MAX_VALUE
-                    later(BIG_DEATH) {
+                    later(if (n.overkilled) BIG_DEATH - 1 else BIG_DEATH) {
                         dying.remove(Int.MAX_VALUE)
                         split(here, n.key)
                     }
@@ -389,7 +398,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
                 npc.anim(NyloLooks.detonateSeq(n.style))
                 gfx(NyloLooks.detonateGfx(n.style), here)
                 val max = if (n.big) BIG_BOOM else SMALL_BOOM
-                for (q in party) if (boxDist(real(q.coords).x, real(q.coords).z, here.x, here.z, here.x + n.size - 1, here.z + n.size - 1) <= 1) hurt(q, rand(0, max), source = npc).also { if (FATE_TRACE) println("nyloboom ${q.username} t$t w${n.wave} $it") }
+                for (q in party) if (inBoom(real(q.coords), here, n.big)) hurt(q, rand(0, max), source = npc).also { if (FATE_TRACE) println("nyloboom ${q.username} t$t w${n.wave} $it") }
             }
             if (t - n.exploding >= (if (n.big) BIG_BOOM_TICKS else DETONATE_TICKS)) {
                 despawn(npc)
@@ -511,6 +520,17 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
      * The game's NPC step: diagonally toward the target, else along whichever axis is free; failing those, the free step
      * that gets it closest (a big one leaving a lane, whose straight step would clip the lane wall, slides off it).
      */
+    /** Standing under it: it steps the shortest way off the player, so it can see them to attack. */
+    private fun stepOff(from: CoordGrid, under: CoordGrid, size: Int): CoordGrid {
+        val ways = listOf(
+            CoordGrid(from.x + 1, from.z, 0) to under.x - from.x + 1,
+            CoordGrid(from.x - 1, from.z, 0) to from.x + size - under.x,
+            CoordGrid(from.x, from.z + 1, 0) to under.z - from.z + 1,
+            CoordGrid(from.x, from.z - 1, 0) to from.z + size - under.z,
+        )
+        return ways.filter { free(it.first, size) }.minByOrNull { it.second }?.first ?: from
+    }
+
     private fun stepToward(from: CoordGrid, to: CoordGrid, size: Int): CoordGrid {
         val dx = sign(to.x - from.x)
         val dy = sign(to.z - from.z)
@@ -539,6 +559,11 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
                 CoordGrid(pc.x - i, pc.z + 1, 0),
             )
         }
+
+    private fun inBoom(c: CoordGrid, sw: CoordGrid, big: Boolean): Boolean {
+        val reach = if (big) BIG_BOOM_REACH else 1
+        return c.x - sw.x in -reach..1 && c.z - sw.z in -reach..1
+    }
 
     private fun chebyshev(a: CoordGrid, b: CoordGrid): Int = maxOf(abs(a.x - b.x), abs(a.z - b.z))
 
@@ -664,9 +689,12 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val here = real(b.coords)
         val pc = real(p.coords)
         val dist = boxDist(pc.x, pc.z, here.x, here.z, here.x + BOSS_SIZE - 1, here.z + BOSS_SIZE - 1)
-        if (bossStyle == 'M' && (dist > 1 || dist == 0) && !frozen(b)) b.walk(at(stepToward(here, pc, BOSS_SIZE)))
+        if (!frozen(b)) {
+            if (dist == 0) b.walk(at(stepOff(here, pc, BOSS_SIZE)))
+            else if (bossStyle == 'M' && dist > 1) b.walk(at(stepToward(here, pc, BOSS_SIZE)))
+        }
         if (t != bossNext) return
-        if (bossStyle == 'M' && dist != 1) {
+        if (dist == 0 || (bossStyle == 'M' && dist != 1)) {
             bossNext = t + 1
             return
         }
@@ -829,12 +857,13 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val HIT_TRACE = System.getenv("TOB_HIT_TRACE") != null
         val FATE_TRACE = System.getenv("TOB_TRIO_TRACE") != null
         const val BIG_LIFE = 53
-        const val BIG_BOOM_TICKS = 3
+        const val BIG_BOOM_TICKS = 2
         const val DETONATE_TICKS = 2
-        const val BIG_DEATH = 6
+        const val BIG_DEATH = 7
         const val SMALL_DEATH = 2
         const val SMALL_BOOM = 18
         const val BIG_BOOM = 21
+        const val BIG_BOOM_REACH = 2
         const val SMALL_MAX = 17
         const val BIG_MAX = 24
         const val NYLO_SPEED = 4
@@ -867,7 +896,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val PILLAR_HIT_MIN = 0
         const val PILLAR_HIT_MAX = 2
         const val PILLAR_FALL_MIN = 25
-        const val PILLAR_FALL_MAX = 50
+        const val PILLAR_FALL_MAX = 35
         const val BOSS_SPAWNING = "npc.nylocas_boss_spawning"
         const val BOSS_X = 3293
         const val BOSS_Y = 4246
@@ -911,22 +940,22 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             W(8, S("E", 45, 24, true, "M", "A"), S("S", 32, 9, false, "R", "SE"), S("S", 31, 9, false, "M", "SW"), S("W", 17, 25, false, "R", "NW"), S("W", 17, 24, false, "G", "A")),
             W(8, S("E", 45, 24, true, "R", "A"), S("S", 32, 9, false, "G", "SE"), S("S", 31, 9, false, "R", "SW"), S("W", 17, 25, false, "G", "NW"), S("W", 17, 24, false, "M", "A")),
             W(8, S("E", 46, 25, false, "G", "A"), S("E", 46, 24, false, "R", "NE"), S("S", 31, 9, true, "G", "SW"), S("W", 17, 25, false, "M", "NW"), S("W", 17, 24, false, "R", "A")),
-            W(4, S("E", 46, 24, false, "GMR", "NE"), S("S", 31, 9, false, "MGRG", "SW"), S("W", 17, 25, false, "RGRG", "NW")),
-            W(12, S("E", 45, 24, true, "GMG", "NE"), S("S", 31, 9, true, "GMGM", "SE"), S("W", 17, 24, true, "GMGM", "SW")),
-            W(8, S("E", 45, 24, true, "RGRG", "NW"), S("S", 31, 9, true, "RGRG", "SW"), S("W", 17, 24, true, "RGR", "A")),
+            W(4, S("E", 46, 24, false, "GMRG", "NE"), S("S", 31, 9, false, "MGRG", "SW"), S("W", 17, 25, false, "RGRG", "NW")),
+            W(12, S("E", 45, 24, true, "GMGM", "NE"), S("S", 31, 9, true, "GMGM", "SE"), S("W", 17, 24, true, "GMGM", "SW")),
+            W(8, S("E", 45, 24, true, "RGRG", "NW"), S("S", 31, 9, true, "RGRG", "SW"), S("W", 17, 24, true, "RGRG", "A")),
             W(12, S("E", 45, 24, true, "GMG", "A"), S("S", 31, 9, true, "GMGM", "SE"), S("W", 17, 24, true, "GMGM", "NE")),
-            W(16, S("E", 45, 24, true, "MRM", "NE"), S("S", 31, 9, true, "GRM", "A"), S("W", 17, 24, true, "MRM", "NW")),
+            W(16, S("E", 45, 24, true, "MRMR", "NE"), S("S", 31, 9, true, "GRM", "A"), S("W", 17, 24, true, "MRMR", "NW")),
             W(8, S("E", 46, 25, false, "RMRM", "NE"), S("E", 46, 24, false, "RMR", "A"), S("S", 32, 9, false, "MGMR", "SE"), S("S", 31, 9, false, "MRMR", "A"), S("W", 17, 25, false, "GRGM", "NW"), S("W", 17, 24, false, "GMRG", "SW")),
-            W(12, S("E", 45, 24, true, "GRM", "A"), S("S", 32, 9, false, "RGMG", "SE"), S("S", 31, 9, false, "GRMG", "SW"), S("W", 17, 24, true, "MRM", "SW")),
-            W(8, S("E", 45, 24, true, "GRM", "NE"), S("S", 31, 9, true, "RGM", "A"), S("W", 17, 25, false, "GRMR", "NW"), S("W", 17, 24, false, "RGRM", "SW")),
+            W(12, S("E", 45, 24, true, "GRM", "A"), S("S", 32, 9, false, "RGMG", "SE"), S("S", 31, 9, false, "GRMG", "SW"), S("W", 17, 24, true, "MRMR", "SW")),
+            W(8, S("E", 45, 24, true, "GRMR", "NE"), S("S", 31, 9, true, "RGM", "A"), S("W", 17, 25, false, "GRMR", "NW"), S("W", 17, 24, false, "RGRM", "SW")),
             W(8, S("E", 45, 24, true, "M", "A"), S("S", 31, 9, true, "G", "A"), S("W", 17, 24, true, "RGM", "A")),
             W(8, S("E", 45, 24, true, "GMGM", "SE"), S("S", 31, 9, true, "R", "SW"), S("W", 17, 24, true, "M", "A")),
             W(4, S("E", 45, 24, true, "G", "NE"), S("S", 31, 9, true, "MGMR", "SW"), S("W", 17, 24, true, "G", "A")),
-            W(8, S("E", 45, 24, true, "GMGM", "SE"), S("S", 31, 9, true, "MGR", "A"), S("W", 17, 24, true, "G", "NW")),
+            W(8, S("E", 45, 24, true, "GMGM", "SE"), S("S", 31, 9, true, "MGRG", "A"), S("W", 17, 24, true, "G", "NW")),
             W(4, S("E", 46, 25, false, "GMGM", "NE"), S("E", 46, 24, false, "RGMR", "SE"), S("S", 32, 9, false, "MRMG", "SE"), S("S", 31, 9, false, "GMRG", "SW"), S("W", 17, 25, false, "MGMR", "NW"), S("W", 17, 24, false, "RMGM", "A")),
-            W(4, S("E", 46, 25, false, "GRM", "NE"), S("E", 46, 24, false, "RMGM", "A"), S("S", 31, 9, true, "M", "SE"), S("W", 17, 25, false, "MRGR", "A"), S("W", 17, 24, false, "RMRM", "SW")),
-            W(4, S("E", 46, 24, true, "G", "A"), S("S", 32, 9, false, "MRM", "SE"), S("S", 31, 9, false, "GRMG", "SW"), S("W", 17, 24, true, "RMR", "SW")),
-            W(0, S("E", 46, 25, false, "GRGR", "NE"), S("E", 46, 24, false, "RMR", "SE"), S("S", 32, 9, false, "MGR", "SE"), S("S", 31, 9, false, "GMR", "SW"), S("W", 17, 25, false, "MRG", "NW"), S("W", 17, 24, false, "RMR", "SW")),
+            W(4, S("E", 46, 25, false, "GRMG", "NE"), S("E", 46, 24, false, "RMGM", "A"), S("S", 31, 9, true, "M", "SE"), S("W", 17, 25, false, "MRGR", "A"), S("W", 17, 24, false, "RMRM", "SW")),
+            W(4, S("E", 46, 24, true, "G", "A"), S("S", 32, 9, false, "MRMG", "SE"), S("S", 31, 9, false, "GRMG", "SW"), S("W", 17, 24, true, "RMRM", "SW")),
+            W(0, S("E", 46, 25, false, "GRGR", "NE"), S("E", 46, 24, false, "RMRM", "SE"), S("S", 32, 9, false, "MGRM", "SE"), S("S", 31, 9, false, "GMRM", "SW"), S("W", 17, 25, false, "MRGR", "NW"), S("W", 17, 24, false, "RMRG", "SW")),
             )
 
         @Suppress("FunctionName")

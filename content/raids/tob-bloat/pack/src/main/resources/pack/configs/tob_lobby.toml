@@ -70,6 +70,8 @@ examine = "Enter: start at Verzik Vitur."
 [[npc]]
 id = "npc.tob_lobby_maiden_calm"
 inherit = "npc.tob_lobby_maiden"
+defaultMode = "None"
+wanderRange = 0
 models = ["models.tob_lobby_maiden_live"]
 standAnim = "seq.tob_lobby_maiden_calm"
 originalColours = [0]
@@ -79,6 +81,8 @@ walkAnim = "seq.tob_lobby_maiden_calm"
 [[npc]]
 id = "npc.tob_lobby_maiden_rising"
 inherit = "npc.tob_lobby_maiden"
+defaultMode = "None"
+wanderRange = 0
 models = ["models.tob_lobby_maiden_live"]
 standAnim = "seq.tob_lobby_maiden_rising"
 originalColours = [0]
@@ -88,6 +92,8 @@ walkAnim = "seq.tob_lobby_maiden_rising"
 [[npc]]
 id = "npc.tob_lobby_bloat_calm"
 inherit = "npc.tob_lobby_bloat"
+defaultMode = "None"
+wanderRange = 0
 models = ["models.tob_lobby_bloat_live"]
 standAnim = "seq.tob_lobby_bloat_calm"
 walkAnim = "seq.tob_lobby_bloat_calm"
@@ -95,6 +101,8 @@ walkAnim = "seq.tob_lobby_bloat_calm"
 [[npc]]
 id = "npc.tob_lobby_bloat_rising"
 inherit = "npc.tob_lobby_bloat"
+defaultMode = "None"
+wanderRange = 0
 models = ["models.tob_lobby_bloat_live"]
 standAnim = "seq.tob_lobby_bloat_rising"
 walkAnim = "seq.tob_lobby_bloat_rising"
@@ -102,6 +110,8 @@ walkAnim = "seq.tob_lobby_bloat_rising"
 [[npc]]
 id = "npc.tob_lobby_nylocas_calm"
 inherit = "npc.tob_lobby_nylocas"
+defaultMode = "None"
+wanderRange = 0
 models = ["models.tob_lobby_nylocas_live"]
 standAnim = "seq.tob_lobby_nylocas_calm"
 walkAnim = "seq.tob_lobby_nylocas_calm"
@@ -109,6 +119,8 @@ walkAnim = "seq.tob_lobby_nylocas_calm"
 [[npc]]
 id = "npc.tob_lobby_nylocas_rising"
 inherit = "npc.tob_lobby_nylocas"
+defaultMode = "None"
+wanderRange = 0
 models = ["models.tob_lobby_nylocas_live"]
 standAnim = "seq.tob_lobby_nylocas_rising"
 walkAnim = "seq.tob_lobby_nylocas_rising"
@@ -116,6 +128,8 @@ walkAnim = "seq.tob_lobby_nylocas_rising"
 [[npc]]
 id = "npc.tob_lobby_sotetseg_calm"
 inherit = "npc.tob_lobby_sotetseg"
+defaultMode = "None"
+wanderRange = 0
 models = ["models.tob_lobby_sotetseg_live"]
 standAnim = "seq.tob_lobby_sotetseg_calm"
 walkAnim = "seq.tob_lobby_sotetseg_calm"
@@ -123,6 +137,8 @@ walkAnim = "seq.tob_lobby_sotetseg_calm"
 [[npc]]
 id = "npc.tob_lobby_sotetseg_rising"
 inherit = "npc.tob_lobby_sotetseg"
+defaultMode = "None"
+wanderRange = 0
 models = ["models.tob_lobby_sotetseg_live"]
 standAnim = "seq.tob_lobby_sotetseg_rising"
 walkAnim = "seq.tob_lobby_sotetseg_rising"
@@ -130,6 +146,8 @@ walkAnim = "seq.tob_lobby_sotetseg_rising"
 [[npc]]
 id = "npc.tob_lobby_xarpus_calm"
 inherit = "npc.tob_lobby_xarpus"
+defaultMode = "None"
+wanderRange = 0
 models = ["models.tob_lobby_xarpus_live"]
 standAnim = "seq.tob_lobby_xarpus_calm"
 walkAnim = "seq.tob_lobby_xarpus_calm"
@@ -137,6 +155,8 @@ walkAnim = "seq.tob_lobby_xarpus_calm"
 [[npc]]
 id = "npc.tob_lobby_xarpus_rising"
 inherit = "npc.tob_lobby_xarpus"
+defaultMode = "None"
+wanderRange = 0
 models = ["models.tob_lobby_xarpus_live"]
 standAnim = "seq.tob_lobby_xarpus_rising"
 walkAnim = "seq.tob_lobby_xarpus_rising"
@@ -148,6 +168,8 @@ walkAnim = "seq.tob_lobby_xarpus_rising"
 [[npc]]
 id = "npc.tob_lobby_bloat_resting"
 inherit = "npc.tob_lobby_bloat"
+defaultMode = "None"
+wanderRange = 0
 models = ["models.tob_lobby_bloat_resting"]
 standAnim = "seq.tob_bloat_ready"
 walkAnim = "seq.tob_bloat_ready"
@@ -155,6 +177,8 @@ walkAnim = "seq.tob_bloat_ready"
 [[npc]]
 id = "npc.tob_lobby_sotetseg_resting"
 inherit = "npc.tob_lobby_sotetseg"
+defaultMode = "None"
+wanderRange = 0
 models = ["models.tob_lobby_sotetseg_resting"]
 standAnim = "seq.tob_sotetseg_idle"
 walkAnim = "seq.tob_sotetseg_idle"
@@ -162,16 +186,22 @@ walkAnim = "seq.tob_sotetseg_idle"
 [[npc]]
 id = "npc.tob_lobby_maiden_resting"
 inherit = "npc.tob_lobby_maiden"
+defaultMode = "None"
+wanderRange = 0
 models = ["models.tob_lobby_maiden_resting"]
 
 [[npc]]
 id = "npc.tob_lobby_nylocas_resting"
 inherit = "npc.tob_lobby_nylocas"
+defaultMode = "None"
+wanderRange = 0
 models = ["models.tob_lobby_nylocas_resting"]
 
 [[npc]]
 id = "npc.tob_lobby_xarpus_resting"
 inherit = "npc.tob_lobby_xarpus"
+defaultMode = "None"
+wanderRange = 0
 models = ["models.tob_lobby_xarpus_resting"]
 standAnim = "seq.tob_xarpus_absorb"
 walkAnim = "seq.tob_xarpus_absorb"
@@ -179,11 +209,15 @@ walkAnim = "seq.tob_xarpus_absorb"
 [[npc]]
 id = "npc.tob_lobby_verzik_resting"
 inherit = "npc.tob_lobby_verzik"
+defaultMode = "None"
+wanderRange = 0
 models = ["models.tob_lobby_verzik_resting"]
 
 [[npc]]
 id = "npc.tob_lobby_verzik_calm"
 inherit = "npc.tob_lobby_verzik"
+defaultMode = "None"
+wanderRange = 0
 models = ["models.tob_lobby_verzik_live"]
 standAnim = "seq.tob_lobby_verzik_calm"
 walkAnim = "seq.tob_lobby_verzik_calm"
@@ -191,9 +225,61 @@ walkAnim = "seq.tob_lobby_verzik_calm"
 [[npc]]
 id = "npc.tob_lobby_verzik_rising"
 inherit = "npc.tob_lobby_verzik"
+defaultMode = "None"
+wanderRange = 0
 models = ["models.tob_lobby_verzik_live"]
 standAnim = "seq.tob_lobby_verzik_rising"
 walkAnim = "seq.tob_lobby_verzik_rising"
+
+# Each boss as each player sees it (its varbit below): frozen mid-fight on Normal, resting on Entry, and for a few ticks
+# after that player's mode switches, playing out the move between the two.
+[[npc]]
+id = "npc.tob_lobby_maiden_mode"
+inherit = "npc.tob_lobby_maiden"
+defaultMode = "None"
+wanderRange = 0
+multiVarBit = "varbit.tob_lobby_statue_maiden"
+transforms = ["npc.tob_lobby_maiden", "npc.tob_lobby_maiden_resting", "npc.tob_lobby_maiden_calm", "npc.tob_lobby_maiden_rising"]
+
+[[npc]]
+id = "npc.tob_lobby_bloat_mode"
+inherit = "npc.tob_lobby_bloat"
+defaultMode = "None"
+wanderRange = 0
+multiVarBit = "varbit.tob_lobby_statue_bloat"
+transforms = ["npc.tob_lobby_bloat", "npc.tob_lobby_bloat_resting", "npc.tob_lobby_bloat_calm", "npc.tob_lobby_bloat_rising"]
+
+[[npc]]
+id = "npc.tob_lobby_nylocas_mode"
+inherit = "npc.tob_lobby_nylocas"
+defaultMode = "None"
+wanderRange = 0
+multiVarBit = "varbit.tob_lobby_statue_nylocas"
+transforms = ["npc.tob_lobby_nylocas", "npc.tob_lobby_nylocas_resting", "npc.tob_lobby_nylocas_calm", "npc.tob_lobby_nylocas_rising"]
+
+[[npc]]
+id = "npc.tob_lobby_sotetseg_mode"
+inherit = "npc.tob_lobby_sotetseg"
+defaultMode = "None"
+wanderRange = 0
+multiVarBit = "varbit.tob_lobby_statue_sotetseg"
+transforms = ["npc.tob_lobby_sotetseg", "npc.tob_lobby_sotetseg_resting", "npc.tob_lobby_sotetseg_calm", "npc.tob_lobby_sotetseg_rising"]
+
+[[npc]]
+id = "npc.tob_lobby_xarpus_mode"
+inherit = "npc.tob_lobby_xarpus"
+defaultMode = "None"
+wanderRange = 0
+multiVarBit = "varbit.tob_lobby_statue_xarpus"
+transforms = ["npc.tob_lobby_xarpus", "npc.tob_lobby_xarpus_resting", "npc.tob_lobby_xarpus_calm", "npc.tob_lobby_xarpus_rising"]
+
+[[npc]]
+id = "npc.tob_lobby_verzik_mode"
+inherit = "npc.tob_lobby_verzik"
+defaultMode = "None"
+wanderRange = 0
+multiVarBit = "varbit.tob_lobby_statue_verzik"
+transforms = ["npc.tob_lobby_verzik", "npc.tob_lobby_verzik_resting", "npc.tob_lobby_verzik_calm", "npc.tob_lobby_verzik_rising"]
 
 [[npc]]
 id = "npc.tob_lobby_teacher"
@@ -221,6 +307,8 @@ examine = "Build a team here: seats, roles, gear and the procedure the bots foll
 [[npc]]
 id = "npc.tob_lobby_teacher_entry"
 inherit = "npc.tob_lobby_teacher_normal"
+defaultMode = "None"
+wanderRange = 0
 actions = { ops = [{ text = "Build Team" }, { text = "Normal mode" }] }
 
 # Beside the castle door: briefs you on the random raid behind it.
@@ -281,3 +369,101 @@ id = "varbit.tob_lobby_entry"
 varp = "varp.tob_temp_transmit_3"
 startBit = 11
 endBit = 11
+
+# Each boss as one player sees it: 0 Normal, 1 Entry, 2 settling to Entry, 3 rising to Normal. Bits 12-23 of the same
+# varp (Jagex uses 0-10).
+[[varbit]]
+id = "varbit.tob_lobby_statue_maiden"
+varp = "varp.tob_temp_transmit_3"
+startBit = 12
+endBit = 13
+
+[[varbit]]
+id = "varbit.tob_lobby_statue_bloat"
+varp = "varp.tob_temp_transmit_3"
+startBit = 14
+endBit = 15
+
+[[varbit]]
+id = "varbit.tob_lobby_statue_nylocas"
+varp = "varp.tob_temp_transmit_3"
+startBit = 16
+endBit = 17
+
+[[varbit]]
+id = "varbit.tob_lobby_statue_sotetseg"
+varp = "varp.tob_temp_transmit_3"
+startBit = 18
+endBit = 19
+
+[[varbit]]
+id = "varbit.tob_lobby_statue_xarpus"
+varp = "varp.tob_temp_transmit_3"
+startBit = 20
+endBit = 21
+
+[[varbit]]
+id = "varbit.tob_lobby_statue_verzik"
+varp = "varp.tob_temp_transmit_3"
+startBit = 22
+endBit = 23
+
+# The rotten potato's practice settings, each player's own (PracticeSettings): one bit each, 0 the game's default.
+[[varp]]
+id = "varp.tob_practice"
+scope = "Temp"
+transmit = "Never"
+
+[[varbit]]
+id = "varbit.tob_practice_no_deaths"
+varp = "varp.tob_practice"
+startBit = 0
+endBit = 0
+
+[[varbit]]
+id = "varbit.tob_practice_infinite_hp"
+varp = "varp.tob_practice"
+startBit = 1
+endBit = 1
+
+[[varbit]]
+id = "varbit.tob_practice_infinite_supplies"
+varp = "varp.tob_practice"
+startBit = 2
+endBit = 2
+
+[[varbit]]
+id = "varbit.tob_practice_infinite_prayer"
+varp = "varp.tob_practice"
+startBit = 3
+endBit = 3
+
+[[varbit]]
+id = "varbit.tob_practice_always_max_hit"
+varp = "varp.tob_practice"
+startBit = 4
+endBit = 4
+
+[[varbit]]
+id = "varbit.tob_practice_infinite_spec"
+varp = "varp.tob_practice"
+startBit = 5
+endBit = 5
+
+[[varbit]]
+id = "varbit.tob_practice_wave_labels"
+varp = "varp.tob_practice"
+startBit = 9
+endBit = 9
+
+[[varbit]]
+id = "varbit.tob_practice_no_death_indicators"
+varp = "varp.tob_practice"
+startBit = 7
+endBit = 7
+
+[[varbit]]
+id = "varbit.tob_practice_max_verzik_crabs"
+varp = "varp.tob_practice"
+startBit = 8
+endBit = 8

@@ -90,8 +90,7 @@
   <div class="title-bar">
     <div class="title-left">
       <h1>Theater Of Blood Practice Server</h1>
-      <span class="wip">Bot behavior parity with the main game is a WIP.<br>
-        Animation parity is a WIP. The mechanics themselves are already 1:1 or within noise.</span>
+      <span class="wip">Bot behavior parity with the main game is a WIP.</span>
     </div>
     <a href="https://github.com/degen19/tob_practice_mode">GitHub</a>
   </div>
@@ -114,8 +113,8 @@
           to do this outside of a launcher. It does not use, track, or manage any of your account settings and is
           open source (<a href="https://github.com/degen19/tob_practice_mode/tree/main/web/launcher">here</a>) if you
           want to check it out.</p>
-        <a class="stone" href="https://github.com/degen19/tob_practice_mode/releases/latest">Download launcher</a>
-        <p class="small">Windows, Mac and Linux. Your normal RuneLite install isn't changed.</p>
+        <a class="stone" id="launcher" href="https://github.com/degen19/tob_practice_mode/releases/latest">Download launcher</a>
+        <p class="small" id="launcher-others">Windows, Mac and Linux. Your normal RuneLite install isn't changed.</p>
       </div>
     </div>
 
@@ -132,11 +131,11 @@
       <h2>To-do</h2>
       <h3>General</h3>
       <ol>
-        <li>1:1 Animation and Sound Parity</li>
+        <li><del>1:1 Animation and Sound Parity</del></li>
         <li>Public release of in-server bots (starting with default behaviors) - and ability to name your bots, so you
           can build lifelong friendships</li>
-        <li>Build tob-critical plugins to browser client in order to reduce reliance on launcher downloads (I don't give
-          a fuck about your data and its not viewable/stored in any accessible capacity even to myself, but still - I
+        <li>Build tob-critical plugins to browser client in order to reduce reliance on launcher downloads (I couldn't have
+          any less interest in your data and its not viewable/stored in any accessible capacity even to myself, but still - I
           understand not wanting to download things off the internet even if it is open source, so if I can reduce
           reliance on that to keep things in-browser, I'll do so. That said, the launcher is objectively the easiest way
           to get immediate access to your own plugins/plugin settings)</li>
@@ -144,8 +143,8 @@
         <li>Expanded Play-With-Bot functionality (Replace a bot's role in a team, play as a 'ghost' player along side a
           same-role bot, Bots filling missing team roles with multiple players, trading with bots using user-built
           trade procedures, to allow for realistic room-by-room runs/practice with complete parity)</li>
-        <li>Room-specific trainings (Maiden trio freezing/dinhs optimization, Nylo boss preswitching/cross praying and
-          spec sequences, etc)</li>
+        <li><del>Room-specific trainings (Maiden trio freezing/dinhs optimization, Nylo boss preswitching/cross praying and
+          spec sequences, etc)</del></li>
         <li>Fully ported Sim to in-server interface, rather than a separate website, for quick-run simulation data with
           the ability to port those configs over to bot behavior and watch them live in-server. Including updated UI,
           greater controls and configs, and 1:1 backend behavior handling</li>
@@ -162,13 +161,36 @@
   </div>
 </div>
 <script>
-  fetch("play/", { method: "HEAD" }).then((r) => {
+  // play/ only when server.json names the relay and cache host (it's built from them; an old copy may linger in caches)
+  fetch("server.json").then((r) => r.json()).then((c) => c.browser && c.browser.websocket && c.browser.cache
+    ? fetch("play/", { method: "HEAD" }) : { ok: false }).then((r) => {
     if (!r.ok) return;
     const play = document.getElementById("play");
     play.href = "play/";
     play.className = "stone";
     play.removeAttribute("aria-disabled");
     play.textContent = "Play in browser";
+  }).catch(() => {});
+
+  // The launcher button downloads the installer for the visitor's system straight from the release server.json names.
+  fetch("server.json").then((r) => r.json()).then((config) => {
+    const v = config.launcher && config.launcher.version;
+    if (!v) return;
+    const base = `https://github.com/degen19/tob_practice_mode/releases/download/launcher-v${v}/`;
+    const files = {
+      Windows: `ToB.Practice-${v}.msi`,
+      Mac: `ToB.Practice-${v}.dmg`,
+      Linux: `tob-practice_${v}_amd64.deb`,
+    };
+    const ua = ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent).toLowerCase();
+    const mine = ua.includes("mac") ? "Mac" : ua.includes("linux") && !ua.includes("android") ? "Linux" : "Windows";
+    const button = document.getElementById("launcher");
+    button.href = base + files[mine];
+    button.textContent = `Download for ${mine}`;
+    const others = Object.keys(files).filter((os) => os !== mine)
+      .map((os) => `<a href="${base + files[os]}">${os}</a>`).join(" or ");
+    document.getElementById("launcher-others").innerHTML =
+      `Also for ${others}. Your normal RuneLite install isn't changed.`;
   }).catch(() => {});
 </script>
 </body>

@@ -38,6 +38,7 @@ constructor(
     override fun ScriptContext.startup() {
         onCommand("worldtype") {
             desc = "Pick a world type to play"
+            requiredRights = null
             cheat { protectedAccess.launch(player) { worldTypeMenu() } }
         }
     }

@@ -18,7 +18,6 @@ import org.rsmod.api.script.onEvent
 import org.rsmod.api.script.onOpLoc1
 import org.rsmod.api.script.onOpNpc1
 import org.rsmod.api.script.onPlayerLogin
-import org.rsmod.content.raids.tob.bloat.RaidBots
 import org.rsmod.content.raids.tob.solo.SoloDeps
 import org.rsmod.content.raids.tob.solo.SoloRaids
 import org.rsmod.content.raids.tob.solo.TobRoom
@@ -45,13 +44,13 @@ import org.rsmod.routefinder.flag.CollisionFlag
  */
 class TobLobby
 @Inject
-constructor(private val d: SoloDeps, private val raids: SoloRaids, private val bots: RaidBots) : PluginScript() {
+constructor(private val d: SoloDeps, private val raids: SoloRaids) : PluginScript() {
     private val logger = InlineLogger()
     private var base: CoordGrid? = null
     private val wanderers = ArrayList<Player>()
+    private val pending = HashMap<Player, MutableList<Triple<Int, Int, Int>>>()
+    private var wandering = false
     private val trails = HashMap<String, ArrayDeque<CoordGrid>>()
-    private val bosses = ArrayList<Npc>()
-    private val settles = HashMap<Npc, Pair<Int, String?>>()
 
     override fun ScriptContext.startup() {
         onEvent<GameLifecycle.LateCycle> { if (base != null) follow() }
@@ -67,12 +66,15 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
             val at = base ?: return@onPlayerLogin
             if (player.accountId < 0) return@onPlayerLogin
             raids.showMode(player)
+            pending.remove(player)
+            for (i in STATUES.indices) setStatue(player, i, if (raids.isEntry(player)) STATUE_ENTRY else STATUE_NORMAL)
             PathingEntityCommon.telejump(player, d.collision, arrival(at))
         }
         for ((i, entrance) in ENTRANCES.withIndex()) {
             val (npc, room) = entrance
-            for (form in listOf(npc, CALM[i], RISING[i], RESTING[i])) onOpNpc1(form) { enter(room) }
+            for (form in listOf(npc, MODE_FORMS[i], RESTING[i], CALM[i], RISING[i])) onOpNpc1(form) { enter(room) }
         }
+        raids.onEntryChanged = { player, entry -> switchStatues(player, entry) }
         onOpNpc1(TM19) { mes("TM 19: Behind that door, a random room, role and scale. I'll brief you once it's open.") }
         onOpLoc1(TRAPDOOR) { if (inLobby(player)) mes("The trapdoor's bolted for now: the random raid isn't ready yet.") }
         onOpNpc1(GEAR) { raids.gearStand?.invoke(this) }
@@ -125,9 +127,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         raids.lobby = { arrival(at) }
         raids.inLobby = ::inLobby
         lay(at)
-        bosses.clear()
-        for ((npc, spot) in BOSS_SPOTS) bosses += place(npc, at, spot, facingIn(spot))
-        raids.onModeSwitch = { entry -> showMode(entry) }
+        for ((i, spot) in BOSS_SPOTS.withIndex()) place(MODE_FORMS[i], at, spot.second, facingIn(spot.second))
         for ((light, spot) in LIGHTS.zip(BOSS_SPOTS.map { it.second })) loc(light, at, spot, LocAngle.West)
         loc(SYMBOL, at, CENTRE, LocAngle.West)
         solid(place(TEACHER, at, TEACHER_SPOT, Direction.North))
@@ -143,11 +143,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         for ((zone, stars) in TobLobbyEnums.tob_lobby_void_stars) {
             loc(stars?.internalName ?: continue, at, (zone / SIZE_ZONES) * 8 + 4 to (zone % SIZE_ZONES) * 8 + 4, LocAngle.West)
         }
-        for ((i, name) in BOT_NAMES.withIndex()) {
-            val spot = ring(i * 360 / BOT_NAMES.size, BOT_RING)
-            bots.spawn(name, at.translate(spot.first, spot.second), emptyList(), emptyList())?.let { wanderers += it }
-        }
-        logger.info { "tob lobby at ${at.x},${at.z}: ${BOSS_SPOTS.size} bosses, ${wanderers.size} bots" }
+        logger.info { "tob lobby at ${at.x},${at.z}: ${BOSS_SPOTS.size} bosses" }
         System.getenv("TOB_LOBBY_DUMP")?.let { dump(at) }
     }
 
@@ -203,12 +199,20 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
     private fun tick(at: CoordGrid) {
         if (at == NO_LOBBY) return
         val cycle = d.mapClock.cycle
-        settle(cycle)
+        settleStatues(cycle)
         if (cycle % POTATO_CHECK == 0) {
             val tile = at.translate(POTATO_SPOT.first, POTATO_SPOT.second)
             if (d.objRepo.findAll(tile).none { it.type == POTATO.asRSCM(RSCMType.OBJ) }) d.objRepo.add(POTATO, tile, Int.MAX_VALUE)
             val tomatoTile = at.translate(TOMATO_SPOT.first, TOMATO_SPOT.second)
             if (d.objRepo.findAll(tomatoTile).none { it.type == TOMATO.asRSCM(RSCMType.OBJ) }) d.objRepo.add(TOMATO, tomatoTile, Int.MAX_VALUE)
+        }
+        val bots = raids.bots ?: return
+        if (!wandering) {
+            wandering = true
+            for ((i, name) in BOT_NAMES.withIndex()) {
+                val spot = ring(i * 360 / BOT_NAMES.size, BOT_RING)
+                bots.spawn(name, at.translate(spot.first, spot.second))?.let { wanderers += it }
+            }
         }
         for (bot in wanderers) {
             if (!bot.isSlotAssigned) continue
@@ -223,36 +227,42 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
         }
     }
 
-    /**
-     * Someone switched mode, so the bosses round the hall show it (everyone in the hall sees the same bosses). To Entry:
-     * each plays out its attack into its idle, then rests there held still (Bloat's lights and Sotetseg's glow still
-     * fading). Back to Normal: each climbs to its pose and holds it, then its frozen model (with its swirl, ring or
-     * flies) takes over again. Neither moving form is left in place: a client restarts an npc's stand animation when
-     * the npc comes back into view, which would replay the switch.
-     */
-    private fun showMode(entry: Boolean) {
-        for ((i, boss) in bosses.withIndex()) {
-            val moving = if (entry) CALM[i] else RISING[i]
-            val type = npcType(moving)
-            boss.transmog(type, Int.MAX_VALUE)
-            val then = if (entry) RESTING[i] else null
-            settles[boss] = d.mapClock.cycle + (TobLobbyEnums.tob_lobby_settle_ticks.getOrNull(type) ?: 0) to then
-        }
-    }
-
-    private fun settle(cycle: Int) {
-        for ((boss, due) in settles.entries.toList()) {
-            if (due.first > cycle) continue
-            settles.remove(boss)
-            val next = due.second
-            if (next != null) boss.transmog(npcType(next), Int.MAX_VALUE) else boss.resetTransmog()
-        }
-    }
-
     /** Mr. Mordaut's desk and the stations are furniture: nobody walks through them (npcs don't block players). */
     private fun solid(npc: Npc) {
         val size = npc.type.size
         for (dx in 0 until size) for (dz in 0 until size) d.collision.add(npc.coords.x + dx, npc.coords.z + dz, npc.coords.level, CollisionFlag.BLOCK_WALK)
+    }
+
+    /**
+     * [player]'s mode switched, so the bosses round the hall play it out for them alone: to Entry each plays its attack
+     * into its idle, then rests there; back to Normal each climbs to its pose, then its frozen model takes over. Neither
+     * moving form is left in place: a client restarts an npc's stand animation when it comes back into view.
+     */
+    private fun switchStatues(player: Player, entry: Boolean) {
+        val now = d.mapClock.cycle
+        val due = pending.getOrPut(player) { ArrayList() }
+        due.clear()
+        for (i in STATUES.indices) {
+            val moving = if (entry) CALM[i] else RISING[i]
+            setStatue(player, i, if (entry) STATUE_CALM else STATUE_RISING)
+            val ticks = TobLobbyEnums.tob_lobby_settle_ticks.getOrNull(npcType(moving)) ?: 0
+            due += Triple(now + ticks, i, if (entry) STATUE_ENTRY else STATUE_NORMAL)
+        }
+    }
+
+    private fun settleStatues(cycle: Int) {
+        for ((player, due) in pending.entries.toList()) {
+            if (!player.isSlotAssigned) {
+                pending.remove(player)
+                continue
+            }
+            due.removeAll { (at, i, value) -> (at <= cycle).also { if (it) setStatue(player, i, value) } }
+            if (due.isEmpty()) pending.remove(player)
+        }
+    }
+
+    private fun setStatue(player: Player, i: Int, value: Int) {
+        org.rsmod.api.player.vars.VarPlayerIntMapSetter.set(player, STATUES[i], value)
     }
 
     private fun npcType(name: String) = checkNotNull(ServerCacheManager.getNpc(name.asRSCM(RSCMType.NPC))) { "no npc $name" }
@@ -285,7 +295,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
             if (leader == null || !inLobby(leader) || line.none { it.isSlotAssigned }) {
                 raids.followers.remove(name)
                 trails.remove(name)
-                for (bot in line) bots.remove(bot)
+                for (bot in line) raids.bots?.remove(bot)
                 continue
             }
             val trail = trails.getOrPut(name) { ArrayDeque(listOf(leader.coords)) }
@@ -300,7 +310,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
             }
             for ((i, bot) in line.withIndex()) {
                 val spot = trail.getOrNull(if (moving && leader.routeDestination.isNotEmpty()) i else i + 1) ?: trail.last()
-                if (bot.isSlotAssigned && bot.coords != spot) bots.walk(bot, spot)
+                if (bot.isSlotAssigned && bot.coords != spot) raids.bots?.walk(bot, spot)
             }
         }
     }
@@ -421,7 +431,33 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
                 "npc.tob_lobby_verzik" to TobRoom.VERZIK,
             )
 
-        /** Each boss on the move for a mode switch, in ENTRANCES' order: to Entry (calm), and back to Normal (rising). */
+        /** Each boss as each player sees it (its statue varbit), in ENTRANCES' order. */
+        val MODE_FORMS: List<String> =
+            listOf(
+                "npc.tob_lobby_maiden_mode",
+                "npc.tob_lobby_bloat_mode",
+                "npc.tob_lobby_nylocas_mode",
+                "npc.tob_lobby_sotetseg_mode",
+                "npc.tob_lobby_xarpus_mode",
+                "npc.tob_lobby_verzik_mode",
+            )
+
+        /** Each boss's look for one player (the multi-npcs above): Normal, Entry, and the moves between them. */
+        val STATUES: List<String> =
+            listOf(
+                "varbit.tob_lobby_statue_maiden",
+                "varbit.tob_lobby_statue_bloat",
+                "varbit.tob_lobby_statue_nylocas",
+                "varbit.tob_lobby_statue_sotetseg",
+                "varbit.tob_lobby_statue_xarpus",
+                "varbit.tob_lobby_statue_verzik",
+            )
+        const val STATUE_NORMAL = 0
+        const val STATUE_ENTRY = 1
+        const val STATUE_CALM = 2
+        const val STATUE_RISING = 3
+
+        /** Each boss on the move for a mode switch: to Entry (calm), and back to Normal (rising). */
         val CALM: List<String> =
             listOf(
                 "npc.tob_lobby_maiden_calm",
@@ -441,7 +477,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val b
                 "npc.tob_lobby_verzik_rising",
             )
 
-        /** Where each boss settles once calm: held still, so a client bringing it back into view replays nothing. */
+        /** Each boss on Entry: held still. */
         val RESTING: List<String> =
             listOf(
                 "npc.tob_lobby_maiden_resting",

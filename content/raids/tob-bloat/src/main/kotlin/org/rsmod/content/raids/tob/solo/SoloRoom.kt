@@ -71,7 +71,10 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     fun player(): Player? = owner.takeIf { contains(it.coords) && standing(it) && it.isSlotAssigned }
 
     /** With deaths off a killing hit leaves you on 0 hitpoints until the death hook puts you back on 1: still standing. */
-    private fun standing(p: Player): Boolean = p.hitpoints > 0 || org.rsmod.api.player.PracticeSettings.noDeaths
+    private fun standing(p: Player): Boolean = p.hitpoints > 0 || org.rsmod.api.player.PracticeSettings.noDeaths(p)
+
+    /** The player, if in this room's copy, at any HP (at 0 with no-deaths they're still here: the HUD, the maze). */
+    fun present(): Player? = owner.takeIf { contains(it.coords) && it.isSlotAssigned }
 
     /** The player, if inside the arena (past the entry barrier). */
     fun inside(): Player? = player()?.takeIf { inArena(real(it.coords)) }
@@ -374,7 +377,6 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     /** Whether stepping out of the arena once it's clear takes you on (false: the room has its own way out). */
     open val walkOn: Boolean = true
 
-    /** The potato's Restart room: you're put back outside the barrier and the room starts over. */
     /** The potato's Restart room (and the tomato's freeze practice): [alsoUnderFade] runs with the restart. */
     open fun restart(access: ProtectedAccess, alsoUnderFade: () -> Unit = {}) = restartAt(access, entry, alsoUnderFade)
 
@@ -384,18 +386,29 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
      */
     protected fun restartAt(access: ProtectedAccess, tile: CoordGrid, alsoUnderFade: () -> Unit = {}, after: () -> Unit = {}) {
         val p = access.player
-        p.clearInteractionRoute()
-        p.resetFaceEntity()
-        p.combatClearQueue()
-        p.frozen = false
+        stop(p)
         blink({
-            p.clearInteractionRoute()
-            p.combatClearQueue()
+            stop(p)
             jump(p, at(tile))
             resets++
             reset()
             alsoUnderFade()
         }, after)
+    }
+
+    /** A party member back outside the barrier as the leader restarts the room. */
+    open fun bringBack(access: ProtectedAccess) = moveBack(access, entry)
+
+    protected fun moveBack(access: ProtectedAccess, tile: CoordGrid) {
+        stop(access.player)
+        access.telejump(at(tile), org.rsmod.api.player.hook.TeleportType.Exempt)
+    }
+
+    private fun stop(p: Player) {
+        p.clearInteractionRoute()
+        p.resetFaceEntity()
+        p.combatClearQueue()
+        p.frozen = false
     }
 
     /**
@@ -406,7 +419,7 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
      */
     fun blink(restart: () -> Unit, after: () -> Unit = {}) {
         val people = (listOf(owner) + helpers + watchers).distinct()
-            .filter { it.isSlotAssigned && !d.raids.isBot(it) && (contains(it.coords) || it in watchers) }
+            .filter { it.isSlotAssigned && d.raids.bots?.isBot(it) != true && (contains(it.coords) || it in watchers) }
         val lobby = d.raids.lobby?.invoke()
         if (people.isEmpty() || lobby == null) {
             restart()

@@ -33,6 +33,7 @@ public final class Agent {
 
     private static final byte[] INVALID_HOST = "invalidhost".getBytes(StandardCharsets.UTF_8);
     private static final byte[] BIG_INTEGER = "java/math/BigInteger".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] OVERLAY_MISMATCH = "Mismatch in overlaid cache archive hash".getBytes(StandardCharsets.UTF_8);
 
     private Agent() {}
 
@@ -102,7 +103,8 @@ public final class Agent {
     }
 
     static boolean isCandidate(String className, byte[] bytes) {
-        return Patches.CLIENT_LOADER.equals(className) || contains(bytes, INVALID_HOST) || contains(bytes, BIG_INTEGER);
+        return Patches.CLIENT_LOADER.equals(className) || Patches.SESSION_STORE.equals(className) || contains(bytes, INVALID_HOST) || contains(bytes, BIG_INTEGER)
+            || contains(bytes, OVERLAY_MISMATCH);
     }
 
     private static boolean contains(byte[] haystack, byte[] needle) {

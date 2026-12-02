@@ -25,7 +25,6 @@ import org.rsmod.api.weapons.WeaponRepository
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.PathingEntity
 import org.rsmod.game.entity.Player
-import org.rsmod.game.interact.InteractionOp
 import org.rsmod.game.proj.ProjAnim
 import org.rsmod.game.type.getInvObj
 import org.rsmod.game.type.getOrNull
@@ -211,7 +210,7 @@ constructor(
                 .findAll(ZoneKey.from(origin.coords), zoneRadius = 1)
                 .filter { it !in exclude }
                 .filter { it.isValidTarget() }
-                .filter { it.visType.hasOp(InteractionOp.Op2.slot) }
+                .filter { it.visType.hasAttackOp() }
                 .filter { centreDistance(origin, it) <= BOUNCE_RADIUS }
                 .filter { canAttack(player, it) }
                 .toList()

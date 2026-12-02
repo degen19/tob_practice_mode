@@ -1,0 +1,42 @@
+# The UK world: the game server (with the browser relay beside it), the cache host and the Cloudflare tunnel.
+# On the server: cd /opt/tob/src && docker compose -f deploy/uk/compose.yml --env-file /opt/tob/.env up -d --build
+name: tob-uk
+
+x-build: &build
+  context: ../..
+  dockerfile: deploy/uk/Dockerfile
+
+services:
+  game:
+    build: { <<: *build, target: game }
+    image: tob-uk/game
+    restart: unless-stopped
+    stop_grace_period: 60s
+    environment:
+      JAVA_OPTS: ${JAVA_OPTS:--Xms1g -Xmx3g}
+      RELAY_ORIGINS: ${RELAY_ORIGINS:-https://degen19.github.io}
+      TOB_CONTROL_DIR: /srv/tob/state/control
+    ports:
+      - "43594:43594"
+    volumes:
+      - state:/srv/tob/state
+    networks:
+      default:
+        # the browser relay runs in this container (the server trusts a PROXY line only from loopback)
+        aliases: [relay]
+
+  cache:
+    build: { <<: *build, target: cache }
+    image: tob-uk/cache
+    restart: unless-stopped
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?put the tob-uk tunnel token in /opt/tob/.env}
+    depends_on: [game, cache]
+
+volumes:
+  state:

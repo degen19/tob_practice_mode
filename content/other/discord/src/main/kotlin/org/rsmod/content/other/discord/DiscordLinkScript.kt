@@ -22,6 +22,7 @@ constructor(
 
         onCommand("discordlink") {
             desc = "Generate a code to link your Discord account"
+            requiredRights = null
             invalidArgs = "Usage: ::discordlink [discord_username]"
             cheat { handleDiscordLink() }
         }

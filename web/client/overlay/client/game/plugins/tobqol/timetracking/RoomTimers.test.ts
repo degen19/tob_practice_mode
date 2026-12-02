@@ -47,7 +47,7 @@ assert.equal(timers.data.findValue("Starting Tick"), 300, "the next attempt star
 tick = 400;
 timers.onChatMessage("Wave 'The Maiden of Sugadinti' (Normal Mode) complete!Duration: 1:00.00Total: 1:00.00");
 assert.equal(timers.infoBoxes.length, 1);
-assert.equal(timers.totalBox?.text, "1:00", "only the new attempt counts");
+assert.equal((timers.totalBox as { text: string } | undefined)?.text, "1:00", "only the new attempt counts");
 
 // Nylocas: pillars start it, the 31st lane wave is "Waves", the last nylocas gone "Cleanup", the boss "Boss".
 timers.setRegion(TobRegion.NYLOCAS, "b");

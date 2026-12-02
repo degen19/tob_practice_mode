@@ -14,7 +14,8 @@ class CommorbScript : PluginScript() {
     override fun ScriptContext.startup() {
         onOpHeld1(COMMORB) {
             if (StallRules.holdsMovement(player)) player.clearInteractionRoute()
-            delay(STALL_TICKS)
+            // locked the two ticks after the click; the one after that is actionable again
+            delay(STALL_TICKS + 1)
         }
     }
 

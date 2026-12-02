@@ -15,6 +15,7 @@ public class RealmConfigLoader
 constructor(
     private val database: Database,
     @Json private val objectMapper: ObjectMapper,
+    private val serverConfig: org.rsmod.api.server.config.ServerConfig,
 ) {
     public suspend fun load(worldId: Int): RealmConfig? {
         return database.withTransaction { connection -> loadWorld(connection, worldId) }
@@ -48,7 +49,7 @@ constructor(
                         globalXpRate = globalXpRateInHundreds / 100.0,
                         spawnCoord = spawnCoord.toCoordGrid(),
                         respawnCoord = respawnCoord.toCoordGrid(),
-                        devMode = devMode,
+                        devMode = serverConfig.devMode ?: devMode,
                         requireRegistration = requireRegistration,
                         autoAssignDisplayNames = autoAssignDisplayNames,
                     )
