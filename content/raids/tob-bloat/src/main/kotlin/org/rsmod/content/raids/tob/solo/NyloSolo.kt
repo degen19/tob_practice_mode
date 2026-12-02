@@ -500,6 +500,9 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
                 label(n)
             }
         }
+        // the tick it spawns it stands on its spawn tile: its first step is the tick after (tob-recorder: 5,110 of 5,110
+        // lane spawns, 3,445 of 3,452 splits)
+        if (age == 0) return
         holdFreeze(n)
         if (frozen(npc)) {
             n.biting = false
