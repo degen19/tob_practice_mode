@@ -3,11 +3,20 @@ import { ConfigGroup, ConfigItem } from "@runelite/client/config/ConfigItem";
 const threshold = (name: string, position: number) =>
     ConfigItem({ name, description: `Threshold for ${name} (0 to disable).`, position, range: { min: 0, max: 1000 }, default: 0 });
 
-/**
- * RuneLite's Special Attack Counter: its group, keys, names and defaults. Not here: threshold notifications, spec
- * drop misses (only hits are sent) and the defence drain infobox.
- */
+/** RuneLite's Special Attack Counter: its group, keys, names and defaults. Its Notification item is an on/off switch. */
 export const SpecialCounterConfig = ConfigGroup("specialcounter", {
+    thresholdNotification: ConfigItem({
+        name: "Threshold notifications",
+        description: "Sends a notification when your special attack counter exceeds the threshold.",
+        position: 0,
+        default: false,
+    }),
+    specDropMisses: ConfigItem({
+        name: "Spec drop misses",
+        description: "Draws an overlay over the player when a special attack misses.",
+        position: 1,
+        default: false,
+    }),
     specDrops: ConfigItem({
         name: "Spec drops",
         description: "Draws an overlay over the player when a special attack hits.",
@@ -20,6 +29,12 @@ export const SpecialCounterConfig = ConfigGroup("specialcounter", {
         position: 2,
         color: true,
         default: 0xffffffff,
+    }),
+    defenceDrainInfobox: ConfigItem({
+        name: "Show defence drain infobox",
+        description: "If infoboxes are enabled, adds a defence drain percentage infobox for Dragon warhammer and Elder maul.",
+        position: 3,
+        default: true,
     }),
     infobox: ConfigItem({
         name: "Infobox",

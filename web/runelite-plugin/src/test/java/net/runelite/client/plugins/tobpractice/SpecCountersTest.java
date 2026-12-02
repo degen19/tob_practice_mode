@@ -52,4 +52,33 @@ class SpecCountersTest
 		assertTrue(ServerData.isPartySpec(7937));
 		assertFalse(ServerData.isPartySpec(7940));
 	}
+
+	@Test
+	void defenceDrainAndMisses()
+	{
+		final int em = 10;
+		SpecCounters c = new SpecCounters();
+		assertEquals(null, c.add(DWH, 0, 3, "You"), "a miss counts nothing");
+		assertTrue(c.counters().isEmpty());
+		assertEquals(-1, c.drainWeapon());
+		c.add(DWH, 40, 3, "You");
+		assertEquals("30%", c.drainText());
+		c.add(DWH, 22, 3, "x1_w2");
+		assertEquals("51%", c.drainText());
+		c.add(em, 60, 3, "You");
+		assertEquals("68%", c.drainText());
+		assertEquals(DWH, c.drainWeapon());
+		c.add(BGS, 50, 3, "You");
+		assertEquals("68%", c.drainText());
+		c.add(em, 0, 4, "You");
+		assertEquals(-1, c.drainWeapon(), "a spec on a new NPC, even a miss, starts over");
+		assertEquals("0%", c.drainText());
+		SpecCounters e = new SpecCounters();
+		for (String want : new String[]{"35%", "57%", "72%"})
+		{
+			e.add(em, 10, 1, "You");
+			assertEquals(want, e.drainText());
+		}
+		assertEquals("Dragon Warhammer special attack threshold reached!", SpecialWeapons.thresholdMessage(DWH));
+	}
 }

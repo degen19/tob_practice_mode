@@ -109,6 +109,15 @@ public class TobPracticePlugin extends Plugin
 	private ChatMessageManager chatMessageManager;
 
 	@Inject
+	private net.runelite.client.Notifier notifier;
+
+	private DrainBox drainBox;
+	/** RuneLite's own Special Attack Counter's outputs, hidden while ours are on: without a party it only sees yours. */
+	private static final Set<String> SPECIAL_COUNTER_CLASSES = Set.of(
+		"net.runelite.client.plugins.specialcounter.SpecialCounter", "net.runelite.client.plugins.specialcounter.PercentageInfobox");
+	private static final String SPECIAL_COUNTER_DROPS = "net.runelite.client.plugins.specialcounter.PlayerInfoDropOverlay";
+
+	@Inject
 	private RoomTimeOverlay roomTimeOverlay;
 
 	/** TOB_CLIENT_WAVEPROGRESS_TYPE: 0 while no fight is on, 1 in a fight, 2 while the boss can't be hurt. */
@@ -475,6 +484,11 @@ public class TobPracticePlugin extends Plugin
 		{
 			specBoxes.values().forEach(infoBoxManager::removeInfoBox);
 			specBoxes.clear();
+			if (drainBox != null)
+			{
+				infoBoxManager.removeInfoBox(drainBox);
+				drainBox = null;
+			}
 			syncSpecBoxes();
 			roomBoxesShown = null;
 			syncRoomBoxes();
@@ -579,9 +593,14 @@ public class TobPracticePlugin extends Plugin
 		}
 		int index = ServerData.specIndex(value);
 		int damage = ServerData.specDamage(value);
-		specCounters.add(weapon, damage, target, who(index));
+		SpecCounters.Counter counter = specCounters.add(weapon, damage, target, who(index));
 		syncSpecBoxes();
-		if (config.specDrops())
+		int threshold = threshold(weapon);
+		if (counter != null && config.specCounter() && threshold > 0 && counter.count >= threshold)
+		{
+			notifier.notify(config.thresholdNotification(), SpecialWeapons.thresholdMessage(weapon));
+		}
+		if (damage > 0 ? config.specDrops() : config.specDropMisses())
 		{
 			BufferedImage image = ImageUtil.resizeImage(itemManager.getImage(SpecialWeapons.ITEMS[weapon]), SPEC_DROP_IMAGE_SIZE, SPEC_DROP_IMAGE_SIZE);
 			BufferedImage background = spriteManager.getSprite(SPEC_DROP_BACKGROUND, 0);
@@ -614,6 +633,18 @@ public class TobPracticePlugin extends Plugin
 			infoBoxManager.removeInfoBox(e.getValue());
 			return true;
 		});
+		int drainWeapon = config.specCounter() && config.defenceDrainInfobox() ? specCounters.drainWeapon() : -1;
+		if (drainWeapon == -1 && drainBox != null)
+		{
+			infoBoxManager.removeInfoBox(drainBox);
+			drainBox = null;
+		}
+		else if (drainWeapon != -1 && drainBox == null)
+		{
+			// made before the draining weapon's own counter box, as RuneLite's PercentageInfobox is
+			drainBox = new DrainBox(itemManager.getImage(SpecialWeapons.ITEMS[drainWeapon]), this, specCounters);
+			infoBoxManager.addInfoBox(drainBox);
+		}
 		for (SpecCounters.Counter c : counters.values())
 		{
 			SpecCounterBox box = specBoxes.get(c.weapon);
@@ -693,6 +724,20 @@ public class TobPracticePlugin extends Plugin
 		}
 		syncRoomBoxes();
 		hideTobQolTimes();
+		hideSpecialCounter();
+	}
+
+	/** While our spec counter or drops are on, RuneLite's own counter's infoboxes and drops go, so specs show once. */
+	private void hideSpecialCounter()
+	{
+		if (config.specCounter())
+		{
+			infoBoxManager.removeIf(b -> SPECIAL_COUNTER_CLASSES.contains(b.getClass().getName()));
+		}
+		if (config.specDrops() || config.specDropMisses())
+		{
+			overlayManager.removeIf(o -> o.getClass().getName().equals(SPECIAL_COUNTER_DROPS));
+		}
 	}
 
 	@Subscribe

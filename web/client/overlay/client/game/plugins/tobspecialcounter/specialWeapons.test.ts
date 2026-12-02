@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { decodePartySpec, decodeSpecTarget } from "../tobplugins/serverData";
-import { SpecCounters, specTooltipLine, SPECIAL_WEAPONS } from "./specialWeapons";
+import { SpecCounters, specTooltipLine, SPECIAL_WEAPONS, thresholdMessage, thresholdReached } from "./specialWeapons";
 
 const DWH = 0, BGS = 3;
 const c = new SpecCounters();
@@ -26,4 +26,30 @@ assert.equal(decodeSpecTarget(1234 | (9 << 16), 9), 1234);
 assert.equal(decodeSpecTarget(1234 | (8 << 16), 9), undefined);
 assert.equal(decodePartySpec(0), undefined);
 assert.equal(SPECIAL_WEAPONS.length, 14);
+
+// defence drain (values from Java's float maths) and misses
+const EM = 10;
+const d = new SpecCounters();
+assert.equal(d.add(DWH, 0, 3, "You"), undefined, "a miss counts nothing");
+assert.equal(d.counters.size, 0);
+assert.equal(d.drain, 1);
+d.add(DWH, 40, 3, "You");
+assert.equal(d.drainText(), "30%");
+d.add(DWH, 22, 3, "x1_w2");
+assert.equal(d.drainText(), "51%");
+d.add(EM, 60, 3, "You");
+assert.equal(d.drainText(), "68%");
+assert.equal(d.drainWeapon, DWH, "the infobox shows the first draining weapon");
+d.add(BGS, 50, 3, "You");
+assert.equal(d.drainText(), "68%", "the BGS isn't counted here");
+d.add(EM, 0, 4, "You");
+assert.equal(d.drain, 1, "a spec on a new NPC, even a miss, starts over");
+const e = new SpecCounters();
+for (const want of ["35%", "57%", "72%"]) { e.add(EM, 10, 1, "You"); assert.equal(e.drainText(), want); }
+
+assert.equal(thresholdReached(0, 99), false);
+assert.equal(thresholdReached(2, 1), false);
+assert.equal(thresholdReached(2, 2), true);
+assert.equal(thresholdReached(2, 3), true);
+assert.equal(thresholdMessage(SPECIAL_WEAPONS[DWH]), "Dragon Warhammer special attack threshold reached!");
 console.log("special counter: ok");

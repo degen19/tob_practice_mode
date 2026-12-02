@@ -6,7 +6,9 @@ infobox per weapon (hits, or damage for the Bandos godsword and the like) with e
 or red against the weapon's threshold, and a spec drop rising over whoever hit it. A spec on a new NPC, or that NPC
 dying, starts the counters over. From the `tob_party_spec_*` varps (`web/runelite-plugin/SERVER_DATA.md`).
 
-Not ported: threshold notifications, spec drops for misses (only hits are sent) and the defence drain infobox.
+Also as RuneLite has them: the defence drain infobox (Dragon warhammer x0.7, Elder maul x0.65 a hit, in RuneLite's float
+maths, shown just before the first draining weapon's counter), spec drops for misses (off by default) and threshold
+notifications (off by default; a highlighted game message, and a browser notification while the tab isn't focused).
 
 Tested in a bot Xarpus room: Elder maul, Bandos godsword and Tonalztics specs counted, the tooltip as RuneLite's,
 the drops over the bots; the same in RuneLite through the launcher.

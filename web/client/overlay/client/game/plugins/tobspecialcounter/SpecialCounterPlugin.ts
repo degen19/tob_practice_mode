@@ -4,6 +4,7 @@ import { GameState } from "@runelite/api/GameState";
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { Plugin, type PluginDescriptor } from "@runelite/client/plugins/Plugin";
 import { CLIENT_TOKEN, inject } from "@runelite/client/plugins/PluginInjector";
+import { Notifier } from "@runelite/client/Notifier";
 import { TooltipManager } from "@runelite/client/ui/overlay/tooltip/TooltipManager";
 import type { OsrsClient } from "../../OsrsClient";
 import type { WidgetOverlay } from "../ClientPluginManager";
@@ -12,14 +13,15 @@ import { PARTY_SPEC_TARGET_VARPS, PARTY_SPEC_VARPS, RoomAttemptWatch, decodePart
 import { localPlayerIndex } from "../tobplugins/tob";
 import { SpecDropOverlay } from "./SpecDropOverlay";
 import { SpecialCounterConfig } from "./SpecialCounterConfig";
-import { SPECIAL_WEAPONS, SpecCounters } from "./specialWeapons";
+import { SPECIAL_WEAPONS, SpecCounters, thresholdMessage, thresholdReached } from "./specialWeapons";
 
 export type SpecDrop = { serverIndex: number; text: string; item: number; at: number };
 
 /**
  * RuneLite's Special Attack Counter, fed by the server for the whole raid (no party plugin): every raider's (and
- * bot's) defence-reducing special attacks that hit, counted per weapon in an infobox (with each raider's share in its
- * tooltip), and a spec drop rising over whoever hit it.
+ * bot's) special attacks with a counter weapon, counted per weapon in an infobox (with each raider's share in its
+ * tooltip), the defence drain infobox, threshold notifications, and a spec drop rising over whoever specced (misses
+ * too, if set).
  */
 export class SpecialCounterPlugin extends Plugin {
     static descriptor: PluginDescriptor = {
@@ -40,10 +42,12 @@ export class SpecialCounterPlugin extends Plugin {
     private readonly lastValues = new Map<number, number>();
     private readonly overlays: WidgetOverlay[];
     private readonly infoBoxes: InfoBoxRow;
+    private readonly notifier: { notify(message: string): void };
 
-    constructor(osrsClient?: OsrsClient) {
+    constructor(osrsClient?: OsrsClient, notifier?: { notify(message: string): void }) {
         super();
         this.osrsClient = osrsClient ?? inject<OsrsClient>(CLIENT_TOKEN);
+        this.notifier = notifier ?? new Notifier(this.osrsClient as any);
         this.infoBoxes = new InfoBoxRow("SpecialCounterInfoBoxes", () => this.boxes(), () => this.mouse());
         this.overlays = [this.infoBoxes, new SpecDropOverlay(this)];
     }
@@ -118,8 +122,13 @@ export class SpecialCounterPlugin extends Plugin {
         for (const s of changed) {
             const weapon = SPECIAL_WEAPONS[s.weapon];
             if (!weapon) continue;
-            this.counters.add(s.weapon, s.damage, s.target, this.who(s.index));
-            if (this.config.specDrops() === true) this.drops.push({ serverIndex: s.index, text: String(s.damage), item: weapon.items[0], at: now });
+            const counter = this.counters.add(s.weapon, s.damage, s.target, this.who(s.index));
+            if (counter && this.config.infobox() === true && this.config.thresholdNotification() === true
+                && thresholdReached(this.threshold(s.weapon), counter.count)) {
+                this.notifier.notify(thresholdMessage(weapon));
+            }
+            const drop = s.damage > 0 ? this.config.specDrops() === true : this.config.specDropMisses() === true;
+            if (drop) this.drops.push({ serverIndex: s.index, text: String(s.damage), item: weapon.items[0], at: now });
         }
     }
 
@@ -132,12 +141,23 @@ export class SpecialCounterPlugin extends Plugin {
         return (index !== undefined ? players.getName(index) : undefined) ?? `Player ${serverIndex}`;
     }
 
+    private threshold(weapon: number): number {
+        const key = SPECIAL_WEAPONS[weapon]?.threshold;
+        return key ? Number((this.config as any)[key]?.()) | 0 : 0;
+    }
+
+    /** The counters in the order they were made, the defence drain box just before the first draining weapon's. */
     private boxes(): InfoBox[] {
         if (this.config.infobox() !== true) return [];
         const out: InfoBox[] = [];
+        const drainWeapon = this.config.defenceDrainInfobox() === true ? this.counters.drainWeapon : undefined;
         for (const c of this.counters.counters.values()) {
             const weapon = SPECIAL_WEAPONS[c.weapon];
-            const threshold = weapon.threshold ? Number((this.config as any)[weapon.threshold]?.()) | 0 : 0;
+            if (c.weapon === drainWeapon) {
+                const text = this.counters.drainText();
+                out.push({ image: weapon.items[0], text, color: Color.WHITE, tooltip: `Opponent defence has been reduced by ${text}.` });
+            }
+            const threshold = this.threshold(c.weapon);
             const color = threshold > 0 ? (c.count >= threshold ? Color.GREEN : Color.RED) : Color.WHITE;
             out.push({ image: weapon.items[0], text: String(c.count), color, tooltip: this.counters.tooltip(c) });
         }

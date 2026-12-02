@@ -7,6 +7,7 @@ import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
 import net.runelite.client.config.ConfigSection;
 import net.runelite.client.config.Keybind;
+import net.runelite.client.config.Notification;
 import net.runelite.client.config.Range;
 import net.runelite.client.config.Units;
 
@@ -121,7 +122,7 @@ public interface TobPracticeConfig extends Config
 	@ConfigItem(
 		keyName = "specCounter",
 		name = "Infobox",
-		description = "An infobox per weapon counting every raider's special attacks (turn off RuneLite's own Special Attack Counter, which only sees yours)",
+		description = "An infobox per weapon counting every raider's special attacks<br>* While this or Spec drops is on, RuneLite's own Special Attack Counter's infoboxes and drops are hidden: it only sees yours",
 		section = SPEC_COUNTER,
 		position = 0
 	)
@@ -131,11 +132,23 @@ public interface TobPracticeConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "defenceDrainInfobox",
+		name = "Show defence drain infobox",
+		description = "If infoboxes are enabled, adds a defence drain percentage infobox for Dragon warhammer and Elder maul.",
+		section = SPEC_COUNTER,
+		position = 1
+	)
+	default boolean defenceDrainInfobox()
+	{
+		return true;
+	}
+
+	@ConfigItem(
 		keyName = "specDrops",
 		name = "Spec drops",
 		description = "Draws an overlay over the player when a special attack hits.",
 		section = SPEC_COUNTER,
-		position = 1
+		position = 2
 	)
 	default boolean specDrops()
 	{
@@ -143,11 +156,35 @@ public interface TobPracticeConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "specDropMisses",
+		name = "Spec drop misses",
+		description = "Draws an overlay over the player when a special attack misses.",
+		section = SPEC_COUNTER,
+		position = 3
+	)
+	default boolean specDropMisses()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		keyName = "thresholdNotification",
+		name = "Threshold notifications",
+		description = "Sends a notification when a special attack counter reaches its threshold.",
+		section = SPEC_COUNTER,
+		position = 5
+	)
+	default Notification thresholdNotification()
+	{
+		return Notification.OFF;
+	}
+
+	@ConfigItem(
 		keyName = "specDropColor",
 		name = "Spec drop color",
 		description = "Text color for spec drops.",
 		section = SPEC_COUNTER,
-		position = 2
+		position = 4
 	)
 	default Color specDropColor()
 	{

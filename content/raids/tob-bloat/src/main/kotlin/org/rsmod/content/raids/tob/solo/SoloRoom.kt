@@ -768,13 +768,13 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     }
 
     /**
-     * Spec icons: a special attack from one of RuneLite's Special Attack Counter weapons that did damage, as a pair of
+     * Spec icons: a special attack from one of RuneLite's Special Attack Counter weapons, a miss (0) too, as a pair of
      * `tob_party_spec_*` varps: bits 0-10 the attacker's player index, 11-21 the damage, 22-25 the weapon (its index
      * in the counter), 26-29 a serial; and `tob_party_spec_target_*`: bits 0-15 the NPC's index, 16-19 the serial.
      */
     private fun sendSpecial(attacker: Player, damage: Int, viewers: List<Player>) {
         val before = energyAtStart[attacker] ?: return
-        if (damage <= 0 || attacker.vars["varp.sa_energy"] >= before) return
+        if (damage < 0 || attacker.vars["varp.sa_energy"] >= before) return
         val weapon = attacker.righthand?.id?.let { SPECIAL_COUNTER_WEAPONS[it] } ?: return
         val npc = thrownAt[attacker] ?: return
         specSerial = specSerial % PARTY_SPEC_SERIAL_MAX + 1

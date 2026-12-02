@@ -12,9 +12,9 @@ Everything else players get from their own RuneLite and Plugin Hub plugins.
   over their head in Arial as their XP drop comes, and fades. Font size, height offset, colour, duration, and your
   own on or off. From the `tob_party_hit_*` varps (7920-7927).
 - **Special Attack Counter** (its own settings section): every raider's specs on the boss, an infobox per weapon
-  with each raider's share in the tooltip, and spec drops, as RuneLite's Special Attack Counter shows them (its
-  thresholds too). RuneLite's own counter only sees yours without a party, so turn it off. From the
-  `tob_party_spec_*` varps (7930-7947).
+  with each raider's share in the tooltip, the defence drain infobox, spec drops (misses too, if set) and threshold
+  notifications, as RuneLite's Special Attack Counter has them. RuneLite's own counter only sees yours without a
+  party, so while ours is on its infoboxes and drops are hidden. From the `tob_party_spec_*` varps (7930-7947).
 - **Party** (its own settings section): Party's vengeance icon over every raider (and bot) who has it up, with its
   Show vengeance and Show on self settings, and its tile pings: set a Ping hotkey (none by default, as in RuneLite),
   hold it and click a tile, and everyone in the room sees it in your colour. RuneLite's Party only reaches a party
