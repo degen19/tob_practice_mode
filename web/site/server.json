@@ -16,8 +16,8 @@
     "bootstrapSha256": "7e4eab27dfd070df25bd4874ab5217bffabcb48aa78e85c06e4ab5e017ec6718"
   },
   "launcher": {
-    "version": "1.0.4",
-    "url": "https://github.com/degen19/tob_practice_mode/releases/download/launcher-v1.0.4/tob-launcher.jar",
-    "sha256": "f453903e3c19bbf7888f484918af376876c8d9de88643e1afff2733aad45bc99"
+    "version": "1.0.3",
+    "url": "https://github.com/degen19/tob_practice_mode/releases/download/launcher-v1.0.3/tob-launcher.jar",
+    "sha256": "99c86b4895940fbcc51cb1b62e3ac3c8c71cb8252d66b2ebc25920427f27b9a7"
   }
 }
