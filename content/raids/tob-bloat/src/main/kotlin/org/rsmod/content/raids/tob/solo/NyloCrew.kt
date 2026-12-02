@@ -752,6 +752,7 @@ class NyloCrew(
                 val plannedBig = target.big && life > HOLD_LIFE && (!target.aggro || room.t - target.born < AGGRO_HOLD)
                 if (plannedBig && planned == Planned.Pop) score += POP_BONUS
                 if (weapon == Weapon.Dinh) score += DINH_BONUS
+                if (target.onPillar && target.pillarLeft < GUARD_FROM) score += PILLAR_GUARD * (GUARD_FROM - target.pillarLeft) / GUARD_FROM
                 if (!(plannedBig && (planned == Planned.Hold || !target.aggro && !popNow(target))) && score > (best?.score ?: 0.0)) best = Plan(weapon, target, victims, score)
                 if ((keyed != null || scripted && label == trend && sequenced(bot, seat, slot)) && score > (followed?.score ?: Double.NEGATIVE_INFINITY)) {
                     followed = Plan(weapon, target, victims, score, followed = true)
@@ -988,6 +989,10 @@ class NyloCrew(
         private val AGGRO_FIRST = System.getenv("TOB_NYLO_AGGRO_FIRST")?.toDoubleOrNull() ?: 3.0
         private val AGGRO_UNPRAYED = System.getenv("TOB_NYLO_AGGRO_UNPRAYED")?.toDoubleOrNull() ?: 2.0
         private const val BITE_REACH = 2
+
+        /** A nylo biting a pillar below this much of its bar outranks the plan, more the lower it is (pillars bite every 3 ticks). */
+        private val GUARD_FROM = System.getenv("TOB_NYLO_GUARD_FROM")?.toDoubleOrNull() ?: 0.35
+        private val PILLAR_GUARD = System.getenv("TOB_NYLO_PILLAR_GUARD")?.toDoubleOrNull() ?: 8.0
         private val LOOKAHEAD = System.getenv("TOB_NYLO_LOOKAHEAD")?.toIntOrNull() ?: 3
         private const val FAR = 20
         private const val POP_SPARE = 4

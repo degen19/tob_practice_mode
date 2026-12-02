@@ -89,11 +89,12 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
     /**
      * Pillars have more hitpoints the fewer people there are: the cache's 130 (Entry 155) with five, half again per
-     * player fewer (solo 390). Unknown in the game's numbers; set so the most pillar contact Blert shows a raid of that size
-     * taking (solos about 276 nylocas attacks on a pillar, duos 225, trios 193, at 0-2 a hit) still leaves it up.
+     * player fewer, except a solo's 330 (Jagex's update notes). The tob-recorder raids' health bars agree: with bites
+     * every 3 ticks, these lose a pillar's bar at the recorded rate per nylocas beside it (solo, duo, trio).
      */
     private val pillarHp: Int
-        get() = (if (entryMode) ENTRY_PILLAR_HP else PILLAR_HP) * (PILLAR_SCALE_BASE + (MAX_PARTY - (1 + helpers.size).coerceIn(1, MAX_PARTY))) / PILLAR_SCALE_BASE
+        get() = if (!entryMode && helpers.isEmpty()) SOLO_PILLAR_HP
+            else (if (entryMode) ENTRY_PILLAR_HP else PILLAR_HP) * (PILLAR_SCALE_BASE + (MAX_PARTY - (1 + helpers.size).coerceIn(1, MAX_PARTY))) / PILLAR_SCALE_BASE
 
     private val pillars = listOf(Pillar("SW", OX + 25, OY + 18), Pillar("NW", OX + 25, OY + 29), Pillar("SE", OX + 36, OY + 18), Pillar("NE", OX + 36, OY + 29))
     private val nylos = ArrayList<Nylo>()
@@ -537,7 +538,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         if (FATE_TRACE && !n.biting) println("nylostop ${owner.username} t$t ${n.key} ${pillar.name} ${here.x - OX} ${here.z - OY} ${n.size}")
         n.biting = true
         if (t >= n.nextAttack) {
-            n.nextAttack = t + NYLO_SPEED
+            n.nextAttack = t + PILLAR_BITE_SPEED
             npc.faceSquare(at(pillar.x, pillar.y), 3, 3)
             npc.anim(attackSeq(n.style, true))
             pillar.hp -= rand(PILLAR_HIT_MIN, PILLAR_HIT_MAX)
@@ -796,7 +797,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
      * A nylocas as a bot sees it ([spawnTile]: the real tile a wave nylocas came in on, null for a split; [key]: `wWAVE:X:Z:B|s`
      * from its spawn, a split its parent's key and `:0` or `:1`, as Blert's timelines name them).
      */
-    class Target(val npc: Npc, val style: Char, val big: Boolean, val born: Int, val aggro: Boolean, val wave: Int, val onPillar: Boolean, val nulledBy: Set<Player>, val doomed: Boolean, val spawnTile: CoordGrid?, val key: String, val pending: Int, val lane: String?, val spawnStyle: Char, val seqName: String?) {
+    class Target(val npc: Npc, val style: Char, val big: Boolean, val born: Int, val aggro: Boolean, val wave: Int, val onPillar: Boolean, val nulledBy: Set<Player>, val doomed: Boolean, val spawnTile: CoordGrid?, val key: String, val pending: Int, val lane: String?, val spawnStyle: Char, val seqName: String?, val pillarLeft: Double = 1.0) {
         /** Its name in Blert's sequences at [now]: this wave's by lane, slot, size and spawn colour; older by age; splits by colour. */
         fun seqLabel(now: Int): String =
             when {
@@ -818,7 +819,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
     fun targets(): List<Target> =
         nylos.filter { it.npc.isSlotAssigned && it.npc.hitpoints > 0 && it.exploding < 0 && it.nulledBy.size < party().size }
-            .map { Target(it.npc, it.style, it.big, it.born, it.aggro, it.wave, it.biting, it.nulledBy, it.pending(t) >= it.npc.hitpoints, it.spawnTile, it.key, it.pending(t), it.lane, it.rot[0], it.seqName) }
+            .map { Target(it.npc, it.style, it.big, it.born, it.aggro, it.wave, it.biting, it.nulledBy, it.pending(t) >= it.npc.hitpoints, it.spawnTile, it.key, it.pending(t), it.lane, it.rot[0], it.seqName, it.pillar?.takeIf { p -> it.biting && p.up }?.let { p -> p.hp.coerceAtLeast(0) / pillarHp.toDouble() } ?: 1.0) }
 
     /** The tick Vasilias drops in (-1 until the last nylocas is gone), and the waves spawned so far. */
     val bossTick: Int
@@ -956,6 +957,10 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val PILLAR_COLLAPSE_TICKS = 4
         /** The cache's pillar hitpoints (normal, Entry); how they scale with the party isn't known yet. */
         const val PILLAR_HP = 130
+        const val SOLO_PILLAR_HP = 330
+
+        /** Nylocas bite a pillar every 3 ticks (tob-recorder: 26,668 of 26,725 gaps between bites). */
+        const val PILLAR_BITE_SPEED = 3
         const val MAX_PARTY = 5
         const val PILLAR_SCALE_BASE = 2
         val WEST_EAST_LANE_Z = 4248..4249
