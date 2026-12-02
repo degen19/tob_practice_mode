@@ -1,5 +1,6 @@
 // How many ticks each stall locks: Spellbook Swap and Humidify 3, Hunter Kit and the commorb 2, NPC Contact 7.
-// ::stalldebug prints, at the end of every tick, whether you're delayed on the next; the click's own tick is c0.
+// ::stalldebug prints, at the end of every tick, whether you're still delayed; the first such line is the click's own
+// tick, so the locked ticks are one fewer than the lines.
 import { connect, report, wait } from "./lib.mjs";
 const client = await connect(process.argv[2], "stalltest");
 const id = async (gameval) => {
@@ -43,6 +44,7 @@ const measure = async (name, click, want) => {
     const first = flags.indexOf(true);
     let locked = 0;
     if (first >= 0) while (flags[first + locked]) locked++;
+    locked = Math.max(0, locked - 1);
     report(`${name} locks ${want}`, locked === want, `locked ${locked}; ${flags.slice(0, 12).map((f) => (f ? "X" : ".")).join("")}`);
 };
 for (const [name, [comp, op, want]] of Object.entries(spells)) {
