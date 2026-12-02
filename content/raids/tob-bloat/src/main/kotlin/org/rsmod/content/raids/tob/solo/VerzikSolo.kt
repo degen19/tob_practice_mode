@@ -109,6 +109,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private var tornadoAt = -1
     private var yellow: CoordGrid? = null
     private var orbAt = -1
+    private var target: Player? = null
     private var throneNpc: Npc? = null
     private var orbRoll = 0
     private var yellowSafe = false
@@ -145,6 +146,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         yellowAt = -1
         webStart = -1
         orbAt = -1
+        target = null
         throneNpc = null
         webSpinAt = -1
         underSince = -1
@@ -523,7 +525,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (practiceHold) return
         athanatosTick(v)
         redsTick(v)
-        val p = inside() ?: return
+        if (party().isEmpty()) return
         if (!reds && v.hitpoints * 100 <= p2Hp * REDS_PCT) {
             reds = true
             summonReds(v)
@@ -536,6 +538,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (summoning >= 0 && t - summoning < SUMMON_TICKS) return
         if (t < nextAttack) return
         nextAttack = t + P2_EVERY
+        val p = party().random()
         val here = real(p.coords)
         val vr = real(v.coords)
         val d = boxDist(here.x, here.z, vr.x, vr.z, vr.x + v.size - 1, vr.z + v.size - 1)
@@ -561,16 +564,19 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if ((attacks - if (attacks > 5) 1 else 0) % 5 == 0) zap(v, p) else urn(v, p)
     }
 
+    /** Her ranged: she faces the one she's attacking, and an urn goes out at every player's tile (the owner). */
     private fun urn(v: Npc, p: Player) {
         recordAttack(v, 14)
         v.facePlayer(p)
         v.anim("seq.verzik_phase2_attack_magic")
         sound(P2_CAST_SOUND, center(v), P2_SOUND_RADIUS)
-        val tile = real(p.coords)
-        // a real solo, frame by frame: it leaves her half a tick into her cast and bursts on the tile 2 ticks after it
-        val ticks = p2Ticks(center(v), tile)
-        projTiles("spotanim.verzik_phase2_ranged", center(v), tile, delay = ticks * 30, speed = 0, startHeight = P2_START_HEIGHT, endHeight = 0, angle = 12, start = P2_LAUNCH, progress = P2_START_OFFSET)
-        urns += Urn(t + ticks, tile, rand(0, URN_MAX))
+        for (q in party()) {
+            val tile = real(q.coords)
+            // a real solo, frame by frame: it leaves her half a tick into her cast and bursts on the tile 2 ticks after it
+            val ticks = p2Ticks(center(v), tile)
+            projTiles("spotanim.verzik_phase2_ranged", center(v), tile, delay = ticks * 30, speed = 0, startHeight = P2_START_HEIGHT, endHeight = 0, angle = 12, start = P2_LAUNCH, progress = P2_START_OFFSET)
+            urns += Urn(t + ticks, tile, rand(0, URN_MAX))
+        }
     }
 
     /**
@@ -583,8 +589,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         urns.removeAll(landing)
         for (u in landing) {
             gfx("spotanim.verzik_ranged_impact", u.tile, delay = 30)
-            val q = inside() ?: continue
-            if (real(q.coords) == u.tile) hurt(q, if (prays(q, "missiles")) u.roll / 2 else u.roll, source = verzik)
+            for (q in party()) if (real(q.coords) == u.tile) hurt(q, if (prays(q, "missiles")) u.roll / 2 else u.roll, source = verzik)
         }
     }
 
@@ -598,7 +603,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val ticks = p2Ticks(center(v), real(p.coords))
         val lands = proj("spotanim.verzik_phase2_lightning", v, p, delay = P2_LAUNCH, speed = 0, offset = ticks * 30 - P2_LAUNCH, startHeight = P2_START_HEIGHT, endHeight = 96, angle = 12, progress = P2_START_OFFSET)
         later(lands + 1) {
-            val q = inside() ?: return@later
+            val q = p.takeIf { it in party() } ?: return@later
             val roll = if (alivePlayers() <= 1) rand(ZAP_SOLO_MIN, ZAP_SOLO_MAX) else rand(0, ZAP_MAX)
             val boots = q.worn[FEET_SLOT]?.id == INSULATED_BOOTS.asRSCM(RSCMType.OBJ)
             hurt(q, if (boots) roll * (100 - ZAP_BOOTS_PERCENT) / 100 else roll, source = v)
@@ -617,7 +622,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         knock(v, p, BOUNCE_TILES, slide = true)
         p.spotanim("spotanim.stunned_thieving")
         p.delay = p.currentMapClock + STUN
-        later(BOUNCE_LANDED + 1) { inside()?.takeIf { it === p }?.anim("seq.human_stunned") }
+        later(BOUNCE_LANDED + 1) { p.takeIf { it in party() }?.anim("seq.human_stunned") }
     }
 
     /** Pushes [p] away from [v] by up to [tiles] free tiles. */
@@ -718,8 +723,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         redsAt = t
     }
 
-    /** Players alive in the room (a solo for now; the party once grouping is in). */
-    private fun alivePlayers(): Int = if (inside() != null) 1 else 0
+    private fun alivePlayers(): Int = party().size
 
     /**
      * The reds pop (their death animation) 40 ticks after the summon (r40) and heal her on r41 for what they have left,
@@ -799,11 +803,14 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val lands = proj("spotanim.verzik_phase2_bloodproj", v, p, delay = P2_LAUNCH, speed = 0, offset = ticks * 30 - P2_LAUNCH, startHeight = P2_START_HEIGHT, endHeight = 96, angle = 8, progress = P2_START_OFFSET)
         val roll = rand(0, BLOOD_MAX)
         later(lands + 1) {
-            val q = inside() ?: return@later
+            val q = p.takeIf { it in party() } ?: return@later
             q.spotanim("spotanim.verzik_phase2_bloodimpact")
             val praying = prays(q, "magic")
             hurt(q, if (praying) 0 else roll, source = v)
-            val heal = rand(0, BLOOD_HEAL_MAX) / 2
+            // a 3x3 round the one it hits, like a barrage: only they're hurt, each other player in it heals her again
+            val at = real(q.coords)
+            val rolls = 1 + party().count { it !== q && real(it.coords).let { c -> max(abs(c.x - at.x), abs(c.z - at.z)) <= 1 } }
+            val heal = (1..rolls).sumOf { rand(0, BLOOD_HEAL_MAX) / 2 }
             verzik?.let { healNpc(it, if (praying) heal / 2 else heal) }
         }
     }
@@ -830,6 +837,13 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     }
 
     /* ---- P3 */
+
+    /** Who she's after in P3: anyone in the raid, picked at random as P3 starts (the owner), again if they're gone. */
+    private fun p3Target(): Player? {
+        val here = party()
+        target?.takeIf { it in here }?.let { return it }
+        return here.randomOrNull().also { target = it }
+    }
 
     private fun p3(v: Npc) {
         if (v.hitpoints <= 1) {
@@ -858,7 +872,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             // her next attack 5 ticks from the proc, sooner or later than it was due (verzikSim); not mid-special
             if (specialUntil < 0 && nextAttack > t) nextAttack = t + P3_EVERY_ENRAGED
         }
-        val p = inside() ?: return
+        val p = p3Target() ?: return
         tornadoTick(v, p)
         if (specialUntil >= 0) {
             underSince = -1
@@ -882,28 +896,25 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (dist == 1 && attacks > 1) {
             v.anim("seq.verzik_phase3_attack_melee")
             recordAttack(v, 19)
-            val roll = rand(0, P3_MELEE_MAX)
-            // shows 2 ticks after her swing (the raid recordings: 11 of 11)
-            later(P3_MELEE_HITS + 1) {
-                val q = inside() ?: return@later
-                val r = real(q.coords)
-                val vv = verzik ?: return@later
-                val rv = real(vv.coords)
-                if (boxDist(r.x, r.z, rv.x, rv.z, rv.x + vv.size - 1, rv.z + vv.size - 1) != 1) return@later
-                hurt(q, roll, prayer = "melee", source = vv)
+            // everyone beside or under her as she swings (the owner); it shows 2 ticks on (the raid recordings: 11 of 11)
+            val vr = real(v.coords)
+            val struck = party().filter { real(it.coords).let { r -> boxDist(r.x, r.z, vr.x, vr.z, vr.x + v.size - 1, vr.z + v.size - 1) <= 1 } }
+            for (q in struck) {
+                val roll = rand(0, P3_MELEE_MAX)
+                later(P3_MELEE_HITS + 1) { if (q in party()) hurt(q, roll, prayer = "melee", source = verzik) }
             }
             return
         }
         val magic = chance(0.5)
         v.anim(if (magic) "seq.verzik_phase3_attack_magic" else "seq.verzik_phase3_attack_ranged")
         recordAttack(v, if (magic) 21 else 20)
-        val lands = bolt(v, p, magic)
         val max = if (enraged) P3_MAX_ENRAGED else P3_MAX
-        val roll = rand(0, max)
         val prayer = if (magic) "magic" else "missiles"
-        later(lands + 1) {
-            val q = inside() ?: return@later
-            hurt(q, if (prays(q, prayer)) roll / 2 else roll, source = verzik)
+        // her magic and ranged go out to everybody (the owner), each their own bolt and roll
+        for (q in party()) {
+            val lands = bolt(v, q, magic)
+            val roll = rand(0, max)
+            later(lands + 1) { if (q in party()) hurt(q, if (prays(q, prayer)) roll / 2 else roll, source = verzik) }
         }
     }
 
@@ -1525,7 +1536,12 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val P1_HP = 1500
         const val P2_HP = 2625
         const val P3_HP = 2625
-        const val P1_FIRST = 20
+
+        /**
+         * The raid recordings: her first clap 18 ticks after her P1 form appears (8 of 8). She changes as you answer,
+         * mid-tick, and the room's tick 0 is the next one, so 17.
+         */
+        const val P1_FIRST = 17
         const val P1_EVERY = 14
         const val P1_MAX = 137
         const val P1_MELEE_CAP = 10
