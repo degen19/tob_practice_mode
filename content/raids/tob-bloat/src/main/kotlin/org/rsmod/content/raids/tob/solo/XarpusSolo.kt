@@ -28,7 +28,7 @@ import kotlin.math.abs
  * - Phase 2: every 4 ticks he spits poison at the next player in turn; it leaves 2 ticks later, lands on the tile they
  *   stood on and leaves a pool, then bounces once or twice: to the tiles the next players in turn stood on when he
  *   spat, or random tiles once there's nobody left. Stand under him on the tick he spits and he throws nothing. Under
- *   him he tramples you every tick (two hits of up to 8; not on his corner tiles, nor while he screeches). Acid is
+ *   him he tramples you every tick (7-13 a tick over two hits of 3-7; not on his corner tiles, nor while he screeches). Acid is
  *   poison (the raid recordings; Blert): a spit landing on or beside you is a 4-9 poison splat, each tick in a pool 4-8 two ticks
  *   on, and either poisons you (severity 10: 2 every 30 ticks).
  * - At 25% of his hitpoints after the heals (wiki; Blert), on his next 4-tick cycle, he screeches: no more spitting. 8 ticks later he starts staring at one quarter of
@@ -462,10 +462,17 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         }
     }
 
-    /** Under him once he's up (spitting or staring): trampled every tick, two hits of up to 8, two ticks later. */
+    /**
+     * Under him once he's up (spitting or staring): trampled every tick, two ticks later, for 7-13 in all (even odds)
+     * split over two hits of 3-7 each (the owner: 4-4, 4-6, 5-5..., never 3-3 or 7-7). Each hit lands on its own, so
+     * Redemption can go off between them: stepping under on 8 is always safe.
+     */
     private fun trample(p: Player) {
         if (!tramples(real(p.coords))) return
-        repeat(2) { harm(p, rand(0, TRAMPLE_MAX), TRAMPLE_DELAY) }
+        val total = rand(TRAMPLE_TOTAL_MIN, TRAMPLE_TOTAL_MAX)
+        val first = rand(maxOf(TRAMPLE_HIT_MIN, total - TRAMPLE_HIT_MAX), minOf(TRAMPLE_HIT_MAX, total - TRAMPLE_HIT_MIN))
+        harm(p, first, TRAMPLE_DELAY)
+        harm(p, total - first, TRAMPLE_DELAY)
     }
 
     /**
@@ -629,7 +636,10 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val BOUNCE_START = 15
         const val BOUNCE_SLOPE = 45
         const val DAWNBRINGER = "obj.verzik_special_weapon"
-        const val TRAMPLE_MAX = 8
+        const val TRAMPLE_TOTAL_MIN = 7
+        const val TRAMPLE_TOTAL_MAX = 13
+        const val TRAMPLE_HIT_MIN = 3
+        const val TRAMPLE_HIT_MAX = 7
         const val TRAMPLE_DELAY = 2
         const val ARENA_MIN_X = 3163
         const val ARENA_MAX_X = 3177
