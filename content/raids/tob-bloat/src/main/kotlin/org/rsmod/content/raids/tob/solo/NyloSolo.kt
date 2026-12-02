@@ -233,6 +233,13 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
     private fun rightStyle(type: HitType): Boolean = type == HitType.Typeless || type == styleType(bossStyle)
 
+    /** A wrong-colour attack, or one from a player who has nulled the nylocas, hurts nothing and gives no experience. */
+    override fun blocksXp(npc: Npc, player: Player, type: HitType): Boolean {
+        if (type == HitType.Typeless) return false
+        nylos.firstOrNull { it.npc === npc }?.let { n -> return type != styleType(n.style) || player in n.nulledBy }
+        return npc === boss && bossStyle != '-' && !rightStyle(type)
+    }
+
     override fun healedByHits(npc: Npc, hit: Hit): Boolean {
         if (npc !== boss || bossDead >= 0 || bossStyle == '-') return false
         if (hit.queueTag == TAG_RIGHT) return false

@@ -200,6 +200,9 @@ class SoloLand @Inject constructor(private val raids: SoloRaids) : NpcHitLandHoo
     }
 
     override fun heals(npc: Npc, hit: Hit): Boolean = raids.forNpc(npc)?.healedByHits(npc, hit) == true
+
+    override fun blocksXp(npc: Npc, player: Player, type: org.rsmod.game.hit.HitType): Boolean =
+        raids.forNpc(npc)?.blocksXp(npc, player, type) == true
 }
 
 /**

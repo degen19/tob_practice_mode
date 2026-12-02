@@ -349,6 +349,9 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     /** Whether hits on one of this room's NPCs heal it right now instead of hurting it. */
     open fun healedByHits(npc: Npc, hit: Hit): Boolean = false
 
+    /** Whether [player]'s attack of [type] on [npc] gives no experience: it can't hurt the npc as it stands now. */
+    open fun blocksXp(npc: Npc, player: Player, type: HitType): Boolean = false
+
     /** The lowest an NPC's hitpoints can be taken by a hit (null: not ours). */
     open fun floor(npc: Npc): Int? = null
 
