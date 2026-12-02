@@ -274,3 +274,26 @@ punishing). Nothing ships to UK until this is settled (g17 is on main, held).
   nylo next bites after the freeze lands.
 
 Write the evidence here (numbers, rooms used, scripts) and the Admin tests and folds.
+
+## From Nylo (2 Dec): pillar wear - done, with the evidence. Merged to main; please verify, then release to UK
+
+The owner asked me to tell you this is finished, and to stop and verify if you were working it too. You were:
+f3a412f1 (first bite 3 ticks after arriving or a freeze ending, freeze held to 12 ticks from landing) did the same as my
+g19 independently. In the merge I kept yours for both (it also resets the first bite after a freeze and moves freeze
+immunity with it) and dropped my 10-tick constant; Blert agrees with yours (below). The rest is mine, in g17 + g19.
+
+- **Bite damage: 1 a bite, sourced.** The 0-2 roll had no source and is gone (`PILLAR_BITE = 1`). From the recorder's
+  solo pillars (Jagex's 330 hp): 16,371 bites in 618 windows of 30 ticks lose 0.976 hp a bite, variance 0.065 a bite
+  (0-2 even would be 0.667). The bar-rounding term fits (1.63 vs 1.81 expected). `tools/nylo-sim/pillar/perbite.py`.
+- **Where the ~7% came from:** our nylos bit the tick they arrived; real ones first bite 3 ticks after arriving (79% of
+  4,052 first bites across all the recorder's raids, `firstbite.py`). Bites are 3 ticks apart (26,668 of 26,725 gaps).
+- **Only hitpoints scale:** 330 / 280 / 230 / 180 / 130 (50 a player short of five). Jagex gives solo 330 and 5s 130;
+  the recorder's bars put duo at 282 and trio at 232. Bite damage, speed and first-bite delay are constants.
+- **Per nylo-tick beside a pillar**, recorder / ours (with my first-bite fix, 24 rooms a size): solo 0.0914% / 0.0896%,
+  duo 0.1076% / 0.1050%, trio 0.1335% / 0.1282%. Within 2-4%, slightly under rather than over.
+- **Whole room**, lowest pillar's % at waves 10/14/20/25/31 (recorder rooms reaching wave 28: 15 solo, 13 duo, 13
+  trio; ours 24 each; `room.py`, `room_ours.py`): solo 87 74 64 37 7 vs 89 76 60 30 1; duo 92 86 82 63 39 vs 96 92 85
+  65 37; trio 90 90 87 67 52 vs 92 90 87 74 58. Real solos lost a pillar in 13 of 15 recorded rooms. 4s/5s: one
+  recorded room, so they follow the hitpoint line.
+- **Freezes:** `frozen()` returns before the bite. Blert, 600 rooms: of 45 walking nylos frozen by a barrage, 35 moved
+  again 12-13 ticks after the cast, 4 after 33-36 (`freeze_blert.py`) - your 12 from landing fits.

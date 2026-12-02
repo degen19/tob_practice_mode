@@ -568,7 +568,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             n.nextAttack = t + PILLAR_BITE_SPEED
             npc.faceSquare(at(pillar.x, pillar.y), 3, 3)
             npc.anim(attackSeq(n.style, true))
-            pillar.hp -= rand(PILLAR_HIT_MIN, PILLAR_HIT_MAX)
+            pillar.hp -= PILLAR_BITE
         }
     }
 
@@ -1067,7 +1067,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
         /**
          * A nylocas's first bite comes 3 ticks after it shows beside the pillar (tob-recorder: 3,526 of 3,828 first
-         * bites), so 2 after this code first sees it there.
+         * bites; Nylo's count from all raids, 79% of 4,052), so 2 after this code first sees it there.
          */
         const val PILLAR_FIRST_BITE = 2
 
@@ -1088,8 +1088,12 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val FLOOR_NARROW_X = 3292..3299
         val FLOOR_NARROW_Z = 4243..4254
         const val ENTRY_PILLAR_HP = 155
-        const val PILLAR_HIT_MIN = 0
-        const val PILLAR_HIT_MAX = 2
+        /**
+         * One hitpoint a bite at every size: the tob-recorder's solo pillars (330 hp, 16,371 bites over 618 windows) lose
+         * 0.976 a bite with a spread of 0.07 a bite (an even 0-2 roll would spread 0.67). tools/nylo-sim/pillar/perbite.py.
+         */
+        const val PILLAR_BITE = 1
+
         const val PILLAR_FALL_MIN = 25
         const val PILLAR_FALL_MAX = 35
         const val BOSS_SPAWNING = "npc.nylocas_boss_spawning"
