@@ -232,3 +232,12 @@ NE pillar. Affects every Nylocas room, player-led too. No cache rebuild needed (
 Bot room means, 36 rooms a size (solo 36): solo 416.9 -> 415.0, duo 325.0 -> 327.4, trio 297.7 -> 299.2,
 4s 287.9 -> 287.6, 5s 280.0 -> 280.9 against g12. The pathing is more correct; the bots were tuned on the old
 pathing and are being retrained on this room.
+
+**From Nylo (g14, the owner's request, 1 Dec): merged into main (403b6ee7); merge it with the UK server.**
+Pillars: nylos bite a pillar every 3 ticks (tob-recorder: 26,668 of 26,725 gaps), solo pillars 330 hp (Jagex's notes;
+was 390). Pillar wear per nylo beside one now matches the recorder (solo 0.108% a tick vs 0.100%, trio 0.132% vs
+0.126%). Room-side change is in tob-bloat's NyloSolo only, so the UK export gets it; the bot guard on low pillars is in
+tob-bots. Bot solos: 415.0 -> 425.6 mean and they now lose 1-3 pillars (bots lack Caywu's kit; next generation).
+Heads-up: main's tob-bots doesn't compile before or after this merge: NyloCrew.kt:294 reads
+`PracticeSettings.nyloBotTomeSpec`, which main's PracticeSettings doesn't have (from a52b3ccaf). The UK export has no
+bot code, so its build isn't affected.
