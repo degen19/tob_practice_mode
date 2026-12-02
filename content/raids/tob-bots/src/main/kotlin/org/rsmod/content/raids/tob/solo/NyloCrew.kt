@@ -609,7 +609,10 @@ class NyloCrew(
 
     private fun decideLeaves() {
         if (!LEAVE) return
-        aliveAtSpawn.getOrPut(room.wavesSpawned) { room.roomAlive }
+        if (room.wavesSpawned !in aliveAtSpawn) {
+            aliveAtSpawn[room.wavesSpawned] = room.roomAlive
+            if (TRACING) println("nylowavealive ${members[0].first.username} w${room.wavesSpawned} ${room.roomAlive}")
+        }
         for (n in everyone) {
             if (n.spawnTile == null || !rolled.add(n.key)) continue
             val share = NyloLeave.share(members.size, n.key, n.wave, aliveAtSpawn[n.wave] ?: room.roomAlive, room.stalls)
