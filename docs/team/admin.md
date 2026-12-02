@@ -222,6 +222,13 @@ this branch touches, all tested (numbers in each commit):
   `tob_room_attempt` (7980); the clients drop that attempt's room timers, spec counts and nylo deaths. It also puts
   the ToB HUD's bar back to "no fight" for everyone with the room (`hud()` skips a player a death put outside, which
   left the bar on "fight" and made the timers start the next attempt early).
+- **Restarts happen under a fade (`SoloRoom.blink`):** the potato's Restart room, every tomato start and Reset, a
+  death and a bot team's restart now fade the screen to black (the `fade_overlay`, which stands in the ToB HUD's slot
+  until it's reopened), restart the room, take the people with it (not bots) to the lobby for two ticks and back,
+  and fade in; the tomato's 3-2-1 starts after. The lobby trip makes RuneLite's Hub ToB QoL reset its room times (it
+  resets on any map load outside ToB). Everyone's undying meanwhile. Changed for it: `SoloRoom.restart(access,
+  alsoUnderFade)` (Verzik's override, the tomato's freeze practice), `SoloRaids.isBot`, `TobHud.inRaid`, the death
+  restart in `SoloRaids` and `rewatch` in `SoloRaidScript`.
 - **New varps** 7900-7980 (`tob_nylo_doom_*`, `tob_party_hit_*`, `tob_party_spec_*`, `tob_party_veng_*`,
   `tob_party_ping_*`, `tob_room_attempt`), interface `tob_ping` (1135, opened with the ToB HUD in `toplevel_osrs_stretch:helper`),
   clientscript `tob_ping_init` (45627) and

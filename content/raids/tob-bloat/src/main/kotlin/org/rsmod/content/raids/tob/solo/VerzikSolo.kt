@@ -1404,10 +1404,12 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private var dawnOnFloor: org.rsmod.game.obj.Obj? = null
 
     /** Restart room here starts you in the middle before P1, with the Dawnbringer taken back off everyone and left on the floor. */
-    override fun restart(access: ProtectedAccess) {
-        for (p in d.players) if (p.isSlotAssigned && contains(p.coords)) takeDawnbringer(p)
-        restartAt(access, CENTRE)
-        dropDawnbringer()
+    override fun restart(access: ProtectedAccess, alsoUnderFade: () -> Unit) {
+        restartAt(access, CENTRE, alsoUnderFade = {
+            for (p in d.players) if (p.isSlotAssigned && contains(p.coords)) takeDawnbringer(p)
+            dropDawnbringer()
+            alsoUnderFade()
+        })
     }
 
     /**

@@ -40,6 +40,8 @@ object TobHud {
 
     fun isOpen(player: Player): Boolean = player.ui.containsOverlay(HUD)
 
+    fun inRaid(player: Player): Boolean = player.partyStatus == IN_RAID
+
     fun close(player: Player, eventBus: EventBus) {
         NyloCount.close(player, eventBus)
         InstanceTimer.close(player, eventBus)

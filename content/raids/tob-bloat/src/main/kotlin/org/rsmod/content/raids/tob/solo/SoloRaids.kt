@@ -146,6 +146,8 @@ class SoloRaids {
 
     /** Set by the lobby once it's built: a tile to arrive on (a random one round its spawn), where leaving the Theatre takes you. */
     var lobby: (() -> CoordGrid)? = null
+    /** The raid's bots (they run no client plugins, so a room starting over doesn't take them out: SoloRoom.blink). */
+    var isBot: (Player) -> Boolean = { false }
 
     /** Set by [SoloRaidScript]: a team's bot seats spawned in their kit at a tile (the lobby's Gear up), null if there's no room. */
     var gearUp: ((TobGroup, CoordGrid) -> List<Player>?)? = null
@@ -271,10 +273,12 @@ object SoloRespawn {
             player.specialEnergy = 1000
             player.runEnergy = org.rsmod.api.config.constants.run_max_energy
             player.rebuildAppearance()
-            telejump(room.at(room.entry), org.rsmod.api.player.hook.TeleportType.Exempt)
-            room.resets++
-            room.reset()
             mes("You died. ${room.id.label} starts over; you're back outside with the setup you went in with.")
+            room.blink({
+                room.jump(player, room.at(room.entry))
+                room.resets++
+                room.reset()
+            })
         }
     }
 }

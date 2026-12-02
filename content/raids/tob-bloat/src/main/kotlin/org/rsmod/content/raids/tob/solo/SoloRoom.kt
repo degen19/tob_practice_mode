@@ -179,21 +179,23 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
      */
     protected fun practiceStart(access: ProtectedAccess, tiles: List<CoordGrid>, then: () -> Unit) {
         val others = helpers.filter { it.isSlotAssigned && contains(it.coords) }
-        restartAt(access, tiles.first())
-        for ((i, p) in others.withIndex()) {
-            p.clearInteractionRoute()
-            p.frozen = false
-            jump(p, at(tiles[(i + 1) % tiles.size]))
-        }
-        for (p in listOf(owner) + others) topUp(p)
-        owner.say("3")
-        later(COUNTDOWN_STEP) { owner.say("2") }
-        later(COUNTDOWN_STEP * 2) { owner.say("1") }
-        later(COUNTDOWN_STEP * 3) {
-            owner.say("Go!")
-            start()
-            then()
-        }
+        restartAt(access, tiles.first(), alsoUnderFade = {
+            for ((i, p) in others.withIndex()) {
+                p.clearInteractionRoute()
+                p.frozen = false
+                jump(p, at(tiles[(i + 1) % tiles.size]))
+            }
+            for (p in listOf(owner) + others) topUp(p)
+        }, after = {
+            owner.say("3")
+            later(COUNTDOWN_STEP) { owner.say("2") }
+            later(COUNTDOWN_STEP * 2) { owner.say("1") }
+            later(COUNTDOWN_STEP * 3) {
+                owner.say("Go!")
+                start()
+                then()
+            }
+        })
     }
 
     /* ---- the recording: every tick of the room in Blert's shape (stage events), to set beside real raids */
@@ -373,17 +375,74 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     open val walkOn: Boolean = true
 
     /** The potato's Restart room: you're put back outside the barrier and the room starts over. */
-    open fun restart(access: ProtectedAccess) = restartAt(access, entry)
+    /** The potato's Restart room (and the tomato's freeze practice): [alsoUnderFade] runs with the restart. */
+    open fun restart(access: ProtectedAccess, alsoUnderFade: () -> Unit = {}) = restartAt(access, entry, alsoUnderFade)
 
-    protected fun restartAt(access: ProtectedAccess, tile: CoordGrid) {
+    /**
+     * The room starts over with [access]'s player on [tile], under [blink]'s fade: [alsoUnderFade] runs with the
+     * restart, [after] once everyone can see again.
+     */
+    protected fun restartAt(access: ProtectedAccess, tile: CoordGrid, alsoUnderFade: () -> Unit = {}, after: () -> Unit = {}) {
         val p = access.player
         p.clearInteractionRoute()
         p.resetFaceEntity()
         p.combatClearQueue()
         p.frozen = false
-        access.telejump(at(tile), org.rsmod.api.player.hook.TeleportType.Exempt)
-        resets++
-        reset()
+        blink({
+            p.clearInteractionRoute()
+            p.combatClearQueue()
+            jump(p, at(tile))
+            resets++
+            reset()
+            alsoUnderFade()
+        }, after)
+    }
+
+    /**
+     * A room starting over, done out of sight: the screen fades to black for the people with the room, [restart] runs,
+     * they're taken to the lobby and straight back, and the screen fades in. The trip out is for RuneLite's Hub
+     * ToB QoL, which only drops a room's times when its player changes region; the server's own `tob_room_attempt`
+     * covers our plugins. Bots aren't taken (no client); nobody dies meanwhile.
+     */
+    fun blink(restart: () -> Unit, after: () -> Unit = {}) {
+        val people = (listOf(owner) + helpers + watchers).distinct()
+            .filter { it.isSlotAssigned && !d.raids.isBot(it) && (contains(it.coords) || it in watchers) }
+        val lobby = d.raids.lobby?.invoke()
+        if (people.isEmpty() || lobby == null) {
+            restart()
+            after()
+            return
+        }
+        val spared = people.filter { d.raids.undying.add(it) }
+        for (p in people) fade(p, toBlack = true)
+        d.queues.add(BLINK_FADE_TICKS) {
+            val live = d.raids.isLive(this)
+            if (live) restart()
+            val back = people.filter { it.isSlotAssigned && live }.associateWith { it.coords }
+            for (p in back.keys) jump(p, lobby)
+            d.queues.add(BLINK_AWAY_TICKS) {
+                // a room closed meanwhile (back to the lobby) is left alone: only the screen comes back
+                val stillLive = d.raids.isLive(this)
+                for (p in people) if (p.isSlotAssigned) {
+                    back[p]?.let { if (stillLive) jump(p, it) }
+                    fade(p, toBlack = false)
+                }
+                d.queues.add(BLINK_FADE_TICKS) {
+                    d.raids.undying -= spared.toSet()
+                    for (p in people) if (p.isSlotAssigned) {
+                        org.rsmod.api.player.cinematic.Cinematic.closeFadeOverlay(p, d.eventBus)
+                        // the fade stood in the HUD's slot: open again, it shows no fight until the room starts
+                        if (stillLive && TobHud.inRaid(p)) TobHud.open(p, d.eventBus)
+                    }
+                    if (stillLive) after()
+                }
+            }
+        }
+    }
+
+    private fun fade(p: Player, toBlack: Boolean) {
+        val (from, to) = if (toBlack) 255 to 0 else 0 to 255
+        org.rsmod.api.player.cinematic.Cinematic.fadeOverlay(p, 0, from, 0, to, BLINK_FADE_CLIENT_CYCLES, d.eventBus)
     }
 
     private var attempt = 0
@@ -806,6 +865,10 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
 
         const val INSTANCE_CYCLE = 4
         const val ROOM_ATTEMPT_MAX = 0xffff
+        /** The fade's client cycles (a second) and the ticks it's given; the ticks spent in the lobby. */
+        const val BLINK_FADE_CLIENT_CYCLES = 50
+        const val BLINK_FADE_TICKS = 2
+        const val BLINK_AWAY_TICKS = 2
 
         /**
          * Rooms whose instance tick shows over the player's head (1 to 4: the client timer's 0 is the cycle's last tick, 4),
