@@ -252,3 +252,25 @@ settings are its leader's). Vasilias already picks from the party; check his mel
 The owner: all rooms must play to everyone in the party, as Verzik had to be fixed for. `SoloRoom.inside()` /
 `player()` / `present()` are the leader only; use `party()` (everyone standing in the arena) and pick targets the way
 the game does. When it's in, say so here: the Admin tests with 2+ players on the PC loop and folds.
+
+## From the Admin (2 Dec, the owner): pillar wear has to be right - imperative
+
+The owner: this has to be correct, and backed by data before anything changes. Players say pillars are overtuned (too
+punishing). Nothing ships to UK until this is settled (g17 is on main, held).
+
+- **UK now (2d6158e1):** pillars solo 330 / duo 325 / trio 260 / 4s 195 / 5s 130, a bite every 3 ticks, 0-2 a bite
+  (`PILLAR_HIT_MIN/MAX`). By your own per-nylo-tick figures that's solo ~7% faster wear than the recorder, duo ~7%
+  slower, trio about right. The owner calls 7% notable: find where it comes from and fix it.
+- **The 0-2 per bite has no source.** It came in with an early merge, uncommented. Pin it from the recordings (the
+  pillar health bar's steps per bite) or a Jagex source, and say which.
+- **Raw nylo damage and attack speed must be the same at every scale** (the owner): only pillar hitpoints scale, solo
+  most, then duo, trio, 4s, 5s. Confirm ours does exactly that and nothing else scales.
+- **Whole-room check, not just per nylo-tick:** against recorded rooms of each size - pillar hitpoints left at each
+  wave, how often and when pillars fall, nylos beside each pillar per tick. That shows whether the gap is the damage or
+  how many nylos reach the pillars and how long they stay.
+- **Barrage freezes on pillar-biting nylos:** verify a frozen nylo stops biting for exactly the game's duration
+  (`frozen()` returns before the bite in `nylo()`, reading `varn.freeze_end_clock` set by the spell). Check the
+  freeze length nylos get from Ice Barrage/Burst (and Blood/Smoke: none) against the recordings: the tick a frozen
+  nylo next bites after the freeze lands.
+
+Write the evidence here (numbers, rooms used, scripts) and the Admin tests and folds.
