@@ -79,6 +79,7 @@ constructor(
     val players: PlayerList,
     val eventBus: org.rsmod.events.EventBus,
     val bonuses: org.rsmod.api.player.bonus.WornBonuses,
+    val playerRepo: org.rsmod.api.repo.player.PlayerRepository,
 )
 
 /** Every live solo room, by owner. */
@@ -189,6 +190,18 @@ class SoloRaids {
     fun around(player: Player): SoloRoom? = forPlayer(player) ?: byOwner.values.firstOrNull { it.contains(player.coords) }
 
     fun forNpc(npc: Npc): SoloRoom? = byOwner.values.firstOrNull { it.owns(npc) }
+
+    /** The room [player] is spectating, if any. */
+    fun spectating(player: Player): SoloRoom? = byOwner.values.firstOrNull { player in it.spectators }
+
+    /** Set by [SoloRaidScript]: [player] starts spectating [room] (null once done, else why they can't). */
+    var spectate: ((Player, SoloRoom, ProtectedAccess?) -> String?)? = null
+
+    /** Set by [SoloRaidScript]: ends [Player]'s spectating and sends them to the lobby with the reason. */
+    var sendSpectatorHome: ((Player, String) -> Unit)? = null
+
+    /** Set by the party board: whether the party raiding [room] lets outsiders spectate it. */
+    var allowsSpectators: (SoloRoom) -> Boolean = { true }
 }
 
 /** Hits on a solo room's NPCs go through the room first (shields, immunities, halving). */

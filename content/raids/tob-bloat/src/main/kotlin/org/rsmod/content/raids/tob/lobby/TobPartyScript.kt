@@ -17,6 +17,7 @@ import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.player.vars.intVarBit
 import org.rsmod.api.script.onOpNpc1
 import org.rsmod.api.script.onOpNpc2
+import org.rsmod.api.script.onOpNpc3
 import org.rsmod.api.script.onPlayerLogin
 import org.rsmod.api.spells.autocast.MagicSpellbookManager
 import org.rsmod.api.script.onPlayerLogout
@@ -47,6 +48,9 @@ constructor(
     private var Player.friendsFilter by intVarBit("varbit.tob_lobby_friends_filter")
     override fun ScriptContext.startup() {
         onOpNpc1(TobLobby.BOARD) { board() }
+        onOpNpc2(TobLobby.BOARD) { spectateMenu() }
+        onOpNpc3(TobLobby.BOARD) { spectatorSwitch() }
+        raids.allowsSpectators = { room -> parties[room.owner.username]?.allowSpectators ?: true }
         onPlayerLogin { showParty(player) }
         for (form in TobLobby.TEACHER_FORMS) {
             onOpNpc1(form) { buildTeam() }
@@ -97,6 +101,24 @@ constructor(
                 viewing = onDetails(party, input.subcomponent, applicants)
             }
         }
+    }
+
+    /** Spectate: the raids going on now; pick one to watch it unseen (parties that turned spectators off aren't listed). */
+    private suspend fun ProtectedAccess.spectateMenu() {
+        val rooms = raids.byOwner.values.filter { it.owner !== player && player !in it.helpers && raids.allowsSpectators(it) }.take(MAX_SPECTATE)
+        if (rooms.isEmpty()) return mes("There are no raids to spectate right now.")
+        val pick = menu("Spectate which raid?", *rooms.map { "${it.owner.displayName}'s party (${1 + it.helpers.size}) - ${it.id.label}" }.toTypedArray())
+        val room = rooms.getOrNull(pick) ?: return
+        raids.spectate?.invoke(player, room, this)?.let { mes(it) }
+    }
+
+    /** Spectators: your party's leader turns spectating your raid on or off. */
+    private fun ProtectedAccess.spectatorSwitch() {
+        val party = parties[player.username]?.takeIf { parties.inParty(player.username) } ?: return mes("Make a party first: its leader decides whether others may spectate its raid.")
+        if (party.leader != player.username) return mes("Only ${online(party.leader)?.displayName ?: party.leader}, your party's leader, decides that.")
+        party.allowSpectators = !party.allowSpectators
+        tell(party, if (party.allowSpectators) "Others may now spectate your party's raid." else "Spectators are now turned off for your party's raid.")
+        if (!party.allowSpectators) raids.byOwner[party.leader]?.let { room -> for (s in room.spectators.toList()) raids.sendSpectatorHome?.invoke(s, "The party you were spectating turned spectators off.") }
     }
 
     /** Your own party, or a new one listed on the board with you leading it. */
@@ -468,6 +490,7 @@ constructor(
         private const val DETAILS_MODE = 6
         private const val KICK = 7
         private const val MAX_APPLICANTS = 10
+        private const val MAX_SPECTATE = 8
         private const val ACCEPT = KICK + 5
         private const val REJECT = ACCEPT + MAX_APPLICANTS
         private const val DETAILS_SUBS = REJECT + MAX_APPLICANTS

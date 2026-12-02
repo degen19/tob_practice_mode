@@ -41,6 +41,7 @@ class RspAvatarSync(private val infos: Infos) {
     fun updateMovement(player: Player) {
         player.updateMoveSpeed()
         updateCoords(player)
+        if (playerInfo.avatar.hidden != player.isInvisible) playerInfo.avatar.hidden = player.isInvisible
     }
 
     fun updateExtendedInfo(player: Player) {
