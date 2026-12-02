@@ -84,6 +84,9 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             return inbound.sumOf { it[1] }
         }
         var biting = false
+
+        /** The last freeze end seen on it (so a new freeze is held to [NYLO_FREEZE_TICKS] once). */
+        var freezeSeen = 0
         var hidden = false
         var labelAt = Int.MIN_VALUE
         val size: Int
@@ -497,7 +500,11 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
                 label(n)
             }
         }
-        if (frozen(npc)) return
+        holdFreeze(n)
+        if (frozen(npc)) {
+            n.biting = false
+            return
+        }
         // down the lane first
         val laneEnd = n.lane?.takeIf { inLane(it, here) }?.let { laneEnd(it, here) }
         if (laneEnd != null && age < LANE_TICKS) {
@@ -553,6 +560,9 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             return
         }
         if (FATE_TRACE && !n.biting) println("nylostop ${owner.username} t$t ${n.key} ${pillar.name} ${here.x - OX} ${here.z - OY} ${n.size}")
+        // the first bite comes 3 ticks after it arrives beside the pillar (or its freeze ends): this tick sees the
+        // step it took last tick
+        if (!n.biting) n.nextAttack = maxOf(n.nextAttack, t + PILLAR_FIRST_BITE)
         n.biting = true
         if (t >= n.nextAttack) {
             n.nextAttack = t + PILLAR_BITE_SPEED
@@ -705,6 +715,19 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             (x in FLOOR_NARROW_X && z in FLOOR_NARROW_Z)
 
     private fun frozen(n: Npc): Boolean = n.vars["varn.freeze_end_clock"] > d.mapClock.cycle
+
+    /** A freeze on a nylocas lasts [NYLO_FREEZE_TICKS] from the tick it lands, not the spell's full 32. */
+    private fun holdFreeze(n: Nylo) {
+        val end = n.npc.vars["varn.freeze_end_clock"]
+        if (end == n.freezeSeen) return
+        val now = d.mapClock.cycle
+        val held = if (end > now) minOf(end, now + NYLO_FREEZE_TICKS) else end
+        if (held != end) {
+            n.npc.vars["varn.freeze_end_clock"] = held
+            n.npc.vars["varn.freeze_immunity_end_clock"] = held + (n.npc.vars["varn.freeze_immunity_end_clock"] - end).coerceAtLeast(0)
+        }
+        n.freezeSeen = held
+    }
 
     /* ---- pillars */
 
@@ -1041,6 +1064,18 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
         /** Nylocas bite a pillar every 3 ticks (tob-recorder: 26,668 of 26,725 gaps between bites). */
         const val PILLAR_BITE_SPEED = 3
+
+        /**
+         * A nylocas's first bite comes 3 ticks after it shows beside the pillar (tob-recorder: 3,526 of 3,828 first
+         * bites), so 2 after this code first sees it there.
+         */
+        const val PILLAR_FIRST_BITE = 2
+
+        /**
+         * An Ice Barrage/Burst holds a nylocas 12 ticks from the tick it lands, not 32 (tob-recorder: 23 frozen nylos
+         * next stepped 12 or 13 ticks on; frozen pillar biters bit again 14-15 ticks on, then every 3).
+         */
+        const val NYLO_FREEZE_TICKS = 12
         const val MAX_PARTY = 5
         const val PILLAR_SCALE_BASE = 2
         val WEST_EAST_LANE_Z = 4248..4249
