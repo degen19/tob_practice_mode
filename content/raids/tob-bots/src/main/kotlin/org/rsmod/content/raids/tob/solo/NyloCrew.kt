@@ -191,7 +191,7 @@ class NyloCrew(
         everyone = room.targets()
         countDeaths()
         decideLeaves()
-        if (TRACING && PLANNER && room.wavesSpawned < room.wavesTotal) {
+        if (TRACING && planner && room.wavesSpawned < room.wavesTotal) {
             val f = finishBy(projectChecks().filter { it.wave <= room.wavesTotal })
             if (f != lastFinish && room.t % 4 == 0) { println("nylotarget ${members[0].first.username} t${room.t} w${room.wavesSpawned} stalls ${room.stalls} finish $f"); lastFinish = f }
         }
@@ -350,7 +350,7 @@ class NyloCrew(
             if (other === bot || current(other) !== t.npc) continue
             val seat = seats[other] ?: continue
             val weapon = Weapon.entries.firstOrNull { wearing(other, seat.gear(it)) } ?: continue
-            if (weapon.hits == t.style && policy.killP(weapon, t.big, t.npc.hitpoints - t.pending) >= CLAIM_KILL) return true
+            if (weapon.hits == t.style && policy.killP(weapon, t.big, t.npc.hitpoints - t.pending) >= claimKill) return true
         }
         return false
     }
@@ -418,7 +418,7 @@ class NyloCrew(
      * [POP_ROOM] to spare. Never from wave [HOLD_UNTIL]: their splits would land in the cleanup.
      */
     private fun plan(): Planned {
-        if (!PLANNER || room.wavesSpawned >= HOLD_UNTIL || SLOTS) return Planned.Either
+        if (!planner || room.wavesSpawned >= HOLD_UNTIL || SLOTS) return Planned.Either
         val rate = killRate()
         var arriving = 0
         var roomy = true
@@ -489,7 +489,7 @@ class NyloCrew(
      * never leave its own split for the cleanup.
      */
     private fun popNow(big: NyloSolo.Target): Boolean {
-        if (!PLANNER || room.wavesSpawned >= HOLD_UNTIL) return true
+        if (!planner || room.wavesSpawned >= HOLD_UNTIL) return true
         if (popCacheAt != room.t) { popCache.clear(); popCacheAt = room.t }
         return popCache.getOrPut(big.key) {
             val list = projectChecks().filter { it.wave <= room.wavesTotal }
@@ -601,6 +601,9 @@ class NyloCrew(
 
     /** The specs each bot gets once a room (the mage's Zorya's flow, the melee's Shield Bash) it has used. */
     private val specced = HashMap<Player, HashSet<Weapon>>()
+
+    private val planner: Boolean get() = PLANNER_SET ?: (members.size !in NO_PLANNER_SIZES)
+    private val claimKill: Double get() = CLAIM_KILL_SET ?: CLAIM_KILL_BY_SIZE[members.size] ?: 0.75
 
     /** Wave nylocas this team leaves to run out, rolled once each against Blert's share for the room it came into ([NyloLeave]). */
     private val leaving = HashSet<String>()
@@ -1033,7 +1036,7 @@ class NyloCrew(
         /** Blert's keyed attacks are thrown even at a nylo a teammate's hit already covers (they can't see it coming either). */
         private val KEYED_DOOMED = System.getenv("TOB_NYLO_KEYED_DOOMED") != "0"
         private val KEYED_DOOMED_SIZES = setOf(3)
-        private val CLAIM_KILL = System.getenv("TOB_NYLO_CLAIM_KILL")?.toDoubleOrNull() ?: 0.75
+        private val CLAIM_KILL_SET = System.getenv("TOB_NYLO_CLAIM_KILL")?.toDoubleOrNull()
         private val RESERVE = System.getenv("TOB_NYLO_RESERVE")?.toIntOrNull() ?: 4
 
         private val PLANNER_GATE = System.getenv("TOB_NYLO_PLANNER_GATE") == "1"
@@ -1059,7 +1062,11 @@ class NyloCrew(
         private val POP_ROOM = System.getenv("TOB_NYLO_POP_ROOM")?.toIntOrNull() ?: 3
         private const val POP_BONUS = 1.0
         /** Tests: TOB_NYLO_PLANNER=0 plays without the wave planner; TOB_NYLO_POP_EAGER=1/0 forces popping bigs into a roomy room on or off. */
-        private val PLANNER = System.getenv("TOB_NYLO_PLANNER") != "0"
+        private val PLANNER_SET = System.getenv("TOB_NYLO_PLANNER")?.let { it != "0" }
+
+        /** Settings trained per size on the room (work/train/search.py): trio plays best without the wave planner, claiming a kill from 60%. */
+        private val NO_PLANNER_SIZES = setOf(3)
+        private val CLAIM_KILL_BY_SIZE = mapOf(3 to 0.6)
         private val POP_EAGER = System.getenv("TOB_NYLO_POP_EAGER")?.let { it == "1" }
 
         /** Sizes that pop bigs into a roomy room by default: 4s gained 1.5 ticks a room from it (96 rooms); trio and duo none. */
