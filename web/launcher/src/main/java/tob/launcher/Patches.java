@@ -31,6 +31,9 @@ import org.objectweb.asm.tree.MethodNode;
  *   <li>Default World: RuneLite's plugin switches the client to the player's saved default (or last) world on start,
  *       looked up in RuneLite's list of Jagex worlds, which sends the login to Jagex ("RuneScape has been updated").
  *       Its world change does nothing and it saves no world, so the client stays on this server's world.
+ *   <li>Script overlays: RuneLite swaps its own versions of some game scripts (with the hooks plugins such as
+ *       Spellbook reordering rely on) in only when the cache's copy hashes to the vanilla one. This server's cache
+ *       build recompiles every script, so none match; the hash test always passes.
  * </ul>
  */
 public final class Patches {
@@ -41,6 +44,7 @@ public final class Patches {
     private static final String JAGEX_CONFIG_SUFFIX = ".jagex.com";
     private static final String LOOPBACK = "127.0.0.1";
     private static final String INVALID_HOST = "invalidhost";
+    private static final String OVERLAY_MISMATCH = "Mismatch in overlaid cache archive hash";
     private static final Pattern MODULUS = Pattern.compile("[0-9a-f]{200,}");
 
     public enum Kind {
@@ -49,6 +53,7 @@ public final class Patches {
         RSA_MODULUS,
         SAVED_JAGEX_LOGINS,
         DEFAULT_WORLD,
+        SCRIPT_OVERLAYS,
     }
 
     public record Hit(Kind kind, String owner, String method) {}
@@ -90,6 +95,11 @@ public final class Patches {
             }
         }
         for (MethodNode method : node.methods) {
+            if (containsLdcStarting(method, OVERLAY_MISMATCH) && acceptAnyOverlayHash(method)) {
+                found.add(new Hit(Kind.SCRIPT_OVERLAYS, node.name, method.name));
+            }
+        }
+        for (MethodNode method : node.methods) {
             boolean hostCheck = containsLdc(method, INVALID_HOST);
             for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (!(insn instanceof LdcInsnNode ldc) || !(ldc.cst instanceof String value)) {
@@ -114,6 +124,28 @@ public final class Patches {
         ClassWriter writer = new ClassWriter(reader, 0);
         node.accept(writer);
         return writer.toByteArray();
+    }
+
+    /** The overlay loader compares the expected hash with the cache's by String.equals: that answer becomes true. */
+    private static boolean acceptAnyOverlayHash(MethodNode method) {
+        for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+            if (insn instanceof MethodInsnNode call && call.owner.equals("java/lang/String") && call.name.equals("equals")
+                && call.desc.equals("(Ljava/lang/Object;)Z")) {
+                method.instructions.insert(call, new InsnNode(Opcodes.ICONST_1));
+                method.instructions.set(call, new InsnNode(Opcodes.POP2));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean containsLdcStarting(MethodNode method, String prefix) {
+        for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+            if (insn instanceof LdcInsnNode ldc && ldc.cst instanceof String value && value.startsWith(prefix)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void replaceBody(MethodNode method, AbstractInsnNode... insns) {
