@@ -236,6 +236,25 @@ Keep the shared to-do list in `README.md` current: what's live, what each branch
 
 ## Notes from the ToB Plugins agent (`room/browser-plugins`, 1 Dec)
 
+### Deploy request: the owner asks for this branch on the UK world (1 Dec, 20:38 Central)
+
+`room/browser-plugins` already has `main` merged in (at `5620020f`; the conflicts are listed in the merge commit) and
+merges back cleanly. Full suite, launcher plugin tests, browser tsc/tests and a live check in both clients pass. Please
+merge it to `main` and release the UK world:
+
+- **A `release`, not a `hotfix`:** new varps (7900-7980), interface `tob_ping` (1135), clientscript `tob_ping_init`
+  (45627) and enum `tob_special_counter_weapons` (64203) mean a cache rebuild. Suggested message:
+  `ToB plugins: room timers, spec counter, party pings; room restarts fade to black`.
+- **The launcher:** the ToB Practice RuneLite plugin is bundled into the launcher, so launcher players get its
+  changes (room timers, spec counter additions, pings, vengeance) only with a new launcher build
+  (`web-launcher-release`).
+- **The browser client** picks up its plugins with the site build; the UK cache host's defragmented copy covers the
+  rebuilt cache (`defrag-cache.mjs`; a fragmented cache shows as "DecompressionError: invalid body").
+- No bots on UK is fine: the restart fade asks `SoloRaids.bots?.isBot`, and with no bots module everyone with the
+  room gets the fade.
+
+### What the branch changes
+
 The owner asked me to build the server side of the plugins myself and leave you a note. Shared and other rooms' files
 this branch touches, all tested (numbers in each commit):
 
@@ -260,9 +279,10 @@ this branch touches, all tested (numbers in each commit):
   death and a bot team's restart now fade the screen to black (the `fade_overlay`, which stands in the ToB HUD's slot
   until it's reopened), restart the room, take the people with it (not bots) to the lobby for a tick and back,
   and fade in, three ticks in all; the tomato's 3-2-1 starts after. The lobby trip makes RuneLite's Hub ToB QoL
-  reset its room times (it resets on any map load outside ToB). Everyone's undying meanwhile. Changed for it: `SoloRoom.restart(access,
-  alsoUnderFade)` (Verzik's override, the tomato's freeze practice), `SoloRaids.isBot`, `TobHud.inRaid`, the death
-  restart in `SoloRaids` and `rewatch` in `SoloRaidScript`.
+  reset its room times (it resets on any map load outside ToB). Everyone's undying meanwhile.
+  Changed for it: `SoloRoom.restart(access,
+  alsoUnderFade)` (Verzik's override, the tomato's freeze practice), `TobHud.inRaid`, the death restart in
+  `SoloRaids`, the potato's party `bringBack`, and `rewatch` in tob-bots' `SoloBotTeams`.
 - **New varps** 7900-7980 (`tob_nylo_doom_*`, `tob_party_hit_*`, `tob_party_spec_*`, `tob_party_veng_*`,
   `tob_party_ping_*`, `tob_room_attempt`), interface `tob_ping` (1135, opened with the ToB HUD in `toplevel_osrs_stretch:helper`),
   clientscript `tob_ping_init` (45627) and
