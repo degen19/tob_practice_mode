@@ -124,8 +124,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     /** A web: the NPC you're held by (it has no model of its own) and the web you see on its tile. */
     private inner class Web(val npc: Npc, val born: Int, val look: LocInfo) {
+        /** When it first caught someone (-1: no one yet); it snaps on everyone it holds [WEB_SNAP] ticks on. */
         var heldAt = -1
-        var holder: Player? = null
+        val holders = LinkedHashSet<Player>()
         val holding: Boolean get() = heldAt >= 0
     }
 
@@ -290,7 +291,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     override fun holdsApproach(npc: Npc): Boolean = npc === verzik
 
     /** Held in a web you can't attack (the friend's raid recordings: 16 attack clicks in 4 holds, 1 hit). */
-    override fun attackable(npc: Npc, by: Player): Boolean = attackable(npc) && !(by.frozen && webs.any { it.holder === by })
+    override fun attackable(npc: Npc, by: Player): Boolean = attackable(npc) && !(by.frozen && webs.any { by in it.holders })
 
     private fun walkingToWebs(): Boolean = specialUntil >= 0 && webStart >= 0 && webSpinAt < webStart
 
@@ -1213,15 +1214,15 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         at(tile).let { d.collision.remove(it.x, it.z, it.level, org.rsmod.routefinder.flag.CollisionFlag.LOC) }
         webs += w
         later(2) {
-            if (!n.isSlotAssigned || n.hitpoints <= 0 || w.holding) return@later
-            party().firstOrNull { !it.frozen && real(it.coords) == tile }?.let { grip(w, it) }
+            if (!n.isSlotAssigned || n.hitpoints <= 0) return@later
+            for (q in party()) if (!q.frozen && real(q.coords) == tile) grip(w, q)
         }
     }
 
     private fun grip(w: Web, q: Player) {
         if (q.frozen) return
-        w.heldAt = t
-        w.holder = q
+        if (w.heldAt < 0) w.heldAt = t
+        w.holders += q
         q.frozen = true
         q.routeDestination.clear()
         q.mes("The sticky web grips your ankles.")
@@ -1230,13 +1231,13 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     /**
      * Ending a step on a live web grips you on that same tick (checked after the tick's movement, from [late]), so you
      * can't step on and off again; running carries you over a tile without stopping on it, so a web you run across
-     * doesn't (as Maiden's blood trails). Everyone in the party, each web holding one.
+     * doesn't (as Maiden's blood trails). A web catches anyone in the party who stops on it, once it has landed.
      */
     private fun walkIntoWebs() {
         for (q in party()) {
             if (q.frozen) continue
             val here = real(q.coords)
-            val w = webs.firstOrNull { !it.holding && it.npc.isSlotAssigned && it.npc.hitpoints > 0 && t - it.born in 1 until WEB_LOOK_LIFE && real(it.npc.coords) == here } ?: continue
+            val w = webs.firstOrNull { it.npc.isSlotAssigned && it.npc.hitpoints > 0 && t - it.born in 1 until WEB_LOOK_LIFE && real(it.npc.coords) == here } ?: continue
             grip(w, q)
         }
     }
@@ -1250,10 +1251,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             // the web you see goes at 14 ticks, its NPC at 16 (the raid recordings: 940 of 1,581 webs; 1,134 of 1,584)
             if (t - w.born == WEB_LOOK_LIFE) delLoc(w.look)
             if (gone || t - w.born >= WEB_LIFE || (w.holding && t - w.heldAt >= WEB_SNAP)) {
-                if (w.holding) {
-                    val held = w.holder
-                    held?.frozen = false
-                    if (!gone && held != null && held.isSlotAssigned && contains(held.coords)) {
+                for (held in w.holders) {
+                    held.frozen = false
+                    if (!gone && held.isSlotAssigned && contains(held.coords)) {
                         // not broken in time: it snaps
                         hurt(held, rand(WEB_SNAP_MIN, WEB_SNAP_MAX))
                         held.mes("The webs grate against your skin as they snap against your ankles.")
