@@ -11,5 +11,5 @@ git -C "$work" config user.name pc-test && git -C "$work" config user.email pc-t
 if [ -n "${FULL:-}" ]; then git -C "$here" archive "$ref" | tar -x -C "$work"; else "$here/scripts/export-public.sh" "$work" "$ref" > /dev/null; fi
 mkdir -p /mnt/user-data/outputs
 # tools/blert is replay data the server never reads
-tar -czf "/mnt/user-data/outputs/$id.tgz" -C "$work" --exclude=./.git --exclude=./tools/blert --exclude=./docs --exclude=./osrs-dumps --exclude=./tools/wiki-dumping .
+tar -czf "/mnt/user-data/outputs/$id.tgz" -C "$work" --exclude=./.git --exclude=./tools/blert --exclude=./docs --exclude=./osrs-dumps .
 ls -la "/mnt/user-data/outputs/$id.tgz"
