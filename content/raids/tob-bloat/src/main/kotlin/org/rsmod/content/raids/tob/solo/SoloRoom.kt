@@ -865,10 +865,10 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
 
         const val INSTANCE_CYCLE = 4
         const val ROOM_ATTEMPT_MAX = 0xffff
-        /** The fade's client cycles (a second) and the ticks it's given; the ticks spent in the lobby. */
-        const val BLINK_FADE_CLIENT_CYCLES = 50
-        const val BLINK_FADE_TICKS = 2
-        const val BLINK_AWAY_TICKS = 2
+        /** The fade's client cycles (half a second, inside its tick) and the ticks it's given; the ticks in the lobby. */
+        const val BLINK_FADE_CLIENT_CYCLES = 25
+        const val BLINK_FADE_TICKS = 1
+        const val BLINK_AWAY_TICKS = 1
 
         /**
          * Rooms whose instance tick shows over the player's head (1 to 4: the client timer's 0 is the cycle's last tick, 4),
