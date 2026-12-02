@@ -1,8 +1,8 @@
 // Bot POV: a bot trio plays Maiden; a spectator watches the mage through its eyes and is shown its clicks.
 import { connect, report, wait } from "./lib.mjs";
 const tree = process.argv[2];
-const host = await connect(tree, "botpovhost");
-const watcher = await connect(tree, "botpovwatch");
+const host = await connect(tree, "povleader");
+const watcher = await connect(tree, "povviewer");
 await wait(1500);
 host.cheat("maiden3 bots");
 await wait(8000);
