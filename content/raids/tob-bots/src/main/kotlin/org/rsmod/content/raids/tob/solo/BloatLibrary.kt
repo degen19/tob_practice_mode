@@ -52,7 +52,11 @@ class BloatLibrary(val rooms: List<Room>) {
                 }
             }
 
-        fun parse(text: String): BloatLibrary =
+        /** The roles of a saved Bloat procedure ([BloatProcedures]) for [size], as library rooms by role name. */
+    fun procedure(size: Int, name: String): Map<String, Room>? =
+        BloatProcedures.roles(size, name)?.mapValues { (_, room) -> parse("{\"rooms\":[$room]}").rooms.single() }
+
+    fun parse(text: String): BloatLibrary =
             BloatLibrary(
                 MAPPER.readTree(text).path("rooms").map { r ->
                     Room(

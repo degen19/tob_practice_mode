@@ -240,11 +240,14 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
             .append("\"hit\":{\"player\":\"${p.username}\",\"roomId\":${npc.slotId},\"weapon\":${hit.righthandType()?.id ?: -1},\"damage\":${hit.damage}}}\n")
     }
 
-    /** Notes a room event of Blert's [type] with its fields ([json]: the inside of an object) at this tick, on [at] (a real tile). */
-    fun recordEvent(type: Int, json: String, at: CoordGrid? = null) {
+    /** Notes a room event of Blert's [type] with its fields ([json]: the inside of an object) at [tick], on [at] (a real tile). */
+    fun recordEvent(type: Int, json: String, at: CoordGrid? = null, tick: Int = t) {
         if (recording.length > MAX_RECORDING) return
-        recording.append("{\"type\":$type,\"stage\":$stage,\"tick\":$t,\"xCoord\":${at?.x ?: 0},\"yCoord\":${at?.z ?: 0},$json}\n")
+        recording.append("{\"type\":$type,\"stage\":$stage,\"tick\":$tick,\"xCoord\":${at?.x ?: 0},\"yCoord\":${at?.z ?: 0},$json}\n")
     }
+
+    /** The attempt's recording so far (what [saveRecording] writes out). */
+    fun recordingText(): String = recording.toString()
 
     /** Writes the recording to .data/recordings (one file per attempt at the room). */
     private fun saveRecording() {

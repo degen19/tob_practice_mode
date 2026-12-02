@@ -87,6 +87,7 @@ constructor(
         TobBotsSwitch.enabled = config.gameplay.tobBots
         // of the Theatre's rooms only Bloat and Maiden stop you moving through a stall (the owner)
         org.rsmod.game.entity.StallRules.holdIn { p -> raids.byOwner.values.any { it.id in STALL_ROOMS && it.contains(p.coords) } }
+        org.rsmod.game.entity.StallRules.onStall { p, locked -> raids.byOwner.values.firstOrNull { it is BloatSolo && it.contains(p.coords) }?.let { (it as BloatSolo).stalled(p, locked) } }
         // Hide/Show on the nylocas counter and the instance timer is the client's own (tob_nylo_count_toggle); nothing to do here
         onIfOverlayButton("component.tob_nylo_count:box") {}
         onIfOverlayButton(InstanceTimer.BOX) {}
@@ -167,7 +168,10 @@ constructor(
         for (name in ROOM_COMMANDS) {
             onCommand(name) {
                 desc = "Theatre of Blood, solo: ::$name (same as ::tob $name)"
-                cheat { if (!TobBotsSwitch.refuse(player)) copy(args = listOf(name)).tob() }
+                cheat {
+                    if (name == "bloat" && args.getOrNull(0)?.lowercase() in BLOAT_PROCEDURE_ARGS) bloatProcedures()
+                    else if (!TobBotsSwitch.refuse(player)) copy(args = listOf(name)).tob()
+                }
             }
         }
         for (type in QUEUE_WATCHED) {
@@ -189,6 +193,25 @@ constructor(
         onOpNpc2("npc.verzik_initial") { returnToLobby(player, this) }
         onOpLoc2(VERZIK_TREASURE_ENTRY) { returnToLobby(player, this) }
         onOpNpc3("npc.verzik_initial") { (raids.forPlayer(player) as? VerzikSolo)?.begin(this) }
+    }
+
+    /** `::bloat save <procedure> <role>`: your part of your last Bloat room, saved as a role bots can play; `::bloat procedures` lists them. */
+    private fun Cheat.bloatProcedures() {
+        if (args[0].lowercase() == "procedures") {
+            val all = BloatProcedures.list()
+            if (all.isEmpty()) player.mes("No saved Bloat procedures yet: ::bloat save <procedure> <role>") else all.forEach(player::mes)
+            return
+        }
+        val procedure = args.getOrNull(1)?.lowercase()
+        val role = args.getOrNull(2)?.lowercase()
+        if (procedure == null || role == null || !BloatProcedures.validName(procedure) || !BloatProcedures.validName(role)) {
+            return player.mes("::bloat save <procedure> <role> (up to 24 letters, digits, - or _)")
+        }
+        val recording =
+            (raids.forPlayer(player) as? BloatSolo)?.recordingText()?.takeIf { it.isNotEmpty() }
+                ?: BloatProcedures.latestRecording(player.username)
+                ?: return player.mes("No Bloat room recorded for you yet.")
+        player.mes(BloatProcedures.save(player.username, recording, procedure, role))
     }
 
     private suspend fun ProtectedAccess.barrier(loc: org.rsmod.game.loc.BoundLocInfo) {
@@ -464,6 +487,7 @@ constructor(
         /** NPCs and players in a room drawn from this far (3x the game's 15): the whole room, end to end. */
         const val VIEW_DISTANCE = 45
         val STALL_ROOMS = setOf(TobRoom.BLOAT, TobRoom.MAIDEN)
+        val BLOAT_PROCEDURE_ARGS = setOf("save", "procedures")
         val ROOM_COMMANDS = listOf("maiden", "bloat", "nylo", "sote", "xarpus", "verzik")
 
         /** NPCs whose hits are judged when thrown (Vasilias's colour, Xarpus's gaze, a nylocas' damage on its way). */
