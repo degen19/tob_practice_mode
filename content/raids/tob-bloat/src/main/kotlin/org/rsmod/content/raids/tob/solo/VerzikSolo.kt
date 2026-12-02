@@ -6,6 +6,7 @@ import org.rsmod.api.instances.InstanceSession
 import org.rsmod.api.invtx.invAdd
 import org.rsmod.api.player.PracticeSettings
 import org.rsmod.api.player.hook.TeleportType
+import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.dialogue.mesanims
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.stat.hitpoints
@@ -124,6 +125,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     /** A web: the NPC you're held by (it has no model of its own) and the web you see on its tile. */
     private inner class Web(val npc: Npc, val born: Int, val look: LocInfo) {
         var heldAt = -1
+        var holder: Player? = null
         val holding: Boolean get() = heldAt >= 0
     }
 
@@ -277,18 +279,18 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      * tick, 4 after her last attack).
      */
     /**
-     * Her yellows: no one can attack her for the 14 ticks after the powerblast starts (the first attack goes on the
-     * 15th and lands on the 16th); hits already on their way still land (the sim's P3 rules). Players act after the
+     * Her yellows: no one can attack her through the powerblast; a tester found her one tick late to come back (2 Dec), so
+     * the hold ends a tick sooner than the sim's 14 (the first attack goes on the 14th tick after it starts); hits already on their way still land (the sim's P3 rules). Players act after the
      * room's step, by when [t] has moved on to the next tick.
      */
     override fun attackable(npc: Npc): Boolean =
-        !(npc === verzik && (yellowAt >= 0 && t - 1 in yellowAt + 1..yellowAt + YELLOW_TICKS || walkingToWebs()))
+        !(npc === verzik && (yellowAt >= 0 && t - 1 in yellowAt + 1 until yellowAt + YELLOW_TICKS || walkingToWebs()))
 
     /** Clicking her on her way to the webs or through her yellows: you turn to her and stay put (the main game). */
     override fun holdsApproach(npc: Npc): Boolean = npc === verzik
 
     /** Held in a web you can't attack (the friend's raid recordings: 16 attack clicks in 4 holds, 1 hit). */
-    override fun attackable(npc: Npc, by: Player): Boolean = attackable(npc) && !(by.frozen && webs.any { it.holding })
+    override fun attackable(npc: Npc, by: Player): Boolean = attackable(npc) && !(by.frozen && webs.any { it.holder === by })
 
     private fun walkingToWebs(): Boolean = specialUntil >= 0 && webStart >= 0 && webSpinAt < webStart
 
@@ -796,6 +798,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      * dies (the sim's reds rules). [late] runs after the tick's npc and player processing, which is that order.
      */
     override fun late() {
+        if (phase == 3 && dead < 0) walkIntoWebs()
         urnsLand()
         val now = t - 2
         if (redHeals.none { it.first <= now }) return
@@ -1210,34 +1213,35 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         at(tile).let { d.collision.remove(it.x, it.z, it.level, org.rsmod.routefinder.flag.CollisionFlag.LOC) }
         webs += w
         later(2) {
-            val q = inside() ?: return@later
-            if (!n.isSlotAssigned || n.hitpoints <= 0 || real(q.coords) != tile) return@later
-            grip(w, q)
+            if (!n.isSlotAssigned || n.hitpoints <= 0 || w.holding) return@later
+            party().firstOrNull { !it.frozen && real(it.coords) == tile }?.let { grip(w, it) }
         }
     }
 
     private fun grip(w: Web, q: Player) {
         if (q.frozen) return
         w.heldAt = t
+        w.holder = q
         q.frozen = true
         q.routeDestination.clear()
-        mes("The sticky web grips your ankles.")
+        q.mes("The sticky web grips your ankles.")
     }
 
     /**
-     * Ending a step on a live web grips you the tick after, like landing on one; running carries you over a tile without
-     * stopping on it, so a web you run across doesn't (as Maiden's blood trails).
+     * Ending a step on a live web grips you on that same tick (checked after the tick's movement, from [late]), so you
+     * can't step on and off again; running carries you over a tile without stopping on it, so a web you run across
+     * doesn't (as Maiden's blood trails). Everyone in the party, each web holding one.
      */
     private fun walkIntoWebs() {
-        val q = inside() ?: return
-        if (q.frozen) return
-        val here = real(q.coords)
-        val w = webs.firstOrNull { it.npc.isSlotAssigned && it.npc.hitpoints > 0 && t - it.born in 1 until WEB_LOOK_LIFE && real(it.npc.coords) == here } ?: return
-        grip(w, q)
+        for (q in party()) {
+            if (q.frozen) continue
+            val here = real(q.coords)
+            val w = webs.firstOrNull { !it.holding && it.npc.isSlotAssigned && it.npc.hitpoints > 0 && t - it.born in 1 until WEB_LOOK_LIFE && real(it.npc.coords) == here } ?: continue
+            grip(w, q)
+        }
     }
 
     private fun websTick() {
-        walkIntoWebs()
         val it = webs.iterator()
         while (it.hasNext()) {
             val w = it.next()
@@ -1247,11 +1251,12 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             if (t - w.born == WEB_LOOK_LIFE) delLoc(w.look)
             if (gone || t - w.born >= WEB_LIFE || (w.holding && t - w.heldAt >= WEB_SNAP)) {
                 if (w.holding) {
-                    owner.frozen = false
-                    if (!gone) {
+                    val held = w.holder
+                    held?.frozen = false
+                    if (!gone && held != null && held.isSlotAssigned && contains(held.coords)) {
                         // not broken in time: it snaps
-                        inside()?.let { hurt(it, rand(WEB_SNAP_MIN, WEB_SNAP_MAX)) }
-                        mes("The webs grate against your skin as they snap against your ankles.")
+                        hurt(held, rand(WEB_SNAP_MIN, WEB_SNAP_MAX))
+                        held.mes("The webs grate against your skin as they snap against your ankles.")
                     }
                 }
                 if (n.isSlotAssigned) despawn(n)
