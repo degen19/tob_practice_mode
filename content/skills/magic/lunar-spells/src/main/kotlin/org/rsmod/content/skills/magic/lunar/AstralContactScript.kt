@@ -5,11 +5,13 @@ import dev.openrune.types.aconverted.interf.IfButtonOp
 import jakarta.inject.Inject
 import org.rsmod.api.player.dialogue.mesanims
 import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.player.protect.ProtectedAccessLauncher
 import org.rsmod.api.player.ui.ifSetEvents
 import org.rsmod.api.player.vars.intVarBit
 import org.rsmod.api.script.onIfOverlayButton
 import org.rsmod.api.script.onIfModalButton
 import org.rsmod.game.entity.Player
+import org.rsmod.game.queue.WorldQueueList
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
@@ -22,7 +24,13 @@ private var Player.lastContact by intVarBit("varbit.lunar_contact_lastid")
  * plays the cast and, once the stall is over, opens a chat with that contact. The right-click option contacts the last
  * one picked straight away.
  */
-class AstralContactScript @Inject constructor(private val caster: LunarCaster) : PluginScript() {
+class AstralContactScript
+@Inject
+constructor(
+    private val caster: LunarCaster,
+    private val queues: WorldQueueList,
+    private val launcher: ProtectedAccessLauncher,
+) : PluginScript() {
     override fun ScriptContext.startup() {
         onIfOverlayButton("component.magic_spellbook:npc_contact") { open(it.op) }
         onIfModalButton(LIST) {
@@ -55,9 +63,12 @@ class AstralContactScript @Inject constructor(private val caster: LunarCaster) :
         anim(CAST_ANIM)
         spotanim(CAST_SPOTANIM, height = 92)
         player.stall(CONTACT_STALL, holdPath = false)
-        delay(CONTACT_STALL)
-        startDialogue {
-            chatNpcSpecific(contact.title, contact.head, mesanims.neutral, contact.line)
+        // no delay here, so the cast tick's own action still goes off; the chat opens as the stall ends
+        val p = player
+        queues.add(CONTACT_STALL + 1) {
+            if (p.isSlotAssigned) {
+                launcher.launchLenient(p) { startDialogue { chatNpcSpecific(contact.title, contact.head, mesanims.neutral, contact.line) } }
+            }
         }
     }
 
