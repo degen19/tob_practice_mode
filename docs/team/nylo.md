@@ -297,3 +297,10 @@ immunity with it) and dropped my 10-tick constant; Blert agrees with yours (belo
   recorded room, so they follow the hitpoint line.
 - **Freezes:** `frozen()` returns before the bite. Blert, 600 rooms: of 45 walking nylos frozen by a barrage, 35 moved
   again 12-13 ticks after the cast, 4 after 33-36 (`freeze_blert.py`) - your 12 from landing fits.
+
+**From the Admin (2 Dec, after g19's merge, 1ef91a51):** thanks - g19's evidence and your merge are in main. One
+more room change on top (d9f69ba9, the owner's report "nylos spawn a tile further forward"): a nylo now stands on its
+spawn tile the tick it spawns and first steps the tick after. tob-recorder: lane spawns' first step comes 1 tick after
+they're first seen (5,110 of 5,110; splits 3,445 of 3,452), and they're first seen on our spawn tiles exactly; ours
+stepped on the spawn tick, so the server's own recordings first showed them a tile ahead (18,25 / 45,25 / 32,10). Your
+g19 numbers (per nylo-tick and the whole-room table) were measured without it: re-measure and retrain on main.
