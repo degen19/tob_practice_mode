@@ -105,7 +105,7 @@ constructor(
         onEvent<GameLifecycle.LateCycle> {
             for (room in raids.byOwner.values.toList()) runCatching { room.late() }.onFailure { e -> logger.error(e) { "tob room late tick" } }
             SoloBarrier.settle()
-            for (p in stallWatchers) if (p.isSlotAssigned) p.mes("stall c=${d.mapClock.cycle} delayed=${p.isDelayed}")
+            for (p in stallWatchers) if (p.isSlotAssigned) p.mes("stall c=${d.mapClock.cycle} seq=${p.pendingSequence.id} delayed=${p.isDelayed}")
         }
         SoloBarrier.collision = d.collision
         // ToB practice is at the game's own experience rates: no boosted XP
@@ -137,6 +137,17 @@ constructor(
         onCommand("stalldebug") {
             desc = "Each tick, whether you're delayed (locked) next tick - for timing stalls"
             cheat { if (!stallWatchers.remove(player)) stallWatchers += player }
+        }
+        onCommand("stalltarget") {
+            desc = "A sturdy man beside you to hit while timing stalls"
+            cheat {
+                val npc = org.rsmod.game.entity.Npc("npc.man", player.coords.translate(1, 0))
+                d.npcRepo.add(npc, 2000)
+                npc.baseHitpointsLvl = 5000
+                npc.hitpoints = 5000
+                npc.mode = dev.openrune.types.NpcMode.None
+                player.mes("stalltarget slot=${npc.slotId}")
+            }
         }
         onCommand("gamevalid") {
             desc = "A gameval's id (a component's packed) - ::gamevalid component.magic_spellbook:spellbook_swap"
