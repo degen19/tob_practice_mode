@@ -1,6 +1,6 @@
 # size	seat	wave	attack	target	at	x	y
 # Blert's critical attacks, keyed by target (attack -1): the seat hits that target, at ticks from its wave's spawn, from x,y (room-local; -1: no set tile).
-# Per size: duo 95% of Blert's top rooms agree (duos react more than they script), trio 90% (waves 1-10: 50% of the fastest quarter of 600 Dec 2026 rooms, with the weapon in column 9) plus the ranger's wave 28-31 sequence at 60%,
+# Per size: duo 95% of Blert's top rooms agree (duos react more than they script), trio 90% (waves 1-20: 50% of the fastest quarter of 600 Dec 2026 rooms, with the weapon in column 9) plus the ranger's wave 28-31 sequence at 60%,
 # 4s 60%, 5s 75%. Thrown on the tick; a filler may make a seat one tick late (NyloCrew).
 2	G	2	-1	oldSsG(-1)	-2	31	20
 2	G	3	-1	oldWsG(-1)	-1	27	24
@@ -46,26 +46,22 @@
 3	R	7	-1	w7SwBR	1	31	19	Tbow
 3	R	8	-1	w8WBG	1	26	24	Tome
 3	R	9	-1	w9WBR	1	27	24	Chins
-3	G	12	-1	oldSsG(-1)	-2	32	19
-3	G	13	-1	oldSBM(-1)	2	31	20
-3	G	14	-1	w14WnsG	2	26	24
-3	G	17	-1	w17EBG	1	37	24
-3	G	19	-1	w19EBG	3	37	24
-3	G	20	-1	w20SBG	2	32	19
+3	G	11	-1	oldEsR(-1)	-2	37	24	Crossbows
+3	G	12	-1	oldSsG(-1)	-2	32	19	Barrage
+3	G	16	-1	w16EsG	1	37	24	Tome
+3	G	17	-1	w17EBG	1	37	24	Tome
+3	G	19	-1	w19EBG	3	35	25	Tome
+3	M	13	-1	oldEsM(-1)	0	37	25	Scythe
+3	R	13	-1	oldWsM(-1)	0	26	25	Scythe
+3	R	13	-1	w13WnsR	5	27	25	Crossbows
 3	G	22	-1	w22EBG	1	37	24
 3	G	23	-1	w23EBG	1	37	24
 3	G	24	-1	w24SBG	1	32	19
 3	G	25	-1	w25EBG	1	37	24
 3	G	27	-1	w27WBG	3	26	24
 3	G	31	-1	w31EnsG	9	-1	-1
-3	M	13	-1	oldEsM(-1)	0	37	25
-3	M	20	-1	w20EBM	8	36	25
 3	M	22	-1	oldSsM(-1)	1	32	19
 3	M	25	-1	oldEBM(-1)	0	36	25
-3	R	13	-1	oldWsM(-1)	0	26	25
-3	R	14	-1	oldSsR(-1)	0	30	21
-3	R	17	-1	w17WBG	2	27	24
-3	R	20	-1	w20WBM	8	-1	-1
 3	R	22	-1	w22WBM	6	27	24
 3	R	23	-1	w23SBR	1	31	19
 3	R	24	-1	oldWsG(-1)	-2	26	24

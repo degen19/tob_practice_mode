@@ -6,6 +6,7 @@ import sys, json, re, collections
 ARGV = list(sys.argv)
 exec(open('/home/claude/work/paths/sweep.py').read().split("files = [] if")[0])
 size, share, maxw = int(ARGV[1]), float(ARGV[2]), int(ARGV[3])
+minw = int(ARGV[4]) if len(ARGV) > 4 else 1
 D = {d['protoId']: d['name'] for d in json.load(open('/home/claude/work/replay/attack_definitions.json'))}
 SEAT = {'MAGIC': 'G', 'RANGED': 'R', 'MELEE': 'M'}
 def weapon(name, seat):
@@ -51,7 +52,7 @@ for r in L:
         seat = SEAT.get(s['styles'][pi])
         if not seat or not key: continue
         slotw = max([k for k, v in spawn.items() if v <= t + 2] or [0])
-        if slotw < 1 or slotw > maxw: continue
+        if slotw < minw or slotw > maxw: continue
         lab = label(key, slotw, s['splits'])
         wp = weapon(D.get(proto, name), seat)
         if not lab or not wp: continue
