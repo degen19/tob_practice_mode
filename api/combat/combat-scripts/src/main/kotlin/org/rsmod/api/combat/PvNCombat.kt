@@ -34,7 +34,6 @@ import org.rsmod.api.spells.attack.attack
 import org.rsmod.api.weapons.WeaponRegistry
 import org.rsmod.api.weapons.attack
 import org.rsmod.game.entity.Npc
-import org.rsmod.game.interact.InteractionOp
 import org.rsmod.game.type.getInvObj
 import org.rsmod.game.type.getOrNull
 
@@ -362,7 +361,7 @@ constructor(
             return false
         }
 
-        val hasAttackOp = npc.visType.hasOp(InteractionOp.Op2.slot)
+        val hasAttackOp = npc.visType.hasAttackOp()
         if (!hasAttackOp) {
             mes("You can't attack this npc.")
             return false

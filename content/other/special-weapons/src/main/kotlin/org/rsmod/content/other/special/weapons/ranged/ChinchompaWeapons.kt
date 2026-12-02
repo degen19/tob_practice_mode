@@ -55,8 +55,8 @@ constructor(private val areaTargets: AreaTargets, private val eventBus: EventBus
             manager.soundArea(target, EXPLODE_SOUND, delay = clientDelay, radius = EXPLODE_RADIUS)
             hit(target, attack, accurate, hitDelay, clientDelay)
             if (mapMultiway()) {
-                val area = Bounds(target.coords.translate(-1, -1), target.size + 2)
-                for (npc in areaTargets.npcsIn(player, area, listOf(target), maxTargets - 1)) {
+                val area = Bounds(target.coords.translate(-1, -1), AREA_SIZE)
+                for (npc in areaTargets.npcsIn(player, area, listOf(target), maxTargets - 1, trueTileOnly = true)) {
                     hit(npc, attack, accurate, hitDelay, clientDelay)
                 }
             }
@@ -141,6 +141,7 @@ constructor(private val areaTargets: AreaTargets, private val eventBus: EventBus
             const val EXPLODE_RADIUS = 5
             const val EXPLODE_SPOT = "spotanim.firewave_impact"
             const val EXPLODE_HEIGHT = 100
+            const val AREA_SIZE = 3
         }
     }
 }

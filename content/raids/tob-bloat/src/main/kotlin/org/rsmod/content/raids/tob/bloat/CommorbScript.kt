@@ -14,7 +14,9 @@ class CommorbScript : PluginScript() {
     override fun ScriptContext.startup() {
         onOpHeld1(COMMORB) {
             if (StallRules.holdsMovement(player)) player.clearInteractionRoute()
-            delay(STALL_TICKS)
+            // as a Lunar stall: the click's own tick still acts, and you act again STALL_TICKS after it
+            val clicked = player.currentMapClock
+            player.afterInteraction += { player.delay(clicked + STALL_TICKS - player.currentMapClock) }
         }
     }
 

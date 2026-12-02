@@ -1,35 +1,62 @@
 package org.rsmod.api.player
 
+import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.game.entity.Player
 
 /**
- * Practice switches (the rotten potato's right-click), server-wide and flipped any time mid-fight:
- * - [noDeaths]: players still take every hit but never drop below 1 hitpoint.
- * - [infiniteHp]: hits on NPCs still roll and show their hitsplats, but take nothing off - hold a boss in its phase.
- * - [infiniteSupplies]: food, potions, phoenix necklaces, runes and ammo aren't used up.
- *
- * [infiniteSupplies], [alwaysMaxHit] and [infiniteSpec] are for people only: read them through [infiniteSuppliesFor],
- * [alwaysMaxHitFor] and [infiniteSpecFor], so raid bots (negative account ids) keep playing as real teams do.
- * - [nyloWaveLabels]: each nylocas shows its wave over it in its colour (Nyloer); `s` and the wave for a split.
- * - [nyloDeathIndicators]: a nylocas vanishes for everyone as an attack that kills it is thrown (Nylo Death Indicators).
- * - [maxVerzikCrabs]: every wave of Verzik's chasing nylocas comes five strong, as in a five-man, even in a solo.
+ * Practice switches (the rotten potato's right-click), each player's own:
+ * - [noDeaths]: the player still takes every hit but never drops below 1 hitpoint.
+ * - [infiniteHp]: the player's hits on NPCs still roll and show their hitsplats, but take nothing off.
+ * - [infiniteSuppliesFor], [infinitePrayer], [alwaysMaxHitFor], [infiniteSpecFor]: for the player themself; raid bots
+ *   (negative account ids) never get them, so they keep playing as real teams do.
+ * - [nyloWaveLabels], [nyloDeathIndicators], [maxVerzikCrabs]: a whole room's, so a room reads its leader's.
  */
 public object PracticeSettings {
-    @Volatile public var noDeaths: Boolean = false
-    @Volatile public var infiniteHp: Boolean = false
-    @Volatile public var infiniteSupplies: Boolean = false
-    @Volatile public var infinitePrayer: Boolean = false
-    @Volatile public var alwaysMaxHit: Boolean = false
-    @Volatile public var infiniteSpec: Boolean = false
-    @Volatile public var nyloWaveLabels: Boolean = true
-    @Volatile public var nyloDeathIndicators: Boolean = true
-    @Volatile public var maxVerzikCrabs: Boolean = false
+    /** Test runs (`TOB_NODEATH` and the bot harnesses): everyone as if they had deaths off. */
+    @Volatile public var forceNoDeaths: Boolean = false
 
-    public fun infiniteSuppliesFor(player: Player): Boolean = infiniteSupplies && !player.isRaidBot
+    public fun noDeaths(player: Player): Boolean = forceNoDeaths || player.flag("varbit.tob_practice_no_deaths")
 
-    public fun alwaysMaxHitFor(player: Player): Boolean = alwaysMaxHit && !player.isRaidBot
+    public fun infiniteHp(player: Player): Boolean = player.flag("varbit.tob_practice_infinite_hp")
 
-    public fun infiniteSpecFor(player: Player): Boolean = infiniteSpec && !player.isRaidBot
+    public fun infiniteSuppliesFor(player: Player): Boolean = !player.isRaidBot && player.flag("varbit.tob_practice_infinite_supplies")
+
+    public fun infinitePrayer(player: Player): Boolean = !player.isRaidBot && player.flag("varbit.tob_practice_infinite_prayer")
+
+    public fun alwaysMaxHitFor(player: Player): Boolean = !player.isRaidBot && player.flag("varbit.tob_practice_always_max_hit")
+
+    public fun infiniteSpecFor(player: Player): Boolean = !player.isRaidBot && player.flag("varbit.tob_practice_infinite_spec")
+
+    public fun nyloWaveLabels(player: Player): Boolean = player.flag("varbit.tob_practice_wave_labels")
+
+    public fun nyloDeathIndicators(player: Player): Boolean = !player.flag("varbit.tob_practice_no_death_indicators")
+
+    public fun maxVerzikCrabs(player: Player): Boolean = player.flag("varbit.tob_practice_max_verzik_crabs")
+
+    public fun toggleNoDeaths(player: Player) { player.toggle("varbit.tob_practice_no_deaths") }
+
+    public fun toggleInfiniteHp(player: Player) { player.toggle("varbit.tob_practice_infinite_hp") }
+
+    public fun toggleInfiniteSupplies(player: Player) { player.toggle("varbit.tob_practice_infinite_supplies") }
+
+    public fun toggleInfinitePrayer(player: Player) { player.toggle("varbit.tob_practice_infinite_prayer") }
+
+    public fun toggleAlwaysMaxHit(player: Player) { player.toggle("varbit.tob_practice_always_max_hit") }
+
+    public fun toggleInfiniteSpec(player: Player) { player.toggle("varbit.tob_practice_infinite_spec") }
+
+    public fun toggleNyloWaveLabels(player: Player) { player.toggle("varbit.tob_practice_wave_labels") }
+
+    public fun toggleNyloDeathIndicators(player: Player) { player.toggle("varbit.tob_practice_no_death_indicators") }
+
+    public fun toggleMaxVerzikCrabs(player: Player) { player.toggle("varbit.tob_practice_max_verzik_crabs") }
+
+    /** A world without the Theatre's pack (tests, other content) has none of these varbits: everything reads off. */
+    private fun Player.flag(varbit: String): Boolean = runCatching { vars[varbit] != 0 }.getOrDefault(false)
+
+    private fun Player.toggle(varbit: String) {
+        VarPlayerIntMapSetter.set(this, varbit, if (flag(varbit)) 0 else 1)
+    }
 
     private val Player.isRaidBot: Boolean
         get() = accountId < 0

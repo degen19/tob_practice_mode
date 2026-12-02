@@ -53,6 +53,11 @@ constructor(
     }
 
     private suspend fun ProtectedAccess.attemptCombatAp(target: Npc) {
+        // Only an Attack op2 is combat: any other op2 without its own ap script walks into op range for its op script
+        if (!target.visType.hasAttackOp()) {
+            apRange(-1)
+            return
+        }
         val type = types.get(player)
         val style = styles.get(player)
         val attackRange = attackRange(style)

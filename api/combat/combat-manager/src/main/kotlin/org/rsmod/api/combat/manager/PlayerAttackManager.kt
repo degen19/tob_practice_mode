@@ -30,6 +30,7 @@ import org.rsmod.api.combat.formulas.AccuracyFormulae
 import org.rsmod.api.combat.formulas.MaxHitFormulae
 import org.rsmod.api.config.refs.params
 import org.rsmod.api.death.PvPPlayerHitHook
+import org.rsmod.api.npc.hit.NpcHitLandHook
 import org.rsmod.api.npc.hit.isStyleImmuneTo
 import org.rsmod.api.npc.hit.modifier.NpcHitModifier
 import org.rsmod.api.npc.hit.queueHit
@@ -75,6 +76,7 @@ constructor(
     private val playerInteractions: PlayerInteractions,
     private val playerTInteractions: PlayerTInteractions,
     private val pvpPlayerHitHooks: Set<PvPPlayerHitHook>,
+    private val npcHitLandHooks: Set<NpcHitLandHook> = emptySet(),
 ) {
     /**
      * Determines if the player is still under an active attack delay.
@@ -265,7 +267,7 @@ constructor(
         }
 
     private fun giveCombatXp(player: Player, target: Npc, attack: CombatAttack.Melee, damage: Int) {
-        if (player.shouldBlockNpcCombatXp(target) || target.isStyleImmuneTo(HitType.Melee)) {
+        if (player.shouldBlockNpcCombatXp(target) || target.isStyleImmuneTo(HitType.Melee) || npcHitLandHooks.any { it.blocksXp(target, player, HitType.Melee) }) {
             return
         }
         val cappedDamage = min(damage, target.hitpoints)
@@ -336,7 +338,7 @@ constructor(
         attack: CombatAttack.Ranged,
         damage: Int,
     ) {
-        if (player.shouldBlockNpcCombatXp(target) || target.isStyleImmuneTo(HitType.Ranged)) {
+        if (player.shouldBlockNpcCombatXp(target) || target.isStyleImmuneTo(HitType.Ranged) || npcHitLandHooks.any { it.blocksXp(target, player, HitType.Ranged) }) {
             return
         }
         val cappedDamage = min(damage, target.hitpoints)
@@ -398,7 +400,7 @@ constructor(
         }
 
     private fun giveCombatXp(player: Player, target: Npc, attack: CombatAttack.Spell, damage: Int) {
-        if (player.shouldBlockNpcCombatXp(target) || target.isStyleImmuneTo(HitType.Magic)) {
+        if (player.shouldBlockNpcCombatXp(target) || target.isStyleImmuneTo(HitType.Magic) || npcHitLandHooks.any { it.blocksXp(target, player, HitType.Magic) }) {
             return
         }
         val cappedDamage = min(damage, target.hitpoints)
@@ -452,7 +454,7 @@ constructor(
 
     @Suppress("unused")
     private fun giveCombatXp(player: Player, target: Npc, attack: CombatAttack.Staff, damage: Int) {
-        if (player.shouldBlockNpcCombatXp(target) || target.isStyleImmuneTo(HitType.Magic)) {
+        if (player.shouldBlockNpcCombatXp(target) || target.isStyleImmuneTo(HitType.Magic) || npcHitLandHooks.any { it.blocksXp(target, player, HitType.Magic) }) {
             return
         }
         val cappedDamage = min(damage, target.hitpoints)

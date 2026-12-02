@@ -1,4 +1,4 @@
-// verzikSim's raids as replays the server plays like Blert's (VerzikReplayRoom): what the sim decides - every attack
+// verzikSim's raids as replays the server plays like Blert's: what the sim decides - every attack
 // (who, what, when, its damage, its target), her attacks, her hitpoints, the phase ticks, the crabs it models, the
 // players' hitpoints, what they drink and eat, their spec transfers - played out where Blert's teams stand. A Blert raid
 // of the same scale, time-warped phase by phase onto the sim's, gives each player's spots (P1 tile, P2 swing and rest

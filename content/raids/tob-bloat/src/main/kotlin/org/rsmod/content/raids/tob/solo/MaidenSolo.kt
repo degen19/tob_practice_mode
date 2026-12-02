@@ -13,9 +13,7 @@ import org.rsmod.game.loc.LocAngle
 import org.rsmod.game.loc.LocInfo
 import org.rsmod.game.loc.LocShape
 import org.rsmod.map.CoordGrid
-import kotlin.math.abs
 import kotlin.math.floor
-import kotlin.math.max
 import kotlin.math.min
 
 /**
@@ -209,9 +207,13 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     /** 4s freeze practice: the spots a bot freezes for you, the other side of the split. */
     private var botSide: Set<String> = emptySet()
 
+    /** One of the rotten tomato's freeze practices is on: her auto drains no stats. */
+    private var tomatoPractice = false
+
     fun freezePractice(scale: Int, botFreezes: Set<String> = emptySet()) {
         freezeScale = scale
         botSide = botFreezes
+        tomatoPractice = true
         freezeArmed = true
         rearmedFor = -1
         lastSetAt = -1
@@ -377,7 +379,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val max = floor(BASE_MAX + PER_LEAK * leaks).toInt()
         val roll = rand(0, max)
         // the drain is set on her attack tick, by the gear worn then (players flick a crossbow and quiver on for it)
-        val drained = if (!chance(0.5)) emptyList() else if (p in flicks) FLICKED_DRAIN else drainStats(p)
+        val drained = if (tomatoPractice || !chance(0.5)) emptyList() else if (p in flicks) FLICKED_DRAIN else drainStats(p)
         autos[p] = d.mapClock.cycle + lands - 1 to (if (entryMode) max / 2 else max)
         later(lands) {
             val q = p.takeIf { it in party() } ?: return@later
@@ -432,14 +434,14 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             val c = CoordGrid(at.x + rand(-1, 1), at.z + rand(-1, 1), 0)
             if (inArena(c) && boxDist(c.x, c.z, X, Y, X + SIZE - 1, Y + SIZE - 1) > 0 && !blocked(c) && tiles.add(c)) extra++
         }
-        val middle = CoordGrid(X + SIZE / 2, Y + SIZE / 2, 0)
+        val farArrives = BLOOD_START_EXTRA + BLOOD_FLIGHT * centreDist(at)
         for ((i, tile) in tiles.withIndex()) {
             val aimed = i < spots
-            val arrives = bloodArrives(max(abs(tile.x - middle.x), abs(tile.z - middle.z)), aimed)
-            val lands = projTiles(BLOOD_PROJ, middle, tile, delay = arrives, speed = 0, startHeight = BLOOD_START_HEIGHT, endHeight = 0, angle = BLOOD_SLOPE, start = if (aimed) BLOOD_START_AIMED else BLOOD_START_EXTRA, progress = PROJ_START_OFFSET)
-            // the game sends the splash and its sound with the throw, starting as it lands
+            val arrives = if (aimed) BLOOD_START_AIMED + BLOOD_FLIGHT * centreDist(tile) else farArrives
+            projTiles(BLOOD_PROJ, centre, tile, delay = arrives, speed = 0, startHeight = BLOOD_START_HEIGHT, endHeight = 0, angle = BLOOD_SLOPE, start = if (aimed) BLOOD_START_AIMED else BLOOD_START_EXTRA, progress = PROJ_START_OFFSET)
             gfx(SPLAT_GFX, tile, delay = arrives)
             sound(SPLAT_SOUND, tile, SOUND_RADIUS, delay = arrives)
+            val lands = arrives / 30
             incoming.merge(tile, 1, Int::plus)
             landing.merge(tile, t + lands, ::minOf)
             later(lands) {
@@ -449,23 +451,6 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             }
         }
     }
-
-    /**
-     * When a thrown blood lands, in cycles from the throw, by its tiles from her middle (the raid recordings: aimed at a
-     * player 20 + 15 a tile, 2,400 of them; the extra tiles by their own steps, 1,790).
-     */
-    private fun bloodArrives(tiles: Int, aimed: Boolean): Int =
-        if (aimed) {
-            BLOOD_START_AIMED + BLOOD_PER_TILE * tiles
-        } else {
-            when {
-                tiles <= 5 -> 90
-                tiles <= 7 -> 120
-                tiles == 8 -> 135
-                tiles == 9 -> 150
-                else -> 225
-            }
-        }
 
     private fun splats(party: List<Player>) {
         val here = party.associateWith { real(it.coords) }
@@ -650,7 +635,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         /** 4s freeze practice: the tick after a set comes in that Blert's 4s freezers most often barrage each spot. */
         val BOT_FREEZE_TICKS = mapOf("N1" to 1, "N2" to 2, "N3" to 7, "N4a" to 6, "N4b" to 11, "S1" to 11, "S2" to 16, "S3" to 16, "S4a" to 16, "S4b" to 16)
         val BOT_FREEZES_FOR_N1_S2 = setOf("S1", "N2", "N3", "S3", "N4a", "N4b", "S4a", "S4b")
-        val BOT_FREEZES_FOR_S1_N2 = setOf("N1", "S2", "N3", "S3", "N4a", "N4b", "S4a", "S4b")
+        val BOT_FREEZES_FOR_S1_N2 = setOf("N1", "S2")
         const val BARRAGE_FREEZE_TICKS = 32
         const val BOT_SOUND_RADIUS = 10
         const val THRALL_SLACK = 3
@@ -707,8 +692,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val BLOOD_START_AIMED = 20
         const val BLOOD_START_EXTRA = 45
         const val AUTO_DELAY = 4
-        /** A spot on a player lands 2 ticks after the throw beside her, 4 at 5 tiles, 7 at 10 (a tick per 5/3 tiles). */
-        const val BLOOD_PER_TILE = 15
+        const val BLOOD_FLIGHT = 15
         const val CRAB_DEATH = "seq.elemental_death"
         const val SPLAT_SOUND = "synth.tob_maiden_blood_impact"
         const val BLEED_SOUND = "synth.tob_maiden_blood_hit"

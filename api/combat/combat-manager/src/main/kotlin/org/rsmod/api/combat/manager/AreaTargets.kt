@@ -7,7 +7,6 @@ import org.rsmod.api.npc.isValidTarget
 import org.rsmod.api.repo.npc.NpcRepository
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
-import org.rsmod.game.interact.InteractionOp
 import org.rsmod.map.util.Bounds
 import org.rsmod.map.zone.ZoneKey
 
@@ -15,7 +14,8 @@ import org.rsmod.map.zone.ZoneKey
  * Finds the extra npcs an area attack also lands on: chinchompas, the Scythe of vitur sweep, the
  * Dragon crossbow and Dinh's bulwark specials, and so on.
  *
- * An npc counts when any of its tiles lies in the area, it can still be attacked (alive, has an
+ * An npc counts when any of its tiles lies in the area (with [npcsIn]'s `trueTileOnly`, only its
+ * south-west tile: chinchompas, like burst and barrage spells), it can still be attacked (alive, has an
  * attack option) and no attack validation hook denies the player. Npcs are returned nearest to the
  * centre of the area first, so a target limit drops the farthest ones.
  */
@@ -30,6 +30,7 @@ constructor(
         area: Bounds,
         exclude: Collection<Npc> = emptyList(),
         limit: Int = Int.MAX_VALUE,
+        trueTileOnly: Boolean = false,
     ): List<Npc> {
         if (limit <= 0) {
             return emptyList()
@@ -40,9 +41,9 @@ constructor(
             .findAll(ZoneKey.from(centre), zoneRadius)
             .filter { it !in exclude }
             .filter { it.coords.level == area.level }
-            .filter { it.bounds().isWithinDistance(area, 0) }
+            .filter { if (trueTileOnly) Bounds(it.coords).isWithinDistance(area, 0) else it.bounds().isWithinDistance(area, 0) }
             .filter { it.isValidTarget() }
-            .filter { it.visType.hasOp(InteractionOp.Op2.slot) }
+            .filter { it.visType.hasAttackOp() }
             .filter { canAttack(player, it) }
             .sortedBy { it.bounds().distanceTo(Bounds(centre)) }
             .take(limit)

@@ -111,15 +111,19 @@ class SoloRaids {
             setEntry(p, entry)
             p.mes(if (entry) "The Theatre is now on Entry mode: weaker bosses, unlimited deaths." else "The Theatre is now on Normal mode.")
         }
-        onModeSwitch?.invoke(entry)
         val room = byOwner[player.username] ?: return
         travel?.invoke(player, room.id, null)
     }
 
     fun setEntry(player: Player, entry: Boolean) {
+        val changed = entry != isEntry(player)
         if (entry) entryMode += player.username else entryMode -= player.username
         player.entryShown = entry
+        if (changed) onEntryChanged?.invoke(player, entry)
     }
+
+    /** Set by the lobby: [Player]'s mode just changed (the bosses round the hall play out the switch for them). */
+    var onEntryChanged: ((Player, Boolean) -> Unit)? = null
 
     /** Tells [player]'s client their mode again (it forgets on login), for Mr. Mordaut's option in the lobby. */
     fun showMode(player: Player) {
@@ -129,11 +133,11 @@ class SoloRaids {
     /** Set by the lobby's parties: the online members of [Player]'s party, leader first (null when they're on their own). */
     var partyOf: ((Player) -> List<Player>?)? = null
 
-    /** Set by the lobby: someone has switched mode (true: to Entry), for the bosses round the hall to show it. */
-    var onModeSwitch: ((Boolean) -> Unit)? = null
-
     /** Set by [SoloRaidScript]: take a player to a room (closing the one they're in); pass the script's access from inside one. */
     var travel: ((Player, TobRoom, ProtectedAccess?) -> Unit)? = null
+
+    /** Set by the bots module: Pass on a barrier of one of its own practice rooms (`::simbloat` and friends). */
+    var practiceBarrier: (suspend ProtectedAccess.(org.rsmod.game.loc.BoundLocInfo) -> Unit)? = null
 
     /** Set by [SoloRaidScript]: leave the room you're in (or a bot team you're watching) for the lobby. */
     var returnToLobby: ((ProtectedAccess) -> Unit)? = null
@@ -149,6 +153,15 @@ class SoloRaids {
 
     /** Set by [SoloRaidScript]: a team's bot seats spawned in their kit at a tile (the lobby's Gear up), null if there's no room. */
     var gearUp: ((TobGroup, CoordGrid) -> List<Player>?)? = null
+
+    /** The world's bots, if it has any. */
+    var bots: TobBotHooks? = null
+
+    /** Ends a room's instance (the room script's). */
+    var closeRoom: ((SoloRoom) -> Unit)? = null
+
+    /** Walks a player through the Formidable passage at a tile (the room script's). */
+    var passage: (suspend (ProtectedAccess, CoordGrid) -> Unit)? = null
 
     /** Bots geared up in the lobby, following their leader (by username); the leader's Start takes them in as the bot seats. */
     val followers = HashMap<String, List<Player>>()
@@ -187,6 +200,9 @@ class SoloLand @Inject constructor(private val raids: SoloRaids) : NpcHitLandHoo
     }
 
     override fun heals(npc: Npc, hit: Hit): Boolean = raids.forNpc(npc)?.healedByHits(npc, hit) == true
+
+    override fun blocksXp(npc: Npc, player: Player, type: org.rsmod.game.hit.HitType): Boolean =
+        raids.forNpc(npc)?.blocksXp(npc, player, type) == true
 }
 
 /**
@@ -230,8 +246,8 @@ class SoloDeath @Inject constructor(private val raids: SoloRaids) : PlayerDeathO
             player.statMap.setCurrentLevel("stat.hitpoints", player.baseHitpointsLvl.toByte())
             return true
         }
-        val room = raids.forPlayer(player) ?: return false
-        if (org.rsmod.api.player.PracticeSettings.noDeaths) {
+        val room = raids.around(player) ?: return false
+        if (org.rsmod.api.player.PracticeSettings.noDeaths(player)) {
             player.statMap.setCurrentLevel("stat.hitpoints", 1.toByte())
             return true
         }

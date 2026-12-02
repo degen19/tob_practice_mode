@@ -30,15 +30,16 @@ class BloatProceduresTest {
 
     @Test
     fun `a role is the player's part of the room, a tick back on the library's ticks`() {
-        val room = BloatLibrary.parse("{\"rooms\":[${BloatProcedures.role("me", recording)}]}").rooms.single()
-        assertEquals(mapOf(0 to (9 to 8), 1 to (10 to 8)), room.bloat)
-        assertEquals(listOf(39), room.downs)
-        val me = room.players.single()
-        assertEquals("me", me.name)
-        assertEquals(mapOf(0 to (23 to 15), 1 to (22 to 15), 2 to (20 to 14)), me.track)
-        assertEquals(mapOf(1 to "SCYTHE"), me.acts)
-        assertEquals(setOf(2, 7), me.casts)
-        assertTrue(me.stall)
+        val room = BloatProcedures.role("me", recording)!!
+        val tile = { n: com.fasterxml.jackson.databind.JsonNode -> n[0].asInt() to n[1].asInt() }
+        assertEquals(mapOf("0" to (9 to 8), "1" to (10 to 8)), room.path("bloat").fields().asSequence().associate { it.key to tile(it.value) })
+        assertEquals(listOf(39), room.path("downs").map { it.asInt() })
+        val me = room.path("players").single()
+        assertEquals("me", me.path("name").asText())
+        assertEquals(mapOf("0" to (23 to 15), "1" to (22 to 15), "2" to (20 to 14)), me.path("track").fields().asSequence().associate { it.key to tile(it.value) })
+        assertEquals(mapOf("1" to "SCYTHE"), me.path("acts").fields().asSequence().associate { it.key to it.value.asText() })
+        assertEquals(listOf(2, 7), me.path("casts").map { it.asInt() })
+        assertTrue(me.path("stall").asBoolean())
     }
 
     @Test

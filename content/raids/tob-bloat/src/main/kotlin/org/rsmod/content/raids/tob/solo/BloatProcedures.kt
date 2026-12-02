@@ -7,8 +7,8 @@ import java.io.File
 
 /**
  * Bloat procedures players make from their own runs (the owner's plan): a named procedure for a team size holds one
- * recorded role per seat. A role is one player's part of one recorded room, kept in the bot library's shape
- * ([BloatLibrary.Room] with just that player) so the bots follow it the way they follow Blert's rooms. Stored under
+ * recorded role per seat. A role is one player's part of one recorded room, kept in the bot library's shape (a
+ * library room with just that player) so the bots follow it the way they follow Blert's rooms. Stored under
  * `.data/bloat/procedures/<size>/<name>.json`.
  */
 object BloatProcedures {
@@ -19,8 +19,6 @@ object BloatProcedures {
     private const val MIN_STALLS = 2
     private val NAME = Regex("[a-z0-9_-]{1,24}")
     private val MAPPER = ObjectMapper()
-
-    class Saved(val name: String, val size: Int, val roles: Map<String, BloatLibrary.Room>)
 
     fun validName(name: String): Boolean = NAME.matches(name)
 
@@ -43,14 +41,11 @@ object BloatProcedures {
         return "${if (replaced) "Replaced" else "Saved"} role '$role' in the ${size}s procedure '$procedure' ($swings swings, $stalls stalls); it has ${roles.size()} of $size roles."
     }
 
-    fun load(size: Int, procedure: String): Saved? {
+    /** Each role of the [size] procedure [procedure], as its library room's JSON (the bots read it as a library room). */
+    fun roles(size: Int, procedure: String): Map<String, String>? {
         val file = file(size, procedure)
         if (!file.exists()) return null
-        val root = MAPPER.readTree(file)
-        val roles = root.path("roles").fields().asSequence().associate { (role, node) ->
-            role to BloatLibrary.parse("{\"rooms\":[${MAPPER.writeValueAsString(node.path("room"))}]}").rooms.single()
-        }
-        return Saved(procedure, size, roles)
+        return MAPPER.readTree(file).path("roles").fields().asSequence().associate { (role, node) -> role to MAPPER.writeValueAsString(node.path("room")) }
     }
 
     fun list(): List<String> =

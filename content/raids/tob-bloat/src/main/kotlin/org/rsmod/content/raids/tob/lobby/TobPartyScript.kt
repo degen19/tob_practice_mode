@@ -20,11 +20,9 @@ import org.rsmod.api.script.onOpNpc2
 import org.rsmod.api.script.onPlayerLogin
 import org.rsmod.api.spells.autocast.MagicSpellbookManager
 import org.rsmod.api.script.onPlayerLogout
-import org.rsmod.content.raids.tob.bloat.RaidBots
 import org.rsmod.content.raids.tob.solo.SeatBook
 import org.rsmod.content.raids.tob.solo.SoloRaids
 import org.rsmod.content.raids.tob.solo.TobGroup
-import org.rsmod.content.raids.tob.solo.TobRoom
 import org.rsmod.content.raids.tob.solo.TobSeat
 import org.rsmod.game.MapClock
 import org.rsmod.game.entity.Player
@@ -35,8 +33,7 @@ import org.rsmod.plugin.scripts.ScriptContext
 /**
  * Grouping in the lobby: the party board (the game's own Theatre of Blood party list and party details windows, see
  * [board]), and Mr. Mordaut's Build Team, which sets the party's [TobGroup] (size, who sits where, each freezer's spellbook) and its mode (the
- * leader's, for the whole party), gears up its bots to follow the
- * leader round the hall in single file (the same bots go in on Start) and starts it at Maiden.
+ * leader's, for the whole party) and gears up its bots to follow the leader round the hall in single file.
  */
 class TobPartyScript
 @Inject
@@ -44,7 +41,6 @@ constructor(
     private val parties: TobParties,
     private val players: PlayerList,
     private val raids: SoloRaids,
-    private val bots: RaidBots,
     private val clock: MapClock,
     private val spellbooks: MagicSpellbookManager,
 ) : PluginScript() {
@@ -135,7 +131,10 @@ constructor(
         val applicants = party.applicants.take(MAX_APPLICANTS)
         ifOpenMainModal("interface.tob_partydetails")
         ifSetEvents("component.$UNIVERSE", 0 until DETAILS_SUBS, IfEvent.PauseButton)
-        for (name in party.members) script(ADD_MEMBER, role, record(name))
+        // all five member rows, empty ones too: the applicant rows sit below them (tob_partydetails_addapplicant
+        // places and sizes its list from the row count less five)
+        val members = party.members.toList()
+        for (seat in 0 until TobGroup.MAX_SIZE) script(ADD_MEMBER, role, members.getOrNull(seat)?.let(::record) ?: EMPTY_ROW)
         for (name in applicants) script(ADD_APPLICANT, record(name))
         val entry = online(party.leader)?.let(raids::isEntry) == true
         script(FINALISE, role, party.preferredSize, party.preferredLevel, if (entry) MODE_ENTRY else MODE_NORMAL)
@@ -301,7 +300,7 @@ constructor(
 
     /** Gear up: the team's bot seats spawn by the leader in their kit and fall in behind them (replacing any already out). */
     private fun gearUp(party: TobParty, leader: Player): String? {
-        val spawn = raids.gearUp ?: return "The Theatre isn't ready."
+        val spawn = raids.gearUp ?: return "Not available yet."
         dismiss(party.leader)
         if (party.group.bots.isEmpty()) return "Everyone's a person: there are no bots to gear up."
         val line = spawn(party.group, leader.coords) ?: return "There's no room for the bots right now."
@@ -317,7 +316,7 @@ constructor(
     }
 
     private fun dismiss(leader: String) {
-        for (bot in raids.followers.remove(leader) ?: return) bots.remove(bot)
+        for (bot in raids.followers.remove(leader) ?: return) raids.bots?.remove(bot)
     }
 
     private fun tell(party: TobParty, text: String) {
@@ -337,7 +336,6 @@ constructor(
                 if (leads) add("Freezers' spellbook")
                 if (leads) add("Team setups")
                 if (leads) add("Gear up the team")
-                if (leads) add("Start at Maiden")
                 add("Done")
             }
             val picked = options[menu("Build Team", *options.toTypedArray())]
@@ -349,7 +347,6 @@ constructor(
                 picked == "Freezers' spellbook" -> chooseBook(party)
                 picked == "Team setups" -> teamSetups(party)
                 picked == "Gear up the team" -> return gearUp(party, player)?.let { mes(it) } ?: mes("Your team falls in behind you.")
-                picked == "Start at Maiden" -> return start(party, TobRoom.MAIDEN)
                 else -> return
             }
         }
@@ -447,11 +444,6 @@ constructor(
         tell(party, "${player.displayName} loads a team setup: ${summary(team)}. Load Set from any seat at the gear rack.")
     }
 
-    private fun ProtectedAccess.start(party: TobParty, room: TobRoom) {
-        val go = raids.startGroup ?: return mes("The Theatre isn't ready.")
-        go(player, party.group, room, this)?.let { mes(it) }
-    }
-
     companion object {
         private const val LIST = "tob_partylist:list"
         private const val CONTENTS = "tob_partylist:contents"
@@ -460,6 +452,7 @@ constructor(
         private const val LIST_MY_PARTY = 1
         private const val LIST_FILTER = 2
         private const val ADD_LINE = "clientscript.[clientscript,tob_partylist_addline]"
+        private val EMPTY_ROW = List(10) { "" }.joinToString("|")
         private const val ADD_MEMBER = "clientscript.[clientscript,tob_partydetails_addmember]"
         private const val ADD_APPLICANT = "clientscript.[clientscript,tob_partydetails_addapplicant]"
         // tob_partydetails_finalise in osrs-dumps; the cache's names table leaves it unnamed

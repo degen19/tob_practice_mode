@@ -1,0 +1,4 @@
+// RuneLite's script callback, opcode 6599: it pops the event name, posts a ScriptCallbackEvent, and
+// leaves the ints beneath for plugins to rewrite. Declared once per stack shape that camera_zoom uses.
+[command,runelite_zoom_block](int $int0, int $int1, string $event)(int, int)
+[command,runelite_zoom_increment](int $increment, string $event)(int)

@@ -1,7 +1,9 @@
 package org.rsmod.api.npc.hit
 
 import org.rsmod.game.entity.Npc
+import org.rsmod.game.entity.Player
 import org.rsmod.game.hit.Hit
+import org.rsmod.game.hit.HitType
 
 /**
  * Changes a hit's damage on the tick it lands, before it comes off the npc's hitpoints. For rules that
@@ -13,4 +15,7 @@ public fun interface NpcHitLandHook {
 
     /** Whether [hit] heals the npc instead of hurting it (it shows as a heal hitsplat). */
     public fun heals(npc: Npc, hit: Hit): Boolean = false
+
+    /** Whether [player]'s attack of [type] on [npc] gives no combat experience (it can't hurt it, as the npc stands now). */
+    public fun blocksXp(npc: Npc, player: Player, type: HitType): Boolean = false
 }

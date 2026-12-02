@@ -33,6 +33,34 @@ This chat must be linked to the owner's computer (the Claude desktop app). The s
 - Check with `md5sum` that the PC's files match main before and after.
 - Before going live, delete `.data/dev-any-password.flag`.
 
+## Test builds on the owner's PC (no bots, as the UK world)
+
+The sandbox runs out of memory building the public tree, so test it on the owner's PC: `.test\test.bat` there (he
+leaves it open) builds whatever you drop in and runs checks on port 43694, never touching his server.
+
+1. `scripts/pc-test/pack.sh tN` (the public tree of HEAD as `/mnt/user-data/outputs/tN.tgz`).
+2. Commit it to `~/IdeaProjects/OpenRune-Server/.test/trees/tN.tgz`.
+3. On the PC: `printf 'tree=tN\nchecks=smoke barrier\n' > .test/request.txt` (checks are `.test/checks/<name>.mjs`,
+   copies of `scripts/pc-test/checks`).
+4. Read `.test/status.txt` for progress and `.test/result.txt` for PASS/FAIL; the tree's `build.log` and
+   `server.log` are in `.test/trees/tN`.
+
+`.test/game.yml` is his `game.yml` with game-port 43694, link-port 9191, central http-port 8180 and tob-bots true (so `::tob` works for the
+checks; the bots module isn't in the tree either way).
+
+## Releasing the UK world (the public server)
+
+Actions -> "UK - release" (`deploy/uk/README.md`). The owner's rules for releases you start (not ones he starts):
+
+- **Cold fix** (needs a restart, a launcher reopen or a browser refresh): mode `release`. Players get a 15 minute
+  in-game countdown. The message is the reason, e.g. `Fixes Maiden blood spawns`; the server adds the rest and ends it
+  with "- Server Agent".
+- **Hot fix** (live without a restart): mode `hotfix`, message `<X>` (the world says "A hotfix for <X> has been
+  deployed. - Server Agent"). It swaps the changed classes into the running world; when the change can't be swapped
+  (cache, resources, static data, new fields) it says why and changes nothing, and that fix is a `release`.
+- Fetch every branch: the clone's fetch refspec was main-only until 1 Dec, which hid every room push.
+- The owner may write his own messages for fixes he pushes.
+
 ## verzikSim.JS
 
 - **Parity:** Sotetseg, Xarpus and Verzik on the server are ports of its engines. When either side changes a mechanic,
@@ -114,7 +142,13 @@ Keep the shared to-do list in `README.md` current: what's live, what each branch
 - Live (restarted 16:46 EST 30 Nov, cache rebuilt): deploy169 (3eb4021c tomato Reset + 3-2-1 before practice starts).
 - Live (16:46 EST 30 Nov): deploy170 (43d1ddfa tomato Prepot/Toggle deaths/Return to lobby/Gear, Xarpus P3, Verzik P3 idle on 2 hp, Maiden re-arm, quicker Boss spawn; room NPCs survive errors; Vasilias first swing +3 at nearest, Protect from Melee blocks).
 - Live (16:46 EST 30 Nov): deploy171 (dfb5582b tomato Sotetseg Maze: live maze below, path lit, untakeable shark). + deploy172 (9e1331ec ::sethp for the Maze practice), live 16:46. 
-- Live (restarted 18:47 EST 30 Nov): deploy173 (ce565af4 Maiden freeze practice: endless sets, hits take no hitpoints; +173b 4dc5f1d9 next set from P16; +173c 1a4deccc stalls hold movement at Maiden; +173d 116187d9 prepot fills prayer; +173e bf8e6b97 everyone maxed at login; +173f 07eef838 Maiden 4s freeze practice with a bot, stalls no longer walk a ranged attacker in; +173g 1f49d90b 4s: you freeze N1+S2 or S1+N2, bot the rest on cast, full hp at P16). Next is deploy174.
+- Live (restarted 18:47 EST 30 Nov): deploy173 (ce565af4 Maiden freeze practice: endless sets, hits take no hitpoints; +173b 4dc5f1d9 next set from P16; +173c 1a4deccc stalls hold movement at Maiden; +173d 116187d9 prepot fills prayer; +173e bf8e6b97 everyone maxed at login; +173f 07eef838 Maiden 4s freeze practice with a bot, stalls no longer walk a ranged attacker in; +173g 1f49d90b 4s: you freeze N1+S2 or S1+N2, bot the rest on cast, full hp at P16).
+- Live (22:21 EST 30 Nov): deploy174 (40777191 no PvP in the Theatre or lobby; only NPCs whose op2 is Attack can be attacked or splashed; + de06e87b lobby Start takes the leader in).
+- Live (22:47 EST 30 Nov): deploy175 (b8dd3be5 bot code split into content/raids/tob-bots behind TobBotHooks; commands admin-only unless opted in (::discordlink, ::worldtype, ::sethp); gameplay.tob-bots, ON in the PC's game.yml; game.yml dev-mode override, written into the realm row) + deploy176 (faea0ade desk: no Start at Maiden). The 45 files the split moved are in the PC's .data/_to_delete/d175.
+- Live (00:35 EST 1 Dec, cache rebuilt): deploy177 (d65a13cb + eea5ca6c lobby statues per player: each boss is a multi-npc on its own 2-bit varbit, tob_temp_transmit_3 bits 12-23, playing the settle/rise for that player only).
+- Live (01:58 EST 1 Dec, cache rebuilt): deploy178 (2a1a31ab practice settings per player in varbits on varp.tob_practice; party leader's Prepot/Restart room cover the party; tomato solo only; members follow the leader into rooms; + 0adc5606 room-end timer wording). Next is deploy179.
+- Lesson: a cache build that failed to pack new varbits (server-only varp) marked them done in .data/cache/incremental_*; deleting those state files makes the next buildCache pack everything again.
+- UK world (uk.osrstob.com, 81.0.247.178): deploy/uk/ (README has the owner's SSH steps). Runs the public export (no bot code), tob-bots off, dev-mode false. A release purges cache-uk.osrstob.com.
 - Owner 30 Nov 10:51: where his 2D sim and the raid recordings disagree on crabs, follow the recordings (our rules already do).
 - Open for the owner (morning): webs holding early - not reproduced, need a clip with the tick; green ball bounce rule (none recorded); which P2 crabs 'pop'; his character's body type - newer weapons (tome, obligator) have female animations/graphics and ours always plays the male ones; the obligator's normal-attack sounds (recorded 12652@6 + 12653@30 on the female attack; ours plays human_attack) - unsure which stance the recording used.
 - Sweep tools (scratch, not committed): /home/claude/admin/sweep/{ref,diff,side,npcs}.py, tools: or-cache dumpSeqSounds (seq frame sounds -> /tmp/seq_sounds.tsv), WeaponProbe (TOB_WPROBE=1, a bot per supply-chest weapon through the real click handlers), SEQLOG/SPOTLOG/SOUNDLOG/HITLOG in admin/proj/projlog2.patch. Frame sounds of an animation are the client's: never send them from the server.

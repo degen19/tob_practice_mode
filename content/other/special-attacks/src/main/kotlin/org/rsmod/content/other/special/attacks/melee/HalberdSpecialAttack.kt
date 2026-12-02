@@ -14,7 +14,6 @@ import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.NpcList
 import org.rsmod.game.entity.PathingEntity
 import org.rsmod.game.entity.Player
-import org.rsmod.game.interact.InteractionOp
 import org.rsmod.game.map.CardinalDirection
 import org.rsmod.game.map.Direction
 import org.rsmod.game.map.translate
@@ -107,7 +106,7 @@ constructor(private val worldRepo: WorldRepository, private val npcList: NpcList
                 if (npc === target || npc.size != 1 || !npc.isValidTarget()) {
                     continue
                 }
-                if (!npc.visType.hasOp(InteractionOp.Op2.slot)) {
+                if (!npc.visType.hasAttackOp()) {
                     continue
                 }
                 if (npc.coords.level != anchor.level || npc.coords.chebyshevDistance(anchor) > 1) {

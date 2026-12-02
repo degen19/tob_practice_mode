@@ -31,7 +31,7 @@ import org.rsmod.routefinder.collision.CollisionFlagMap
  * One Bloat room: his walk, turns, speed, downs, stomp, hands and flies, run on the server tick
  * (ported from verzikSim engine/bloat.js `runBloat`). [tick] runs in the world step, before the
  * NPCs and players move, so it sees everyone where they stood at the end of the last tick - as the
- * game does (NPCs act before players). Hits on him are halved by [BloatHitLand] unless he is on one
+ * game does (NPCs act before players). Hits on him are halved ([land]) unless he is on one
  * of the 32 full-damage ticks of a down.
  *
  * He walks the loop from the moment the room is built; tick 0 (the room's start) is the first tick
@@ -516,4 +516,9 @@ class BloatRoom(
                 "spotanim.tob_bloat_falling_flesh4",
             )
     }
+}
+
+/** A teammate in a Bloat room. */
+class RoomBot(val player: Player) {
+    var clickedBarrier = false
 }

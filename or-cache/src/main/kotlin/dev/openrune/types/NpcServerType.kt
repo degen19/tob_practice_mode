@@ -100,6 +100,9 @@ data class NpcServerType(
         return text.isNotBlank()
     }
 
+    /** Attackable: its second op is Attack. An NPC using that slot for something else (Talk-to, Return) isn't. */
+    fun hasAttackOp(): Boolean = actions.getOpOrNull(1).equals("Attack", ignoreCase = true)
+
     fun isType(other: String): Boolean = id == other.asRSCM(RSCMType.NPC)
 
     fun isContentType(content: String): Boolean = contentGroup == content.asRSCM(RSCMType.CONTENT)

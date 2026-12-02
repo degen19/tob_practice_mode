@@ -103,6 +103,11 @@ If OpenRS2 is unreachable from your workspace, tell the owner. The Admin has a w
 
 ## The shared to-do list
 
+- **Shipped 1 Dec (UK 19:51Z):** Maiden's tomato stat drain off, lobby npcs stand still, Return to lobby with a ranged or
+  magic weapon on, no room books, party board applicants. Launcher 1.0.3: RuneLite's script overlays always apply
+  (Spellbook reordering, Key Remapping). Still open: Mr. Mordaut's double Switch mode; the party window updating
+  live; Queued: Nylo split timing to Blert's (kill -> split 7, timed-out big splits at 55; e1 commit on main), for
+  Nyloer's split labels.
 - **Barriers and the "ready to fight?" prompt, every room (the owner, 29 Nov; the lobby agent, who owns
   `SoloRaidScript.kt` / `SoloBarrier`, with each room agent for their crew's entry tick).** References in
   `docs/team/refs/` (real game): `real_bloat_entry.mp4`, `real_verzik_entry.mp4`, `real_ready_prompt.png`,

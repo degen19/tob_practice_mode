@@ -62,6 +62,9 @@ public data class GameplayConfig(
     val gravestones: GravestonesYaml = GravestonesYaml(),
     @JsonProperty("bots-enabled")
     val botsEnabled: Boolean = true,
+    /** The Theatre's bots (bot teams, watching, bots filling a party, the bot sims): off unless a world turns them on. */
+    @JsonProperty("tob-bots")
+    val tobBots: Boolean = false,
     @JsonProperty("run-energy") val runEnergy: RunEnergyYaml = RunEnergyYaml(),
     @JsonProperty("farming-growth-rate") val farmingGrowthRate: Int = 1,
 )
@@ -103,6 +106,8 @@ public data class ServerConfig(
     val gameplay: GameplayConfig = GameplayConfig(),
     val database: GameDatabaseYaml? = null,
     val central: OpenRuneCentralGameConfig? = null,
+    /** Overrides the realm's dev mode (admin on every login) when set: a public world sets false. */
+    @JsonProperty("dev-mode") val devMode: Boolean? = null,
     @JsonProperty("login-timing-logs") val loginTimingLogs: Boolean = false,
     @JsonProperty("social-pm-trace-logs") val socialPmTraceLogs: Boolean = false,
 )

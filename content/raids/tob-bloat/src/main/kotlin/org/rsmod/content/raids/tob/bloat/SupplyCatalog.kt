@@ -154,6 +154,8 @@ object SupplyCatalog {
             "obj.saturated_heart",
             "obj.antivenom+4",
             "obj.4doseprayerrestore",
+            "obj.sanfew_salve_4_dose",
+            "obj.cup_guthix_rest_4",
             "obj.shark",
             "obj.anglerfish",
             "obj.mantaray",
@@ -162,6 +164,7 @@ object SupplyCatalog {
             "obj.hundred_dwarf_hot_rockcake",
             "obj.vial_empty",
             "obj.slug2_crystal_ball",
+            "obj.ds2_orb",
             "obj.rotten_potato",
             "obj.rotten_tomato",
         )
@@ -176,7 +179,7 @@ object SupplyCatalog {
         )
 
     /** Shown greyed out with a no-entry mark, and not handed out yet. */
-    private val NOT_YET_AVAILABLE = setOf("obj.hundred_dwarf_hot_rockcake")
+    private val NOT_YET_AVAILABLE = setOf("obj.hundred_dwarf_hot_rockcake", "obj.ds2_orb")
 
     private val lists: Map<Tab, List<ItemServerType>> by lazy { build() }
 

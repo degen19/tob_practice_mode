@@ -69,6 +69,8 @@ interface Status {
                 frame.setContentPane(panel);
                 frame.setPreferredSize(new Dimension(420, 110));
                 frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+                java.net.URL icon = Status.class.getResource("icon.png");
+                if (icon != null) frame.setIconImage(new javax.swing.ImageIcon(icon).getImage());
                 frame.pack();
                 frame.setLocationRelativeTo(null);
                 frame.setVisible(true);
