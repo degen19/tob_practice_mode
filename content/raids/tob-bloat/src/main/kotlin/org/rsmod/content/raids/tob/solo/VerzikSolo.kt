@@ -613,9 +613,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     /**
      * Her lightning, as it reaches each player (the owner): it jumps on to another player within [ZAP_BOUNCE_RANGE]
-     * tiles, 7 to whoever it jumps from; back to the one it just came from, or once it has jumped as many times as
-     * there are players, it hits whoever it reaches for full; with nobody to jump to, full on the one it's on. A jump
-     * whose line crosses her hurts her 20-25 as it lands.
+     * tiles, 7 to whoever it jumps from, back to the one it just came from only if there's no one else; back there, or
+     * once it has jumped as many times as there are players, it hits whoever it reaches for full; with nobody to jump
+     * to, full on the one it's on. A jump whose line crosses her hurts her 20-25 as it lands.
      */
     private fun sparksTick(v: Npc) {
         val due = sparks.filter { it.at <= t }
@@ -627,9 +627,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             q.spotanim(ZAP_SHOCK)
             sound(ZAP_SOUND, real(q.coords), P2_SOUND_RADIUS)
             val at = real(q.coords)
-            val next =
-                here.filter { it !== q && real(it.coords).let { c -> max(abs(c.x - at.x), abs(c.z - at.z)) <= ZAP_BOUNCE_RANGE } }
-                    .randomOrNull()
+            val near = here.filter { it !== q && real(it.coords).let { c -> max(abs(c.x - at.x), abs(c.z - at.z)) <= ZAP_BOUNCE_RANGE } }
+            val next = near.filter { it !== s.from }.randomOrNull() ?: near.randomOrNull()
             if (s.back || s.hops >= here.size || next == null) {
                 val roll = if (here.size <= 1) rand(ZAP_SOLO_MIN, ZAP_SOLO_MAX) else rand(0, ZAP_MAX)
                 val boots = q.worn[FEET_SLOT]?.id == INSULATED_BOOTS.asRSCM(RSCMType.OBJ)
