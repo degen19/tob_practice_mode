@@ -7,3 +7,7 @@
 45618	[clientscript,tob_nylo_count_set]
 45621	[clientscript,tob_nylo_count_toggle]
 45624	[clientscript,tob_instance_timer_init]
+45627	[clientscript,tob_hud_spectator_ops]
+45630	[clientscript,tob_pov_cursor]
+45633	[clientscript,tob_pov_cursor_step]
+45636	[clientscript,tob_pov_cursor_clear]
