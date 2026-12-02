@@ -1,6 +1,6 @@
-// A 4-tick weapon attacking, then Spellbook Swap on an attack tick: that tick's swing still goes off and the next comes
-// 4 ticks after it, the stall ending as the weapon's timer does (the owner's clip: a click with the claws on 1, the next
-// swing on 1).
+// A 4-tick weapon attacking, then Spellbook Swap clicked as the swing shows (the server has it the tick after): stalled
+// for 3, and the next swing comes 4 ticks after the last, the stall ending as the weapon's timer does (the owner: claws
+// on 1 and SBS clicked, stalled 2-4, claws again on 5).
 import { connect, report, wait } from "./lib.mjs";
 const client = await connect(process.argv[2], "sbsattack");
 const RUNES = [9075, 555, 554, 557, 556, 564, 563, 561];
@@ -33,8 +33,8 @@ while (Date.now() - start < 14000) {
         ticks.push({ c, seq: +s[2], delayed: s[3] === "true" });
         const seqs = ticks.filter((t) => t.seq !== 65535 && t.seq !== -1);
         const attacks = seqs.filter((t) => t.seq === seqs[0].seq);
-        // the line for tick c arrives as c+1 starts: sent now, the click lands on the next attack tick
-        if (cast < 0 && attacks.length >= 2 && attacks.length < 4 && c === attacks[attacks.length - 1].c + 3) {
+        // the line for tick c arrives as c+1 starts: sent as a swing shows, the click is the server's next tick
+        if (cast < 0 && attacks.length >= 2 && attacks.length < 4 && c === attacks[attacks.length - 1].c) {
             client.ifButtonX(sbs, 65535, 65535, 3);
             cast = c + 1;
         }
@@ -43,6 +43,6 @@ while (Date.now() - start < 14000) {
 const swings = ticks.filter((t) => t.seq !== 65535 && t.seq !== -1).map((t) => `${t.c}:${t.seq}`);
 const swing = ticks.find((t) => t.seq !== 65535 && t.seq !== -1)?.seq;
 const at = (c) => ticks.find((t) => t.c === c);
-const ok = cast > 0 && at(cast)?.seq === swing && at(cast + 4)?.seq === swing && [1, 2, 3].every((i) => at(cast + i)?.seq !== swing);
-report("sbs on an attack tick: that swing and the next 4 ticks later", ok, `cast on tick ${cast}; seqs ${swings.join(" ")}; delayed ${ticks.filter((t) => t.delayed).map((t) => t.c).join(",")}`);
+const ok = cast > 0 && at(cast - 1)?.seq === swing && at(cast + 3)?.seq === swing && [0, 1, 2].every((i) => at(cast + i)?.seq !== swing);
+report("sbs clicked as a swing shows: the next swing 4 ticks after it", ok, `cast on tick ${cast}; seqs ${swings.join(" ")}; delayed ${ticks.filter((t) => t.delayed).map((t) => t.c).join(",")}`);
 process.exit(0);

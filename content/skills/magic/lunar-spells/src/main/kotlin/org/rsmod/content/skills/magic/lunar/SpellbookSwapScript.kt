@@ -69,7 +69,7 @@ constructor(
         }
         player.stall(SHORT_STALL)
         // no delay here: the cast tick's own action (a swing already due) still goes off; the book changes as the stall ends
-        queues.add(SHORT_STALL + 1) {
+        queues.add(SHORT_STALL) {
             if (caster.isSlotAssigned && swappedAt[caster] == stamp) {
                 books.setSpellbook(caster, book)
                 caster.swapBook = 1

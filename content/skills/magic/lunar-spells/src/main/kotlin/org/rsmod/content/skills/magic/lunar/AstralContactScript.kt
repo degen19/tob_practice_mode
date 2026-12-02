@@ -67,7 +67,7 @@ constructor(
         player.stall(CONTACT_STALL, holdPath = false)
         // no delay here, so the cast tick's own action still goes off; the chat opens as the stall ends
         val p = player
-        queues.add(CONTACT_STALL + 1) {
+        queues.add(CONTACT_STALL) {
             if (p.isSlotAssigned) {
                 launcher.launchLenient(p) { startDialogue { chatNpcSpecific(contact.title, contact.head, mesanims.neutral, contact.line) } }
             }
