@@ -60,6 +60,9 @@
 3	G	25	-1	w25EBG	1	37	24	Tome
 3	G	26	-1	w26WBG	1	26	24	Tome
 3	M	22	-1	oldSsM(-1)	1	31	19	Scythe
+3	M	20	-1	w20EBM	8	36	25	Scythe
+3	M	25	-1	oldEBM(-1)	-1	37	24	Scythe
+3	M	26	-1	oldWBM(-1)	0	27	24	Scythe
 3	R	22	-1	w22WBM	6	27	24	Crossbows
 3	R	23	-1	w23SBR	1	31	19	Tbow
 3	R	24	-1	oldWsG(-1)	-2	26	24	Crossbows
