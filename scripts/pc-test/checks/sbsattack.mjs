@@ -30,9 +30,10 @@ while (Date.now() - start < 14000) {
         if (!s) continue;
         const c = +s[1];
         ticks.push({ c, seq: +s[2], delayed: s[3] === "true" });
-        const attacks = ticks.filter((t) => t.seq !== 65535 && t.seq !== -1);
+        const seqs = ticks.filter((t) => t.seq !== 65535 && t.seq !== -1);
+        const attacks = seqs.filter((t) => t.seq === seqs[0].seq);
         // the line for tick c arrives as c+1 starts: sent now, the click lands on the next attack tick
-        if (cast < 0 && attacks.length >= 2 && c === attacks[attacks.length - 1].c + 3) {
+        if (cast < 0 && attacks.length >= 2 && attacks.length < 4 && c === attacks[attacks.length - 1].c + 3) {
             client.ifButtonX(sbs, 65535, 65535, 3);
             cast = c + 1;
         }
