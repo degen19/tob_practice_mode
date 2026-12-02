@@ -1,6 +1,7 @@
 package tob.launcher;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -128,26 +129,9 @@ class PatchesTest {
     }
 
     @Test
-    void scriptOverlaysAreAppliedWhateverTheCacheHash() throws Exception {
-        byte[] bytes = classWith("vs", "bc", m -> {
-            m.visitLdcInsn("expected");
-            m.visitLdcInsn("actual");
-            m.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/lang/String", "equals", "(Ljava/lang/Object;)Z", false);
-            m.visitInsn(Opcodes.POP);
-            ldc(m, "Mismatch in overlaid cache archive hash for {}/{}: {} != {}");
-        });
-        List<Patches.Hit> hits = new ArrayList<>();
-        byte[] patched = patches.transform(bytes, hits);
-        assertEquals(List.of(new Patches.Hit(Patches.Kind.SCRIPT_OVERLAYS, "vs", "bc")), hits);
-        ClassNode node = new ClassNode();
-        new ClassReader(patched).accept(node, 0);
-        MethodNode method = node.methods.stream().filter(m -> m.name.equals("bc")).findFirst().orElseThrow();
-        List<Integer> ops = new ArrayList<>();
-        for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
-            if (insn.getOpcode() >= 0) ops.add(insn.getOpcode());
-        }
-        assertEquals(List.of(Opcodes.LDC, Opcodes.LDC, Opcodes.POP2, Opcodes.ICONST_1, Opcodes.POP), ops.subList(0, 5));
-        assertNull(patches.transform(classWith("aa", "x", m -> ldc(m, "Replacing archive {}/{}")), new ArrayList<>()));
+    void scriptOverlaysAreLeftToRuneLite() {
+        byte[] bytes = classWith("vs", "bc", m -> ldc(m, "Mismatch in overlaid cache archive hash for {}/{}: {} != {}"));
+        assertNull(patches.transform(bytes, new ArrayList<>()));
     }
 
     @Test
@@ -158,6 +142,20 @@ class PatchesTest {
     private static void ldc(MethodVisitor m, String value) {
         m.visitLdcInsn(value);
         m.visitInsn(Opcodes.POP);
+    }
+
+    @Test
+    void defaultWorldNeverChangesOrSavesTheWorld() {
+        byte[] bytes = classWith(Patches.DEFAULT_WORLD, "applyWorld", m -> ldc(m, "changeWorld"));
+        bytes = addMethod(bytes, "onWorldChanged", m -> ldc(m, "lastWorld"));
+        bytes = addMethod(bytes, "startUp", m -> ldc(m, "keep"));
+        List<Patches.Hit> hits = new ArrayList<>();
+        byte[] patched = patches.transform(bytes, hits);
+        assertEquals(List.of(), strings(patched, "applyWorld"));
+        assertEquals(List.of(), strings(patched, "onWorldChanged"));
+        assertEquals(List.of("keep"), strings(patched, "startUp"));
+        assertEquals(2, hits.stream().filter(h -> h.kind() == Patches.Kind.DEFAULT_WORLD).count());
+        assertTrue(Agent.isCandidate(Patches.DEFAULT_WORLD, bytes));
     }
 
     private static byte[] classWith(String name, String method, Consumer<MethodVisitor> body) {
