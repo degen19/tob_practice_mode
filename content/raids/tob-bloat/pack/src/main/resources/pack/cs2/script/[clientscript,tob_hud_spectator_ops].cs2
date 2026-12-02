@@ -1,0 +1,8 @@
+// A spectator's party orbs: Watch sees the raid through that member's eyes (the server answers the op).
+[clientscript,tob_hud_spectator_ops]
+if_setop(1, "Watch", tob_hud:0_container);
+if_setop(1, "Watch", tob_hud:1_container);
+if_setop(1, "Watch", tob_hud:2_container);
+if_setop(1, "Watch", tob_hud:3_container);
+if_setop(1, "Watch", tob_hud:4_container);
+if_setop(1, "Exit", tob_hud:spectator_exit);

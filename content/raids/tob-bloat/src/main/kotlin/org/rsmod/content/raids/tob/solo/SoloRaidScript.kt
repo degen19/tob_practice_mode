@@ -102,6 +102,21 @@ constructor(
         org.rsmod.api.player.SpectatorGate.spectating = { p -> raids.spectating(p) != null }
         val barrierId = BARRIER.asRSCM(RSCMType.LOC)
         org.rsmod.api.player.SpectatorGate.locAllowed = { _, id -> id == barrierId }
+        val ownTabs = POV_BLOCKED_TABS.map { it.asRSCM(RSCMType.INTERFACE) }.toSet()
+        org.rsmod.api.player.SpectatorGate.ifAllowed = { p, id -> SpectatorPov.watching(p) == null || id !in ownTabs }
+        for ((i, orb) in TobHud.ORB_BUTTONS.withIndex()) {
+            onIfOverlayButton(orb) {
+                val room = raids.spectating(player) ?: return@onIfOverlayButton
+                val member = (listOf(room.owner) + room.helpers).getOrNull(i) ?: return@onIfOverlayButton
+                if (SpectatorPov.watching(player) === member) {
+                    SpectatorPov.stop(player)
+                    mes("You look around on your own again.")
+                } else {
+                    SpectatorPov.start(player, member)
+                }
+            }
+        }
+        onIfOverlayButton(TobHud.SPECTATOR_EXIT) { raids.sendSpectatorHome?.invoke(player, "You stop spectating.") }
         onCommand("spectate") {
             desc = "Spectate a player's raid unseen - ::spectate name (no name: stop)"
             cheat {
@@ -362,6 +377,7 @@ constructor(
         player.npcViewDistance = VIEW_DISTANCE
         player.playerViewDistance = VIEW_DISTANCE
         TobHud.open(player, d.eventBus)
+        TobHud.spectatorOps(player)
         val dest = room.at(room.entry)
         if (access != null) access.telejump(dest, TeleportType.Exempt) else protectedAccess.launch(player) { telejump(dest, TeleportType.Exempt) }
         player.mes("You're spectating ${room.owner.displayName}'s party at ${room.id.label}: nobody sees you and nothing you do touches the raid. The potato's Return to lobby ends it.")
@@ -378,6 +394,7 @@ constructor(
 
     /** [player] stops spectating [room] (they stay where they stand: the caller moves them). */
     private fun dropSpectator(player: Player, room: SoloRoom) {
+        SpectatorPov.stop(player)
         room.spectators -= player
         room.watchers -= player
         if (player.isSlotAssigned) {
@@ -442,6 +459,10 @@ constructor(
                     continue
                 }
                 room.tick()
+                if (room.spectators.isNotEmpty()) {
+                    val members = listOf(room.owner) + room.helpers
+                    for (s in room.spectators.toList()) SpectatorPov.tick(s, members)
+                }
                 if (raids.bots?.tick(room) == true) continue
                 val p = room.player() ?: continue
                 if (room.cleared && room.id.onLine(room.real(p.coords)) && raids.lineTicks.putIfAbsent(p.username, d.mapClock.cycle - 1) == null) {
@@ -547,6 +568,9 @@ constructor(
                 "npc.tob_xarpus_static", "npc.tob_xarpus_feeding", "npc.tob_verzik_phase2_armourednylocas")
         val EXIT = CoordGrid(3676, 3219, 0)
         const val BARRIER = "loc.tob_arena_barrier"
+
+        /** A spectator watching someone has their tabs showing that player's: clicks on them aren't handled. */
+        val POV_BLOCKED_TABS = listOf("interface.inventory", "interface.wornitems", "interface.magic_spellbook", "interface.prayerbook")
         const val PASSAGE = "loc.tob_dungeon_walkway_exit_clickbox"
         const val PASSAGE_CROSS = 2
         const val PASSAGE_FADE_TICKS = 2

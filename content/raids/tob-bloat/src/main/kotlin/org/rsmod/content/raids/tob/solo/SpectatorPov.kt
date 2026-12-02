@@ -1,0 +1,79 @@
+package org.rsmod.content.raids.tob.solo
+
+import dev.openrune.ServerCacheManager
+import dev.openrune.rscm.RSCM.asRSCM
+import dev.openrune.rscm.RSCMType
+import dev.openrune.types.varp.baseVar
+import dev.openrune.types.varp.bits
+import net.rsprot.protocol.game.outgoing.camera.CamTargetV4
+import org.rsmod.annotations.InternalApi
+import org.rsmod.api.player.output.Camera
+import org.rsmod.api.player.output.UpdateInventory
+import org.rsmod.api.player.output.UpdateStat
+import org.rsmod.api.player.output.VarpSync
+import org.rsmod.api.player.output.mes
+import org.rsmod.game.entity.Player
+import org.rsmod.utils.bits.withBits
+
+/**
+ * A spectator seeing the raid through one party member's eyes (their orb, top left): the camera follows them, and the
+ * spectator's own tabs show theirs - inventory, worn items, spellbook, active prayers, Hitpoints and Prayer - as they
+ * change. Only the spectator's client is told: nothing of theirs (or the watched player's) is changed on the server,
+ * and it all goes back to the spectator's own when they stop.
+ */
+object SpectatorPov {
+    private class View(val target: Player) {
+        val sent = HashMap<String, Int>()
+    }
+
+    private val views = java.util.WeakHashMap<Player, View>()
+
+    fun watching(spectator: Player): Player? = views[spectator]?.target
+
+    fun start(spectator: Player, target: Player) {
+        stop(spectator)
+        views[spectator] = View(target)
+        Camera.camTarget(spectator, CamTargetV4.PlayerCamTarget(target.slotId))
+        spectator.mes("You watch through ${target.displayName}'s eyes: your tabs show theirs. Click their orb again to look around on your own.")
+    }
+
+    /** Back to the spectator's own camera and tabs. */
+    @OptIn(InternalApi::class)
+    fun stop(spectator: Player) {
+        views.remove(spectator) ?: return
+        if (!spectator.isSlotAssigned) return
+        Camera.camTarget(spectator, CamTargetV4.PlayerCamTarget(spectator.slotId))
+        UpdateInventory.updateInvFull(spectator, spectator.inv)
+        UpdateInventory.updateInvFull(spectator, spectator.worn)
+        for (stat in STATS) spectator.markStatUpdate(stat)
+        for (varbit in VARBITS) {
+            val type = ServerCacheManager.getVarbit(varbit.asRSCM(RSCMType.VARBIT)) ?: continue
+            VarpSync.writeVarp(spectator, type.baseVar, spectator.vars[type.baseVar])
+        }
+    }
+
+    /** Each tick: the camera kept on them, and anything of theirs that changed sent on. */
+    fun tick(spectator: Player, party: List<Player>) {
+        val view = views[spectator] ?: return
+        val target = view.target
+        if (!target.isSlotAssigned || target !in party) return stop(spectator)
+        if (view.sent.put("cam", target.slotId) != target.slotId) Camera.camTarget(spectator, CamTargetV4.PlayerCamTarget(target.slotId))
+        if (view.sent.put("inv", target.inv.objs.contentHashCode()) != target.inv.objs.contentHashCode()) UpdateInventory.updateInvFull(spectator, target.inv)
+        if (view.sent.put("worn", target.worn.objs.contentHashCode()) != target.worn.objs.contentHashCode()) UpdateInventory.updateInvFull(spectator, target.worn)
+        for (stat in STATS) {
+            val level = target.statMap.getCurrentLevel(stat).toInt()
+            if (view.sent.put(stat, level) == level) continue
+            val type = ServerCacheManager.getStats(stat.asRSCM(RSCMType.STAT)) ?: continue
+            UpdateStat.update(spectator, type, target.statMap.getXP(stat), level, level)
+        }
+        for (varbit in VARBITS) {
+            val type = ServerCacheManager.getVarbit(varbit.asRSCM(RSCMType.VARBIT)) ?: continue
+            val theirs = target.vars[type]
+            if (view.sent.put(varbit, theirs) == theirs) continue
+            VarpSync.writeVarp(spectator, type.baseVar, spectator.vars[type.baseVar].withBits(type.bits, theirs))
+        }
+    }
+
+    private val STATS = listOf("stat.hitpoints", "stat.prayer")
+    private val VARBITS = listOf("varbit.spellbook", "varbit.prayer_allactive")
+}

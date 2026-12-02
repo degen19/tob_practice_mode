@@ -13,4 +13,7 @@ public object SpectatorGate {
 
     /** Set by the raids: the locs a spectator may still use (a room's barrier, to walk through it). */
     @Volatile public var locAllowed: (Player, Int) -> Boolean = { _, _ -> false }
+
+    /** Set by the raids: whether a spectator's click on interface [Int] is handled (their tabs may show someone else's). */
+    @Volatile public var ifAllowed: (Player, Int) -> Boolean = { _, _ -> true }
 }
