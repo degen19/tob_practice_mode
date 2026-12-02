@@ -53,6 +53,7 @@ object SpectatorPov {
     }
 
     /** Each tick: the camera kept on them, and anything of theirs that changed sent on. */
+    @OptIn(InternalApi::class)
     fun tick(spectator: Player, party: List<Player>) {
         val view = views[spectator] ?: return
         val target = view.target
