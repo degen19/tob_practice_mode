@@ -161,6 +161,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         redCrabs.clear()
         redHeals.clear()
         urns.clear()
+        sparks.clear()
         p2Killed = false
         redBorn.clear()
         redHome.clear()
@@ -525,6 +526,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (practiceHold) return
         athanatosTick(v)
         redsTick(v)
+        sparksTick(v)
         if (party().isEmpty()) return
         if (!reds && v.hitpoints * 100 <= p2Hp * REDS_PCT) {
             reds = true
@@ -602,14 +604,78 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         // Blert's solos: its hit shows 2 ticks after her attack (122 of 236), as the spark arrives
         val ticks = p2Ticks(center(v), real(p.coords))
         val lands = proj("spotanim.verzik_phase2_lightning", v, p, delay = P2_LAUNCH, speed = 0, offset = ticks * 30 - P2_LAUNCH, startHeight = P2_START_HEIGHT, endHeight = 96, angle = 12, progress = P2_START_OFFSET)
-        later(lands + 1) {
-            val q = p.takeIf { it in party() } ?: return@later
-            val roll = if (alivePlayers() <= 1) rand(ZAP_SOLO_MIN, ZAP_SOLO_MAX) else rand(0, ZAP_MAX)
-            val boots = q.worn[FEET_SLOT]?.id == INSULATED_BOOTS.asRSCM(RSCMType.OBJ)
-            hurt(q, if (boots) roll * (100 - ZAP_BOOTS_PERCENT) / 100 else roll, source = v)
+        sparks += Spark(t + lands, p, null, 0, back = false)
+    }
+
+    private class Spark(val at: Int, val on: Player, val from: Player?, val hops: Int, val back: Boolean)
+
+    private val sparks = ArrayList<Spark>()
+
+    /**
+     * Her lightning, as it reaches each player (the owner): it jumps on to another player within [ZAP_BOUNCE_RANGE]
+     * tiles, 7 to whoever it jumps from; back to the one it just came from, or once it has jumped as many times as
+     * there are players, it hits whoever it reaches for full; with nobody to jump to, full on the one it's on. A jump
+     * whose line crosses her hurts her 20-25 as it lands.
+     */
+    private fun sparksTick(v: Npc) {
+        val due = sparks.filter { it.at <= t }
+        if (due.isEmpty()) return
+        sparks.removeAll(due)
+        val here = party()
+        for (s in due) {
+            val q = s.on.takeIf { it in here } ?: continue
             q.spotanim(ZAP_SHOCK)
             sound(ZAP_SOUND, real(q.coords), P2_SOUND_RADIUS)
+            val at = real(q.coords)
+            val next =
+                here.filter { it !== q && real(it.coords).let { c -> max(abs(c.x - at.x), abs(c.z - at.z)) <= ZAP_BOUNCE_RANGE } }
+                    .randomOrNull()
+            if (s.back || s.hops >= here.size || next == null) {
+                val roll = if (here.size <= 1) rand(ZAP_SOLO_MIN, ZAP_SOLO_MAX) else rand(0, ZAP_MAX)
+                val boots = q.worn[FEET_SLOT]?.id == INSULATED_BOOTS.asRSCM(RSCMType.OBJ)
+                hurt(q, if (boots) roll * (100 - ZAP_BOOTS_PERCENT) / 100 else roll, source = v)
+                continue
+            }
+            hurt(q, ZAP_BOUNCE_HIT, source = v)
+            val to = real(next.coords)
+            val ticks = p2Ticks(at, to)
+            d.worldRepo.projAnim(
+                ProjAnim(
+                    spotanim = "spotanim.verzik_phase2_lightning".asRSCM(RSCMType.SPOTANIM),
+                    startHeight = 96,
+                    endHeight = 96,
+                    startTime = 0,
+                    endTime = ticks * 30,
+                    angle = 12,
+                    progress = 0,
+                    sourceIndex = 0,
+                    targetIndex = -(next.slotId + 1),
+                    startCoord = q.coords,
+                    endCoord = next.coords,
+                ),
+            )
+            val through = crosses(v, at, to)
+            sparks += Spark(t + ticks, next, q, s.hops + 1, back = next === s.from)
+            if (through) later(ticks + 1) { if (verzik === v && phase == 2) hurtVerzik(v, rand(ZAP_THROUGH_MIN, ZAP_THROUGH_MAX)) }
         }
+    }
+
+    /** Whether the straight line between two tiles passes over [v]. */
+    private fun crosses(v: Npc, a: CoordGrid, b: CoordGrid): Boolean {
+        val vr = real(v.coords)
+        val steps = max(abs(b.x - a.x), abs(b.z - a.z))
+        for (i in 0..steps) {
+            val x = a.x + Math.round((b.x - a.x) * i / steps.toDouble().coerceAtLeast(1.0)).toInt()
+            val z = a.z + Math.round((b.z - a.z) * i / steps.toDouble().coerceAtLeast(1.0)).toInt()
+            if (x in vr.x until vr.x + v.size && z in vr.z until vr.z + v.size) return true
+        }
+        return false
+    }
+
+    private fun hurtVerzik(v: Npc, dmg: Int) {
+        v.hitpoints = (v.hitpoints - dmg).coerceAtLeast(1)
+        showDamage(v, dmg, v.hitpoints, p2Hp)
+        hud()
     }
 
     private fun bounce(v: Npc, p: Player, under: Boolean) {
@@ -1538,10 +1604,11 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val P3_HP = 2625
 
         /**
-         * The raid recordings: her first clap 18 ticks after her P1 form appears (8 of 8). She changes as you answer,
-         * mid-tick, and the room's tick 0 is the next one, so 17.
+         * Her first clap 19 ticks after her P1 form appears (Blert: 198 of 200, the form there on tick 0; verzikSim's
+         * AUTO_QUEUE_FIRST; the owner). She changes as you answer, mid-tick, and the room's tick 0 is the next one, so 18.
+         * (The raid recordings show 18: they list her change of form a tick late; P3's spawn they list on time.)
          */
-        const val P1_FIRST = 17
+        const val P1_FIRST = 18
         const val P1_EVERY = 14
         const val P1_MAX = 137
         const val P1_MELEE_CAP = 10
@@ -1569,6 +1636,10 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
          * things that scale to a solo). Insulated boots take 40% off either (the wiki: unless it passes through her).
          */
         const val ZAP_MAX = 48
+        const val ZAP_BOUNCE_RANGE = 10
+        const val ZAP_BOUNCE_HIT = 7
+        const val ZAP_THROUGH_MIN = 20
+        const val ZAP_THROUGH_MAX = 25
         const val ZAP_SOLO_MIN = 11
         const val ZAP_SOLO_MAX = 14
         const val ZAP_BOOTS_PERCENT = 40
