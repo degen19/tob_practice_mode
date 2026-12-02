@@ -459,7 +459,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             val s = it.next()
             if (t >= s.until) {
                 it.remove()
-                if (chance(if (s.stoodOn) 0.2 else 0.1)) {
+                if ((!tomatoPractice || spawns.size < PRACTICE_MAX_SPAWNS) && chance(if (s.stoodOn) 0.2 else 0.1)) {
                     val n = spawn(BLOOD_SPAWN, s.tile, hp(spawnHp))
                     spawns += Spawn(n)
                 }
@@ -491,8 +491,11 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             bled += minOf(dealt, hpBefore)
             healNpc(maiden, minOf(dealt, hpBefore))
         }
-        p.statSub("stat.prayer", constant = dmg / 2 + 1, percent = 0)
+        if (!tomatoPractice) p.statSub("stat.prayer", constant = dmg / 2 + 1, percent = 0)
     }
+
+    /** The freeze practice holds prayer: nothing drains it while you're in her room. */
+    override fun holdsPrayer(p: Player): Boolean = tomatoPractice
 
     private fun bloodSpawns() {
         val it = spawns.iterator()
@@ -656,6 +659,8 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val THROW_COOLDOWN = 2
         const val BASE_MAX = 36.5
         const val PER_LEAK = 3.5
+        /** The freeze practice keeps at most this many blood spawns up at once. */
+        const val PRACTICE_MAX_SPAWNS = 2
         const val BLOOD_BASE = 10
         const val BLOOD_PER_LEAK = 2
         const val SPLAT_TICKS = 10

@@ -40,7 +40,7 @@ constructor(private val repo: PrayerRepository, private val bonuses: WornBonuses
             throw IllegalStateException("Prayer drain timer should have been manually cleared.")
         }
 
-        if (PracticeSettings.infinitePrayer(this)) return
+        if (PracticeSettings.infinitePrayer(this) || PracticeSettings.prayerHeld(this)) return
 
         if (prayerLvl == 0) {
             triggerPrayerDepletion()

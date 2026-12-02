@@ -15,6 +15,9 @@ public object PracticeSettings {
     /** Test runs (`TOB_NODEATH` and the bot harnesses): everyone as if they had deaths off. */
     @Volatile public var forceNoDeaths: Boolean = false
 
+    /** Set by the raids: whether a player's prayer doesn't drain where they are now (a practice that freezes it). */
+    @Volatile public var prayerHeld: (Player) -> Boolean = { false }
+
     public fun noDeaths(player: Player): Boolean = forceNoDeaths || player.flag("varbit.tob_practice_no_deaths")
 
     public fun infiniteHp(player: Player): Boolean = player.flag("varbit.tob_practice_infinite_hp")

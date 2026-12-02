@@ -97,6 +97,7 @@ constructor(
         raids.passage = { access, at -> access.passage(at) }
         SoloBarrier.partyOf = { p -> raids.partyOf?.invoke(p) }
         if (System.getenv("TOB_NODEATH") != null) org.rsmod.api.player.PracticeSettings.forceNoDeaths = true
+        org.rsmod.api.player.PracticeSettings.prayerHeld = { p -> raids.around(p)?.holdsPrayer(p) == true }
         onEvent<GameLifecycle.StartCycle> {
             for (p in raids.teleportedOut.toList()) if (p.isSlotAssigned) returnToLobby(p)
             raids.teleportedOut.clear()
