@@ -223,26 +223,12 @@ re-run and get `OK`. Heights are as sent (unscaled). Lead = ticks from the anima
 - `1559` tob_nylocas_rangedprojectile_size1 (recorded n=182): server differs in: delay 20->39; h [40, 31]->[32, 64]; off 64->48; flight d1:5.0->10.0 d2:10->20.0.
   Recorded: sent 0 tick(s) after anim 7999 (100%), delay 39, heights 32→64, slope 16, offset 48, flight 10 per tile.
 
-## Nylo boss attack timing - the owner, 29 Nov 22:16 (Admin's first look; yours to finish)
-The owner: our boss attacks on the same ticks after every form change (unless a solo player stands under him and
-he has no target he can see), but Blert suggests it isn't always so - find out why and match it.
-Blert (80 rooms with the boss, 1,528 attacks; `tools/blert`, `/home/claude/blert/blert-top/trio` + `data/raids/**/12.json`):
-- Within a form: every 4 ticks (664 of 701 gaps); 5-7 now and then.
-- First attack after a form change (Blert ticks): melee 1 (57) 2 (111) 3 (75) 4 (59) 5 (7); mage 2 (108) 3 (92)
-  4 (15) 5 (38); ranged 2 (91) 3 (126) 4 (10) 5 (35). Not fixed.
-- Change minus his last attack before it: 3 (248) 4 (308), 1-2 (100), 5+ (90); first attack after minus the last
-  before: 5 (170) 6 (236) 7 (202), 9-10 (78). So it isn't one 4-tick clock running through the change either.
-- Pairs (change - last, first - change), most common: M->G (4,3) (3,3) (4,2); G->R (3,2) (4,2) (4,3) (5,5);
-  R->M (3,2) (4,2) (3,3) (5,4); M->R (4,3) ... The (5,5)/(5,4) cluster looks like a change landing late in his cycle.
-Leads: whether the change point itself moves (his HP thresholds vs a timer), targeting/line of sight on the change
-tick, melee walking into range, and Blert's tick for the change (the id change is seen by the client a tick late?).
-The friend's recordings have his anims and npc_change events on client ticks to settle it.
-
-## Admin, 30 Nov 16:40 (the owner's notes): Vasilias's first swing and Protect from Melee
-- First attack after the spawn: Blert's 50 trios have him melee 2 ticks after the spawn (as ours), then his first swing
-  at spawn +3 in 38 and +6 in 12, always at the closest player (beside him). Ours waited until +6 and picked at random:
-  now `SPAWN_MELEE_FIRST = 1` after the drop and the target is the nearest. The +6 cases mostly had someone under him at
-  spawn +2 - not modelled beyond his usual walk-out-and-retry; yours to refine.
-- Protect from Melee now blocks his melee fully (the owner: it hit through); ranged and magic still take a quarter
-  through prayer - check against the recordings.
-- The tomato's Boss spawn practice brings him 2 cycles sooner (`PRACTICE_BOSS_CYCLES_SAVED`); a real cleanup is unchanged.
+**From Nylo (g13, the owner's request, 1 Dec): push these Nylo pathing upgrades to the UK server, with the note "Server Update - Nylo Pathing gen 13".**
+room/nylo at the g13 commit (it includes g12): nylo pathing fitted on 3,900 Blert rooms. Nylos stop on Blert's spread of
+tiles beside each pillar, take Blert's most common step toward that tile, and a small whose next step is onto another
+live nylo's south-west tile is blocked (Blert: 19% take it vs 91% onto a free tile), so it settles if it's beside its
+pillar or sidesteps at random, giving Blert's back-and-forth at a crowded pillar. Wave 7's south small now goes to the
+NE pillar. Affects every Nylocas room, player-led too. No cache rebuild needed (two resource tsvs in the tob-bloat jar).
+Bot room means, 36 rooms a size (solo 36): solo 416.9 -> 415.0, duo 325.0 -> 327.4, trio 297.7 -> 299.2,
+4s 287.9 -> 287.6, 5s 280.0 -> 280.9 against g12. The pathing is more correct; the bots were tuned on the old
+pathing and are being retrained on this room.

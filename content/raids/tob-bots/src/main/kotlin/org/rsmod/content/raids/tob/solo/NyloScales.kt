@@ -29,6 +29,30 @@ object NyloScales {
     /** Seat by seat, the roles of a party of [size]. */
     fun roles(size: Int): List<Role> = BY_SIZE.getValue(size.coerceIn(1, BY_SIZE.keys.max()))
 
+    /** Blert's tome special for a party: [seat] throws it at wave [wave]'s big from [lane], [age] ticks after it spawns, from [x], [z] (room-local). */
+    class TomeSpec(val seat: String, val wave: Int, val lane: String, val age: Int, val x: Int, val z: Int)
+
+    fun tomeSpec(size: Int): TomeSpec? {
+        BY_SIZE.size
+        return TOME_SPECS[size]
+    }
+
+    private val TOME_SPECS = HashMap<Int, TomeSpec>()
+
+    /** The Dinh's model's weights by feature name (NyloCrew.dinhChance), and the chance a party of [size] throws it at. */
+    fun dinhWeights(): Map<String, Double> {
+        BY_SIZE.size
+        return DINH_WEIGHTS
+    }
+
+    fun dinhAt(size: Int): Double? {
+        BY_SIZE.size
+        return DINH_AT[size]
+    }
+
+    private val DINH_WEIGHTS = HashMap<String, Double>()
+    private val DINH_AT = HashMap<Int, Double>()
+
     private val BY_SIZE: Map<Int, List<Role>> by lazy {
         val text = checkNotNull(NyloScales::class.java.getResourceAsStream(FILE)) { "missing $FILE" }.bufferedReader().readText()
         val seats = HashMap<Int, MutableList<Triple<String, Char, List<NyloCrew.Weapon>>>>()
@@ -38,6 +62,9 @@ object NyloScales {
             val f = line.split('\t')
             when (f[0]) {
                 "role" -> seats.getOrPut(f[1].toInt()) { ArrayList() }.add(f[2].toInt(), Triple(f[3], f[4][0], f[5].split(',').map { NyloCrew.Weapon.valueOf(it) }))
+                "tomespec" -> TOME_SPECS[f[1].toInt()] = TomeSpec(f[2], f[3].toInt(), f[4], f[5].toInt(), f[6].toInt(), f[7].toInt())
+                "dinh" -> DINH_WEIGHTS[f[1]] = f[2].toDouble()
+                "dinhat" -> DINH_AT[f[1].toInt()] = f[2].toDouble()
                 "prefire" -> tiles.getOrPut(f[1].toInt() to f[2]) { HashMap() }[f[3].toInt()] = CoordGrid(f[4].toInt(), f[5].toInt(), 0)
             }
         }

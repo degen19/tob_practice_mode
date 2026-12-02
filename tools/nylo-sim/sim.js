@@ -11,7 +11,7 @@ const NOSPEC = !!process.env.NYLO_NOSPEC;
 const SCALES = JSON.parse(fs.readFileSync(path.join(__dirname, 'scales.json'))); // per party size: roles, kits, prefires, hitpoints
 
 const FIRST_WAVE = 3, CYCLE = 4, CAP_WAVE = 20, CAP_EARLY = 12, CAP_LATE = 24;
-const SMALL_HP = 8, BIG_HP = 16, SMALL_LIFE = 52, BIG_LIFE = 53, BIG_BOOM_TICKS = 2, DETONATE_TICKS = 2;
+const SMALL_HP = 8, BIG_HP = 16, SMALL_LIFE = 52, BIG_LIFE = 52, BIG_BOOM_TICKS = 3, DETONATE_TICKS = 2;
 const BIG_DEATH = 7, SMALL_DEATH = 2, NYLO_SPEED = 4, AGGRO_RANGE = 2, LANE_TICKS = 14;
 const FLICK_1 = 5, FLICK_2 = 7, FLICK_3 = 26, BOSS_LEAD = 16, FREEZE_TICKS = 33;
 const PILLARS0 = [['SW', 25, 18], ['NW', 25, 29], ['SE', 36, 18], ['NE', 36, 29]];
