@@ -604,7 +604,7 @@ class NyloCrew(
     /** The specs each bot gets once a room (the mage's Zorya's flow, the melee's Shield Bash) it has used. */
     private val specced = HashMap<Player, HashSet<Weapon>>()
 
-    private val planner: Boolean get() = PLANNER_SET ?: (members.size !in NO_PLANNER_SIZES)
+    private val planner: Boolean get() = PLANNER_SET ?: (members.size !in NO_PLANNER_SIZES || room.wavesSpawned >= PLANNER_FROM)
     private val claimKill: Double get() = CLAIM_KILL_SET ?: CLAIM_KILL_BY_SIZE[members.size] ?: 0.75
 
     /** Wave nylocas this team leaves to run out, rolled once each against Blert's share for the room it came into ([NyloLeave]). */
@@ -687,7 +687,9 @@ class NyloCrew(
     }
 
     private fun attack(bot: Player, seat: NyloScales.Role, here: CoordGrid, weights: DoubleArray, freeWalk: Int = 0): Plan? {
-        val open = everyone.filter { bot !in it.nulledBy && (!it.doomed || KEYED_DOOMED && members.size in KEYED_DOOMED_SIZES && keyedFor(bot, seat, it) != null) && (it.key !in leaving || it.aggro || keyedFor(bot, seat, it) != null) }
+        // a nylo left to run out would hold the room open past the last kill: take it once the rest are nearly done
+        val endgame = ENDGAME && room.wavesSpawned >= room.wavesTotal && everyone.count { it.key !in leaving && it.npc.hitpoints > 0 } <= members.size
+        val open = everyone.filter { bot !in it.nulledBy && (!it.doomed || KEYED_DOOMED && members.size in KEYED_DOOMED_SIZES && keyedFor(bot, seat, it) != null) && (it.key !in leaving || it.aggro || endgame || keyedFor(bot, seat, it) != null) && (!HOLD || !it.big || it.aggro || room.t - it.born >= NyloHold.age(members.size, it.key) || keyedFor(bot, seat, it) != null) }
         val wanted = if (!CLAIMS) open else open.filter { keyedFor(bot, seat, it) != null || !claimedByOther(bot, it) && !reservedForOther(bot, it) }.ifEmpty { open }
         if (wanted.isEmpty()) return null
         tomeOwed(bot, seat)?.let { plan ->
@@ -1066,12 +1068,19 @@ class NyloCrew(
         /** Tests: TOB_NYLO_PLANNER=0 plays without the wave planner; TOB_NYLO_POP_EAGER=1/0 forces popping bigs into a roomy room on or off. */
         private val PLANNER_SET = System.getenv("TOB_NYLO_PLANNER")?.let { it != "0" }
 
-        /** Settings trained per size on the room (work/train/search.py): trio plays best without the wave planner, claiming a kill from 60%. */
+        /** Settings trained per size on the room (work/train/search.py): trio plays best without the wave planner, claiming a kill from 70% (g20 retrain; 60% at g18). */
         private val NO_PLANNER_SIZES = setOf(3)
-        private val CLAIM_KILL_BY_SIZE = mapOf(3 to 0.6)
+        private val PLANNER_FROM = System.getenv("TOB_NYLO_PLANNER_FROM")?.toIntOrNull() ?: 99
+        private val CLAIM_KILL_BY_SIZE = mapOf(3 to 0.7)
 
         /** Fast trios Dinh's from wave 20 (75 of 85 specs in 188 rooms; the model alone fired at 14-15). */
         private val DINH_FROM = mapOf(3 to 20)
+
+        /** Tests: TOB_NYLO_ENDGAME=1 takes left nylos once the rest are nearly dead (48 rooms: 295.2 against 294.8 without). */
+        private val ENDGAME = System.getenv("TOB_NYLO_ENDGAME") == "1"
+
+        /** Tests: TOB_NYLO_HOLD_ON=0 kills bigs whenever, instead of holding them to Blert's fast teams' ages ([NyloHold]). */
+        private val HOLD = System.getenv("TOB_NYLO_HOLD_ON") != "0"
         private val POP_EAGER = System.getenv("TOB_NYLO_POP_EAGER")?.let { it == "1" }
 
         /** Sizes that pop bigs into a roomy room by default: 4s gained 1.5 ticks a room from it (96 rooms); trio and duo none. */
