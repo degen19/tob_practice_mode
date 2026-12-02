@@ -47,13 +47,6 @@ RUN --mount=type=cache,target=/root/.gradle --mount=type=cache,target=/stash \
 FROM scratch AS hotfix-out
 COPY --from=hotfix /out/server.jar /server.jar
 
-# The JetBrains Runtime: OpenJDK 21 that can also redefine classes structurally (-XX:+AllowEnhancedClassRedefinition),
-# so a hotfix can add methods and classes, not only change method bodies.
-FROM ubuntu:noble AS jbr
-ADD https://cache-redirector.jetbrains.com/intellij-jbr/jbr-21.0.8-linux-x64-b1038.73.tar.gz /tmp/jbr.tgz
-RUN echo "8083809defe27fca376d03d1b127a43f1b70807216903429cfc8a5bdd91d0f76a57803fb5ec40e165f214eeac95cd740dc64d8a2cb76e623896ca7b4ef96a018  /tmp/jbr.tgz" | sha512sum -c \
-    && mkdir -p /opt/jbr && tar xzf /tmp/jbr.tgz -C /opt/jbr --strip-components=1 && rm /tmp/jbr.tgz
-
 FROM eclipse-temurin:21-jre-noble AS game
 RUN useradd --system --uid 10001 --home-dir /srv/tob --create-home tob
 WORKDIR /srv/tob

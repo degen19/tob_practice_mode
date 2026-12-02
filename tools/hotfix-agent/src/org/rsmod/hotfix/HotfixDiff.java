@@ -25,7 +25,8 @@ import java.util.regex.Pattern;
  *
  * <p>Refuses (exit 3, with the reasons) what swapping classes can't do: changed resources (configs, tables read at
  * start-up), changed static initialisers (static data is set once, when a class first loads) and added or removed
- * fields on classes the server already has (live objects would get them as null or 0, not their initial value).
+ * fields on classes the server already has (live objects would get them as null or 0, not their initial value), and
+ * added or removed methods or a changed class header (the standard JVM only swaps method bodies).
  * Exit 2 when nothing changed.
  */
 public final class HotfixDiff {
@@ -83,6 +84,14 @@ public final class HotfixDiff {
                 removed.removeAll(after.fields);
                 refusals.add("fields changed in " + cls + (added.isEmpty() ? "" : " +" + added) + (removed.isEmpty() ? "" : " -" + removed));
             }
+            if (!before.methods.equals(after.methods)) {
+                TreeSet<String> added = new TreeSet<>(after.methods);
+                added.removeAll(before.methods);
+                TreeSet<String> removed = new TreeSet<>(before.methods);
+                removed.removeAll(after.methods);
+                refusals.add("methods changed in " + cls + (added.isEmpty() ? "" : " +" + added) + (removed.isEmpty() ? "" : " -" + removed));
+            }
+            if (!before.header.equals(after.header)) refusals.add("class header changed in " + cls);
         }
 
         if (!refusals.isEmpty()) {
@@ -105,9 +114,9 @@ public final class HotfixDiff {
         for (String name : changed.keySet()) System.out.println("  " + name + (running.containsKey(name) ? "" : " (new)"));
     }
 
-    private record Shape(String clinit, TreeSet<String> fields) {}
+    private record Shape(String header, String clinit, TreeSet<String> fields, TreeSet<String> methods) {}
 
-    /** The class's static initialiser (constant-pool numbers dropped) and its fields, read with javap. */
+    /** The class's header, static initialiser (constant-pool numbers dropped), fields and method signatures, read with javap. */
     private static Shape shape(Path work, String side, String entry, byte[] bytes) throws IOException, InterruptedException {
         Path file = work.resolve(side).resolve(entry);
         Files.createDirectories(file.getParent());
@@ -120,17 +129,21 @@ public final class HotfixDiff {
         if (p.waitFor() != 0) throw new IOException("javap failed on " + entry + ": " + String.join("\n", lines));
         StringBuilder clinit = new StringBuilder();
         TreeSet<String> fields = new TreeSet<>();
+        TreeSet<String> methods = new TreeSet<>();
+        String header = "";
         boolean inClinit = false;
         for (String raw : lines) {
             String line = raw.strip();
+            if (!raw.startsWith(" ") && line.endsWith("{")) header = line;
             if (raw.startsWith("  ") && !raw.startsWith("   ")) {
                 inClinit = line.equals("static {};");
                 if (line.endsWith(";") && !line.contains("(") && !inClinit) fields.add(line);
+                if (line.endsWith(";") && line.contains("(") && !inClinit) methods.add(line);
                 continue;
             }
             if (inClinit) clinit.append(CP_REF.matcher(line.replaceFirst("^\\d+: ", "")).replaceAll("#")).append('\n');
         }
-        return new Shape(clinit.toString(), fields);
+        return new Shape(header, clinit.toString(), fields, methods);
     }
 
     private static Map<String, byte[]> entries(Path jar) throws IOException {
