@@ -1,6 +1,6 @@
 """rate_ours.py GLOB: the same measure on the server's own recordings (Blert-format type 8 updates carry the pillars' hp)."""
 import json, glob, sys, collections
-NYLO = set(range(8342, 8358)); BIG = set(range(8348, 8354))
+NYLO = set(range(8342, 8354)); BIG = {8345, 8346, 8347, 8351, 8352, 8353}
 pct = nt = 0.0; rooms = 0; hpmax = collections.Counter()
 for f in glob.glob(sys.argv[1]):
     by_t = collections.defaultdict(list)

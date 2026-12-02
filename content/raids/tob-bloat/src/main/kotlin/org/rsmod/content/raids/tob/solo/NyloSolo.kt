@@ -91,13 +91,13 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     }
 
     /**
-     * Pillars have more hitpoints the fewer people there are: the cache's 130 (Entry 155) with five, half again per
-     * player fewer, except a solo's 330 (Jagex's update notes). The tob-recorder raids' health bars agree: with bites
-     * every 3 ticks, these lose a pillar's bar at the recorded rate per nylocas beside it (solo, duo, trio).
+     * Pillars have 50 more hitpoints for each player short of five: 130 (the cache's) with five up to a solo's 330
+     * (Jagex's notes give both ends). The tob-recorder raids' health bars put duo at 282 and trio at 232 from how much
+     * of the bar a nylo beside a pillar takes a tick against the solo's. Entry mode keeps half again per player fewer.
      */
     private val pillarHp: Int
-        get() = if (!entryMode && helpers.isEmpty()) SOLO_PILLAR_HP
-            else (if (entryMode) ENTRY_PILLAR_HP else PILLAR_HP) * (PILLAR_SCALE_BASE + (MAX_PARTY - (1 + helpers.size).coerceIn(1, MAX_PARTY))) / PILLAR_SCALE_BASE
+        get() = if (entryMode) ENTRY_PILLAR_HP * (PILLAR_SCALE_BASE + (MAX_PARTY - (1 + helpers.size).coerceIn(1, MAX_PARTY))) / PILLAR_SCALE_BASE
+            else PILLAR_HP + PILLAR_HP_PER_MISSING * (MAX_PARTY - (1 + helpers.size).coerceIn(1, MAX_PARTY))
 
     private val pillars = listOf(Pillar("SW", OX + 25, OY + 18), Pillar("NW", OX + 25, OY + 29), Pillar("SE", OX + 36, OY + 18), Pillar("NE", OX + 36, OY + 29))
     private val nylos = ArrayList<Nylo>()
@@ -263,6 +263,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         // a nylocas killed this tick is dying (and counts) at the wave check, as Blert's rooms count it
         for (n in nylos.toList()) if (n.npc.isSlotAssigned && n.npc.hitpoints <= 0 && n.diedAt < 0) nylo(n, party)
         waves()
+        heading.clear()
         for (n in nylos.toList()) nylo(n, party)
         nylos.removeAll { !it.npc.isSlotAssigned }
         cleanupEnd()
@@ -530,6 +531,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             if (next != here) {
                 if (!jostled(n, here, next, pillar)) {
                     npc.walk(at(next))
+                    heading[n] = next
                     return
                 }
                 if (n.stop != here) return
@@ -537,7 +539,10 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         }
         if (!beside(here, n.size, pillar)) {
             val next = stepToward(here, CoordGrid(pillar.cx, pillar.cy, 0), n.size)
-            if (!jostled(n, here, next, pillar)) npc.walk(at(next))
+            if (!jostled(n, here, next, pillar)) {
+                npc.walk(at(next))
+                heading[n] = next
+            }
             return
         }
         if (FATE_TRACE && !n.biting) println("nylostop ${owner.username} t$t ${n.key} ${pillar.name} ${here.x - OX} ${here.z - OY} ${n.size}")
@@ -615,19 +620,32 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     }
 
     /**
-     * A small nylo whose next step is onto another live nylo's south-west tile is blocked (Blert: it takes the step
-     * 19% of the time against 91% onto a free tile; bigs and a big's other tiles don't block). A blocked nylo beside its
-     * pillar settles where it is; elsewhere it steps to a random walkable neighbour, which is the back-and-forth at a
-     * crowded pillar. True when it was blocked (and has moved or settled).
+     * A nylo whose next step puts its south-west tile on another live nylo's south-west tile is blocked, whatever either
+     * one's size (Blert, 300 rooms: smalls take that step 19-20% of the time against 91% onto a free tile, bigs 34-56%
+     * against 96%, so a blocked big squeezes through [BIG_SQUEEZE]% of the time; a step that only overlaps another's other tiles goes ahead 83-98%). A blocked nylo beside its pillar
+     * settles where it is; elsewhere it steps to a random walkable neighbour, which is the back-and-forth at a crowded
+     * pillar. True when it was blocked (and has moved or settled).
      */
+    /** Where each nylo is stepping this tick, so two don't take the same free tile in one tick. */
+    private val heading = HashMap<Nylo, CoordGrid>()
+
     private fun jostled(n: Nylo, here: CoordGrid, next: CoordGrid, pillar: Pillar): Boolean {
-        if (n.size != 1 || nylos.none { o -> o !== n && o.diedAt < 0 && o.npc.isSlotAssigned && o.npc.hitpoints > 0 && real(o.npc.coords) == next }) return false
-        if (beside(here, 1, pillar)) {
+        val taken = nylos.filter { o -> o !== n && o.diedAt < 0 && o.npc.isSlotAssigned && o.npc.hitpoints > 0 }.map { o -> heading[o] ?: real(o.npc.coords) }.toSet()
+        if (next !in taken || rand(100) < (if (n.size == 2) BIG_SQUEEZE else SMALL_SQUEEZE)) return false
+        if (beside(here, n.size, pillar) && here !in taken) {
             n.stop = here
             return true
         }
-        val around = (-1..1).flatMap { x -> (-1..1).map { z -> CoordGrid(here.x + x, here.z + z, 0) } }.filter { it != here && free(it, 1) }
-        if (around.isNotEmpty()) n.npc.walk(at(around[rand(around.size)]))
+        val around = (-1..1).flatMap { x -> (-1..1).map { z -> CoordGrid(here.x + x, here.z + z, 0) } }.filter { it != here && free(it, n.size) && it !in taken }
+        if (around.isEmpty()) return true
+        val to = if (rand(100) < REROUTE) {
+            val open = (pillar.x - n.size - 1..pillar.x + 4).flatMap { x -> (pillar.y - n.size - 1..pillar.y + 4).map { z -> CoordGrid(x, z, 0) } }
+                .filter { beside(it, n.size, pillar) && free(it, n.size) && it !in taken }
+            val goal = open.minByOrNull { maxOf(abs(it.x - here.x), abs(it.z - here.z)) }
+            goal?.let { n.stop = it; around.minByOrNull { a -> maxOf(abs(it.x - a.x), abs(it.z - a.z)) } } ?: around[rand(around.size)]
+        } else around[rand(around.size)]
+        n.npc.walk(at(to))
+        heading[n] = to
         return true
     }
 
@@ -1007,7 +1025,12 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val PILLAR_COLLAPSE_TICKS = 4
         /** The cache's pillar hitpoints (normal, Entry); how they scale with the party isn't known yet. */
         const val PILLAR_HP = 130
-        const val SOLO_PILLAR_HP = 330
+        const val PILLAR_HP_PER_MISSING = 50
+
+        /** A blocked big still gets through this often (Blert: 34% onto a small's SW, 56% onto a big's). */
+        val BIG_SQUEEZE = System.getenv("TOB_NYLO_BIG_SQUEEZE")?.toIntOrNull() ?: 20
+        val REROUTE = System.getenv("TOB_NYLO_REROUTE")?.toIntOrNull() ?: 70
+        val SMALL_SQUEEZE = System.getenv("TOB_NYLO_SMALL_SQUEEZE")?.toIntOrNull() ?: 6
 
         /** Nylocas bite a pillar every 3 ticks (tob-recorder: 26,668 of 26,725 gaps between bites). */
         const val PILLAR_BITE_SPEED = 3
