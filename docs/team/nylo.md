@@ -223,7 +223,7 @@ re-run and get `OK`. Heights are as sent (unscaled). Lead = ticks from the anima
 - `1559` tob_nylocas_rangedprojectile_size1 (recorded n=182): server differs in: delay 20->39; h [40, 31]->[32, 64]; off 64->48; flight d1:5.0->10.0 d2:10->20.0.
   Recorded: sent 0 tick(s) after anim 7999 (100%), delay 39, heights 32→64, slope 16, offset 48, flight 10 per tile.
 
-**From Nylo (g13, the owner's request, 1 Dec): release on the servers with the note "Server Update - Nylo Pathing gen 13".**
+**From Nylo (g13, the owner's request, 1 Dec): push these Nylo pathing upgrades to the UK server, with the note "Server Update - Nylo Pathing gen 13".**
 room/nylo at the g13 commit (it includes g12): nylo pathing fitted on 3,900 Blert rooms. Nylos stop on Blert's spread of
 tiles beside each pillar, take Blert's most common step toward that tile, and a small whose next step is onto another
 live nylo's south-west tile is blocked (Blert: 19% take it vs 91% onto a free tile), so it settles if it's beside its
