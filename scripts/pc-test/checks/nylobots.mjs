@@ -4,9 +4,11 @@ const tree = process.argv[2];
 const sizes = (process.env.NYLO_SIZES || "1,2,3").split(",");
 for (const size of sizes) {
     const c = await connect(tree, `pillar${size}watch`);
+    await wait(2000);
+    c.clear();
     c.cheat(`nylo${size} bots`);
     await wait(330000);
-    console.log(`nylo${size}: ${c.messages.slice(-3).join(" | ")}`);
+    console.log(`nylo${size}: ${c.messages.slice(0, 2).join(" | ")}`);
     c.cheat("tob stop");
     await wait(3000);
 }
