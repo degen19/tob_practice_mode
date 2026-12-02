@@ -64,7 +64,7 @@ constructor(private val eventBus: EventBus, private val protectedAccess: Protect
         category == QueueCategory.Strong.id || category == QueueCategory.Soft.id
 
     private fun Player.canLaunchQueue(queue: PlayerQueueList.Queue): Boolean =
-        queue.category == QueueCategory.Soft.id || !isAccessProtected
+        queue.category == QueueCategory.Soft.id || (!isAccessProtected && currentMapClock >= queuesHeldUntil)
 
     private fun Player.publish(queue: PlayerQueueList.Queue) {
         if (queue.category == QueueCategory.Soft.id) {
