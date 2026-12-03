@@ -124,9 +124,10 @@ constructor(
             queueDeath()
         }
 
-        npc.showHitmark(hit.hitmark)
+        val splatless = landHooks.any { it.hidesSplats(npc) }
+        if (!splatless) npc.showHitmark(hit.hitmark)
 
-        if (npc.visType.paramOrNull(params.headbar_hidden) != true) {
+        if (!splatless && npc.visType.paramOrNull(params.headbar_hidden) != true) {
             val inverted = npc.visType.paramOrNull(params.headbar_inverted) == true
             val currHp = if (inverted) npc.baseHitpointsLvl - npc.hitpoints else npc.hitpoints
             val visHeadbar = npc.visHeadbar(params.headbar)

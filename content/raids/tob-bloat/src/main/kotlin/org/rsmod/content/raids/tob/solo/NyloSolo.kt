@@ -240,6 +240,8 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     private fun rightStyle(type: HitType): Boolean = type == HitType.Typeless || type == styleType(bossStyle)
 
     /** A wrong-colour attack, or one from a player who has nulled the nylocas, hurts nothing and gives no experience. */
+    override fun hidesSplats(npc: Npc): Boolean = nylos.any { it.npc === npc && it.hidden }
+
     override fun blocksXp(npc: Npc, player: Player, type: HitType): Boolean {
         if (type == HitType.Typeless) return false
         nylos.firstOrNull { it.npc === npc }?.let { n -> return type != styleType(n.style) || player in n.nulledBy }
@@ -392,6 +394,8 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         if (doomed) {
             n.npc.infoProtocol.setTransparency(HIDDEN)
             n.npc.hideAllOps()
+            // its health bar goes too, and hits land on it unseen ([hidesSplats])
+            n.npc.removeHeadbar(n.npc.visHeadbar(org.rsmod.api.config.refs.params.headbar).id)
         } else {
             n.npc.infoProtocol.setTransparency(SHOWN)
             n.npc.showAllOps()

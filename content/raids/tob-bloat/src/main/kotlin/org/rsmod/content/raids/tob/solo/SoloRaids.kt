@@ -203,6 +203,8 @@ class SoloLand @Inject constructor(private val raids: SoloRaids) : NpcHitLandHoo
 
     override fun blocksXp(npc: Npc, player: Player, type: org.rsmod.game.hit.HitType): Boolean =
         raids.forNpc(npc)?.blocksXp(npc, player, type) == true
+
+    override fun hidesSplats(npc: Npc): Boolean = raids.forNpc(npc)?.hidesSplats(npc) == true
 }
 
 /**

@@ -18,4 +18,7 @@ public fun interface NpcHitLandHook {
 
     /** Whether [player]'s attack of [type] on [npc] gives no combat experience (it can't hurt it, as the npc stands now). */
     public fun blocksXp(npc: Npc, player: Player, type: HitType): Boolean = false
+
+    /** Whether hits on [npc] land without a hitsplat or health bar (it's hidden from the players). */
+    public fun hidesSplats(npc: Npc): Boolean = false
 }

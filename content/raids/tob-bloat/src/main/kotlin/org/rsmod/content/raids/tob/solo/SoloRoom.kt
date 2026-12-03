@@ -358,6 +358,9 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     /** Whether [player]'s attack of [type] on [npc] gives no experience: it can't hurt the npc as it stands now. */
     open fun blocksXp(npc: Npc, player: Player, type: HitType): Boolean = false
 
+    /** Whether hits on [npc] land with no hitsplat or health bar (a Nylo death indicator's hidden one). */
+    open fun hidesSplats(npc: Npc): Boolean = false
+
     /** The lowest an NPC's hitpoints can be taken by a hit (null: not ours). */
     open fun floor(npc: Npc): Int? = null
 
