@@ -34,6 +34,7 @@ object BloatRules {
     const val WALK_AFTER_TURN = 3
     const val HAND_FALL = 3
     const val HAND_STUN = 4
+    const val MIN_FLIES = 10
     const val MAX_FLIES = 20
     const val STOMP_MIN = 40
     const val STOMP_MAX = 80

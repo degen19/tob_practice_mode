@@ -358,7 +358,9 @@ class BloatRoom(
 
     /** A swarm from [from] onto [p], hitting [ticks] later. */
     private fun fly(p: Player, from: CoordGrid, ticks: Int) {
-        val roll = random.of(1, if (entry) ENTRY_MAX_FLIES else BloatRules.MAX_FLIES)
+        // Normal: 10-20 (the raid recordings: 1,600 hits on Protect from Missiles land 7-15, 9 and 12 twice as often -
+        // 3/4 of 10-20 rounded down)
+        val roll = if (entry) random.of(1, ENTRY_MAX_FLIES) else random.of(BloatRules.MIN_FLIES, BloatRules.MAX_FLIES)
         val dmg = if (p.overheadIcon == Constants.overhead_protect_from_missiles) roll * 3 / 4 else roll
         // the swarm drifts across the floor upright from his side facing you, sent from that tile (recordings)
         worldRepo.projAnim(
