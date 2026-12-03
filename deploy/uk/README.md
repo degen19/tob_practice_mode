@@ -99,6 +99,8 @@ The workflow's inputs:
 - **mode** `release` (default): builds, then gives players a 15 minute in-game countdown (the client's reboot timer,
   plus a broadcast at 15, 10, 5 and 1 minutes) before restarting. `release-now` restarts without the countdown.
   `notice` only broadcasts the message (for hot fixes, which need no restart).
+  `logs` changes nothing: it prints the running world's last log lines (up to 200) that contain the message text,
+  or the last 200 with no message. Lines mentioning a token are dropped. A restart starts the log afresh.
 - **message**: the restart reason or the notice text, shown in game.
 - **ref**: what to release, `main` by default.
 

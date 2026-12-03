@@ -3,6 +3,8 @@
 # restarts the UK world and purges cache-uk.osrstob.com so browser players get the new cache. "release" gives
 # players a 15 minute in-game countdown before the restart, with the message as the reason; "release-now" doesn't.
 # release.sh notice <message-base64>: broadcasts the message in game.
+# release.sh logs [ref] [filter-base64]: prints the running world's last log lines (up to 200) that contain the filter
+# text, or the last 200 lines with no filter; nothing is changed. [ref] is ignored (the workflow always passes one).
 # release.sh hotfix [ref] [message-base64]: swaps [ref]'s changed classes into the running world, nobody logged out
 # (tools/hotfix-agent); refuses anything a class swap can't carry (the cache, resources, static data, fields).
 # Run on the server as root; the GitHub key's forced command passes its arguments as SSH_ORIGINAL_COMMAND.
@@ -30,6 +32,16 @@ notice() {
     text=$(decode "${1:-}")
     [ -n "$text" ] || { echo "notice needs a message" >&2; exit 1; }
     signal notice "$text" && echo "Broadcast: $text" || { echo "The world isn't running" >&2; exit 1; }
+}
+
+logs() {
+    local compose src filter
+    filter=$(decode "${1:-}")
+    for src in build dev; do [ -f "/opt/tob/$src/deploy/uk/compose.yml" ] && break; done
+    compose=$(compose_for "$src")
+    [ -n "$($compose ps -q game 2>/dev/null)" ] || { echo "The world isn't running" >&2; exit 1; }
+    # the tunnel token never leaves the box, even if something logged it
+    $compose logs --no-color --tail 20000 game 2>&1 | grep -v -i token | grep -F -i -- "${filter:-}" | tail -200
 }
 
 # all in a function: bash reads it whole before running it, and the checkout below rewrites this file
@@ -148,6 +160,7 @@ main() {
     case "${1:-release}" in
         notice) notice "${2:-}" ;;
         hotfix) hotfix "${2:-}" "${3:-}" ;;
+        logs) logs "${3:-}" ;;
         release-now) release no "${2:-}" "${3:-}" ;;
         release) release yes "${2:-}" "${3:-}" ;;
         *) release yes "$1" "${2:-}" ;;

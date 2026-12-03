@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "release: 15 minute in-game countdown, then restart. release-now: restart straight away. hotfix: swap the changed code in, nobody logged out (refused when it needs a restart). notice: only broadcast the message"
+        description: "release: 15 minute in-game countdown, then restart. release-now: restart straight away. hotfix: swap the changed code in, nobody logged out (refused when it needs a restart). notice: only broadcast the message. logs: print the running world's last log lines containing the message text (nothing changes)"
         type: choice
-        options: [release, release-now, hotfix, notice]
+        options: [release, release-now, hotfix, notice, logs]
         default: release
       message:
         description: "Shown in game: the reason for the restart, what the hotfix fixes (\"A hotfix for <this> has been deployed\"), or the notice. Keep it short"
