@@ -1329,12 +1329,30 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             ),
         )
         val lands = (end + 29) / 30
-        later(lands) {
-            val q = p.takeIf { it in party() } ?: return@later
-            q.spotanim("spotanim.verzik_acidbomb_impact")
-            sound(GREEN_BALL_SOUND, real(q.coords), GREEN_BALL_SOUND_RADIUS)
+        val passes = party().size
+        later(lands) { greenLands(p, listOf(p), passes) }
+    }
+
+    /**
+     * The green ball reaches [q]: with someone else in the 3x3 round them it bounces on to one of them (at random) -
+     * [q] takes [GREEN_PASS_HIT] and the next takes it [GREEN_PASS_TICKS] later (the owner; verzikSim). It can't go
+     * straight back (A B A: the second A keeps it) and bounces at most once per player. Otherwise [q] takes it.
+     */
+    private fun greenLands(q: Player, chain: List<Player>, passes: Int) {
+        if (q !in party()) return
+        q.spotanim("spotanim.verzik_acidbomb_impact")
+        sound(GREEN_BALL_SOUND, real(q.coords), GREEN_BALL_SOUND_RADIUS)
+        val at = real(q.coords)
+        val pingpong = chain.size >= 3 && chain[chain.size - 3] === q
+        val near = party().filter { it !== q && real(it.coords).let { c -> max(abs(c.x - at.x), abs(c.z - at.z)) <= 1 } }
+        val next = if (passes > 0 && !pingpong) near.randomOrNull() else null
+        if (next == null) {
             hurt(q, q.baseHitpointsLvl * 3 / 4, source = verzik)
+            return
         }
+        hurt(q, GREEN_PASS_HIT, source = verzik)
+        projTiles("spotanim.verzik_acidbomb_projanim", at, real(next.coords), delay = GREEN_PASS_TICKS * 30, speed = 0, startHeight = GREEN_BALL_END_HEIGHT, endHeight = GREEN_BALL_END_HEIGHT, angle = GREEN_BALL_SLOPE, target = next)
+        later(GREEN_PASS_TICKS) { greenLands(next, chain + next, passes - 1) }
     }
 
     private fun tornadoTick(v: Npc, p: Player) {
@@ -1456,9 +1474,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
                 n.anim(NyloLooks.detonateSeq(c.style))
                 val at = here
                 logger.info { "verzik crab t$t pop at $here, player ${p?.let { real(it.coords) }}" }
-                // the blast's hitsplat shows on the tick of the detonate animation (the raid recordings), on everyone in reach
+                // the blast is rolled where everyone stands on the pop tick and shows the tick after (the owner)
                 for (q in party()) {
-                    val dmg = crabDamage(at, real(q.coords))?.let { hurt(q, it, source = n) }
+                    val dmg = crabDamage(at, real(q.coords))?.let { hurt(q, it, source = n, delay = 2) }
                     logger.info { "verzik crab t$t blast from $at, player ${real(q.coords)}, damage $dmg" }
                 }
                 n.hitpoints = 0
@@ -1830,6 +1848,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val P3_MELEE_HITS = 2
         const val GREEN_BALL_LEAVES = 62
         const val GREEN_BALL_FLIGHT = 180
+        const val GREEN_PASS_HIT = 7
+        const val GREEN_PASS_TICKS = 8
         const val GREEN_BALL_START_HEIGHT = 400
         const val GREEN_BALL_END_HEIGHT = 120
         const val GREEN_BALL_SLOPE = 20

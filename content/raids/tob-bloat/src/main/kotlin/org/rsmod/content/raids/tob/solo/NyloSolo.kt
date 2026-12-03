@@ -65,6 +65,9 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         /** This wave's name for it in Blert's sequences (null for a split). */
         var seqName: String? = null
         var fighting = false
+
+        /** The player an aggressive one goes for: picked at random, kept while they're in the room (the owner). */
+        var target: Player? = null
         var nextAttack = 0
         var diedAt = -1
 
@@ -519,7 +522,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             look(n)
         }
         if (n.aggro) {
-            val p = party.minByOrNull { q -> real(q.coords).let { c -> chebyshev(here, c) } } ?: return
+            val p = n.target?.takeIf { it in party } ?: party.randomOrNull()?.also { n.target = it } ?: return
             val pc = real(p.coords)
             val dist = boxDist(pc.x, pc.z, here.x, here.z, here.x + n.size - 1, here.z + n.size - 1)
             val inPlace = if (n.style == 'M') here in meleeSpots(pc, n.size) else dist in 1..AGGRO_RANGE
@@ -869,6 +872,8 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             if (p !in party()) return@later
             hurt(p, if (!prays(p, prayer)) roll else if (melee) 0 else roll / 4, source = b)
         }
+        // he can turn to anyone for his next attack (the owner)
+        bossTarget = party.randomOrNull()
     }
 
     private fun form(s: Char) {

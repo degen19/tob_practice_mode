@@ -408,15 +408,15 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
                 trigger(x, y)
                 hurt(q, minOf(org.rsmod.content.raids.tob.bloat.sote.SoteEngine.mazeDmg(q.hitpoints), q.hitpoints.coerceAtLeast(1)))
             }
-            if (crossed < 0 && !under && here.z >= OVER_Y + H) {
+            if (crossed < 0 && here.z >= OVER_Y + H) {
                 crossed = now
                 logger.info { "sotetseg maze: ${q.username} off the top at t$t, clock $now, instance tick $instanceTick" }
             }
         }
         tornadoTick(everyone.filter { it.coords.level == 0 }, pastRow)
-        // she wakes at the start of the next 4-tick cycle (instance tick 1) once someone is off the top, nobody is below,
-        // and nobody is on the maze as the cycle ends: someone back on it holds her
-        if (crossed >= 0 && !under && !anyOnMaze && now - crossed >= WAKE && instanceTick == WAKE_TICK) endMaze(quiet = false)
+        // she wakes at the start of the next 4-tick cycle (instance tick 1) once the maze above is done - someone off the
+        // top and nobody on it as the cycle ends - even with the chosen one still below (the owner)
+        if (crossed >= 0 && !anyOnMaze && now - crossed >= WAKE && instanceTick == WAKE_TICK) endMaze(quiet = false)
     }
 
     /**
@@ -455,7 +455,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
     override suspend fun opLoc(name: String, at: CoordGrid, op: Int, access: ProtectedAccess): Boolean {
         if (name != "loc.tob_sotetseg_darkrealm_exit") return false
-        if (maze == null) return true
+        // the way out stays open after she wakes: the maze above can finish with the chosen one still below
         jump(access.player, this.at(RETURN))
         under = false
         return true

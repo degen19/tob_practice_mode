@@ -349,16 +349,19 @@ class BloatRoom(
             }
         }
         if (mode == Mode.Walk) {
-            val cur = swarm
-            if (cur == null || cur !in inSight) {
-                val ready = inSight.keys.toList()
-                val next =
-                    cur?.let { c ->
-                        val (cx, cy) = local(c.coords)
-                        ready.firstOrNull { r -> local(r.coords).let { (rx, ry) -> sight.hasLineOfSight(base.level, base.x + cx, base.z + cy, base.x + rx, base.z + ry) } }
-                    } ?: ready.randomOrNull(random)
-                swarm = next
-            }
+            // the swarm bounces from whoever it just landed on to another player in their line of sight, whether or not
+            // he sees them (the owner); with nobody to bounce to it stays on them while he sees them, else it starts
+            // again on someone he sees
+            val cur = swarm?.takeIf { it in inside }
+            var from: Player? = null
+            val next =
+                cur?.let { c ->
+                    val (cx, cy) = local(c.coords)
+                    inside.filter { r -> r !== c && local(r.coords).let { (rx, ry) -> sight.hasLineOfSight(base.level, base.x + cx, base.z + cy, base.x + rx, base.z + ry) } }
+                        .randomOrNull(random)?.also { from = c }
+                        ?: c.takeIf { it in inSight }
+                } ?: inSight.keys.toList().randomOrNull(random)
+            swarm = next
             swarm?.let { p ->
                 val (px, py) = local(p.coords)
                 logger.info { "bloat flies t$t on ${p.username} at $px,$py from B$bx,$by (sight ${inSight[p]} ticks)" }
@@ -376,7 +379,7 @@ class BloatRoom(
                         FLIES_START_OFFSET,
                         0,
                         -(p.slotId + 1),
-                        fliesFrom(npc.coords, p.coords),
+                        from?.coords ?: fliesFrom(npc.coords, p.coords),
                         p.coords,
                     ),
                 )
