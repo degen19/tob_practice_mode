@@ -120,6 +120,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     private inner class Crawler(val npc: Npc, val style: Char, val born: Int) {
         var lockAt = -1
+
+        /** Who it chases: a random player as it starts to move, picked again at random a tick later, then kept. */
+        var target: Player? = null
     }
 
     private val crawlers = ArrayList<Crawler>()
@@ -1395,9 +1398,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      * ticks after.
      */
     private fun crawlersTick() {
-        val p = inside()
+        val here0 = party()
         if (crawlers.isNotEmpty()) {
-            logger.info { "verzik crabs t$t player ${p?.let { real(it.coords) }} " + crawlers.joinToString(" ") { "${real(it.npc.coords)}@${it.born}${if (it.lockAt >= 0) "L${it.lockAt}" else ""}" } }
+            logger.info { "verzik crabs t$t " + crawlers.joinToString(" ") { "${real(it.npc.coords)}@${it.born}${if (it.lockAt >= 0) "L${it.lockAt}" else ""}->${it.target?.username}" } }
         }
         val it = crawlers.iterator()
         while (it.hasNext()) {
@@ -1410,6 +1413,12 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             if (n.hitpoints <= 0) continue
             var here = real(n.coords)
             val age = t - c.born
+            // the raid recordings (54 crabs): a target shows as it starts moving, 2 in 3 change it the next tick in a
+            // trio (a fresh random pick), and after that it's kept (1 changed again)
+            if (age == CRAWLER_FIRST_STEP || age == CRAWLER_FIRST_STEP + 1 || c.target?.let { it !in here0 } != false) {
+                if (age >= CRAWLER_FIRST_STEP) c.target = here0.randomOrNull()
+            }
+            val p = c.target
             if (c.lockAt < 0) {
                 val pc = p?.let { real(it.coords) }
                 if (pc != null && age >= CRAWLER_FIRST_STEP && !besideCrab(here, pc) && n.vars["varn.freeze_end_clock"] <= d.mapClock.cycle) {
@@ -1419,7 +1428,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
                         here = next
                     }
                 }
-                if ((pc != null && age >= CRAWLER_LOCK_AGE && besideCrab(here, pc)) || age >= CRAWLER_LIFE) {
+                // someone it isn't chasing sets it off from beside its south-west tile (the owner; not in the recordings)
+                val other = here0.any { it !== p && popsFromSouthWest(here, real(it.coords)) }
+                if ((age >= CRAWLER_LOCK_AGE && ((pc != null && besideCrab(here, pc)) || other)) || age >= CRAWLER_LIFE) {
                     c.lockAt = t
                     logger.info { "verzik crab t$t lock at $here (age $age, born t${c.born}), player $pc" }
                 }
@@ -1457,6 +1468,10 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val gz = if (target.z < sw.z) sw.z - target.z else if (target.z > sw.z + 1) target.z - sw.z - 1 else 0
         return max(gx, gz)
     }
+
+    /** West of or south of the 2x2 crab's south-west tile. */
+    private fun popsFromSouthWest(sw: CoordGrid, at: CoordGrid): Boolean =
+        (at.x == sw.x - 1 && at.z == sw.z) || (at.x == sw.x && at.z == sw.z - 1)
 
     private fun besideCrab(sw: CoordGrid, target: CoordGrid): Boolean {
         val inX = target.x in sw.x..sw.x + 1
