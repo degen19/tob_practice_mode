@@ -56,6 +56,9 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     private var under = false
     private var crossed = -1
 
+    /** Who the current maze sent to the Shadow Realm. */
+    private var chosen: Player? = null
+
     private val lit = ArrayList<LocInfo>()
 
     /** The maze's path in walking order (column, row), and the tornado that follows it once someone is past row 3. */
@@ -178,17 +181,20 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             mes("Sotetseg is dead.")
             return
         }
-        val p = inside() ?: return
-        if (t >= nextAttack) attack(p)
+        if (t >= nextAttack) {
+            nextAttack = t + ATTACK_EVERY
+            // a random player in her reach (the sim): anyone above the maze, not back on the entrance platform
+            above().filter { real(it.coords).z >= OVER_Y }.randomOrNull()?.let { attack(it) }
+        }
     }
+
+    /** The party in the room above (not in the Shadow Realm). */
+    private fun above(): List<Player> = party().filter { it.coords.level == 0 }
 
     /* ---- her attacks */
 
     private fun attack(p: Player) {
-        nextAttack = t + ATTACK_EVERY
-        // she can't reach a player back on the entrance platform, south of the maze
         val here = real(p.coords)
-        if (here.level != 0 || here.z < OVER_Y) return
         if (skip) {
             skip = false
             return
@@ -225,16 +231,39 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val prayer = if (magic) "magic" else "missiles"
         val e = epoch
         later(lands + HIT_LAG) {
-            val q = inside() ?: return@later
+            val q = p.takeIf { it in party() } ?: return@later
             if (e != epoch) return@later
-            q.soundSynth(ORB_HIT_SOUND)
-            if (prays(q, prayer)) {
-                hurt(q, 0, source = sote)
-                return@later
-            }
-            hurt(q, roll, source = sote)
-            q.lockOverheads(PRAYER_OFF)
+            orbHits(q, prayer, roll)
         }
+        // the tick before it lands it splits to up to two others at random, one ranged and one magic orb (the sim)
+        later(lands - 1 + HIT_LAG) {
+            if (e != epoch || p !in party()) return@later
+            val from = real(p.coords)
+            val others = above().filter { it !== p }.shuffled().take(2)
+            val styles = if (chance(0.5)) listOf("missiles", "magic") else listOf("magic", "missiles")
+            for ((j, q) in others.withIndex()) {
+                val style = styles[j]
+                val to = real(q.coords)
+                val flight = if (style == "missiles") SPLIT_RANGE_FLIGHT else SPLIT_MAGE_BASE + SPLIT_MAGE_TILE * maxOf(SPLIT_MAGE_MIN, kotlin.math.abs(from.x - to.x), kotlin.math.abs(from.z - to.z))
+                val spot = if (style == "missiles") "spotanim.tob_sotetseg_ranging" else "spotanim.tob_sotetseg_maging"
+                projTiles(spot, from, to, delay = SPLIT_DELAY + flight, speed = 0, startHeight = SoteRules.ORB_PROJ.endHeight, endHeight = SoteRules.ORB_PROJ.endHeight, target = q, start = SPLIT_DELAY)
+                val r = rand(0, ORB_MAX)
+                later((SPLIT_DELAY + flight + 29) / 30) {
+                    if (e == epoch && q in party()) orbHits(q, style, r)
+                }
+            }
+        }
+    }
+
+    /** An orb landing on [q]: nothing on the right prayer, else the roll and their overheads off for a while. */
+    private fun orbHits(q: Player, prayer: String, roll: Int) {
+        q.soundSynth(ORB_HIT_SOUND)
+        if (prays(q, prayer)) {
+            hurt(q, 0, source = sote)
+            return
+        }
+        hurt(q, roll, source = sote)
+        q.lockOverheads(PRAYER_OFF)
     }
 
     /** A projectile from her centre tile (the game fires hers from the tile, not from her) at [p], drawn as [proj]. */
@@ -261,12 +290,17 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         skip = true
         val lands = projLanding("spotanim.tob_sotetseg_sharedattack", p, DEATH_BALL_TICKS, SoteRules.BALL_PROJ)
         val e = epoch
+        val team = party().size.coerceIn(1, 5)
         later(lands + HIT_LAG) {
-            val q = inside() ?: return@later
             if (e != epoch) return@later
-            q.spotanim("spotanim.tob_sotetseg_sharedattack_impact")
-            q.soundSynth(DEATH_BALL_HIT_SOUND)
-            hurt(q, if (entryMode) DEATH_BALL_ENTRY * 2 else DEATH_BALL_SOLO, source = sote)
+            // shared by everyone up in the room: each takes the share for the team's size and how many are there (the sim)
+            val all = above().ifEmpty { return@later }
+            val share = DEATH_BALL_SHARES.getValue(team)[all.size.coerceAtMost(team)] ?: DEATH_BALL_SOLO
+            for (q in all) {
+                if (q === p) q.spotanim("spotanim.tob_sotetseg_sharedattack_impact")
+                q.soundSynth(DEATH_BALL_HIT_SOUND)
+                hurt(q, if (entryMode) DEATH_BALL_ENTRY * 2 * share / DEATH_BALL_SOLO else share, source = sote)
+            }
         }
     }
 
@@ -292,13 +326,14 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             }
             return
         }
-        // everyone is held where they stand until the teleport
-        inside()?.let {
-            it.anim("seq.human_teleport_other_impact")
-            it.frozen = true
-            it.routeDestination.clear()
+        // one player, at random, is taken to the Shadow Realm; everyone is held where they stand until the teleport
+        chosen = above().randomOrNull()
+        for (q in above()) {
+            q.frozen = true
+            q.routeDestination.clear()
         }
-        mes(SoteRules.CHOSEN)
+        chosen?.anim("seq.human_teleport_other_impact")
+        chosen?.mes(SoteRules.CHOSEN)
     }
 
     /** A maze as the game rolls them: 8 columns, each within 5 of the last; odd rows run sideways between them. */
@@ -336,48 +371,51 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val m = maze ?: return
         untrigger()
         val since = now - mazeAt
-        val p = present()
-        if (since == TELEPORT && p != null) {
-            under = true
-            p.clearQueue("queue.hit")
-            p.frozen = false
-            jump(p, at(UNDER_START))
-            p.soundSynth(REALM_SOUND)
-            // the path, lit for the chosen one
-            for (x in 0 until W) for (y in 0 until H) if (m[x][y]) lit += loc(LIT, CoordGrid(UNDER_X + x, UNDER_Y + y, 3), shape = LocShape.GroundDecor)
+        val c = chosen?.takeIf { it in party() }
+        if (since == TELEPORT) {
+            for (q in party()) q.frozen = false
+            if (c != null) {
+                under = true
+                c.clearQueue("queue.hit")
+                jump(c, at(UNDER_START))
+                c.soundSynth(REALM_SOUND)
+                // the path, lit for the chosen one
+                for (x in 0 until W) for (y in 0 until H) if (m[x][y]) lit += loc(LIT, CoordGrid(UNDER_X + x, UNDER_Y + y, 3), shape = LocShape.GroundDecor)
+            }
             return
         }
-        // before the teleport you're still held where the maze caught you, which may be past the top
-        if (p == null || since < TELEPORT) return
-        val here = real(p.coords)
-        if (under && here.level == 3) {
-            if (since > TELEPORT && (since - TELEPORT) % REALM_EVERY == 0) hurt(p, rand(1, 3))
-            glowAt(here.x - UNDER_X, here.z - UNDER_Y)
-            return
+        // before the teleport everyone is still held where the maze caught them, which may be past the top
+        if (since < TELEPORT) return
+        val everyone = party()
+        val below = everyone.filter { it.coords.level == 3 }
+        under = below.isNotEmpty()
+        for (q in below) if (since > TELEPORT && (since - TELEPORT) % REALM_EVERY == 0) hurt(q, rand(1, 3))
+        // the glow above follows the chosen one's tile below
+        below.firstOrNull()?.let { glowAt(real(it.coords).x - UNDER_X, real(it.coords).z - UNDER_Y) } ?: glowAt(-1, -1)
+        var anyOnMaze = false
+        var pastRow = false
+        for (q in everyone) {
+            val here = real(q.coords)
+            if (here.level != 0) continue
+            val x = here.x - OVER_X
+            val y = here.z - OVER_Y
+            val onMaze = x in 0 until W && y in 0 until H
+            if (onMaze) anyOnMaze = true
+            if (onMaze && y >= TORNADO_ROW) pastRow = true
+            // every tick on a wrong tile: the sim's maze hit for your hitpoints, never more than you have (so it can be tick-eaten)
+            if (onMaze && !m[x][y]) {
+                trigger(x, y)
+                hurt(q, minOf(org.rsmod.content.raids.tob.bloat.sote.SoteEngine.mazeDmg(q.hitpoints), q.hitpoints.coerceAtLeast(1)))
+            }
+            if (crossed < 0 && !under && here.z >= OVER_Y + H) {
+                crossed = now
+                logger.info { "sotetseg maze: ${q.username} off the top at t$t, clock $now, instance tick $instanceTick" }
+            }
         }
-        if (here.level != 0) return
-        under = false
-        glowAt(-1, -1)
-        val x = here.x - OVER_X
-        val y = here.z - OVER_Y
-        val onMaze = x in 0 until W && y in 0 until H
-        // every tick on a wrong tile: the sim's maze hit for your hitpoints, never more than you have (so it can be tick-eaten)
-        if (onMaze && !m[x][y]) {
-            trigger(x, y)
-            hurt(p, minOf(org.rsmod.content.raids.tob.bloat.sote.SoteEngine.mazeDmg(p.hitpoints), p.hitpoints.coerceAtLeast(1)))
-        }
-        tornadoTick(p, onMaze && y >= TORNADO_ROW)
-        if (crossed >= 0) {
-            // she wakes at the start of the next 4-tick cycle (instance tick 1) once you're off the top, and only if
-            // nobody is on the maze as the cycle ends: someone back on it holds her
-            if (!onMaze && now - crossed >= WAKE && instanceTick == WAKE_TICK) endMaze(quiet = false)
-            return
-        }
-        if (here.z >= OVER_Y + H) {
-            crossed = now
-            logger.info { "sotetseg maze: ${owner.username} off the top at t$t, clock $now, instance tick $instanceTick" }
-            if (WAKE == 0 && instanceTick == WAKE_TICK) endMaze(quiet = false)
-        }
+        tornadoTick(everyone.filter { it.coords.level == 0 }, pastRow)
+        // she wakes at the start of the next 4-tick cycle (instance tick 1) once someone is off the top, nobody is below,
+        // and nobody is on the maze as the cycle ends: someone back on it holds her
+        if (crossed >= 0 && !under && !anyOnMaze && now - crossed >= WAKE && instanceTick == WAKE_TICK) endMaze(quiet = false)
     }
 
     /**
@@ -385,7 +423,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
      * at walking pace, starting over when it reaches the top, and hurts anyone in the 3x3 round it each tick; with
      * nobody past the third row it goes.
      */
-    private fun tornadoTick(p: Player, past: Boolean) {
+    private fun tornadoTick(runners: List<Player>, past: Boolean) {
         if (!past) {
             tornado?.let { despawn(it) }
             tornado = null
@@ -408,8 +446,10 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             tor.walk(at(OVER_X + tornadoAt.first, OVER_Y + tornadoAt.second))
         }
         val (tx, ty) = tornadoAt
-        val here = real(p.coords)
-        if (kotlin.math.abs(here.x - (OVER_X + tx)) <= 1 && kotlin.math.abs(here.z - (OVER_Y + ty)) <= 1) hurt(p, rand(TORNADO_MIN, TORNADO_MAX))
+        for (p in runners) {
+            val here = real(p.coords)
+            if (kotlin.math.abs(here.x - (OVER_X + tx)) <= 1 && kotlin.math.abs(here.z - (OVER_Y + ty)) <= 1) hurt(p, rand(TORNADO_MIN, TORNADO_MAX))
+        }
     }
 
     override suspend fun opLoc(name: String, at: CoordGrid, op: Int, access: ProtectedAccess): Boolean {
@@ -530,6 +570,20 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val DEATH_BALL_EVERY = 11
         const val DEATH_BALL_TICKS = 16
         const val DEATH_BALL_SOLO = 70
+
+        /** The death ball's share by team size, then by how many take it (the sim's table). */
+        val DEATH_BALL_SHARES = mapOf(
+            5 to mapOf(5 to 14, 4 to 21, 3 to 38, 2 to 87, 1 to 350),
+            4 to mapOf(4 to 17, 3 to 31, 2 to 70, 1 to 280),
+            3 to mapOf(3 to 23, 2 to 52, 1 to 210),
+            2 to mapOf(2 to 35, 1 to 140),
+            1 to mapOf(1 to 70),
+        )
+        const val SPLIT_DELAY = 15
+        const val SPLIT_RANGE_FLIGHT = 201
+        const val SPLIT_MAGE_BASE = 21
+        const val SPLIT_MAGE_TILE = 30
+        const val SPLIT_MAGE_MIN = 3
         const val ORB_SEQ = "seq.tob_sotetseg_attack_ranged"
         const val MELEE_SEQ = "seq.tob_sotetseg_attack_melee"
         const val DEATH_SEQ = "seq.tob_sotetseg_death"

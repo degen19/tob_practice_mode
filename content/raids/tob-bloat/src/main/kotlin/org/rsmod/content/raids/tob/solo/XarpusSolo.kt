@@ -393,14 +393,20 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     private fun spit() {
         val order = order()
-        val k = Math.floorMod(spitTurn, order.size)
+        val start = Math.floorMod(spitTurn, order.size)
+        // down the orb order; one under him being trampled is passed over for the next, and with nobody to aim at
+        // there's no spit (the owner)
+        val k = (0 until order.size).map { (start + it) % order.size }.firstOrNull { !spitless(real(order[it].coords)) }
+        if (k == null) {
+            spitTurn = start + 1
+            return
+        }
         spitTurn = k + 1
         val p = order[k]
         val tile = real(p.coords)
         lastSpitAt = t
         lastSpitTarget = p
         recordAttack(xarpus, 10)
-        if (spitless(tile)) return
         xarpus.facePlayer(p)
         // his throw, once a spit, on the tick you see it sent (the queue runs a tick sooner than it's told); its sound is
         // the animation's, a tick in, the tick before the next read (432 recorded spit sounds; the owner's)

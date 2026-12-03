@@ -111,12 +111,13 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private var enraged = false
     private var tornado: Npc? = null
     private var tornadoAt = -1
-    private var yellow: CoordGrid? = null
+    /** Her yellows: a tile for each player, each protecting one player. */
+    private var yellows: List<CoordGrid> = emptyList()
     private var orbAt = -1
     private var target: Player? = null
     private var throneNpc: Npc? = null
     private var orbRolls: List<Pair<Player, Int>> = emptyList()
-    private var yellowSafe = false
+    private var yellowSafe: Set<Player> = emptySet()
 
     private inner class Crawler(val npc: Npc, val style: Char, val born: Int) {
         var lockAt = -1
@@ -164,7 +165,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         enraged = false
         tornado = null
         tornadoAt = -1
-        yellow = null
+        yellows = emptyList()
         athanatos = null
         purplePopAt = -1
         crawlers.clear()
@@ -481,9 +482,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             (0 until PILLAR_FALL_SIZE).map { dz -> loc(PILLAR_BLOCKER, CoordGrid(wide.x + dx, wide.z + dz, 0), shape = LocShape.CentrepieceStraight) }
         }
         later(PILLAR_BLOCKED_TICKS + 1) { for (b in blockers) delLoc(b) }
-        val q = inside() ?: return
-        val c = real(q.coords)
-        if (boxDist(c.x, c.z, p.x, p.y, p.x + 2, p.y + 2) <= 1) {
+        for (q in party()) {
+            val c = real(q.coords)
+            if (boxDist(c.x, c.z, p.x, p.y, p.x + 2, p.y + 2) > 1) continue
             hurt(q, rand(PILLAR_FALL_MIN, PILLAR_FALL_MAX))
             q.spotanim("spotanim.stunned_thieving")
             q.routeDestination.clear()
@@ -1059,56 +1060,72 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
                 v.resetFaceEntity()
                 v.anim("seq.verzik_phase3_attack_powerblast")
                 recordAttack(v, 23)
-                yellow = yellowTile(real(p.coords))
-                gfx("spotanim.verzik_powerblast_safezone", yellow!!)
-                d.worldRepo.projAnim(
-                    ProjAnim(
-                        spotanim = "spotanim.verzik_powerblast_projanim_down".asRSCM(RSCMType.SPOTANIM),
-                        startHeight = YELLOW_ORB_START_HEIGHT,
-                        endHeight = YELLOW_ORB_END_HEIGHT,
-                        startTime = YELLOW_ORB_LEAVES,
-                        endTime = YELLOW_ORB_LANDS,
-                        angle = YELLOW_ORB_SLOPE,
-                        progress = 0,
-                        sourceIndex = 0,
-                        targetIndex = -(p.slotId + 1),
-                        startCoord = at(center(v)),
-                        endCoord = p.coords,
-                    ),
-                )
+                // a tile and an orb for each player (the owner)
+                val tiles = ArrayList<CoordGrid>()
+                for (q in party()) {
+                    val y = yellowTile(real(q.coords), tiles)
+                    tiles += y
+                    gfx("spotanim.verzik_powerblast_safezone", y)
+                    d.worldRepo.projAnim(
+                        ProjAnim(
+                            spotanim = "spotanim.verzik_powerblast_projanim_down".asRSCM(RSCMType.SPOTANIM),
+                            startHeight = YELLOW_ORB_START_HEIGHT,
+                            endHeight = YELLOW_ORB_END_HEIGHT,
+                            startTime = YELLOW_ORB_LEAVES,
+                            endTime = YELLOW_ORB_LANDS,
+                            angle = YELLOW_ORB_SLOPE,
+                            progress = 0,
+                            sourceIndex = 0,
+                            targetIndex = -(q.slotId + 1),
+                            startCoord = at(center(v)),
+                            endCoord = q.coords,
+                        ),
+                    )
+                }
+                yellows = tiles
             }
-            else -> greenBall(v, p)
+            else -> greenBall(v, party().randomOrNull() ?: p)
         }
     }
 
-    private fun yellowTile(from: CoordGrid): CoordGrid {
+    private fun yellowTile(from: CoordGrid, taken: List<CoordGrid> = emptyList()): CoordGrid {
         repeat(60) {
             val c = CoordGrid(rand(3155, 3180), rand(4300, 4328), 0)
-            if (abs(c.x - from.x) + abs(c.z - from.z) >= 4 && inArena(c) && !blocked(c)) return c
+            if (abs(c.x - from.x) + abs(c.z - from.z) >= 4 && inArena(c) && !blocked(c) && c !in taken) return c
         }
         return CoordGrid(from.x + 3, from.z, 0)
     }
 
     private fun specialTick(v: Npc, p: Player) {
         val left = specialUntil - t
-        if (yellow != null) {
-            val y = yellow!!
+        if (yellows.isNotEmpty()) {
             val since = YELLOW_TICKS - left
-            if (since in YELLOW_POOL_AGAIN) gfx("spotanim.verzik_powerblast_safezone", y)
-            if (left == 1) yellowSafe = real(p.coords) == y
-            if (left == 1 && !yellowSafe) hurt(p, rand(YELLOW_MIN, YELLOW_MAX), source = v, delay = 1)
+            if (since in YELLOW_POOL_AGAIN) for (y in yellows) gfx("spotanim.verzik_powerblast_safezone", y)
+            if (left == 1) {
+                // each tile shelters the one player on it (two on one tile: one of them)
+                val free = yellows.toMutableSet()
+                val safe = HashSet<Player>()
+                for (q in party()) if (free.remove(real(q.coords))) safe += q
+                yellowSafe = safe
+                for (q in party()) if (q !in safe) hurt(q, rand(YELLOW_MIN, YELLOW_MAX), source = v, delay = 1)
+            }
             if (left <= 0) {
-                if (yellowSafe) {
-                    p.spotanim("spotanim.verzik_powerblast_protection")
-                    mes("The power resonating here protects you from the blast.")
+                for (q in yellowSafe) if (q in party()) {
+                    q.spotanim("spotanim.verzik_powerblast_protection")
+                    q.mes("The power resonating here protects you from the blast.")
                 }
-                yellow = null
+                yellowSafe = emptySet()
+                yellows = emptyList()
                 endSpecial(YELLOW_AFTER)
             }
             return
         }
         if (webSpinAt < 0) spinWhenThere(v, p)
-        if (webSpinAt >= 0 && t - webSpinAt in WEB_FIRST_VOLLEY..WEB_LAST_VOLLEY) volley(v, p)
+        // each volley at the next player in the party's order (the owner)
+        if (webSpinAt >= 0 && t - webSpinAt in WEB_FIRST_VOLLEY..WEB_LAST_VOLLEY) {
+            val order = party()
+            if (order.isNotEmpty()) volley(v, order[(t - webSpinAt - WEB_FIRST_VOLLEY) % order.size])
+        }
         // with her last web thrown she turns back to you (the main game)
         if (webSpinAt >= 0 && t - webSpinAt == WEB_LAST_VOLLEY) v.facePlayer(p)
         // her last web tick: she moves again from here, and attacks 8 ticks on - 5 if the 20% procs on this tick
@@ -1313,7 +1330,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         )
         val lands = (end + 29) / 30
         later(lands) {
-            val q = inside() ?: return@later
+            val q = p.takeIf { it in party() } ?: return@later
             q.spotanim("spotanim.verzik_acidbomb_impact")
             sound(GREEN_BALL_SOUND, real(q.coords), GREEN_BALL_SOUND_RADIUS)
             hurt(q, q.baseHitpointsLvl * 3 / 4, source = verzik)
