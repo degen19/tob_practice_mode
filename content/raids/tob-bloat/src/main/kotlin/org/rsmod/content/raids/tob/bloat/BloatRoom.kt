@@ -128,7 +128,6 @@ class BloatRoom(
     private var handGap = 0
     private var lastHands = emptyList<Pair<Int, Int>>()
     private val hands = ArrayList<Pair<Int, List<Pair<Int, Int>>>>()
-    private var swarm: Player? = null
     private val inSight = HashMap<Player, Int>()
     private var defenceClock = 0
 
@@ -213,7 +212,6 @@ class BloatRoom(
         below40 = false
         handGap = 0
         hands.clear()
-        swarm = null
         inSight.clear()
         defenceClock = 0
         if (npc.isSlotAssigned) {
@@ -332,9 +330,7 @@ class BloatRoom(
             }
         }
 
-        // ---- flies while he walks: one swarm on a player in his sight on this tick's check, hitting them
-        // every tick while he still sees them; when he loses them it goes to another player he sees (one the
-        // last can see first), else waits
+        // ---- flies while he walks (below)
         val (bx, by) = seenFrom
         for (p in players) {
             val (x, y) = local(p.coords)
@@ -349,47 +345,37 @@ class BloatRoom(
             }
         }
         if (mode == Mode.Walk) {
-            // the swarm bounces from whoever it just landed on to another player in their line of sight, whether or not
-            // he sees them (the owner); with nobody to bounce to it stays on them while he sees them, else it starts
-            // again on someone he sees
-            val cur = swarm?.takeIf { it in inside }
-            var from: Player? = null
-            val next =
-                cur?.let { c ->
-                    val (cx, cy) = local(c.coords)
-                    inside.filter { r -> r !== c && local(r.coords).let { (rx, ry) -> sight.hasLineOfSight(base.level, base.x + cx, base.z + cy, base.x + rx, base.z + ry) } }
-                        .randomOrNull(random)?.also { from = c }
-                        ?: c.takeIf { it in inSight }
-                } ?: inSight.keys.toList().randomOrNull(random)
-            swarm = next
-            swarm?.let { p ->
+            // every tick he walks, flies at everyone he sees; as one lands, if another player is in that one's line of
+            // sight it passes on to them too, else nothing more (the owner)
+            for (p in inSight.keys.toList()) {
                 val (px, py) = local(p.coords)
                 logger.info { "bloat flies t$t on ${p.username} at $px,$py from B$bx,$by (sight ${inSight[p]} ticks)" }
-                val roll = random.of(1, if (entry) ENTRY_MAX_FLIES else BloatRules.MAX_FLIES)
-                val dmg = if (p.overheadIcon == Constants.overhead_protect_from_missiles) roll * 3 / 4 else roll
-                // the swarm drifts across the floor upright from his side facing you, sent from that tile (recordings)
-                worldRepo.projAnim(
-                    org.rsmod.game.proj.ProjAnim(
-                        FLIES_PROJ.asRSCM(RSCMType.SPOTANIM),
-                        0,
-                        0,
-                        0,
-                        FLY_TICKS * 30,
-                        0,
-                        FLIES_START_OFFSET,
-                        0,
-                        -(p.slotId + 1),
-                        from?.coords ?: fliesFrom(npc.coords, p.coords),
-                        p.coords,
-                    ),
-                )
-                p.spotanim(FLIES_SPOT, delay = FLY_TICKS * 30)
-                worldRepo.soundArea(p.coords, FLIES_SOUNDS[random.of(0, FLIES_SOUNDS.size - 1)], radius = FLIES_SOUND_RADIUS)
-                p.queueHit(npc, FLY_TICKS, HitType.Typeless, dmg, hitModifier)
+                fly(p, fliesFrom(npc.coords, p.coords), FLY_TICKS)
+                worldQueues?.add(FLY_TICKS + 1) { passFlies(p, lastInside) }
             }
-        } else {
-            swarm = null
         }
+    }
+
+    /** A swarm from [from] onto [p], hitting [ticks] later. */
+    private fun fly(p: Player, from: CoordGrid, ticks: Int) {
+        val roll = random.of(1, if (entry) ENTRY_MAX_FLIES else BloatRules.MAX_FLIES)
+        val dmg = if (p.overheadIcon == Constants.overhead_protect_from_missiles) roll * 3 / 4 else roll
+        // the swarm drifts across the floor upright from his side facing you, sent from that tile (recordings)
+        worldRepo.projAnim(
+            org.rsmod.game.proj.ProjAnim(FLIES_PROJ.asRSCM(RSCMType.SPOTANIM), 0, 0, 0, ticks * 30, 0, FLIES_START_OFFSET, 0, -(p.slotId + 1), from, p.coords),
+        )
+        p.spotanim(FLIES_SPOT, delay = ticks * 30)
+        worldRepo.soundArea(p.coords, FLIES_SOUNDS[random.of(0, FLIES_SOUNDS.size - 1)], radius = FLIES_SOUND_RADIUS)
+        p.queueHit(npc, ticks, HitType.Typeless, dmg, hitModifier)
+    }
+
+    /** The flies landing on [p] pass on to another player in [p]'s line of sight (one, at random), if there is one. */
+    private fun passFlies(p: Player, room: Collection<Player>) {
+        if (!p.isSlotAssigned || mode != Mode.Walk) return
+        val (ax, ay) = local(p.coords)
+        val to = room.filter { r -> r !== p && r.isSlotAssigned && local(r.coords).let { (rx, ry) -> sight.hasLineOfSight(base.level, base.x + ax, base.z + ay, base.x + rx, base.z + ry) } }
+            .randomOrNull(random) ?: return
+        fly(to, p.coords, PASS_TICKS)
     }
 
     /**
@@ -507,6 +493,7 @@ class BloatRoom(
         const val FLIES_PROJ = "spotanim.tob_bloat_flies_large"
         const val FLIES_START_OFFSET = 12
         const val FLY_TICKS = 1
+        const val PASS_TICKS = 1
         const val ENTRY_MAX_FLIES = 8
         const val SHAKE_RANDOM = 12
         const val SHAKE_TICKS = 3
