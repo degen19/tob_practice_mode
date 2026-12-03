@@ -525,12 +525,14 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         source: Npc? = null,
         delay: Int = 1,
         hitmark: dev.openrune.types.HitmarkTypeGroup = org.rsmod.api.config.refs.done.hitmark_groups.regular_damage,
+        overhit: Boolean = false,
     ): Int {
         var dmg = if (entryMode) damage / 2 else damage
         if (prayer != null && p.vars[protectVarbit(prayer)] == 1) dmg = (dmg * (1.0 - blocks)).toInt()
         dmg = dmg.coerceAtLeast(0)
         val delay = delay.coerceAtLeast(1)
-        if (source != null && source.isSlotAssigned) p.queueHit(source, delay, HitType.Typeless, dmg, d.playerHits, hitmark) else p.queueHit(delay, HitType.Typeless, dmg, d.playerHits, hitmark)
+        // a hit from an npc is capped to your hitpoints as it's queued (what lets you tick eat); an [overhit] isn't
+        if (!overhit && source != null && source.isSlotAssigned) p.queueHit(source, delay, HitType.Typeless, dmg, d.playerHits, hitmark) else p.queueHit(delay, HitType.Typeless, dmg, d.playerHits, hitmark)
         return dmg
     }
 

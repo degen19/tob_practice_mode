@@ -9,7 +9,7 @@ import org.rsmod.game.entity.Player
  * - [infiniteHp]: the player's hits on NPCs still roll and show their hitsplats, but take nothing off.
  * - [infiniteSuppliesFor], [infinitePrayer], [alwaysMaxHitFor], [infiniteSpecFor]: for the player themself; raid bots
  *   (negative account ids) never get them, so they keep playing as real teams do.
- * - [nyloWaveLabels], [nyloDeathIndicators], [maxVerzikCrabs]: a whole room's, so a room reads its leader's.
+ * - [nyloWaveLabels], [nyloDeathIndicators], [maxVerzikCrabs], [allVerzikCrabs]: a whole room's, so a room reads its leader's.
  * - [nyloBotTomeSpec]: the Nylocas bots throw Zorya's flow as Blert's teams do (the wave 26 west big).
  */
 public object PracticeSettings {
@@ -39,6 +39,8 @@ public object PracticeSettings {
 
     public fun maxVerzikCrabs(player: Player): Boolean = player.flag("varbit.tob_practice_max_verzik_crabs")
 
+    public fun allVerzikCrabs(player: Player): Boolean = player.flag("varbit.tob_practice_all_verzik_crabs")
+
     public fun toggleNoDeaths(player: Player) { player.toggle("varbit.tob_practice_no_deaths") }
 
     public fun toggleInfiniteHp(player: Player) { player.toggle("varbit.tob_practice_infinite_hp") }
@@ -56,6 +58,8 @@ public object PracticeSettings {
     public fun toggleNyloDeathIndicators(player: Player) { player.toggle("varbit.tob_practice_no_death_indicators") }
 
     public fun toggleMaxVerzikCrabs(player: Player) { player.toggle("varbit.tob_practice_max_verzik_crabs") }
+
+    public fun toggleAllVerzikCrabs(player: Player) { player.toggle("varbit.tob_practice_all_verzik_crabs") }
 
     /** A world without the Theatre's pack (tests, other content) has none of these varbits: everything reads off. */
     private fun Player.flag(varbit: String): Boolean = runCatching { vars[varbit] != 0 }.getOrDefault(false)

@@ -146,6 +146,7 @@ tob_practice_infinite_spec = 64642
 tob_practice_no_death_indicators = 64644
 tob_practice_max_verzik_crabs = 64645
 tob_practice_wave_labels = 64646
+tob_practice_all_verzik_crabs = 64643
 
 # The lobby's models: written by tools/lobby-models/gen.py, everything below this line.
 [gamevals.models]

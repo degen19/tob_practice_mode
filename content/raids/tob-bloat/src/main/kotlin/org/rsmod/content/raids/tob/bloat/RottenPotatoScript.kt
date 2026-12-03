@@ -67,6 +67,7 @@ constructor(private val solo: SoloRaids, private val launcher: org.rsmod.api.pla
                     "Nylo wave numbers: ${onOff(s.nyloWaveLabels(player))}",
                     "Nylo death indicators: ${onOff(s.nyloDeathIndicators(player))}",
                     "Always max crabs in Verzik: ${onOff(s.maxVerzikCrabs(player))}",
+                    "Always all crabs in Verzik: ${onOff(s.allVerzikCrabs(player))}",
                     "Done",
                 )
             when (choice) {
@@ -84,6 +85,7 @@ constructor(private val solo: SoloRaids, private val launcher: org.rsmod.api.pla
                 7 -> s.toggleNyloWaveLabels(player)
                 8 -> s.toggleNyloDeathIndicators(player)
                 9 -> s.toggleMaxVerzikCrabs(player)
+                10 -> s.toggleAllVerzikCrabs(player)
                 else -> {
                     ifClose()
                     return

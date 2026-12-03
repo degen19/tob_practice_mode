@@ -53,7 +53,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     override val entry = CoordGrid(3167, 4304, 0)
     override val chest = CoordGrid(3170, 4303, 0) to LocAngle.North
 
-    override fun inArena(c: CoordGrid): Boolean = c.x in 3150..3184 && c.z in 4297..4334
+    override fun inArena(c: CoordGrid): Boolean = c.x in ARENA_MIN_X..ARENA_MAX_X && c.z in ARENA_MIN_Y..ARENA_MAX_Y
 
     private var verzik: Npc? = null
     private var phase = 0
@@ -77,6 +77,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private var zaps = 0
     private var sincePurple = 0
     private var reds = false
+
+    /** A hit other than poison has taken her to [REDS_PCT]: the reds start at her next cycle. */
+    private var redsArmed = false
     private var redsAt = -1
     private val redBorn = HashMap<Npc, Int>()
     private val redHome = HashMap<Npc, CoordGrid>()
@@ -112,7 +115,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private var orbAt = -1
     private var target: Player? = null
     private var throneNpc: Npc? = null
-    private var orbRoll = 0
+    private var orbRolls: List<Pair<Player, Int>> = emptyList()
     private var yellowSafe = false
 
     private inner class Crawler(val npc: Npc, val style: Char, val born: Int) {
@@ -142,6 +145,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         zaps = 0
         sincePurple = 0
         reds = false
+        redsArmed = false
         redsAt = -1
         summoning = -1
         special = 0
@@ -259,6 +263,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         }
         if (npc !== verzik) return null
         if (dead >= 0 || phase == 0 || phase == 12 || phase == 23) return 0
+        if (phase == 2 && !healedByHits(npc, hit)) armReds(npc.hitpoints - hit.damage)
         if (phase == 1) {
             val dawn = hit.righthandType()?.id == DAWNBRINGER.asRSCM(dev.openrune.rscm.RSCMType.OBJ)
             if (dawn) return max(1, hit.damage)
@@ -363,21 +368,21 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             v.hitpoints = 0
             v.anim("seq.verzik_phase1_death")
             for (p in party()) takeDawnbringer(p)
-            dawnOnFloor?.let { d.objRepo.del(it) }
-            dawnOnFloor = null
+            clearDawnbringers()
             mes("Verzik Vitur's shield breaks!")
             return
         }
         val p = inside() ?: return
+        shareDroppedDawnbringer()
         for (pl in pillars) if (pl.up) pl.npc?.hitpoints = pl.hp.coerceIn(1, PILLAR_HP)
-        if (t == orbAt) orb(v, orbRoll)
+        if (t == orbAt) for ((q, roll) in orbRolls) orb(v, q, roll)
         if (t < nextAttack) return
         nextAttack = t + P1_EVERY
         v.anim("seq.verzik_phase1_attack_magic")
         recordAttack(v, 12)
-        val roll = rand(0, P1_MAX)
+        // an orb at every player in the room, each with its own roll (the owner)
         orbAt = t + P1_SEND
-        orbRoll = roll
+        orbRolls = party().map { it to rand(0, P1_MAX) }
     }
 
     /**
@@ -385,8 +390,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      * leaves 20 cycles after the send and flies 15 cycles a tile; the hit shows on the tick it arrives, rounded down
      * (2 tiles: 1 tick after the send, 3 after the clap - 57 of 63; a queued hit shows a tick after it's queued). A pillar between her and you takes it instead.
      */
-    private fun orb(v: Npc, roll: Int) {
-        val p = inside() ?: return
+    private fun orb(v: Npc, p: Player, roll: Int) {
+        if (p !in party()) return
         val from = real(v.coords).translate(P1_FROM_X, P1_FROM_Y)
         val target = real(p.coords)
         val pillar = pillars.firstOrNull { it.up && blocks(it, center(v), target) }
@@ -420,9 +425,10 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         }
         p.spotanim("spotanim.verzik_phase1_impact", delay = end)
         sound(P1_IMPACT_SOUND, target, SOUND_RADIUS, delay = end)
+        // rolled as she sends it and not capped to your hitpoints till it lands: eating that tick doesn't save you
         later(hits + 1) {
-            val q = inside() ?: return@later
-            hurt(q, if (prays(q, "magic")) roll / 2 else roll, source = v)
+            val q = p.takeIf { it in party() } ?: return@later
+            hurt(q, if (prays(q, "magic")) roll / 2 else roll, source = v, overhit = true)
         }
     }
 
@@ -531,7 +537,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         redsTick(v)
         sparksTick(v)
         if (party().isEmpty()) return
-        if (!reds && v.hitpoints * 100 <= p2Hp * REDS_PCT) {
+        // only a hit that isn't poison starts them (the purple's burst doesn't), at the start of her next cycle
+        if (!reds && redsArmed && t >= nextAttack) {
             reds = true
             summonReds(v)
             return
@@ -640,6 +647,13 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             }
             hurt(q, ZAP_BOUNCE_HIT, source = v)
             val to = real(next.coords)
+            // a jump whose line passes over her stops on her: it hits her and jumps no further (the owner)
+            if (crosses(v, at, to)) {
+                val vt = p2Ticks(at, center(v))
+                projTiles("spotanim.verzik_phase2_lightning", at, center(v), delay = vt * 30, speed = 0, startHeight = 96, endHeight = 96, angle = 12)
+                later(vt + 1) { if (verzik === v && phase == 2) hurtVerzik(v, rand(ZAP_THROUGH_MIN, ZAP_THROUGH_MAX)) }
+                continue
+            }
             val ticks = p2Ticks(at, to)
             d.worldRepo.projAnim(
                 ProjAnim(
@@ -656,9 +670,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
                     endCoord = next.coords,
                 ),
             )
-            val through = crosses(v, at, to)
             sparks += Spark(t + ticks, next, q, s.hops + 1, back = next === s.from)
-            if (through) later(ticks + 1) { if (verzik === v && phase == 2) hurtVerzik(v, rand(ZAP_THROUGH_MIN, ZAP_THROUGH_MAX)) }
         }
     }
 
@@ -674,7 +686,12 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         return false
     }
 
+    private fun armReds(hpAfter: Int) {
+        if (phase == 2 && !reds && hpAfter * 100 <= p2Hp * REDS_PCT) redsArmed = true
+    }
+
     private fun hurtVerzik(v: Npc, dmg: Int) {
+        armReds(v.hitpoints - dmg)
         v.hitpoints = (v.hitpoints - dmg).coerceAtLeast(1)
         showDamage(v, dmg, v.hitpoints, p2Hp)
         hud()
@@ -1197,8 +1214,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     override fun onCleanup() {
         unblockWebs()
-        dawnOnFloor?.let { d.objRepo.del(it) }
-        dawnOnFloor = null
+        clearDawnbringers()
     }
 
     /**
@@ -1358,7 +1374,11 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      * the seven spots Blert's five-man waves use.
      */
     private fun crawler(p: Player) {
-        val tiles = if (PracticeSettings.maxVerzikCrabs(owner)) CRAWLER_SPOTS.shuffled().take(MAX_CRAWLERS) else listOf(CRAWLER_SPOTS[0])
+        val tiles = when {
+            PracticeSettings.allVerzikCrabs(owner) -> CRAWLER_SPOTS
+            PracticeSettings.maxVerzikCrabs(owner) -> CRAWLER_SPOTS.shuffled().take(MAX_CRAWLERS)
+            else -> listOf(CRAWLER_SPOTS[0])
+        }
         for (tile in tiles) {
             val style = "MRG"[rand(3)]
             val n = spawn(NyloLooks.verzikCrawler(style), tile, CRAWLER_HP)
@@ -1408,9 +1428,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
                 n.anim(NyloLooks.detonateSeq(c.style))
                 val at = here
                 logger.info { "verzik crab t$t pop at $here, player ${p?.let { real(it.coords) }}" }
-                // the blast is judged where you stand once the tick after the pop has moved you (the owner's sim)
-                later(CRAWLER_BLAST_TICKS) {
-                    val q = inside() ?: return@later
+                // the blast's hitsplat shows on the tick of the detonate animation (the raid recordings), on everyone in reach
+                for (q in party()) {
                     val dmg = crabDamage(at, real(q.coords))?.let { hurt(q, it, source = n) }
                     logger.info { "verzik crab t$t blast from $at, player ${real(q.coords)}, damage $dmg" }
                 }
@@ -1484,6 +1503,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     /** Restart room here starts you in the middle before P1, with the Dawnbringer taken back off everyone and left on the floor. */
     override fun restart(access: ProtectedAccess) {
         for (p in d.players) if (p.isSlotAssigned && contains(p.coords)) takeDawnbringer(p)
+        for (p in party()) takeDawnbringer(p)
         restartAt(access, CENTRE)
         dropDawnbringer()
     }
@@ -1512,8 +1532,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             pl.loc?.let { delLoc(it) }
             pl.loc = null
         }
-        dawnOnFloor?.let { d.objRepo.del(it) }
-        dawnOnFloor = null
+        clearDawnbringers()
         despawn(v)
         showThrone(true)
         val nv = spawn(P2, CoordGrid(P2_X, P2_Y, 0), hp(P2_HP, entryHp(1600)))
@@ -1532,8 +1551,40 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     /** The Dawnbringer on the tile the party hits her from in P1 (in the middle of her south side). */
     private fun dropDawnbringer() {
-        dawnOnFloor?.let { d.objRepo.del(it) }
+        clearDawnbringers()
         dawnOnFloor = d.objRepo.add(DAWNBRINGER, at(DAWN_TILE), Int.MAX_VALUE)
+    }
+
+    /** Every Dawnbringer lying in the arena, the party's dropped ones too. */
+    private fun dawnbringersOnFloor(): List<org.rsmod.game.obj.Obj> {
+        val id = DAWNBRINGER.asRSCM(dev.openrune.rscm.RSCMType.OBJ)
+        val sw = at(CoordGrid(ARENA_MIN_X, ARENA_MIN_Y, 0))
+        val ne = at(CoordGrid(ARENA_MAX_X, ARENA_MAX_Y, 0))
+        val out = ArrayList<org.rsmod.game.obj.Obj>()
+        var x = sw.x and 7.inv()
+        while (x <= ne.x) {
+            var z = sw.z and 7.inv()
+            while (z <= ne.z) {
+                d.objRepo.findAll(org.rsmod.map.zone.ZoneKey.from(CoordGrid(x, z, 0))).filterTo(out) { it.type == id }
+                z += 8
+            }
+            x += 8
+        }
+        return out
+    }
+
+    private fun clearDawnbringers() {
+        for (o in dawnbringersOnFloor()) d.objRepo.del(o, Int.MAX_VALUE)
+        dawnOnFloor = null
+    }
+
+    /** One dropped by a player lies for the whole party to pick up, as in the game (a dropped one is only yours here). */
+    private fun shareDroppedDawnbringer() {
+        for (o in dawnbringersOnFloor()) {
+            if (!o.isPrivate) continue
+            d.objRepo.del(o, Int.MAX_VALUE)
+            dawnOnFloor = d.objRepo.add(DAWNBRINGER, o.coords, Int.MAX_VALUE)
+        }
     }
 
     private fun holdsDawnbringer(p: Player): Boolean {
@@ -1592,6 +1643,10 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val TORNADO_DESPAWN_TICKS = 1
         const val DAWNBRINGER = "obj.verzik_special_weapon"
         val CENTRE = CoordGrid(3167, 4315, 0)
+        const val ARENA_MIN_X = 3150
+        const val ARENA_MAX_X = 3184
+        const val ARENA_MIN_Y = 4297
+        const val ARENA_MAX_Y = 4334
         const val P1_X = 3166
         const val P1_Y = 4323
         const val P1_SIZE = 5
@@ -1686,7 +1741,6 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val CRAWLER_FIRST_STEP = 3
         const val CRAWLER_LOCK_AGE = 5
         const val CRAWLER_POP = 2
-        const val CRAWLER_BLAST_TICKS = 2
         val CRAWLER_RING_DAMAGE = listOf(46, 40, 23, 10)
         const val BOUNCE_MAX = 45
         const val STOMP_MAX = 82

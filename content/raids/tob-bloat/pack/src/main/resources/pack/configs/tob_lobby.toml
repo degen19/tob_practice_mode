@@ -467,3 +467,9 @@ id = "varbit.tob_practice_max_verzik_crabs"
 varp = "varp.tob_practice"
 startBit = 8
 endBit = 8
+
+[[varbit]]
+id = "varbit.tob_practice_all_verzik_crabs"
+varp = "varp.tob_practice"
+startBit = 10
+endBit = 10

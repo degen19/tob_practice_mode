@@ -201,10 +201,9 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             val roll = rand(0, MELEE_MAX)
             val e = epoch
             later(1 + HIT_LAG) {
-                val q = inside() ?: return@later
+                val q = p.takeIf { it in party() } ?: return@later
                 if (e != epoch) return@later
-                val r = real(q.coords)
-                if (boxDist(r.x, r.z, X, Y, X + SIZE - 1, Y + SIZE - 1) != 1) return@later
+                // rolled on whoever was in reach as she swung: stepping away doesn't dodge it (the owner)
                 hurt(q, if (prays(q, "melee")) roll * 6 / 10 else roll, source = sote)
             }
             return
