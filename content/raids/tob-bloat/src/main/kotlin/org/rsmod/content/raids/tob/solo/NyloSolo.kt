@@ -387,27 +387,15 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val doomed = PracticeSettings.nyloDeathIndicators(owner) && n.pending(t) >= n.npc.hitpoints
         if (doomed == n.hidden) return
         n.hidden = doomed
+        // made see-through and unclickable rather than taken off the clients: a player facing it keeps facing it, as with
+        // the game's (client-side) indicator - taking it away turned anyone facing it to face south (the owner)
         if (doomed) {
-            keepFacing(n.npc)
-            n.npc.infoProtocol.hide()
+            n.npc.infoProtocol.setTransparency(HIDDEN)
+            n.npc.hideAllOps()
         } else {
-            n.npc.infoProtocol.reveal()
-            for (p in party()) if ((p.interaction as? org.rsmod.game.interact.InteractionNpc)?.target === n.npc) p.faceNpc(n.npc)
+            n.npc.infoProtocol.setTransparency(SHOWN)
+            n.npc.showAllOps()
             label(n)
-        }
-    }
-
-    /**
-     * A hidden nylocas is gone from the clients, so anyone facing it would stop turning to it (the game's indicator only
-     * hides it on your own screen): they face its tile instead.
-     */
-    private fun keepFacing(npc: Npc) {
-        for (p in party()) {
-            if (!p.faceEntity.isNpc || p.faceEntity.npcSlot != npc.slotId) continue
-            p.resetFaceEntity()
-            // a click that kills on the tick it's made would otherwise lose the turn (no angle goes with a new face target)
-            p.lastFaceEntity = Int.MIN_VALUE
-            p.faceSquare(npc.coords, npc.size, npc.size)
         }
     }
 
@@ -1004,6 +992,9 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     override fun debug(): String = nylos.take(4).joinToString(" ") { "${real(it.npc.coords).x - OX},${real(it.npc.coords).z - OY}${it.style}" } + " wave $wave nylos ${nylos.size} (${nylos.count { it.aggro }} aggro) pillars ${pillars.map { it.hp }} boss ${boss?.hitpoints} $bossStyle"
 
     private companion object {
+        /** Fully see-through for as long as the client lets one effect run (about 11 minutes), and back to normal. */
+        val HIDDEN = org.rsmod.game.entity.util.EntityTransparency(0, 32767, 255, 255)
+        val SHOWN = org.rsmod.game.entity.util.EntityTransparency(0, 0, 0, 0)
         const val RANGED_PROJ_DELAY = 39
         const val MAGE_PROJ_DELAY = 25
         const val PROJ_SPEED = 10
