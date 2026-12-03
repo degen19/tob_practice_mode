@@ -1039,7 +1039,7 @@ class NyloCrew(
 
         /** Blert's keyed attacks are thrown even at a nylo a teammate's hit already covers (they can't see it coming either). */
         private val KEYED_DOOMED = System.getenv("TOB_NYLO_KEYED_DOOMED") != "0"
-        private val KEYED_DOOMED_SIZES = setOf(3)
+        private val KEYED_DOOMED_SIZES = System.getenv("TOB_NYLO_KEYED_DOOMED_SIZES")?.split(",")?.map { it.trim().toInt() }?.toSet() ?: setOf(3)
         private val CLAIM_KILL_SET = System.getenv("TOB_NYLO_CLAIM_KILL")?.toDoubleOrNull()
         private val RESERVE = System.getenv("TOB_NYLO_RESERVE")?.toIntOrNull() ?: 4
 
