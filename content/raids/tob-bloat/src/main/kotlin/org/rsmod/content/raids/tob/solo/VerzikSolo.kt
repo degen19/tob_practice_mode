@@ -97,6 +97,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private var athanatosHealFrom = 0
     private var purplePopAt = -1
 
+    /** The purple that's been poisoned: its burst on her comes once, however many poisoned hits land on it. */
+    private var poisonedPurple: Npc? = null
+
     /* P3 */
     private var special = 0
     private var specialUntil = -1
@@ -256,7 +259,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (npc === athanatos) {
             if (hit.queueTag == POISON_QUEUED || poisoned(hit.righthandType()?.name)) {
                 npc.hitpoints = 0
-                if (purplePopAt < 0) poisonPurple(npc)
+                if (purplePopAt < 0 && poisonedPurple !== npc) poisonPurple(npc)
                 return 0
             }
             return hit.damage
@@ -314,12 +317,13 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      * recordings: the cloud on the attack tick, her poison splat with the globule the next cycle; the sim's P2).
      */
     override fun queued(npc: Npc, hit: org.rsmod.game.hit.HitBuilder) {
-        if (npc !== athanatos || purplePopAt >= 0 || hit.damage <= 0 || !poisoned(hit.righthandType()?.name)) return
+        if (npc !== athanatos || purplePopAt >= 0 || poisonedPurple === npc || hit.damage <= 0 || !poisoned(hit.righthandType()?.name)) return
         hit.queueTag = POISON_QUEUED
         poisonPurple(npc)
     }
 
     private fun poisonPurple(crab: Npc) {
+        poisonedPurple = crab
         crab.spotanim("spotanim.verzik_phase2_poisonaura", height = POISON_AURA_HEIGHT)
         var n = nextAttack
         while (n < t) n += P2_EVERY
