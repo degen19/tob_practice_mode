@@ -3,6 +3,7 @@ package org.rsmod.content.raids.tob.solo
 import dev.openrune.rscm.RSCM.asRSCM
 import org.rsmod.api.instances.InstanceSession
 import org.rsmod.api.player.lockOverheads
+import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.output.soundSynth
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.stat.hitpoints
