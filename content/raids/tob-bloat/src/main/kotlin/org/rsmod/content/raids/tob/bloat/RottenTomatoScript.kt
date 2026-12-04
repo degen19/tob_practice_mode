@@ -93,8 +93,7 @@ class RottenTomatoScript @Inject constructor(private val solo: SoloRaids) : Plug
                         }
                     }
                 remember(room<MaidenSolo>(TobRoom.MAIDEN)) { a ->
-                    restart(a)
-                    freezePractice(scale + 1, bot)
+                    restart(a) { freezePractice(scale + 1, bot) }
                     a.mes("Freeze practice: your next hit on the Maiden takes her to her next blood set, with ${2 * (scale + 1)} crabs.")
                 }
             }

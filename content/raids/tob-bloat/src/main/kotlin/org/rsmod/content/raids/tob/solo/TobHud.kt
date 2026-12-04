@@ -32,6 +32,7 @@ object TobHud {
 
     fun open(player: Player, eventBus: EventBus) {
         if (!player.ui.containsOverlay(HUD)) player.ifOpenFullOverlay(HUD, eventBus)
+        TobPing.open(player, eventBus)
         if (player.partyStatus != IN_RAID) player.partyStatus = IN_RAID
         named.remove(player)
         update(player, null, listOf(player))
@@ -39,9 +40,12 @@ object TobHud {
 
     fun isOpen(player: Player): Boolean = player.ui.containsOverlay(HUD)
 
+    fun inRaid(player: Player): Boolean = player.partyStatus == IN_RAID
+
     fun close(player: Player, eventBus: EventBus) {
         NyloCount.close(player, eventBus)
         InstanceTimer.close(player, eventBus)
+        TobPing.close(player, eventBus)
         update(player, null, emptyList())
         player.partyStatus = 0
         player.partySlot = 0

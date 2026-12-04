@@ -171,7 +171,6 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         hp = hp(scale.hitpoints, entryHp(ENTRY_FIVE_HP, size))
         xarpus.baseHitpointsLvl = hp
         xarpus.hitpoints = hp
-        transmog(xarpus, FEEDING)
     }
 
     /** The order he spits in (and the bounces follow): the owner, then the others as they came in. */
@@ -214,6 +213,8 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     }
 
     override fun step() {
+        // he wakes on room tick 0, as in the game: ToB QoL starts Xarpus on it
+        if (t == 0) transmog(xarpus, FEEDING)
         if (dead >= 0) {
             when (t - dead) {
                 DEATH_B_AT -> {
@@ -338,7 +339,8 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         blockPlayers(CENTRE, 1, false)
         phase = 2
         xarpus.resetTransmog()
-        xarpus.telejump(d.collision, at(X, Y, 1))
+        // one step to his south-west tile, not a jump: a jump re-adds him, and the game (Blert, ToB QoL) has a change
+        xarpus.walk(at(X, Y, 1))
         xarpus.anim("seq.tob_xarpus_fly_up")
         nextSpit = t + FIRST_SPIT
         mes("Xarpus rises from his pool!")

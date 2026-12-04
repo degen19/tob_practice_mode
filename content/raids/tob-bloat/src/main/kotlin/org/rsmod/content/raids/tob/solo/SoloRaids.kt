@@ -289,13 +289,14 @@ object SoloRespawn {
             player.specialEnergy = 1000
             player.runEnergy = org.rsmod.api.config.constants.run_max_energy
             player.rebuildAppearance()
-            telejump(room.at(room.entry), org.rsmod.api.player.hook.TeleportType.Exempt)
-            room.resets++
-            room.reset()
-            // the game's own line for a room that starts over: ToB QoL resets its room timers on it, as the potato's
-            // restart does for it (the owner)
-            for (q in (listOf(room.owner) + room.helpers + player).distinct()) if (q.isSlotAssigned && room.contains(q.coords)) q.mes(WIPE_LINE)
             mes("You died. ${room.id.label} starts over; you're back outside with the setup you went in with.")
+            // the game's own line for a room that starts over (ToB QoL resets its room timers on it too)
+            for (q in (listOf(room.owner) + room.helpers + player).distinct()) if (q.isSlotAssigned && room.contains(q.coords)) q.mes(WIPE_LINE)
+            room.blink({
+                room.jump(player, room.at(room.entry))
+                room.resets++
+                room.reset()
+            })
         }
     }
 }

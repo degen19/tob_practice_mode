@@ -3,6 +3,7 @@ package org.rsmod.api.core.module
 import org.rsmod.api.npc.hit.NpcDamageContributor
 import org.rsmod.api.npc.hit.NpcHitImpactHook
 import org.rsmod.api.npc.hit.NpcHitLandHook
+import org.rsmod.api.npc.hit.NpcHitQueueHook
 import org.rsmod.api.npc.hit.NpcHitpointsFloorHook
 import org.rsmod.api.npc.hit.modifier.NpcHitModifier
 import org.rsmod.api.npc.hit.modifier.StandardNpcHitModifier
@@ -20,6 +21,7 @@ public object EntityHitModule : ExtendedModule() {
         newSetBinding<NpcHitpointsFloorHook>()
         newSetBinding<NpcHitLandHook>()
         newSetBinding<NpcHitImpactHook>()
+        newSetBinding<NpcHitQueueHook>()
         bindBaseInstance<NpcHitModifier>(StandardNpcHitModifier::class.java)
         bindBaseInstance<NpcHitProcessor>(StandardNpcHitProcessor::class.java)
         bindBaseInstance<PlayerHitModifier>(StandardPlayerHitModifier::class.java)

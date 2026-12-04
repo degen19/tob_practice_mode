@@ -164,7 +164,7 @@ export class NpcInfo242 {
         if (flags & EXTENDED_SHORT) flags += buf.g1() << 8;
         if (flags & EXTENDED_MEDIUM) flags += buf.g1() << 16;
         if (flags & EXTENDED_INT) flags += buf.g1() << 24;
-        const typeId = this.types.get(index) ?? -1;
+        let typeId = this.types.get(index) ?? -1;
         const block: NpcUpdateBlock = {};
 
         if (flags & HEADICON_CUSTOMISATION) {
@@ -249,7 +249,11 @@ export class NpcInfo242 {
         }
         if (flags & LEGACY_3) buf.skip(3);
         if (flags & OPS) buf.g1Alt1();
-        if (flags & TRANSFORMATION) this.types.set(index, buf.g2Alt2());
+        if (flags & TRANSFORMATION) {
+            typeId = buf.g2Alt2();
+            this.types.set(index, typeId);
+            block.transform = typeId;
+        }
         if (flags & BODY_CUSTOMISATION_V2) this.skipModelCustomisation(buf, typeId, false);
         if (flags & EXACT_MOVE) {
             const startDeltaX = buf.g1sAlt3();

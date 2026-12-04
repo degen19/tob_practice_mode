@@ -53,6 +53,7 @@ import org.rsmod.plugin.scripts.ScriptContext
 class SoloRaidModule : PluginModule() {
     override fun bind() {
         addSetBinding<org.rsmod.api.npc.hit.NpcHitLandHook>(SoloLand::class.java)
+        addSetBinding<org.rsmod.api.npc.hit.NpcHitQueueHook>(PartyHits::class.java)
         addSetBinding<org.rsmod.api.npc.hit.NpcHitpointsFloorHook>(SoloFloor::class.java)
         addSetBinding<org.rsmod.api.death.PlayerDeathOverrideHook>(SoloDeath::class.java)
         addSetBinding<org.rsmod.api.death.NpcAttackValidateHook>(SoloAttackable::class.java)
@@ -91,6 +92,13 @@ constructor(
         // Hide/Show on the nylocas counter and the instance timer is the client's own (tob_nylo_count_toggle); nothing to do here
         onIfOverlayButton("component.tob_nylo_count:box") {}
         onIfOverlayButton(InstanceTimer.BOX) {}
+        onIfOverlayButton(TobPing.BUTTON) { event ->
+            val tick = d.mapClock.cycle
+            if (event.op == dev.openrune.types.aconverted.interf.IfButtonOp.Op1) return@onIfOverlayButton TobPing.x(player, event.comsub, tick)
+            if (event.op != dev.openrune.types.aconverted.interf.IfButtonOp.Op2) return@onIfOverlayButton
+            val tile = TobPing.tile(player, event.comsub, tick) ?: return@onIfOverlayButton
+            roomOf(player)?.ping(player, tile)
+        }
         raids.travel = { p, r, a -> travel(p, r, a) }
         raids.returnToLobby = { a -> returnToLobby(a.player, a) }
         raids.startGroup = { leader, group, room, access -> startGroup(leader, group, room, access) }
@@ -99,7 +107,14 @@ constructor(
         SoloBarrier.partyOf = { p -> raids.partyOf?.invoke(p) }
         if (System.getenv("TOB_NODEATH") != null) org.rsmod.api.player.PracticeSettings.forceNoDeaths = true
         org.rsmod.api.player.PracticeSettings.prayerHeld = { p -> raids.around(p)?.holdsPrayer(p) == true }
+        onEvent<GameLifecycle.LateCycle> {
+            for (room in raids.byOwner.values) {
+                room.sendThrownHits()
+                room.sendVengeance()
+            }
+        }
         onEvent<GameLifecycle.StartCycle> {
+            for (room in raids.byOwner.values) room.noteSpecialEnergy()
             for (p in raids.teleportedOut.toList()) if (p.isSlotAssigned) returnToLobby(p)
             raids.teleportedOut.clear()
             tickRooms()
@@ -456,8 +471,10 @@ constructor(
         val next = room.id.next ?: return room.leftAfterClear()
         val dx = Integer.signum(at.x - player.coords.x)
         val dz = Integer.signum(at.z - player.coords.z)
-        val through = CoordGrid(at.x + dx, at.z + dz, at.level)
-        if ((dx == 0) != (dz == 0) && room.id.onLine(room.real(through))) forcedWalk(through, crossTiles = PASSAGE_CROSS)
+        val through =
+            if (dx == 0 && dz == 0) PASSAGE_STEPS.map { (x, z) -> at.translate(x, z) }.firstOrNull { room.id.onLine(room.real(it)) }
+            else CoordGrid(at.x + dx, at.z + dz, at.level).takeIf { (dx == 0) != (dz == 0) && room.id.onLine(room.real(it)) }
+        if (through != null) forcedWalk(through, crossTiles = PASSAGE_CROSS)
         TobHud.portal(player)
         delay(PASSAGE_FADE_TICKS)
         travel(player, next, this)
@@ -504,6 +521,7 @@ constructor(
         const val PASSAGE = "loc.tob_dungeon_walkway_exit_clickbox"
         const val PASSAGE_CROSS = 2
         const val PASSAGE_FADE_TICKS = 2
+        private val PASSAGE_STEPS = listOf(-1 to 0, 1 to 0, 0 to -1, 0 to 1)
         const val PASSAGE_GRACE = 100
         val ROOM_LOCS =
             listOf(

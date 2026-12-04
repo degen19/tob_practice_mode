@@ -404,16 +404,19 @@ constructor(
         val room = watching(player) ?: roomOf(player)?.takeIf { it in trios } ?: return false
         val seats = groups[room]?.seats ?: return false
         val crew = seats.zip(seated[room] ?: (listOf(room.owner) + room.helpers))
-        room.reset()
-        finished -= room
-        readied -= room
-        val maiden = room.id == TobRoom.MAIDEN
-        for ((k, pair) in crew.withIndex()) {
-            val (seat, member) = pair
-            if (member in bots.all) refit(member, seat, gearFor(room.id, seats.size, k, seat.role), maiden)
-            org.rsmod.game.entity.util.PathingEntityCommon.telejump(member, d.collision, room.at(room.entry))
-        }
-        trios[room] = crewFor(room, crew.map { (seat, bot) -> bot to seat.role }, "") ?: return false
+        // under the room's restart fade (SoloRoom.blink), as every other restart
+        room.blink({
+            room.reset()
+            finished -= room
+            readied -= room
+            val maiden = room.id == TobRoom.MAIDEN
+            for ((k, pair) in crew.withIndex()) {
+                val (seat, member) = pair
+                if (member in bots.all) refit(member, seat, gearFor(room.id, seats.size, k, seat.role), maiden)
+                room.jump(member, room.at(room.entry))
+            }
+            crewFor(room, crew.map { (seat, bot) -> bot to seat.role }, "")?.let { trios[room] = it }
+        })
         return true
     }
 

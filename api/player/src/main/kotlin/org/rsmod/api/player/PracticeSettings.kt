@@ -68,6 +68,7 @@ public object PracticeSettings {
         VarPlayerIntMapSetter.set(this, varbit, if (flag(varbit)) 0 else 1)
     }
 
+    /** A player without an account id yet (unit tests' players) isn't a bot. */
     private val Player.isRaidBot: Boolean
-        get() = accountId < 0
+        get() = runCatching { accountId < 0 }.getOrDefault(false)
 }

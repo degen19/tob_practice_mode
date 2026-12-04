@@ -1,0 +1,11 @@
+[[interface]]
+name = "interface.tob_ping"
+width = 0
+height = 0
+on_load = ["clientscript.tob_ping_init", "component.tob_ping:ping"]
+
+[[component]]
+name = "ping"
+type = "layer"
+width = 0
+height = 0

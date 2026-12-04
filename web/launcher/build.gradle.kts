@@ -9,7 +9,12 @@ repositories {
     mavenCentral()
 }
 
+val bundledPlugins: Configuration by configurations.creating {
+    isTransitive = false
+}
+
 dependencies {
+    bundledPlugins("tob:tob-plugins:1.0.0")
     implementation("org.ow2.asm:asm:9.7.1")
     implementation("org.ow2.asm:asm-tree:9.7.1")
     implementation("com.google.code.gson:gson:2.11.0")
@@ -42,6 +47,9 @@ tasks.jar {
         )
     }
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from(bundledPlugins) {
+        rename { "tob-plugins.jar" }
+    }
     from(configurations.runtimeClasspath.get().map { if (it.isDirectory) it else zipTree(it) }) {
         exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "META-INF/versions/**", "module-info.class")
     }

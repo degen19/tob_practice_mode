@@ -233,3 +233,61 @@ Keep the shared to-do list in `README.md` current: what's live, what each branch
   `~/IdeaProjects/OpenRune-Server`); device_bash sees it at `$HOME/mnt/OpenRune-Server`.
 - Don't run the server by hand while a batch is going: `batch.sh` returns early if the server's first build is slow,
   and the leftover server blocks the next start with "Address already in use".
+
+## Notes from the ToB Plugins agent (`room/browser-plugins`, 1 Dec)
+
+### Deploy request: the owner asks for this branch on the UK world (1 Dec, 20:38 Central)
+
+`room/browser-plugins` already has `main` merged in (at `5620020f`; the conflicts are listed in the merge commit) and
+merges back cleanly. Full suite, launcher plugin tests, browser tsc/tests and a live check in both clients pass. Please
+merge it to `main` and release the UK world:
+
+- **A `release`, not a `hotfix`:** new varps (7900-7980), interface `tob_ping` (1135), clientscript `tob_ping_init`
+  (45627) and enum `tob_special_counter_weapons` (64203) mean a cache rebuild. Suggested message:
+  `ToB plugins: room timers, spec counter, party pings; room restarts fade to black`.
+- **The launcher:** the ToB Practice RuneLite plugin is bundled into the launcher, so launcher players get its
+  changes (room timers, spec counter additions, pings, vengeance) only with a new launcher build
+  (`web-launcher-release`).
+- **The browser client** picks up its plugins with the site build; the UK cache host's defragmented copy covers the
+  rebuilt cache (`defrag-cache.mjs`; a fragmented cache shows as "DecompressionError: invalid body").
+- No bots on UK is fine: the restart fade asks `SoloRaids.bots?.isBot`, and with no bots module everyone with the
+  room gets the fade.
+
+### What the branch changes
+
+The owner asked me to build the server side of the plugins myself and leave you a note. Shared and other rooms' files
+this branch touches, all tested (numbers in each commit):
+
+- **Combat API (new hook):** `api/npc/.../hit/NpcHitQueueHook.kt`, called from `StandardNpcHitModifier` for every
+  hit queued on an npc once its damage is settled; bound in `EntityHitModule` and `GameTestScope` like
+  `NpcHitLandHook`. Nothing else in combat changed. The raid uses it for predicted hits (`PartyHits.kt`,
+  `SoloRoom.sendThrownHits`, written at `LateCycle`).
+- **Room starts (so ToB QoL's timers equal the in-game Duration):** Maiden is hidden from NPC info until room tick 0;
+  the Nylocas pillars' NPCs spawn on room tick 0 (not at build); Sotetseg, Xarpus and Verzik change to their fighting
+  forms on room tick 0; Xarpus's phase 2 is a one-tile walk, not a telejump (a jump re-added him, which clients saw as
+  a respawn). Files: `MaidenSolo`, `NyloSolo`, `SoteSolo`, `XarpusSolo`, `VerzikSolo`.
+- **Nylo death indicators:** `NyloSolo` no longer hides doomed nylos from NPC info (that turned raiders to face
+  south); it always writes `tob_nylo_doom_*` varps and the clients' Nylo Death Indicators plugin hides them. The
+  potato's "Nylo wave numbers" and "Nylo death indicators" switches are gone (both are client plugins now; the
+  server's overhead wave labels were removed) - `PracticeSettings.nyloWaveLabels` / `nyloDeathIndicators` deleted
+  (shared file `api/player/.../PracticeSettings.kt`); `GroupSettings` keeps its two fields so saved setups load.
+- **Restart room resets the plugins:** `SoloRoom.reset()` (Restart room, a bot team's restart, or a death) bumps
+  `tob_room_attempt` (7980); the clients drop that attempt's room timers, spec counts and nylo deaths. It also puts
+  the ToB HUD's bar back to "no fight" for everyone with the room (`hud()` skips a player a death put outside, which
+  left the bar on "fight" and made the timers start the next attempt early).
+- **Restarts happen under a fade (`SoloRoom.blink`):** the potato's Restart room, every tomato start and Reset, a
+  death and a bot team's restart now fade the screen to black (the `fade_overlay`, which stands in the ToB HUD's slot
+  until it's reopened), restart the room, take the people with it (not bots) to the lobby for a tick and back,
+  and fade in, three ticks in all; the tomato's 3-2-1 starts after. The lobby trip makes RuneLite's Hub ToB QoL
+  reset its room times (it resets on any map load outside ToB). Everyone's undying meanwhile.
+  Changed for it: `SoloRoom.restart(access,
+  alsoUnderFade)` (Verzik's override, the tomato's freeze practice), `TobHud.inRaid`, the death restart in
+  `SoloRaids`, the potato's party `bringBack`, and `rewatch` in tob-bots' `SoloBotTeams`.
+- **New varps** 7900-7980 (`tob_nylo_doom_*`, `tob_party_hit_*`, `tob_party_spec_*`, `tob_party_veng_*`,
+  `tob_party_ping_*`, `tob_room_attempt`), interface `tob_ping` (1135, opened with the ToB HUD in `toplevel_osrs_stretch:helper`),
+  clientscript `tob_ping_init` (45627) and
+  `enum.tob_special_counter_weapons` (64203) in tob-bloat's `gamevals.toml` and `pack/configs/tob_plugins.toml`:
+  deploying needs `rebuild-cache.flag`. Specs are spotted by the raid itself (special energy at `StartCycle` vs at
+  `LateCycle`), with no change to the specials code.
+- **Launcher:** includes `web/runelite-plugin` and bundles `tob-plugins.jar` onto RuneLite's classpath; the release
+  workflow runs its tests.

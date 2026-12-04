@@ -12,6 +12,7 @@ import org.rsmod.api.npc.heal
 import org.rsmod.api.player.clearInteractionRoute
 import org.rsmod.api.player.combatClearQueue
 import org.rsmod.api.player.hit.queueHit
+import org.rsmod.api.player.righthand
 import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.stat.baseHitpointsLvl
@@ -195,21 +196,23 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
      */
     protected fun practiceStart(access: ProtectedAccess, tiles: List<CoordGrid>, then: () -> Unit) {
         val others = helpers.filter { it.isSlotAssigned && contains(it.coords) }
-        restartAt(access, tiles.first())
-        for ((i, p) in others.withIndex()) {
-            p.clearInteractionRoute()
-            p.frozen = false
-            jump(p, at(tiles[(i + 1) % tiles.size]))
-        }
-        for (p in listOf(owner) + others) topUp(p)
-        owner.say("3")
-        later(COUNTDOWN_STEP) { owner.say("2") }
-        later(COUNTDOWN_STEP * 2) { owner.say("1") }
-        later(COUNTDOWN_STEP * 3) {
-            owner.say("Go!")
-            start()
-            then()
-        }
+        restartAt(access, tiles.first(), alsoUnderFade = {
+            for ((i, p) in others.withIndex()) {
+                p.clearInteractionRoute()
+                p.frozen = false
+                jump(p, at(tiles[(i + 1) % tiles.size]))
+            }
+            for (p in listOf(owner) + others) topUp(p)
+        }, after = {
+            owner.say("3")
+            later(COUNTDOWN_STEP) { owner.say("2") }
+            later(COUNTDOWN_STEP * 2) { owner.say("1") }
+            later(COUNTDOWN_STEP * 3) {
+                owner.say("Go!")
+                start()
+                then()
+            }
+        })
     }
 
     /* ---- the recording: every tick of the room in Blert's shape (stage events), to set beside real raids */
@@ -400,25 +403,102 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     /** Whether stepping out of the arena once it's clear takes you on (false: the room has its own way out). */
     open val walkOn: Boolean = true
 
-    /** The potato's Restart room: you're put back outside the barrier and the room starts over. */
-    open fun restart(access: ProtectedAccess) = restartAt(access, entry)
+    /** The potato's Restart room (and the tomato's freeze practice): [alsoUnderFade] runs with the restart. */
+    open fun restart(access: ProtectedAccess, alsoUnderFade: () -> Unit = {}) = restartAt(access, entry, alsoUnderFade)
 
-    protected fun restartAt(access: ProtectedAccess, tile: CoordGrid) {
-        moveBack(access, tile)
-        resets++
-        reset()
+    /**
+     * The room starts over with [access]'s player on [tile], under [blink]'s fade: [alsoUnderFade] runs with the
+     * restart, [after] once everyone can see again.
+     */
+    protected fun restartAt(access: ProtectedAccess, tile: CoordGrid, alsoUnderFade: () -> Unit = {}, after: () -> Unit = {}) {
+        val p = access.player
+        stop(p)
+        blink({
+            stop(p)
+            jump(p, at(tile))
+            resets++
+            reset()
+            alsoUnderFade()
+        }, after)
     }
 
     /** A party member back outside the barrier as the leader restarts the room. */
     open fun bringBack(access: ProtectedAccess) = moveBack(access, entry)
 
     protected fun moveBack(access: ProtectedAccess, tile: CoordGrid) {
-        val p = access.player
+        stop(access.player)
+        access.telejump(at(tile), org.rsmod.api.player.hook.TeleportType.Exempt)
+    }
+
+    private fun stop(p: Player) {
         p.clearInteractionRoute()
         p.resetFaceEntity()
         p.combatClearQueue()
         p.frozen = false
-        access.telejump(at(tile), org.rsmod.api.player.hook.TeleportType.Exempt)
+    }
+
+    /**
+     * A room starting over, done out of sight: the screen fades to black for the people with the room, [restart] runs,
+     * they're taken to the lobby and straight back, and the screen fades in. The trip out is for RuneLite's Hub
+     * ToB QoL, which only drops a room's times when its player changes region; the server's own `tob_room_attempt`
+     * covers our plugins. Bots aren't taken (no client); nobody dies meanwhile.
+     */
+    fun blink(restart: () -> Unit, after: () -> Unit = {}) {
+        val people = (listOf(owner) + helpers + watchers).distinct()
+            .filter { it.isSlotAssigned && d.raids.bots?.isBot(it) != true && (contains(it.coords) || it in watchers) }
+        val lobby = d.raids.lobby?.invoke()
+        if (people.isEmpty() || lobby == null) {
+            restart()
+            after()
+            return
+        }
+        val spared = people.filter { d.raids.undying.add(it) }
+        for (p in people) fade(p, toBlack = true)
+        d.queues.add(BLINK_FADE_TICKS) {
+            val live = d.raids.isLive(this)
+            if (live) restart()
+            val back = people.filter { it.isSlotAssigned && live }.associateWith { it.coords }
+            for (p in back.keys) jump(p, lobby)
+            d.queues.add(BLINK_AWAY_TICKS) {
+                // a room closed meanwhile (back to the lobby) is left alone: only the screen comes back
+                val stillLive = d.raids.isLive(this)
+                for (p in people) if (p.isSlotAssigned) {
+                    back[p]?.let { if (stillLive) jump(p, it) }
+                    fade(p, toBlack = false)
+                }
+                d.queues.add(BLINK_FADE_TICKS) {
+                    d.raids.undying -= spared.toSet()
+                    for (p in people) if (p.isSlotAssigned) {
+                        org.rsmod.api.player.cinematic.Cinematic.closeFadeOverlay(p, d.eventBus)
+                        // the fade stood in the HUD's slot: open again, it shows no fight until the room starts
+                        if (stillLive && TobHud.inRaid(p)) TobHud.open(p, d.eventBus)
+                    }
+                    if (stillLive) after()
+                }
+            }
+        }
+    }
+
+    private fun fade(p: Player, toBlack: Boolean) {
+        val (from, to) = if (toBlack) 255 to 0 else 0 to 255
+        org.rsmod.api.player.cinematic.Cinematic.fadeOverlay(p, 0, from, 0, to, BLINK_FADE_CLIENT_CYCLES, d.eventBus)
+    }
+
+    private var attempt = 0
+
+    /**
+     * The room starting over (Restart room, or put back after a death): `tob_room_attempt` changes for everyone with
+     * the room, so the client plugins drop what they gathered on the last attempt (SERVER_DATA.md §4).
+     */
+    private fun newAttempt() {
+        attempt = attempt % ROOM_ATTEMPT_MAX + 1
+        val members = listOf(owner) + helpers
+        for (p in (members + watchers).distinct()) {
+            if (!p.isSlotAssigned) continue
+            org.rsmod.api.player.vars.VarPlayerIntMapSetter.set(p, "varp.tob_room_attempt", attempt)
+            // no fight is on until the new attempt starts: hud() skips anyone a death put outside the room
+            if (TobHud.isOpen(p)) TobHud.update(p, null, members)
+        }
     }
 
     /** The player died in here: the room goes back to how it was. */
@@ -426,6 +506,7 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     var passAt: Int = -1
 
     open fun reset() {
+        newAttempt()
         passAt = -1
         cleanup()
         unseen.clear()
@@ -715,6 +796,109 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     /** Players watching (a bot trio's spectators): they get the room's messages and its HUD. */
     val watchers = ArrayList<Player>()
 
+    private val thrown = LinkedHashMap<Player, Int>()
+    private val thrownAt = HashMap<Player, Npc>()
+    private val energyAtStart = HashMap<Player, Int>()
+    private var hitNext = 0
+    private var hitSerial = 0
+    private var specNext = 0
+    private var specSerial = 0
+
+    /** [damage] that [attacker] queued on [npc], one of the room's NPCs, this tick (their XP drop's hit). */
+    fun thrownBy(attacker: Player, damage: Int, npc: Npc) {
+        thrown.merge(attacker, damage.coerceAtLeast(0), Int::plus)
+        thrownAt[attacker] = npc
+    }
+
+    /** Everyone's special energy as the cycle starts: a drop by the time their hits go out is a special attack. */
+    fun noteSpecialEnergy() {
+        energyAtStart.clear()
+        for (p in listOf(owner) + helpers) if (p.isSlotAssigned) energyAtStart[p] = p.vars["varp.sa_energy"]
+    }
+
+    /**
+     * Predicted hits: each attacker's damage thrown this tick, all their hits together, to everyone in the room
+     * (watchers too), one `tob_party_hit_*` varp each: bits 0-10 the attacker's player index, 11-21 the damage, 22-29
+     * a serial. Late in the cycle, so it goes out with the tick's XP drops.
+     */
+    fun sendThrownHits() {
+        if (thrown.isEmpty()) return
+        val viewers = (listOf(owner) + helpers + watchers).distinct().filter { it.isSlotAssigned && contains(it.coords) }
+        for ((attacker, damage) in thrown) {
+            hitSerial = hitSerial % PARTY_HIT_SERIAL_MAX + 1
+            val value = (attacker.slotId and 0x7ff) or (damage.coerceAtMost(PARTY_HIT_DAMAGE_MAX) shl 11) or (hitSerial shl 22)
+            val varp = PARTY_HIT_VARPS[hitNext]
+            hitNext = (hitNext + 1) % PARTY_HIT_VARPS.size
+            for (v in viewers) org.rsmod.api.player.vars.VarPlayerIntMapSetter.set(v, varp, value)
+            sendSpecial(attacker, damage, viewers)
+        }
+        thrown.clear()
+        thrownAt.clear()
+    }
+
+    private var pingSerial = 0
+    private var pingNext = 0
+    private val pingedAt = java.util.WeakHashMap<Player, Int>()
+
+    /**
+     * A tile ping from a raider: the tile (bits 0-13 x, 14-27 z, 28-29 level) to `tob_party_ping_*`, then who pinged
+     * (bits 0-10 their index, 11-18 a serial) to `tob_party_ping_from_*`, for everyone in the room. One a tick each,
+     * only on a tile in this room.
+     */
+    fun ping(pinger: Player, tile: CoordGrid) {
+        if (!contains(pinger.coords) || !contains(tile) || !pinger.isSlotAssigned) return
+        val tick = d.mapClock.cycle
+        if (pingedAt[pinger] == tick) return
+        pingedAt[pinger] = tick
+        val viewers = (listOf(owner) + helpers + watchers).distinct().filter { it.isSlotAssigned && contains(it.coords) }
+        pingSerial = pingSerial % PARTY_PING_SERIAL_MAX + 1
+        val where = (tile.x and 0x3fff) or ((tile.z and 0x3fff) shl 14) or ((tile.level and 0x3) shl 28)
+        val from = (pinger.slotId and 0x7ff) or (pingSerial shl 11)
+        val i = pingNext
+        pingNext = (pingNext + 1) % PARTY_PING_VARPS.size
+        for (v in viewers) {
+            org.rsmod.api.player.vars.VarPlayerIntMapSetter.set(v, PARTY_PING_VARPS[i], where)
+            org.rsmod.api.player.vars.VarPlayerIntMapSetter.set(v, PARTY_PING_FROM_VARPS[i], from)
+        }
+    }
+
+    /**
+     * Vengeance: who in the room has it up, as `tob_party_veng_*` (each a player index + 1, 0 for none, lowest first),
+     * to everyone in the room; a varp is only written when it changes.
+     */
+    fun sendVengeance() {
+        val viewers = (listOf(owner) + helpers + watchers).distinct().filter { it.isSlotAssigned && contains(it.coords) }
+        if (viewers.isEmpty()) return
+        val up = (listOf(owner) + helpers).distinct()
+            .filter { it.isSlotAssigned && contains(it.coords) && it.vars["varbit.vengeance_rebound"] == 1 }
+            .map { it.slotId + 1 }.sorted()
+        for ((i, varp) in PARTY_VENG_VARPS.withIndex()) {
+            val value = up.getOrElse(i) { 0 }
+            for (v in viewers) if (v.vars[varp] != value) org.rsmod.api.player.vars.VarPlayerIntMapSetter.set(v, varp, value)
+        }
+    }
+
+    /**
+     * Spec icons: a special attack from one of RuneLite's Special Attack Counter weapons, a miss (0) too, as a pair of
+     * `tob_party_spec_*` varps: bits 0-10 the attacker's player index, 11-21 the damage, 22-25 the weapon (its index
+     * in the counter), 26-29 a serial; and `tob_party_spec_target_*`: bits 0-15 the NPC's index, 16-19 the serial.
+     */
+    private fun sendSpecial(attacker: Player, damage: Int, viewers: List<Player>) {
+        val before = energyAtStart[attacker] ?: return
+        if (damage < 0 || attacker.vars["varp.sa_energy"] >= before) return
+        val weapon = attacker.righthand?.id?.let { SPECIAL_COUNTER_WEAPONS[it] } ?: return
+        val npc = thrownAt[attacker] ?: return
+        specSerial = specSerial % PARTY_SPEC_SERIAL_MAX + 1
+        val value = (attacker.slotId and 0x7ff) or (damage.coerceAtMost(PARTY_HIT_DAMAGE_MAX) shl 11) or (weapon shl 22) or (specSerial shl 26)
+        val target = (npc.slotId and 0xffff) or (specSerial shl 16)
+        val i = specNext
+        specNext = (specNext + 1) % PARTY_SPEC_VARPS.size
+        for (v in viewers) {
+            org.rsmod.api.player.vars.VarPlayerIntMapSetter.set(v, PARTY_SPEC_TARGET_VARPS[i], target)
+            org.rsmod.api.player.vars.VarPlayerIntMapSetter.set(v, PARTY_SPEC_VARPS[i], value)
+        }
+    }
+
     fun rand(n: Int): Int = d.random.of(0, n - 1)
 
     fun rand(lo: Int, hi: Int): Int = d.random.of(lo, hi)
@@ -732,6 +916,11 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         const val MAX_RECORDING = 40_000_000
 
         const val INSTANCE_CYCLE = 4
+        const val ROOM_ATTEMPT_MAX = 0xffff
+        /** The fade's client cycles (half a second, inside its tick) and the ticks it's given; the ticks in the lobby. */
+        const val BLINK_FADE_CLIENT_CYCLES = 25
+        const val BLINK_FADE_TICKS = 1
+        const val BLINK_AWAY_TICKS = 1
 
         /**
          * Rooms whose instance tick shows over the player's head (1 to 4: the client timer's 0 is the cycle's last tick, 4),

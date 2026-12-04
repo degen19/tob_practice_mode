@@ -41,11 +41,15 @@ constructor(private val solo: SoloRaids, private val launcher: org.rsmod.api.pla
         if (party != null && party.first() !== player) return mes("Only ${party.first().displayName}, your party's leader, can restart the room.")
         val room = solo.forPlayer(player) ?: return mes("You can only restart a room from inside the Theatre.")
         val others = party.orEmpty().filter { it !== player && it.isSlotAssigned && room.contains(it.coords) }
-        room.restart(this)
-        for (p in others) {
-            val back = launcher.launch(p) { room.bringBack(this) }
-            if (!back) mes("${p.displayName} was busy, so stayed where they were.")
-            p.mes("${player.displayName} restarted ${room.id.label}.")
+        val leader = player
+        // the party comes back with the restart, under its fade
+        room.restart(this) {
+            for (p in others) {
+                if (!p.isSlotAssigned) continue
+                val back = launcher.launch(p) { room.bringBack(this) }
+                if (!back) leader.mes("${p.displayName} was busy, so stayed where they were.")
+                p.mes("${leader.displayName} restarted ${room.id.label}.")
+            }
         }
         mes("${room.id.label} restarted.")
     }
