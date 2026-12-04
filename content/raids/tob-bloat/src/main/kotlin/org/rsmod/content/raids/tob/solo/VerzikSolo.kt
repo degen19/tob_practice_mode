@@ -425,9 +425,11 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (pillar != null) {
             gfx("spotanim.verzik_phase1_impactpillar", tile, height = 60, delay = end)
             sound(PILLAR_HIT_SOUND, tile, SOUND_RADIUS, delay = end)
+            // a pillar takes its own roll, whatever the orb would have done to you: 40-60, evenly (the owner)
+            val dealt = rand(PILLAR_HIT_MIN, PILLAR_HIT_MAX)
             later(hits + 1) {
-                pillar.hp -= roll
-                pillar.npc?.let { showDamage(it, roll, pillar.hp, PILLAR_HP) }
+                pillar.hp -= dealt
+                pillar.npc?.let { showDamage(it, dealt, pillar.hp, PILLAR_HP) }
                 if (pillar.hp <= 0) collapse(pillar)
             }
             return
@@ -1728,6 +1730,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val P1_MELEE_CAP = 10
         const val P1_RANGED_CAP = 3
         const val PILLAR_HP = 600
+        const val PILLAR_HIT_MIN = 40
+        const val PILLAR_HIT_MAX = 60
         const val PILLAR_FALL_MIN = 30
         const val PILLAR_FALL_MAX = 60
         const val PILLAR_FALL_SIZE = 5
