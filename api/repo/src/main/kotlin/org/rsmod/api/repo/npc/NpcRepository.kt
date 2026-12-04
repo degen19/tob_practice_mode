@@ -69,6 +69,12 @@ constructor(
         }
     }
 
+    /** Shows an npc put away with [hide] straight away, whatever duration it was hidden for. */
+    public fun reveal(npc: Npc) {
+        npc.lifecycleRevealCycle = 0
+        registry.reveal(npc)
+    }
+
     /**
      * Similar to [hide], but this function is specifically for handling npc deaths.
      *

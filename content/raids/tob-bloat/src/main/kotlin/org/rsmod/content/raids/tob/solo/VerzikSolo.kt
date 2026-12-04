@@ -119,7 +119,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private var orbAt = -1
     private var target: Player? = null
     private var throneNpc: Npc? = null
-    private var orbRolls: List<Pair<Player, Int>> = emptyList()
+    private var orbRolls: List<Triple<Player, Int, Pillar?>> = emptyList()
     private var yellowSafe: Set<Player> = emptySet()
 
     private inner class Crawler(val npc: Npc, val style: Char, val born: Int) {
@@ -383,14 +383,15 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val p = inside() ?: return
         shareDroppedDawnbringer()
         for (pl in pillars) if (pl.up) pl.npc?.hitpoints = pl.hp.coerceIn(1, PILLAR_HP)
-        if (t == orbAt) for ((q, roll) in orbRolls) orb(v, q, roll)
+        if (t == orbAt) for ((q, roll, cover) in orbRolls) orb(v, q, roll, cover)
         if (t < nextAttack) return
         nextAttack = t + P1_EVERY
         v.anim("seq.verzik_phase1_attack_magic")
         recordAttack(v, 12)
         // an orb at every player in the room, each with its own roll (the owner)
         orbAt = t + P1_SEND
-        orbRolls = party().map { it to rand(0, P1_MAX) }
+        // whether a pillar covers you is settled on her clap, from where you stood then: stepping out after it is safe (the owner)
+        orbRolls = party().map { q -> Triple(q, rand(0, P1_MAX), pillars.firstOrNull { it.up && blocks(it, center(v), real(q.coords)) }) }
     }
 
     /**
@@ -398,11 +399,11 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      * leaves 20 cycles after the send and flies 15 cycles a tile; the hit shows on the tick it arrives, rounded down
      * (2 tiles: 1 tick after the send, 3 after the clap - 57 of 63; a queued hit shows a tick after it's queued). A pillar between her and you takes it instead.
      */
-    private fun orb(v: Npc, p: Player, roll: Int) {
+    private fun orb(v: Npc, p: Player, roll: Int, cover: Pillar?) {
         if (p !in party()) return
         val from = real(v.coords).translate(P1_FROM_X, P1_FROM_Y)
         val target = real(p.coords)
-        val pillar = pillars.firstOrNull { it.up && blocks(it, center(v), target) }
+        val pillar = cover?.takeIf { it.up }
         val tile = pillar?.let { CoordGrid(it.x + 1, it.y + 1, 0) } ?: target
         val end = P1_LAUNCH + P1_PER_TILE * max(abs(tile.x - from.x), abs(tile.z - from.z))
         val hits = end / 30

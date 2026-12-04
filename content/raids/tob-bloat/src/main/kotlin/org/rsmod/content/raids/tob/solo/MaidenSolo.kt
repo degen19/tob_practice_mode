@@ -86,7 +86,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         autos.clear()
         spawns.clear()
         trails.clear()
-        maiden = spawn(PHASES[0], CoordGrid(X, Y, 0), hp(HP, entryHp(2500)))
+        maiden = unseenUntilStart(spawn(PHASES[0], CoordGrid(X, Y, 0), hp(HP, entryHp(2500))))
     }
 
     /** Her hitpoints, her crabs' and her blood spawns' by the party going in: 87.5% of the five's for a four, 75% under. */

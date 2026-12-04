@@ -100,11 +100,25 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     open fun start() {
         if (t >= 0) return
         t = 0
+        for (n in unseen) if (n.isSlotAssigned && n.hidden) d.npcRepo.reveal(n)
+        unseen.clear()
         org.rsmod.api.player.SurgeCooldown.resume(owner)
         onStart()
     }
 
     protected open fun onStart() {}
+
+    private val unseen = ArrayList<Npc>()
+
+    /**
+     * [npc] stays off the clients until the party comes through the barrier: the game only puts these down as the fight
+     * starts, and client plugins (ToB QoL, Blert) start their room timers on seeing them.
+     */
+    protected fun unseenUntilStart(npc: Npc): Npc {
+        d.npcRepo.hide(npc, Int.MAX_VALUE)
+        unseen += npc
+        return npc
+    }
 
     fun tick() {
         if (t < 0) {
@@ -413,6 +427,7 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
 
     open fun reset() {
         passAt = -1
+        unseen.clear()
         cleanup()
         cleared = false
         announced = false
@@ -422,7 +437,7 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
 
     fun cleanup() {
         saveRecording()
-        for (n in npcs) if (n.isSlotAssigned) d.npcRepo.del(n, Int.MAX_VALUE)
+        for (n in npcs) if (n.isSlotAssigned) delete(n)
         npcs.clear()
         for (l in locs) d.locRepo.del(l, Int.MAX_VALUE)
         locs.clear()
@@ -452,8 +467,18 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
 
     fun despawn(npc: Npc) {
         npcs.remove(npc)
-        if (npc.isSlotAssigned) d.npcRepo.del(npc, Int.MAX_VALUE)
+        if (npc.isSlotAssigned) delete(npc)
     }
+
+    /** Off the map, its look put back first: the protocol hands its avatar to the next npc spawned. */
+    private fun delete(npc: Npc) {
+        restoreLook(npc)
+        if (npc.hidden) d.npcRepo.reveal(npc)
+        d.npcRepo.del(npc, Int.MAX_VALUE)
+    }
+
+    /** Undo anything this room did to [npc]'s look that the next npc on its avatar mustn't start with. */
+    protected open fun restoreLook(npc: Npc) {}
 
     fun transmog(npc: Npc, type: String) {
         ServerCacheManager.getNpc(type.asRSCM(RSCMType.NPC))?.let { npc.transmog(it, Int.MAX_VALUE) }

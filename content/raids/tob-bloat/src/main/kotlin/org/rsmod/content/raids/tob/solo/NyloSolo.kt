@@ -163,7 +163,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         for (p in pillars) {
             p.hp = pillarHp
             p.shaking = false
-            p.npc = spawn(PILLAR_NPC, CoordGrid(p.x, p.y, 0), pillarHp)
+            p.npc = unseenUntilStart(spawn(PILLAR_NPC, CoordGrid(p.x, p.y, 0), pillarHp))
             p.loc = standing.firstOrNull { (c, _) -> c.x == p.x && c.z == p.y }?.second
             if (p.loc == null) logger.warn { "nylocas: no support loc at ${p.x}, ${p.y}" }
         }
@@ -384,8 +384,15 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
      * Nylo Death Indicators: taken off everyone's screen (nothing to see or click) the moment an attack that kills it is
      * thrown, back if that never lands. The room still has it until the hit does.
      */
+    override fun restoreLook(npc: Npc) {
+        val n = nylos.firstOrNull { it.npc === npc && it.hidden } ?: return
+        n.hidden = false
+        npc.infoProtocol.setTransparency(SHOWN)
+        npc.showAllOps()
+    }
+
     private fun doom(n: Nylo) {
-        if (n.npc.hitpoints <= 0) return
+        if (!n.npc.isSlotAssigned || n.npc.hitpoints <= 0) return
         val doomed = PracticeSettings.nyloDeathIndicators(owner) && n.pending(t) >= n.npc.hitpoints
         if (doomed == n.hidden) return
         n.hidden = doomed

@@ -5,6 +5,7 @@ import org.rsmod.events.EventBus
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.NpcList
 import org.rsmod.game.entity.PathingEntity.Companion.INVALID_SLOT
+import org.rsmod.game.entity.npc.NoopNpcInfo
 import org.rsmod.game.entity.npc.NpcStateEvents
 import org.rsmod.map.CoordGrid
 import org.rsmod.map.zone.ZoneKey
@@ -49,6 +50,8 @@ constructor(
         npc.clearUid()
         npc.destroy()
         npc.disableAvatar()
+        // the avatar is back in the protocol's pool for the next npc: anything still holding this one must not reach it
+        npc.infoProtocol = NoopNpcInfo
         return NpcRegistryResult.Delete.Success
     }
 
