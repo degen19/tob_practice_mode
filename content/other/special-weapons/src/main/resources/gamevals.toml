@@ -1,2 +1,3 @@
 [gamevals.timer]
 soulreaper_stack_decay = 64915
+spec_regen_watch = 64916

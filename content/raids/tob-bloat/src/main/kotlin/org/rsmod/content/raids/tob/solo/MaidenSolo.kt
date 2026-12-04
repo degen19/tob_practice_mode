@@ -384,7 +384,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         later(lands) {
             val q = p.takeIf { it in party() } ?: return@later
             val dmg = if (prays(q, "magic")) roll / 2 else roll
-            hurt(q, dmg, source = maiden)
+            hurt(q, dmg, source = maiden, overhit = true)
             if (dmg > 0) for (stat in drained) q.statSub(stat, constant = (dmg + 1) / 5, percent = 0)
         }
     }

@@ -1,5 +1,7 @@
 package org.rsmod.api.specials.scripts
 
+import dev.openrune.rscm.RSCM.asRSCM
+import dev.openrune.rscm.RSCMType
 import kotlin.math.min
 import org.rsmod.api.config.constants
 import org.rsmod.api.player.ring
@@ -16,8 +18,10 @@ import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
 /**
- * Special attack energy regenerates 10% every 50 ticks, or every 25 ticks while a Lightbearer is
- * worn.
+ * Special attack energy regenerates 10% every 50 ticks, or every 25 ticks while a Lightbearer is worn - counted only
+ * while you're below 100% (at 100% the count stays at zero, and starts when you next spend). Putting a Lightbearer on
+ * or taking it off starts the count over, except that a restore due on the tick of the swap still comes first (the
+ * owner; the Verzik sim's order: regen, then ring swap).
  */
 public class SpecialEnergyScript() : PluginScript() {
     private val Player.newAccount by boolVarBit("varbit.new_player_account")
@@ -25,43 +29,48 @@ public class SpecialEnergyScript() : PluginScript() {
 
     override fun ScriptContext.startup() {
         onPlayerLogin { player.initRegenTimer() }
-        onPlayerSoftTimer("timer.spec_regen") { player.specRegen() }
+        onPlayerSoftTimer(WATCH) { player.watch() }
+        onPlayerSoftTimer(REGEN) { player.specRegen() }
         onEvent<HeldEquipEvents.WearposChange> { if (wearpos == Wearpos.Ring) player.ringChanged() }
     }
 
-    /**
-     * Ring swaps leave the regen alone while 25 ticks or fewer are left on it. With more left (only possible without a
-     * Lightbearer), putting one on brings it down to the Lightbearer's 25. Taking one off changes nothing until its
-     * restore comes; the timer then runs at the usual 50.
-     */
     private fun Player.ringChanged() {
-        if (!ring.isLightbearer()) return
-        if (softTimerMap.remainingCycles("timer.spec_regen", currentMapClock) > LIGHTBEARER_REGEN_INTERVAL) {
-            softTimer("timer.spec_regen", LIGHTBEARER_REGEN_INTERVAL)
-        }
+        if (!counting()) return
+        if (softTimerMap.remainingCycles(REGEN, currentMapClock) <= 0) specRegen()
+        if (specialAttackEnergy < constants.sa_max_energy) softTimer(REGEN, interval())
     }
 
     private fun Player.initRegenTimer() {
         if (newAccount) {
             specialAttackEnergy = constants.sa_max_energy
         }
-        softTimer("timer.spec_regen", interval())
+        clearSoftTimer(REGEN)
+        softTimer(WATCH, 1)
     }
+
+    /** Each tick: the count starts once you're under 100%, and stops (back to zero) when you're full again. */
+    private fun Player.watch() {
+        softTimer(WATCH, 1)
+        val full = specialAttackEnergy >= constants.sa_max_energy
+        if (!full && !counting()) softTimer(REGEN, interval())
+        if (full && counting()) clearSoftTimer(REGEN)
+    }
+
+    @OptIn(org.rsmod.annotations.InternalApi::class)
+    private fun Player.counting(): Boolean = softTimerMap[REGEN.asRSCM(RSCMType.TIMER).toShort()] != null
 
     private fun Player.specRegen() {
-        softTimer("timer.spec_regen", interval())
-        val increased = min(constants.sa_max_energy, specialAttackEnergy + 100)
-        if (increased > specialAttackEnergy) {
-            specialAttackEnergy = increased
-        }
+        specialAttackEnergy = min(constants.sa_max_energy, specialAttackEnergy + 100)
+        if (specialAttackEnergy < constants.sa_max_energy) softTimer(REGEN, interval()) else clearSoftTimer(REGEN)
     }
 
-    /** Each player's regen counts from their own timer, so setting it again (a room done) starts it over. */
     private fun Player.interval(): Int = if (ring.isLightbearer()) LIGHTBEARER_REGEN_INTERVAL else constants.spec_regen_interval
 
     private fun org.rsmod.game.inv.InvObj?.isLightbearer(): Boolean = isAnyType(LIGHTBEARER, BR_LIGHTBEARER)
 
     private companion object {
+        const val REGEN = "timer.spec_regen"
+        const val WATCH = "timer.spec_regen_watch"
         const val LIGHTBEARER_REGEN_INTERVAL = constants.spec_regen_interval / 2
         const val LIGHTBEARER = "obj.lightbearer"
         const val BR_LIGHTBEARER = "obj.br_lightbearer"

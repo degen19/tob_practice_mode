@@ -68,8 +68,9 @@ public fun Player.queueHit(
     sourceWeapon: ItemServerType? = null,
     sourceSecondary: ItemServerType? = null,
     penetration: Int = 0,
+    capToHitpoints: Boolean = true,
 ): Hit {
-    val cappedDamage = min(hitpoints, damage)
+    val cappedDamage = if (capToHitpoints) min(hitpoints, damage) else damage
     val builder =
         InternalPlayerHits.createBuilder(
             source = source,

@@ -371,8 +371,10 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         untrigger()
         val since = now - mazeAt
         val c = chosen?.takeIf { it in party() }
+        // the maze holds everyone for 5 ticks from its proc, the teleport 2 ticks inside that: no one moves the moment it
+        // lands (the owner)
+        if (since == MAZE_HOLD) for (q in party()) q.frozen = false
         if (since == TELEPORT) {
-            for (q in party()) q.frozen = false
             if (c != null) {
                 under = true
                 c.clearQueue("queue.hit")
@@ -614,6 +616,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val UNDER_START = CoordGrid(3360, 4309, 3)
         val RETURN = CoordGrid(3274, 4307, 0)
         const val TELEPORT = 3
+        const val MAZE_HOLD = 5
         const val REALM_EVERY = 7
         const val WAKE = 0
         const val WAKE_TICK = 1

@@ -179,6 +179,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         urns.clear()
         sparks.clear()
         p2Killed = false
+        bloodHeals = 0
         redBorn.clear()
         redHome.clear()
         redGoal.clear()
@@ -228,10 +229,14 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     suspend fun begin(access: ProtectedAccess) {
         if (t >= 0) return
         val v = verzik ?: return
+        // anyone in the party starts her (not a bot, nor someone only watching), once the whole party is here (the owner)
+        if (access.player in watchers || d.raids.bots?.isBot(access.player) == true) return
+        val missing = SoloBarrier.partyOf?.invoke(access.player).orEmpty().filter { !contains(it.coords) }
+        if (missing.isNotEmpty()) return access.mes("Your whole party has to be here first: ${missing.joinToString { it.displayName }}.")
         access.chatNpc(v, mesanims.neutral, ASK_LINE, title = VERZIK_TITLE)
         val choice = access.chatMenu("Is your party ready to fight?", "Yes, let's go.", "No, don't start yet.")
         if (choice != 0 || t >= 0) return access.ifClose()
-        SoloRespawn.save(owner)
+        for (q in (listOf(owner) + helpers).distinct()) if (q.isSlotAssigned && contains(q.coords)) SoloRespawn.save(q)
         access.chatNpcSpecificNp(VERZIK_TITLE, INITIAL, mesanims.neutral, START_LINE)
         val player = access.player
         start()
@@ -449,7 +454,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         // rolled as she sends it and not capped to your hitpoints till it lands: eating that tick doesn't save you
         later(hits + 1) {
             val q = p.takeIf { it in party() } ?: return@later
-            hurt(q, if (prays(q, "magic")) roll / 2 else roll, source = v, overhit = true)
+            hurt(q, if (prays(q, "magic")) roll / 2 else roll, source = v, overhit = true, veng = false)
         }
     }
 
@@ -608,7 +613,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             // a real solo, frame by frame: it leaves her half a tick into her cast and bursts on the tile 2 ticks after it
             val ticks = p2Ticks(center(v), tile)
             projTiles("spotanim.verzik_phase2_ranged", center(v), tile, delay = ticks * 30, speed = 0, startHeight = P2_START_HEIGHT, endHeight = 0, angle = 12, start = P2_LAUNCH, progress = P2_START_OFFSET)
-            urns += Urn(t + ticks, tile, rand(0, URN_MAX))
+            // half to all of her max, never less (the owner)
+            urns += Urn(t + ticks, tile, rand(URN_MAX / 2, URN_MAX))
         }
     }
 
@@ -622,7 +628,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         urns.removeAll(landing)
         for (u in landing) {
             gfx("spotanim.verzik_ranged_impact", u.tile, delay = 30)
-            for (q in party()) if (real(q.coords) == u.tile) hurt(q, if (prays(q, "missiles")) u.roll / 2 else u.roll, source = verzik)
+            for (q in party()) if (real(q.coords) == u.tile) hurt(q, if (prays(q, "missiles")) u.roll / 2 else u.roll, source = verzik, overhit = true, veng = false)
         }
     }
 
@@ -645,7 +651,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     /**
      * Her lightning, as it reaches each player (the owner): it jumps on to another player within [ZAP_BOUNCE_RANGE]
      * tiles, 7 to whoever it jumps from, back to the one it just came from only if there's no one else; back there, or
-     * once it has jumped as many times as there are players, it hits whoever it reaches for full; with nobody to jump
+     * once it has jumped one fewer times than there are players (a duo: A, B, and B takes it), it hits whoever it reaches
+     * for full (the owner); with nobody to jump
      * to, full on the one it's on. A jump whose line crosses her hurts her 20-25 as it lands.
      */
     private fun sparksTick(v: Npc) {
@@ -660,13 +667,13 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             val at = real(q.coords)
             val near = here.filter { it !== q && real(it.coords).let { c -> max(abs(c.x - at.x), abs(c.z - at.z)) <= ZAP_BOUNCE_RANGE } }
             val next = near.filter { it !== s.from }.randomOrNull() ?: near.randomOrNull()
-            if (s.back || s.hops >= here.size || next == null) {
+            if (s.back || s.hops >= here.size - 1 || next == null) {
                 val roll = if (here.size <= 1) rand(ZAP_SOLO_MIN, ZAP_SOLO_MAX) else rand(0, ZAP_MAX)
                 val boots = q.worn[FEET_SLOT]?.id == INSULATED_BOOTS.asRSCM(RSCMType.OBJ)
-                hurt(q, if (boots) roll * (100 - ZAP_BOOTS_PERCENT) / 100 else roll, source = v)
+                hurt(q, if (boots) roll * (100 - ZAP_BOOTS_PERCENT) / 100 else roll, source = v, overhit = true, veng = false)
                 continue
             }
-            hurt(q, ZAP_BOUNCE_HIT, source = v)
+            hurt(q, ZAP_BOUNCE_HIT, source = v, overhit = true, veng = false)
             val to = real(next.coords)
             // a jump whose line passes over her stops on her: it hits her and jumps no further (the owner)
             if (crosses(v, at, to)) {
@@ -724,7 +731,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         v.anim("seq.verzik_phase2_attack_melee")
         sound(P2_CAST_SOUND, center(v), P2_SOUND_RADIUS, delay = BOUNCE_CAST_DELAY)
         sound(BOUNCE_SOUND, center(v), P2_SOUND_RADIUS, delay = BOUNCE_SOUND_DELAY)
-        hurt(p, rand(0, if (under) STOMP_MAX else BOUNCE_MAX), source = v, delay = 1)
+        hurt(p, rand(0, if (under) STOMP_MAX else BOUNCE_MAX), source = v, delay = 1, overhit = true, veng = false)
         knock(v, p, BOUNCE_TILES, slide = true)
         p.spotanim("spotanim.stunned_thieving")
         p.delay = p.currentMapClock + STUN
@@ -839,6 +846,13 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     override fun late() {
         if (phase == 3 && dead < 0) walkIntoWebs()
         urnsLand()
+        if (bloodHeals > 0) {
+            val v = verzik
+            if (v != null && phase == 2 && dead < 0 && !p2Killed) {
+                if (v.hitpoints <= 1) p2Killed = true else healNpcLate(v, bloodHeals)
+            }
+            bloodHeals = 0
+        }
         val now = t - 2
         if (redHeals.none { it.first <= now }) return
         val v = verzik ?: return redHeals.clear()
@@ -846,7 +860,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (v.hitpoints <= 1) p2Killed = true
         for ((_, r) in redHeals.filter { it.first <= now }) {
             if (!r.isSlotAssigned || r.hitpoints <= 0) continue
-            healNpc(v, r.hitpoints)
+            healNpcLate(v, r.hitpoints)
             r.hitpoints = 0
         }
         redHeals.removeAll { it.first <= now }
@@ -890,15 +904,22 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val here = real(r.coords)
         val goal = redGoal[r]
         if (goal != null && goal != here) {
-            if (!stepToward(r, goal.x, goal.z)) redGoal.remove(r)
+            if (!stepToward(r, goal.x, goal.z) { underHer(it, r.size) }) redGoal.remove(r)
             return
         }
         redGoal.remove(r)
         if (age < RED_STILL || rand(RED_WANDER_CHANCE) != 0) return
         val to = CoordGrid(home.x + rand(-RED_RANGE, RED_RANGE), home.z + rand(-RED_RANGE, RED_RANGE), 0)
-        if (to == here || !inArena(to)) return
+        if (to == here || !inArena(to) || underHer(to, r.size)) return
         redGoal[r] = to
-        stepToward(r, to.x, to.z)
+        stepToward(r, to.x, to.z) { underHer(it, r.size) }
+    }
+
+    /** A red of [size] on [c] would be under her (they never walk under her, the owner). */
+    private fun underHer(c: CoordGrid, size: Int): Boolean {
+        val v = verzik ?: return false
+        val vr = real(v.coords)
+        return c.x < vr.x + v.size && c.x + size > vr.x && c.z < vr.z + v.size && c.z + size > vr.z
     }
 
     private fun bloodBlast(v: Npc, p: Player) {
@@ -913,14 +934,17 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             val q = p.takeIf { it in party() } ?: return@later
             q.spotanim("spotanim.verzik_phase2_bloodimpact")
             val praying = prays(q, "magic")
-            hurt(q, if (praying) 0 else roll, source = v)
+            hurt(q, if (praying) 0 else roll, source = v, overhit = true, veng = false)
             // a 3x3 round the one it hits, like a barrage: only they're hurt, each other player in it heals her again
             val at = real(q.coords)
             val rolls = 1 + party().count { it !== q && real(it.coords).let { c -> max(abs(c.x - at.x), abs(c.z - at.z)) <= 1 } }
             val heal = (1..rolls).sumOf { rand(0, BLOOD_HEAL_MAX) / 2 }
-            verzik?.let { healNpc(it, if (praying) heal / 2 else heal) }
+            // after the tick's hits, as the reds' heal: a swing that takes her down lands first, so it can't save her (the owner)
+            bloodHeals += if (praying) heal / 2 else heal
         }
     }
+
+    private var bloodHeals = 0
 
     private fun p2to3(v: Npc) {
         val since = t - phaseAt
@@ -1008,7 +1032,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             val struck = party().filter { real(it.coords).let { r -> boxDist(r.x, r.z, vr.x, vr.z, vr.x + v.size - 1, vr.z + v.size - 1) <= 1 } }
             for (q in struck) {
                 val roll = rand(0, P3_MELEE_MAX)
-                later(P3_MELEE_HITS + 1) { if (q in party()) hurt(q, roll, prayer = "melee", source = verzik) }
+                later(P3_MELEE_HITS + 1) { if (q in party()) hurt(q, roll, prayer = "melee", source = verzik, overhit = true) }
             }
             return
         }
@@ -1021,7 +1045,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         for (q in party()) {
             val lands = bolt(v, q, magic)
             val roll = rand(0, max)
-            later(lands + 1) { if (q in party()) hurt(q, if (prays(q, prayer)) roll / 2 else roll, source = verzik) }
+            later(lands + 1) { if (q in party()) hurt(q, if (prays(q, prayer)) roll / 2 else roll, source = verzik, overhit = true) }
         }
     }
 
@@ -1124,7 +1148,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
                 val safe = HashSet<Player>()
                 for (q in party()) if (free.remove(real(q.coords))) safe += q
                 yellowSafe = safe
-                for (q in party()) if (q !in safe) hurt(q, rand(YELLOW_MIN, YELLOW_MAX), source = v, delay = 1)
+                for (q in party()) if (q !in safe) hurt(q, rand(YELLOW_MIN, YELLOW_MAX), source = v, delay = 1, overhit = true)
             }
             if (left <= 0) {
                 for (q in yellowSafe) if (q in party()) {
@@ -1364,10 +1388,10 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val near = party().filter { it !== q && real(it.coords).let { c -> max(abs(c.x - at.x), abs(c.z - at.z)) <= 1 } }
         val next = if (passes > 0 && !pingpong) near.randomOrNull() else null
         if (next == null) {
-            hurt(q, q.baseHitpointsLvl * 3 / 4, source = verzik)
+            hurt(q, q.baseHitpointsLvl * 3 / 4, source = verzik, overhit = true)
             return
         }
-        hurt(q, GREEN_PASS_HIT, source = verzik)
+        hurt(q, GREEN_PASS_HIT, source = verzik, overhit = true)
         projTiles("spotanim.verzik_acidbomb_projanim", at, real(next.coords), delay = GREEN_PASS_TICKS * 30, speed = 0, startHeight = GREEN_BALL_END_HEIGHT, endHeight = GREEN_BALL_END_HEIGHT, angle = GREEN_BALL_SLOPE, target = next)
         later(GREEN_PASS_TICKS) { greenLands(next, chain + next, passes - 1) }
     }
@@ -1813,8 +1837,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val CRAWLER_LOCK_AGE = 5
         const val CRAWLER_POP = 2
         val CRAWLER_RING_DAMAGE = listOf(46, 40, 23, 10)
-        const val BOUNCE_MAX = 45
-        const val STOMP_MAX = 82
+        const val BOUNCE_MAX = 60
+        const val STOMP_MAX = 80
         const val BOUNCE_TILES = 3
         const val STUN = 5
         const val BOUNCE_LANDED = 2

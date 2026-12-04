@@ -308,7 +308,9 @@ class BloatRoom(
             for (p in inside) {
                 shake(p)
                 if (!local(p.coords).let { (x, y) -> sees(bx, by, x, y) }) continue
-                p.queueHit(npc, BloatRules.STOMP_HIT_DELAY, HitType.Typeless, if (entry) random.of(BloatRules.STOMP_MIN / 2, BloatRules.STOMP_MAX / 2) else random.of(BloatRules.STOMP_MIN, BloatRules.STOMP_MAX), hitModifier)
+                // no npc behind it, so vengeance doesn't go off (the owner); still capped as it's queued
+                val stomp = if (entry) random.of(BloatRules.STOMP_MIN / 2, BloatRules.STOMP_MAX / 2) else random.of(BloatRules.STOMP_MIN, BloatRules.STOMP_MAX)
+                p.queueHit(BloatRules.STOMP_HIT_DELAY, HitType.Typeless, minOf(stomp, p.hitpoints), hitModifier)
             }
         }
 
@@ -368,7 +370,8 @@ class BloatRoom(
         )
         p.spotanim(FLIES_SPOT, delay = ticks * 30)
         worldRepo.soundArea(p.coords, FLIES_SOUNDS[random.of(0, FLIES_SOUNDS.size - 1)], radius = FLIES_SOUND_RADIUS)
-        p.queueHit(npc, ticks, HitType.Typeless, dmg, hitModifier)
+        // vengeance-proof, as the stomp
+        p.queueHit(ticks, HitType.Typeless, minOf(dmg, p.hitpoints), hitModifier)
     }
 
     /** The flies landing on [p] pass on to another player in [p]'s line of sight (one, at random), if there is one. */

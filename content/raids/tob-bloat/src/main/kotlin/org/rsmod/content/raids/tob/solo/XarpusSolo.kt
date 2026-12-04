@@ -496,7 +496,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     }
 
     private fun harm(p: Player, damage: Int, delay: Int = 1) {
-        taken.merge(p, hurt(p, damage, source = xarpus, delay = delay), Int::plus)
+        taken.merge(p, hurt(p, damage, source = xarpus, delay = delay, veng = false), Int::plus)
     }
 
     /** Standing in a pool: 4-8 a tick, two ticks on (the recordings: 48 of 48), and poisoned. */
@@ -512,7 +512,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      * on the same timer).
      */
     private fun acid(p: Player, damage: Int) {
-        taken.merge(p, hurt(p, damage, source = xarpus, hitmark = hitmark_groups.poison_damage), Int::plus)
+        taken.merge(p, hurt(p, damage, source = xarpus, hitmark = hitmark_groups.poison_damage, veng = false), Int::plus)
         PlayerPoison.raiseSeverity(p, POISON_SEVERITY)
     }
 

@@ -266,7 +266,8 @@ class SoloDeath @Inject constructor(private val raids: SoloRaids) : PlayerDeathO
             player.statMap.setCurrentLevel("stat.hitpoints", 1.toByte())
             return true
         }
-        SoloRespawn.respawn(this, room)
+        // a wipe is everyone down: with the rest of the party still up, they fight on and [player] watches (the owner)
+        if (room.othersStanding(player)) SoloRespawn.fall(this, room) else SoloRespawn.respawn(this, room)
         return true
     }
 }
@@ -279,6 +280,32 @@ object SoloRespawn {
 
     fun save(player: Player) {
         setups[player] = player.worn.objs.toList() to player.inv.objs.toList()
+    }
+
+    /** [access]'s player dies with the party fighting on: the death, then they're back on their feet, watching from the barrier. */
+    suspend fun fall(access: ProtectedAccess, room: SoloRoom) {
+        with(access) {
+            stopAction()
+            combatClearQueue()
+            player.clearQueue("queue.hit")
+            delay(2)
+            anim("seq.human_death")
+            delay(4)
+            combatClearQueue()
+            player.clearQueue("queue.hit")
+            resetAnim()
+            player.disablePrayers()
+            player.deathResetTimers()
+            player.statRestoreAll(dev.openrune.ServerCacheManager.getStats().values.map { dev.openrune.rscm.RSCM.getReverseMapping(dev.openrune.rscm.RSCMType.STAT, it.id) })
+            setups[player]?.let { (worn, inv) ->
+                for (slot in worn.indices) player.worn[slot] = worn[slot]
+                for (slot in inv.indices) player.inv[slot] = inv[slot]
+            }
+            player.rebuildAppearance()
+            room.fall(player)
+            mes("You died. You watch the rest of ${room.id.label} from the barrier, and rejoin your party if they clear it.")
+            for (q in (listOf(room.owner) + room.helpers).distinct()) if (q !== player && q.isSlotAssigned && room.contains(q.coords)) q.mes("${player.displayName} has died.")
+        }
     }
 
     suspend fun respawn(access: ProtectedAccess, room: SoloRoom) {

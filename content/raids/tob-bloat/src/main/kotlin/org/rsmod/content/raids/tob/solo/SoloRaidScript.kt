@@ -54,6 +54,7 @@ import org.rsmod.plugin.scripts.ScriptContext
 class SoloRaidModule : PluginModule() {
     override fun bind() {
         addSetBinding<org.rsmod.api.npc.hit.NpcHitLandHook>(SoloLand::class.java)
+        addSetBinding<org.rsmod.api.player.hook.PlayerGroundItemDropHook>(LobbyDrops::class.java)
         addSetBinding<org.rsmod.api.npc.hit.NpcHitQueueHook>(PartyHits::class.java)
         addSetBinding<org.rsmod.api.npc.hit.NpcHitpointsFloorHook>(SoloFloor::class.java)
         addSetBinding<org.rsmod.api.death.PlayerDeathOverrideHook>(SoloDeath::class.java)
@@ -114,7 +115,8 @@ constructor(
                 room.sendVengeance()
             }
         }
-        org.rsmod.api.player.SpectatorGate.spectating = { p -> raids.spectating(p) != null }
+        // the dead watching their party fight on are as untouchable as spectators
+        org.rsmod.api.player.SpectatorGate.spectating = { p -> raids.spectating(p) != null || raids.byOwner.values.any { p in it.fallen } }
         val barrierId = BARRIER.asRSCM(RSCMType.LOC)
         org.rsmod.api.player.SpectatorGate.locAllowed = { _, id -> id == barrierId }
         val ownTabs = POV_BLOCKED_TABS.map { it.asRSCM(RSCMType.INTERFACE) }.toSet()
@@ -236,10 +238,10 @@ constructor(
         }
         onOpNpc2(VYREWATCH) { returnToLobby(player, this) }
         // Talk-to from where you stand once she's in range (10 tiles), not walked up to her (the main game)
-        onApNpc1("npc.verzik_initial") { (raids.forPlayer(player) as? VerzikSolo)?.begin(this) }
+        onApNpc1("npc.verzik_initial") { (raids.around(player) as? VerzikSolo)?.begin(this) }
         onOpNpc2("npc.verzik_initial") { returnToLobby(player, this) }
         onOpLoc2(VERZIK_TREASURE_ENTRY) { returnToLobby(player, this) }
-        onOpNpc3("npc.verzik_initial") { (raids.forPlayer(player) as? VerzikSolo)?.begin(this) }
+        onOpNpc3("npc.verzik_initial") { (raids.around(player) as? VerzikSolo)?.begin(this) }
     }
 
     /** `::bloat save <procedure> <role>`: your part of your last Bloat room, saved as a role bots can play; `::bloat procedures` lists them. */

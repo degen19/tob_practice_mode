@@ -67,8 +67,10 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         return x in id.minX..id.maxX && z in id.minY..id.maxY
     }
 
-    /** The player is in this room's copy and alive. */
-    fun player(): Player? = owner.takeIf { contains(it.coords) && standing(it) && it.isSlotAssigned }
+    /** The player in this room's copy and alive: the owner, or with the owner down, the next of the party still up. */
+    fun player(): Player? =
+        owner.takeIf { contains(it.coords) && standing(it) && it.isSlotAssigned && it !in fallen }
+            ?: helpers.firstOrNull { contains(it.coords) && standing(it) && it.isSlotAssigned && it !in fallen && d.raids.bots?.isBot(it) != true }
 
     /** With deaths off a killing hit leaves you on 0 hitpoints until the death hook puts you back on 1: still standing. */
     private fun standing(p: Player): Boolean = p.hitpoints > 0 || org.rsmod.api.player.PracticeSettings.noDeaths(p)
@@ -84,7 +86,31 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
 
     /** Everyone in the arena, the owner first. */
     fun party(): List<Player> =
-        (listOf(owner) + helpers).filter { it.isSlotAssigned && standing(it) && contains(it.coords) && inArena(real(it.coords)) }
+        (listOf(owner) + helpers).filter { it.isSlotAssigned && it !in fallen && standing(it) && contains(it.coords) && inArena(real(it.coords)) }
+
+    /** Party members who died while others fought on: unseen at the barrier until the room is done or it wipes. */
+    val fallen = LinkedHashSet<Player>()
+
+    /** Whether anyone in the party besides [p] (bots aside) is still up in here: if not, [p] dying wipes the room. */
+    fun othersStanding(p: Player): Boolean =
+        (listOf(owner) + helpers).any { it !== p && it.isSlotAssigned && it !in fallen && d.raids.bots?.isBot(it) != true && contains(it.coords) && it.hitpoints > 0 }
+
+    /** [p] died with others still up: they watch the rest of the room unseen from the barrier (a wipe is everyone down). */
+    fun fall(p: Player) {
+        fallen += p
+        if (p !in watchers) watchers += p
+        d.playerRepo.hide(p)
+        jump(p, at(entry))
+    }
+
+    /** Everyone down is back up and seen again (the room done, or starting over). */
+    fun raiseFallen() {
+        for (p in fallen) {
+            watchers -= p
+            if (p.isSlotAssigned) d.playerRepo.reveal(p)
+        }
+        fallen.clear()
+    }
 
     abstract fun inArena(c: CoordGrid): Boolean
 
@@ -122,6 +148,7 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     }
 
     fun tick() {
+        showLateHeals()
         if (t < 0) {
             idle()
             hud()
@@ -157,6 +184,8 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     /** The game's wave message: this room's time and the raid's running total. */
     private fun announce() {
         announced = true
+        for (p in fallen.toList()) if (p.isSlotAssigned) p.mes("Your party cleared ${id.label}: you're back with them.")
+        raiseFallen()
         val total = (if (id == TobRoom.MAIDEN) 0 else d.raids.raidTicks[owner.username] ?: 0) + t
         d.raids.raidTicks[owner.username] = total
         val mode = if (entryMode) "Entry" else "Normal"
@@ -508,6 +537,7 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     open fun reset() {
         newAttempt()
         passAt = -1
+        raiseFallen()
         cleanup()
         unseen.clear()
         cleared = false
@@ -635,13 +665,20 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         delay: Int = 1,
         hitmark: dev.openrune.types.HitmarkTypeGroup = org.rsmod.api.config.refs.done.hitmark_groups.regular_damage,
         overhit: Boolean = false,
+        veng: Boolean = true,
     ): Int {
         var dmg = if (entryMode) damage / 2 else damage
         if (prayer != null && p.vars[protectVarbit(prayer)] == 1) dmg = (dmg * (1.0 - blocks)).toInt()
         dmg = dmg.coerceAtLeast(0)
         val delay = delay.coerceAtLeast(1)
-        // a hit from an npc is capped to your hitpoints as it's queued (what lets you tick eat); an [overhit] isn't
-        if (!overhit && source != null && source.isSlotAssigned) p.queueHit(source, delay, HitType.Typeless, dmg, d.playerHits, hitmark) else p.queueHit(delay, HitType.Typeless, dmg, d.playerHits, hitmark)
+        // capped to your hitpoints as it's queued (what lets you tick eat), unless it can [overhit]; only a hit with its
+        // npc behind it sets off vengeance, so a [veng]-proof one goes in without one
+        val queued = if (overhit) dmg else minOf(dmg, p.hitpoints.coerceAtLeast(0))
+        if (veng && source != null && source.isSlotAssigned) {
+            p.queueHit(source, delay, HitType.Typeless, queued, d.playerHits, hitmark, capToHitpoints = false)
+        } else {
+            p.queueHit(delay, HitType.Typeless, queued, d.playerHits, hitmark)
+        }
         return dmg
     }
 
@@ -714,18 +751,42 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         hud()
     }
 
+    private val lateHeals = ArrayList<Pair<Npc, Int>>()
+
+    /**
+     * A heal from [late] (after the tick's hits): the hitpoints go back on now, and its heal splat goes out as the next
+     * tick starts - one set this late in the cycle never reached the clients (the reds' heals on Verzik, the owner).
+     */
+    fun healNpcLate(npc: Npc, amount: Int) {
+        if (amount <= 0 || !npc.isSlotAssigned) return
+        val healed = npc.heal(amount)
+        if (healed > 0) lateHeals += npc to healed
+        hud()
+    }
+
+    private fun showLateHeals() {
+        for ((npc, healed) in lateHeals) {
+            if (!npc.isSlotAssigned) continue
+            val hp = npc.hitpoints
+            npc.hitpoints = (hp - healed).coerceAtLeast(0)
+            npc.heal(healed, showHitsplat = true)
+            npc.hitpoints = hp
+        }
+        lateHeals.clear()
+    }
+
     /**
      * One step of the game's plain NPC movement toward a tile: diagonally if it can, else along x, else along z
      * (real coords). Returns false when every way is blocked.
      */
-    fun stepToward(npc: Npc, tx: Int, tz: Int): Boolean {
+    fun stepToward(npc: Npc, tx: Int, tz: Int, avoid: (CoordGrid) -> Boolean = { false }): Boolean {
         val r = real(npc.coords)
         val sx = sign(tx - r.x)
         val sz = sign(tz - r.z)
         if (sx == 0 && sz == 0) return false
         val options = listOf(sx to sz, sx to 0, 0 to sz).filter { (x, z) -> x != 0 || z != 0 }.distinct()
         for ((x, z) in options) {
-            if (canStep(npc, r, x, z)) {
+            if (canStep(npc, r, x, z) && !avoid(CoordGrid(r.x + x, r.z + z, r.level))) {
                 npc.walk(at(r.x + x, r.z + z, r.level))
                 return true
             }
