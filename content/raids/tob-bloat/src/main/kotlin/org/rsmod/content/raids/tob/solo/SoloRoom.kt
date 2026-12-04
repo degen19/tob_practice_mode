@@ -671,6 +671,7 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         hitmark: dev.openrune.types.HitmarkTypeGroup = org.rsmod.api.config.refs.done.hitmark_groups.regular_damage,
         overhit: Boolean = false,
         veng: Boolean = true,
+        recoil: Boolean = true,
     ): Int {
         var dmg = if (entryMode) damage / 2 else damage
         if (prayer != null && p.vars[protectVarbit(prayer)] == 1) dmg = (dmg * (1.0 - blocks)).toInt()
@@ -679,12 +680,22 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         // capped to your hitpoints as it's queued (what lets you tick eat), unless it can [overhit]; only a hit with its
         // npc behind it sets off vengeance, so a [veng]-proof one goes in without one
         val queued = if (overhit) dmg else minOf(dmg, p.hitpoints.coerceAtLeast(0))
-        if (veng && source != null && source.isSlotAssigned) {
+        if (veng && !recoil) {
+            // Verzik's first two phases: vengeance goes off on the hit but sends nothing back
+            p.queueHit(delay, HitType.Typeless, queued, d.playerHits, hitmark)
+            if (queued > 0) later(delay) { dudVengeance(p) }
+        } else if (veng && source != null && source.isSlotAssigned) {
             p.queueHit(source, delay, HitType.Typeless, queued, d.playerHits, hitmark, capToHitpoints = false)
         } else {
             p.queueHit(delay, HitType.Typeless, queued, d.playerHits, hitmark)
         }
         return dmg
+    }
+
+    private fun dudVengeance(p: Player) {
+        if (!p.isSlotAssigned || p.hitpoints <= 0 || p.vars["varbit.vengeance_rebound"] != 1) return
+        org.rsmod.api.player.vars.VarPlayerIntMapSetter.set(p, "varbit.vengeance_rebound", 0)
+        p.say("Taste vengeance!")
     }
 
     /**

@@ -454,7 +454,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         // rolled as she sends it and not capped to your hitpoints till it lands: eating that tick doesn't save you
         later(hits + 1) {
             val q = p.takeIf { it in party() } ?: return@later
-            hurt(q, if (prays(q, "magic")) roll / 2 else roll, source = v, overhit = true, veng = false)
+            hurt(q, if (prays(q, "magic")) roll / 2 else roll, source = v, overhit = true, recoil = false)
         }
     }
 
@@ -628,7 +628,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         urns.removeAll(landing)
         for (u in landing) {
             gfx("spotanim.verzik_ranged_impact", u.tile, delay = 30)
-            for (q in party()) if (real(q.coords) == u.tile) hurt(q, if (prays(q, "missiles")) u.roll / 2 else u.roll, source = verzik, overhit = true, veng = false)
+            for (q in party()) if (real(q.coords) == u.tile) hurt(q, if (prays(q, "missiles")) u.roll / 2 else u.roll, source = verzik, overhit = true, recoil = false)
         }
     }
 
@@ -670,10 +670,10 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             if (s.back || s.hops >= here.size - 1 || next == null) {
                 val roll = if (here.size <= 1) rand(ZAP_SOLO_MIN, ZAP_SOLO_MAX) else rand(0, ZAP_MAX)
                 val boots = q.worn[FEET_SLOT]?.id == INSULATED_BOOTS.asRSCM(RSCMType.OBJ)
-                hurt(q, if (boots) roll * (100 - ZAP_BOOTS_PERCENT) / 100 else roll, source = v, overhit = true, veng = false)
+                hurt(q, if (boots) roll * (100 - ZAP_BOOTS_PERCENT) / 100 else roll, source = v, overhit = true, recoil = false)
                 continue
             }
-            hurt(q, ZAP_BOUNCE_HIT, source = v, overhit = true, veng = false)
+            hurt(q, ZAP_BOUNCE_HIT, source = v, overhit = true, recoil = false)
             val to = real(next.coords)
             // a jump whose line passes over her stops on her: it hits her and jumps no further (the owner)
             if (crosses(v, at, to)) {
@@ -731,7 +731,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         v.anim("seq.verzik_phase2_attack_melee")
         sound(P2_CAST_SOUND, center(v), P2_SOUND_RADIUS, delay = BOUNCE_CAST_DELAY)
         sound(BOUNCE_SOUND, center(v), P2_SOUND_RADIUS, delay = BOUNCE_SOUND_DELAY)
-        hurt(p, rand(0, if (under) STOMP_MAX else BOUNCE_MAX), source = v, delay = 1, overhit = true, veng = false)
+        hurt(p, rand(0, if (under) STOMP_MAX else BOUNCE_MAX), source = v, delay = 1, overhit = true, recoil = false)
         knock(v, p, BOUNCE_TILES, slide = true)
         p.spotanim("spotanim.stunned_thieving")
         p.delay = p.currentMapClock + STUN
@@ -934,7 +934,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             val q = p.takeIf { it in party() } ?: return@later
             q.spotanim("spotanim.verzik_phase2_bloodimpact")
             val praying = prays(q, "magic")
-            hurt(q, if (praying) 0 else roll, source = v, overhit = true, veng = false)
+            hurt(q, if (praying) 0 else roll, source = v, overhit = true, recoil = false)
             // a 3x3 round the one it hits, like a barrage: only they're hurt, each other player in it heals her again
             val at = real(q.coords)
             val rolls = 1 + party().count { it !== q && real(it.coords).let { c -> max(abs(c.x - at.x), abs(c.z - at.z)) <= 1 } }
