@@ -21,7 +21,7 @@ import org.rsmod.plugin.scripts.ScriptContext
  * Special attack energy regenerates 10% every 50 ticks, or every 25 ticks while a Lightbearer is worn - counted only
  * while you're below 100% (at 100% the count stays at zero, and starts when you next spend). Putting a Lightbearer on
  * or taking it off starts the count over, except that a restore due on the tick of the swap still comes first (the
- * owner; the Verzik sim's order: regen, then ring swap).
+ * Verzik sim's order: regen, then ring swap), and with 15 ticks or fewer left the count carries on (the owner).
  */
 public class SpecialEnergyScript() : PluginScript() {
     private val Player.newAccount by boolVarBit("varbit.new_player_account")
@@ -36,7 +36,9 @@ public class SpecialEnergyScript() : PluginScript() {
 
     private fun Player.ringChanged() {
         if (!counting()) return
-        if (softTimerMap.remainingCycles(REGEN, currentMapClock) <= 0) specRegen()
+        val left = softTimerMap.remainingCycles(REGEN, currentMapClock)
+        if (left in 1..SWAP_KEEPS_WITHIN) return
+        if (left <= 0) specRegen()
         if (specialAttackEnergy < constants.sa_max_energy) softTimer(REGEN, interval())
     }
 
@@ -71,6 +73,7 @@ public class SpecialEnergyScript() : PluginScript() {
     private companion object {
         const val REGEN = "timer.spec_regen"
         const val WATCH = "timer.spec_regen_watch"
+        const val SWAP_KEEPS_WITHIN = 15
         const val LIGHTBEARER_REGEN_INTERVAL = constants.spec_regen_interval / 2
         const val LIGHTBEARER = "obj.lightbearer"
         const val BR_LIGHTBEARER = "obj.br_lightbearer"
