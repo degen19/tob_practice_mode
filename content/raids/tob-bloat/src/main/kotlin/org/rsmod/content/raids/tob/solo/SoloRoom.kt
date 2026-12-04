@@ -9,6 +9,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import org.rsmod.api.instances.InstanceSession
 import org.rsmod.api.npc.heal
+import org.rsmod.api.npc.plugin.assignCombatXpMultiplier
 import org.rsmod.api.player.clearInteractionRoute
 import org.rsmod.api.player.combatClearQueue
 import org.rsmod.api.player.hit.queueHit
@@ -592,7 +593,11 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     protected open fun restoreLook(npc: Npc) {}
 
     fun transmog(npc: Npc, type: String) {
-        ServerCacheManager.getNpc(type.asRSCM(RSCMType.NPC))?.let { npc.transmog(it, Int.MAX_VALUE) }
+        ServerCacheManager.getNpc(type.asRSCM(RSCMType.NPC))?.let {
+            npc.transmog(it, Int.MAX_VALUE)
+            // its xp the new form's, as client plugins (XP drop's predicted hit) read it off the form you're hitting
+            npc.assignCombatXpMultiplier()
+        }
     }
 
     fun loc(type: String, real: CoordGrid, angle: LocAngle = LocAngle.West, shape: LocShape = LocShape.GroundDecor): LocInfo {

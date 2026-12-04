@@ -18,35 +18,42 @@ public class AiSpawnScript : PluginScript() {
         // the multiplier.
         onEvent<NpcStateEvents.Create> { npc.assignCombatXpMultiplier() }
     }
+}
 
-    private fun Npc.assignCombatXpMultiplier() {
-        combatXpMultiplier = resolveCombatXpMultiplier()
-    }
+/**
+ * Sets this npc's combat xp multiplier from its current form (a transmog's, if it has one): that form's levels and
+ * bonuses as the cache has them, whatever hitpoints content gives it. Content that changes an npc's form calls this again.
+ */
+public fun Npc.assignCombatXpMultiplier() {
+    combatXpMultiplier = resolveCombatXpMultiplier()
+}
 
-    private fun Npc.resolveCombatXpMultiplier(): Int {
-        val presetMultiplier = type.paramOrNull(params.npc_com_xp_multiplier)
-        if (presetMultiplier != null) {
-            return presetMultiplier
-        }
-        val averageLevel = averageLevel()
-        val averageDefBonus = averageDefBonus()
-        val attackBonus = type.param(params.attack_melee)
-        val strengthBonus = type.param(params.melee_strength)
-        val scaledVariables =
-            (averageLevel * (averageDefBonus + strengthBonus + attackBonus)) / 5120
-        val multiplier = 1 + (0.025 * scaledVariables)
-        return round(multiplier * 1000.0).toInt()
+private fun Npc.resolveCombatXpMultiplier(): Int {
+    val form = visType
+    val presetMultiplier = form.paramOrNull(params.npc_com_xp_multiplier)
+    if (presetMultiplier != null) {
+        return presetMultiplier
     }
+    val averageLevel = averageLevel()
+    val averageDefBonus = averageDefBonus()
+    val attackBonus = form.param(params.attack_melee)
+    val strengthBonus = form.param(params.melee_strength)
+    val scaledVariables =
+        (averageLevel * (averageDefBonus + strengthBonus + attackBonus)) / 5120
+    val multiplier = 1 + (0.025 * scaledVariables)
+    return round(multiplier * 1000.0).toInt()
+}
 
-    private fun Npc.averageLevel(): Int {
-        val cappedHitpoints = min(2000, baseHitpointsLvl)
-        return (baseAttackLvl + baseStrengthLvl + baseDefenceLvl + cappedHitpoints) / 4
-    }
+private fun Npc.averageLevel(): Int {
+    val form = visType
+    val cappedHitpoints = min(2000, form.hitpoints)
+    return (form.attack + form.strength + form.defence + cappedHitpoints) / 4
+}
 
-    private fun Npc.averageDefBonus(): Int {
-        val stabDefence = type.param(params.defence_stab)
-        val slashDefence = type.param(params.defence_slash)
-        val crushDefence = type.param(params.defence_crush)
-        return (stabDefence + slashDefence + crushDefence) / 3
-    }
+private fun Npc.averageDefBonus(): Int {
+    val form = visType
+    val stabDefence = form.param(params.defence_stab)
+    val slashDefence = form.param(params.defence_slash)
+    val crushDefence = form.param(params.defence_crush)
+    return (stabDefence + slashDefence + crushDefence) / 3
 }

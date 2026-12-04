@@ -6,6 +6,7 @@ dependencies {
     implementation(projects.api.pluginCommons)
     implementation(projects.api.instances)
     implementation(projects.api.registry)
+    implementation(projects.api.npcPlugin)
     implementation(projects.api.utils.utilsMap)
 }
 
