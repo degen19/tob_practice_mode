@@ -7,6 +7,8 @@ import org.rsmod.api.player.stat.baseHitpointsLvl
 import org.rsmod.api.player.stat.hitpoints
 import org.rsmod.api.player.ui.ifCloseOverlay
 import org.rsmod.api.player.ui.ifOpenFullOverlay
+import org.rsmod.api.player.ui.ifSetEvents
+import dev.openrune.definition.type.widget.IfEvent
 import org.rsmod.api.player.vars.intVarBit
 import org.rsmod.events.EventBus
 import org.rsmod.game.entity.Player
@@ -41,6 +43,16 @@ object TobHud {
     fun isOpen(player: Player): Boolean = player.ui.containsOverlay(HUD)
 
     fun inRaid(player: Player): Boolean = player.partyStatus == IN_RAID
+
+    /** A spectator's HUD: Watch on each party orb, and the spectator box's Exit. */
+    fun spectatorOps(player: Player) {
+        player.runClientScript("clientscript.tob_hud_spectator_ops".asRSCM(RSCMType.CLIENTSCRIPT))
+        for (orb in ORB_BUTTONS) player.ifSetEvents(orb, -1..-1, IfEvent.Op1)
+        player.ifSetEvents(SPECTATOR_EXIT, -1..-1, IfEvent.Op1)
+    }
+
+    val ORB_BUTTONS = listOf("component.tob_hud:0_container", "component.tob_hud:1_container", "component.tob_hud:2_container", "component.tob_hud:3_container", "component.tob_hud:4_container")
+    const val SPECTATOR_EXIT = "component.tob_hud:spectator_exit"
 
     fun close(player: Player, eventBus: EventBus) {
         NyloCount.close(player, eventBus)

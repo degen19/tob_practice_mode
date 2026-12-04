@@ -340,7 +340,7 @@ models = ["models.tob_lobby_notice_board"]
 size = 3
 defaultMode = "None"
 wanderRange = 0
-actions = { ops = [{ text = "Read" }] }
+actions = { ops = [{ text = "Read" }, { text = "Spectate" }, { text = "Spectators" }] }
 examine = "Parties looking for raiders, and raiders looking for parties."
 
 [[npc]]

@@ -220,3 +220,20 @@ its clock, puts the party on the start tiles and tops everyone up):
 - Menu also has Gear; right-click: Practice, Reset, Prepot, Toggle deaths, Return to lobby.
 - Every start but Maiden's waits for a 3-2-1 over the leader's head before the room's clock starts. Reset (the
   tomato's second op) runs the room's last practice start again (`SoloRoom.practice`); Maiden's restarts her room and re-arms.
+
+## Spectating (admin/spectate, the owner's 2 Dec ask) - held for his green light
+
+- **Party board:** Spectate (op 2) lists the raids going on; Spectators (op 3) is the party leader's on/off switch
+  (`TobParty.allowSpectators`, default on; turning it off sends current spectators home). `::spectate name` /
+  `::spectate any` / `::spectate` (stop) do the same from chat.
+- **A spectator** (`SoloRoom.spectators`, also in `watchers`): hidden (`PlayerRepository.hide`, now also sent to the
+  client as rsprot's hidden avatar), never in `party()`, so nothing targets them; every op on npcs, locs, objs and
+  players is dropped before it's handled (`SpectatorGate`, in `MessageHandler.consume`) except the room barrier, which
+  lets them through either way at any time without starting anything. They follow the party on into each room and go
+  home when the raid ends. The HUD's own spectator box (Jagex's `tob_hud:spectator_exit`) is their Exit.
+- **Orb POV** (`SpectatorPov`): Watch on a party orb puts the camera on that member (CAM_TARGET) and shows their
+  inventory, worn items, Hitpoints, Prayer, spellbook and active prayers in the spectator's own tabs (client-only:
+  nothing stored changes); clicks on those four tabs are dropped while watching. Watch again: back to roaming.
+- **Bot POV:** the bots' click layer (`RaidBots`) reports each click (`BotClickFeed`); a spectator watching that bot
+  gets a click cross gliding onto the button it clicks with the red flash (`tob_pov_cursor`), a hint arrow over what it
+  clicks in the world, and what it does beside the cross. Bots stay off UK, so this is the PC test server's.

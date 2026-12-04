@@ -8,10 +8,13 @@ export const DM_DEFAULT = "Nothing interesting happens.";
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function connect(tree, username, password = "testtest1") {
-    const Base = globalThis.WebSocket;
-    globalThis.WebSocket = class extends Base {
-        constructor(u, p) { super(u, { protocols: p, headers: { origin: "http://127.0.0.1:8000" } }); }
-    };
+    if (!globalThis.WebSocket.patchedOrigin) {
+        const Base = globalThis.WebSocket;
+        globalThis.WebSocket = class extends Base {
+            static patchedOrigin = true;
+            constructor(u, p) { super(u, { protocols: p, headers: { origin: "http://127.0.0.1:8000" } }); }
+        };
+    }
     const net = (f) => import(pathToFileURL(join(tree, "web", "client", "src", f)).href);
     const { GameSocket } = await net("net/socket.js");
     const { Js5 } = await net("net/js5.js");

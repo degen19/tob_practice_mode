@@ -16,6 +16,9 @@ public object PracticeSettings {
     /** Test runs (`TOB_NODEATH` and the bot harnesses): everyone as if they had deaths off. */
     @Volatile public var forceNoDeaths: Boolean = false
 
+    /** Nylocas bot teams: whether a bot spends its tome special (tob-bots reads it; off unless a test turns it on). */
+    @Volatile public var nyloBotTomeSpec: Boolean = false
+
     /** Set by the raids: whether a player's prayer doesn't drain where they are now (a practice that freezes it). */
     @Volatile public var prayerHeld: (Player) -> Boolean = { false }
 

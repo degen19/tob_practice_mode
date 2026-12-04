@@ -40,6 +40,7 @@ import org.rsmod.api.script.onOpNpc1
 import org.rsmod.api.script.onOpNpc2
 import org.rsmod.api.script.onOpNpc3
 import org.rsmod.api.script.onPlayerLogin
+import org.rsmod.api.script.onPlayerLogout
 import org.rsmod.game.cheat.Cheat
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
@@ -113,6 +114,37 @@ constructor(
                 room.sendVengeance()
             }
         }
+        org.rsmod.api.player.SpectatorGate.spectating = { p -> raids.spectating(p) != null }
+        val barrierId = BARRIER.asRSCM(RSCMType.LOC)
+        org.rsmod.api.player.SpectatorGate.locAllowed = { _, id -> id == barrierId }
+        val ownTabs = POV_BLOCKED_TABS.map { it.asRSCM(RSCMType.INTERFACE) }.toSet()
+        org.rsmod.api.player.SpectatorGate.ifAllowed = { p, id -> SpectatorPov.watching(p) == null || id !in ownTabs }
+        for ((i, orb) in TobHud.ORB_BUTTONS.withIndex()) {
+            onIfOverlayButton(orb) {
+                val room = raids.spectating(player) ?: return@onIfOverlayButton
+                val member = (listOf(room.owner) + room.helpers).getOrNull(i) ?: return@onIfOverlayButton
+                if (SpectatorPov.watching(player) === member) {
+                    SpectatorPov.stop(player)
+                    mes("You look around on your own again.")
+                } else {
+                    SpectatorPov.start(player, member)
+                }
+            }
+        }
+        onIfOverlayButton(TobHud.SPECTATOR_EXIT) { raids.sendSpectatorHome?.invoke(player, "You stop spectating.") }
+        onCommand("spectate") {
+            desc = "Spectate a player's raid unseen - ::spectate name, ::spectate any (no name: stop)"
+            cheat {
+                val name = args.joinToString(" ").trim()
+                if (name.isEmpty()) return@cheat raids.sendSpectatorHome?.invoke(player, "You stop spectating.") ?: Unit
+                val room = raids.byOwner.values.firstOrNull { name.equals("any", true) && it.owner !== player || it.owner.username.equals(name, true) || it.owner.displayName.equals(name, true) || it.helpers.any { h -> h.displayName.equals(name, true) } }
+                    ?: return@cheat player.mes("$name isn't raiding.")
+                spectate(player, room, null)?.let { player.mes(it) }
+            }
+        }
+        raids.spectate = { p, room, a -> spectate(p, room, a) }
+        raids.sendSpectatorHome = { p, why -> raids.spectating(p)?.let { room -> sendSpectatorHome(p, room, why) } }
+        onPlayerLogout { raids.spectating(player)?.let { dropSpectator(player, it) } }
         onEvent<GameLifecycle.StartCycle> {
             for (room in raids.byOwner.values) room.noteSpecialEnergy()
             for (p in raids.teleportedOut.toList()) if (p.isSlotAssigned) returnToLobby(p)
@@ -259,6 +291,11 @@ constructor(
     /** Leaves the room you're in (or stops watching a bot team) for the lobby; from inside a script ([access]) the jump is made there. */
     private fun returnToLobby(player: Player, access: ProtectedAccess? = null) {
         val dest = raids.lobby?.invoke() ?: EXIT
+        raids.spectating(player)?.let { watched ->
+            dropSpectator(player, watched)
+            if (access != null) access.telejump(dest, TeleportType.Exempt) else protectedAccess.launch(player) { telejump(dest, TeleportType.Exempt) }
+            return player.mes("You stop spectating and return to the lobby.")
+        }
         if (raids.bots?.leave(player) != true) {
             val owned = raids.byOwner[player.username]
             val joined = owned ?: raids.byOwner.values.firstOrNull { player in it.helpers } ?: return player.mes("You're not in the Theatre.")
@@ -282,12 +319,15 @@ constructor(
      * ([access]) the jump is made there; otherwise it's launched.
      */
     fun travel(player: Player, room: TobRoom, access: ProtectedAccess? = null) {
+        if (raids.spectating(player) != null) return player.mes("You're spectating: stop first (::spectate, or the potato's Return to lobby).")
         val party = raids.partyOf?.invoke(player)
         if (party != null && party.first() !== player) return followLeader(player, party.first(), room, access)
         // into the raid at its start: no surge cooldown carried in
         if (room == TobRoom.MAIDEN) org.rsmod.api.player.SurgeCooldown.clear(player)
         val old = raids.byOwner[player.username]
         val following = old?.let { o -> party.orEmpty().filter { it !== player && it.isSlotAssigned && o.contains(it.coords) } }.orEmpty()
+        val spectating = old?.spectators?.filter { it.isSlotAssigned }.orEmpty()
+        old?.let { o -> for (s in spectating) dropSpectator(s, o) }
         old?.let { close(it) }
         val area =
             if (room.allLevels) {
@@ -355,6 +395,52 @@ constructor(
         player.mes("${room.label}. Pass the barrier when you're ready: the potato's Gear has your supplies, and $back takes you back to the lobby.")
         logger.info { "tob solo: ${player.username} -> $room (instance ${session.id})" }
         for (p in following) joinRoom(p, solo, null)
+        for (s in spectating) spectate(s, solo, null)
+    }
+
+    /**
+     * [player] spectates [room]: unseen and untouchable, at its barrier, free to walk the room (barriers let them through
+     * either way); the room's messages and HUD reach them, and they follow the party on into each room. Null once done,
+     * else why they can't.
+     */
+    private fun spectate(player: Player, room: SoloRoom, access: ProtectedAccess?): String? {
+        if (!raids.isLive(room)) return "That raid has ended."
+        if (player === room.owner || player in room.helpers) return "You're in that raid."
+        if (roomOf(player) != null || raids.bots?.busy(player) == true) return "Leave the Theatre first."
+        if (raids.bots?.isBot(room.owner) != true && !raids.allowsSpectators(room)) return "That party isn't taking spectators."
+        raids.spectating(player)?.let { dropSpectator(player, it) }
+        room.spectators += player
+        if (player !in room.watchers) room.watchers += player
+        d.playerRepo.hide(player)
+        player.npcViewDistance = VIEW_DISTANCE
+        player.playerViewDistance = VIEW_DISTANCE
+        TobHud.open(player, d.eventBus)
+        TobHud.spectatorOps(player)
+        val dest = room.at(room.entry)
+        if (access != null) access.telejump(dest, TeleportType.Exempt) else protectedAccess.launch(player) { telejump(dest, TeleportType.Exempt) }
+        player.mes("You're spectating ${room.owner.displayName}'s party at ${room.id.label}: nobody sees you and nothing you do touches the raid. The potato's Return to lobby ends it.")
+        return null
+    }
+
+    private fun sendSpectatorHome(player: Player, room: SoloRoom, why: String) {
+        dropSpectator(player, room)
+        if (!player.isSlotAssigned) return
+        val dest = raids.lobby?.invoke() ?: EXIT
+        protectedAccess.launch(player) { telejump(dest, TeleportType.Exempt) }
+        player.mes(why)
+    }
+
+    /** [player] stops spectating [room] (they stay where they stand: the caller moves them). */
+    private fun dropSpectator(player: Player, room: SoloRoom) {
+        SpectatorPov.stop(player)
+        room.spectators -= player
+        room.watchers -= player
+        if (player.isSlotAssigned) {
+            d.playerRepo.reveal(player)
+            TobHud.close(player, d.eventBus)
+            player.npcViewDistance = null
+            player.playerViewDistance = null
+        }
     }
 
     /**
@@ -394,6 +480,7 @@ constructor(
     }
 
     private fun close(room: SoloRoom) {
+        for (s in room.spectators.toList()) sendSpectatorHome(s, room, "The raid you were spectating has ended.")
         raids.byOwner.values.remove(room)
         room.resets++
         room.cleanup()
@@ -410,6 +497,10 @@ constructor(
                     continue
                 }
                 room.tick()
+                if (room.spectators.isNotEmpty()) {
+                    val members = listOf(room.owner) + room.helpers
+                    for (s in room.spectators.toList()) SpectatorPov.tick(s, members)
+                }
                 if (raids.bots?.tick(room) == true) continue
                 val p = room.player() ?: continue
                 if (room.cleared && room.id.onLine(room.real(p.coords)) && raids.lineTicks.putIfAbsent(p.username, d.mapClock.cycle - 1) == null) {
@@ -518,6 +609,9 @@ constructor(
                 "npc.tob_xarpus_static", "npc.tob_xarpus_feeding", "npc.tob_verzik_phase2_armourednylocas")
         val EXIT = CoordGrid(3676, 3219, 0)
         const val BARRIER = "loc.tob_arena_barrier"
+
+        /** A spectator watching someone has their tabs showing that player's: clicks on them aren't handled. */
+        val POV_BLOCKED_TABS = listOf("interface.inventory", "interface.wornitems", "interface.magic_spellbook", "interface.prayerbook")
         const val PASSAGE = "loc.tob_dungeon_walkway_exit_clickbox"
         const val PASSAGE_CROSS = 2
         const val PASSAGE_FADE_TICKS = 2
@@ -559,8 +653,11 @@ object SoloBarrier {
             val here = room.real(player.coords)
             val inside = room.inArena(here)
             val watching = player in room.watchers
-            // a cleared room's barrier lets you through either way, as often as you like (the owner)
-            if (!inside && !room.cleared) {
+            val spectator = player in room.spectators
+            // a cleared room's barrier lets you through either way, as often as you like (the owner); a spectator's always does
+            if (spectator) {
+                Unit
+            } else if (!inside && !room.cleared) {
                 if (watching && room.t < 0 && room.passAt != player.currentMapClock) return mes("Your party's leader goes in first.")
                 if (room.t < 0 && player !in noAsk && !watching) {
                     val missing = partyOf?.invoke(player).orEmpty().filter { !room.contains(it.coords) }
@@ -579,7 +676,7 @@ object SoloBarrier {
                     p.z in zs -> CoordGrid(if (p.x < xs.first) xs.last + 1 else xs.first - 1, p.z, p.level)
                     else -> return
                 }
-            if (!inside && room.t < 0 && !watching) {
+            if (!inside && room.t < 0 && !watching && !spectator) {
                 room.start()
                 onStarted?.invoke(room)
             }

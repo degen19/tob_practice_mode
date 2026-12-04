@@ -20,6 +20,8 @@ class TobParty(var leader: String) {
     var listedAt = 0
     var preferredSize = 0
     var preferredLevel = 0
+    /** Whether people outside the party may spectate its raid (the leader's switch at the party board). */
+    var allowSpectators = true
     /** The leader's team setup loaded for this party: members can Load Set from its seats at the gear rack. */
     var teamSetup: TeamSetup? = null
     var group: TobGroup = defaultGroup(leader, listOf(leader))

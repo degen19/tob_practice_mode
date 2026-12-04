@@ -36,6 +36,10 @@ tob_nylo_count_set = 45618
 tob_nylo_count_toggle = 45621
 tob_instance_timer_init = 45624
 tob_ping_init = 45627
+tob_hud_spectator_ops = 45630
+tob_pov_cursor = 45633
+tob_pov_cursor_step = 45636
+tob_pov_cursor_clear = 45639
 
 [gamevals.enum]
 combo_rune_aether = 65408

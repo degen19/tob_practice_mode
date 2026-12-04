@@ -899,6 +899,9 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         }
     }
 
+    /** Spectators (also [watchers]): unseen, untouchable, free to walk the room; never in [party]. */
+    val spectators = LinkedHashSet<Player>()
+
     fun rand(n: Int): Int = d.random.of(0, n - 1)
 
     fun rand(lo: Int, hi: Int): Int = d.random.of(lo, hi)

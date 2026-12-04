@@ -1,0 +1,3 @@
+// The spectator stops watching a bot: the cross and its words go.
+[clientscript,tob_pov_cursor_clear]
+cc_deleteall(tob_hud:universe);
