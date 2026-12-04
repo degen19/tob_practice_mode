@@ -100,7 +100,7 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     open fun start() {
         if (t >= 0) return
         t = 0
-        for (n in unseen) if (n.isSlotAssigned && n.hidden) d.npcRepo.reveal(n)
+        for (n in unseen) if (n.isSlotAssigned) d.npcRepo.reveal(n)
         unseen.clear()
         org.rsmod.api.player.SurgeCooldown.resume(owner)
         onStart()
@@ -427,8 +427,8 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
 
     open fun reset() {
         passAt = -1
-        unseen.clear()
         cleanup()
+        unseen.clear()
         cleared = false
         announced = false
         t = -1
@@ -473,7 +473,7 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     /** Off the map, its look put back first: the protocol hands its avatar to the next npc spawned. */
     private fun delete(npc: Npc) {
         restoreLook(npc)
-        if (npc.hidden) d.npcRepo.reveal(npc)
+        if (unseen.remove(npc)) d.npcRepo.reveal(npc)
         d.npcRepo.del(npc, Int.MAX_VALUE)
     }
 
