@@ -63,8 +63,10 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private var dead = -1
     private var p2Hp = P2_HP
 
+    private var pillarHp = PILLAR_HP_BY_TEAM[0]
+
     private inner class Pillar(val x: Int, val y: Int) {
-        var hp = PILLAR_HP
+        var hp = pillarHp
         var npc: Npc? = null
         var loc: LocInfo? = null
         val up: Boolean
@@ -182,14 +184,14 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         redGoal.clear()
         webs.clear()
         for (p in pillars) {
-            p.hp = PILLAR_HP
+            p.hp = pillarHp
             p.npc = null
             p.loc = null
         }
         verzik = spawn(INITIAL, CoordGrid(P1_X, P1_Y, 0), hp(P1_HP, entryHp(1200)))
         // the pillars stand from the start, before she's woken
         for (p in pillars) {
-            p.npc = spawn(PILLAR_NPC, CoordGrid(p.x, p.y, 0), PILLAR_HP)
+            p.npc = spawn(PILLAR_NPC, CoordGrid(p.x, p.y, 0), pillarHp)
             p.loc = loc("loc.tob_dungeon_verzik_pillar", CoordGrid(p.x, p.y, 0), shape = LocShape.CentrepieceStraight)
         }
         if ((listOf(owner) + helpers).none { holdsDawnbringer(it) }) dropDawnbringer()
@@ -242,7 +244,15 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         phase = 1
         phaseAt = 0
         nextAttack = P1_FIRST
+        // the pillars by the party going in, 450 for a solo down to 250 for a five (the owner)
+        val team = 1 + helpers.count { it.isSlotAssigned }
+        pillarHp = PILLAR_HP_BY_TEAM[(team - 1).coerceIn(0, PILLAR_HP_BY_TEAM.size - 1)]
+        for (p in pillars) if (p.up) {
+            p.hp = pillarHp
+            p.npc?.let { it.baseHitpointsLvl = pillarHp; it.hitpoints = pillarHp }
+        }
     }
+
 
     override fun owns(npc: Npc): Boolean = super.owns(npc)
 
@@ -382,7 +392,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         }
         val p = inside() ?: return
         shareDroppedDawnbringer()
-        for (pl in pillars) if (pl.up) pl.npc?.hitpoints = pl.hp.coerceIn(1, PILLAR_HP)
+        for (pl in pillars) if (pl.up) pl.npc?.hitpoints = pl.hp.coerceIn(1, pillarHp)
         if (t == orbAt) for ((q, roll, cover) in orbRolls) orb(v, q, roll, cover)
         if (t < nextAttack) return
         nextAttack = t + P1_EVERY
@@ -429,7 +439,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             val dealt = rand(PILLAR_HIT_MIN, PILLAR_HIT_MAX)
             later(hits + 1) {
                 pillar.hp -= dealt
-                pillar.npc?.let { showDamage(it, dealt, pillar.hp, PILLAR_HP) }
+                pillar.npc?.let { showDamage(it, dealt, pillar.hp, pillarHp) }
                 if (pillar.hp <= 0) collapse(pillar)
             }
             return
@@ -1729,7 +1739,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val P1_MAX = 137
         const val P1_MELEE_CAP = 10
         const val P1_RANGED_CAP = 3
-        const val PILLAR_HP = 600
+        val PILLAR_HP_BY_TEAM = listOf(450, 400, 350, 300, 250)
         const val PILLAR_HIT_MIN = 40
         const val PILLAR_HIT_MAX = 60
         const val PILLAR_FALL_MIN = 30
