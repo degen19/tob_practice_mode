@@ -102,12 +102,9 @@ class BloatRoom(
 
     /**
      * Whom his flies go for: sight either way between his centre tile and the player (the game's line of sight isn't
-     * symmetric round the tank's corners), and nobody under him. Fitted to the raid recordings, 72 rooms with Bloat,
-     * 8,600 player-ticks while he walked (1,440 fly sends): 94% agree, where the one-way centre line without that got
-     * 90% - most of its misses were players under him, who get none.
+     * symmetric round the tank's corners). Players under him get them too (the owner).
      */
     fun fliesSee(bx: Int, by: Int, px: Int, py: Int): Boolean {
-        if (px in bx..bx + 4 && py in by..by + 4) return false
         val from = tile(bx + 2, by + 2)
         val to = tile(px, py)
         return sight.hasLineOfSight(from.level, from.x, from.z, to.x, to.z) || sight.hasLineOfSight(to.level, to.x, to.z, from.x, from.z)
