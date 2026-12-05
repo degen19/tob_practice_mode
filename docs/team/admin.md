@@ -17,6 +17,15 @@ current) and the owner informed.
 
 Reject with a short reason, written to the branch's agent through the owner. Never leave half-merged work on main.
 
+## Fix guard (no signed-off fix ever goes backwards)
+
+`tools/fixguard/fixes.tsv` lists every fix the owner has signed off on, as the line of code that must be there (or the
+bug that must not come back). `python3 tools/fixguard/check.py` fails on any gap. It runs on every push and PR to main
+(`.github/workflows/fix-guard.yml`) and before every UK release (`uk-release.yml`: a failing guard stops the release).
+Run it yourself before folding a branch and before every PC deploy, on the tree you're about to ship
+(`check.py <dir>` checks another tree). When the owner signs off on a fix, add its line here in the same commit; when
+he changes a value on purpose, change its line in that commit too. Never edit a line to make a merge pass.
+
 ## Deploying to the owner's PC
 
 This chat must be linked to the owner's computer (the Claude desktop app). The server lives in

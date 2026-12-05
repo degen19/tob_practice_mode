@@ -1,0 +1,42 @@
+# Every fix the owner has signed off on, as a line of code that must be there (must) or must not come back (never).
+# kind	file	regex	what it guards
+# Python regex, searched in the whole file. Changing a value on purpose? Change its line here in the same commit.
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	const val P1_FIRST = 19\b	Verzik P1 first clap on tick 19 (Dawn + three scythes reaches the pillar)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	const val P1_WINDUP = 1\b	Verzik P1 clap animation a tick before her LOS check
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	const val P1_SEND = 1\b	Verzik P1 orb leaves her hands where it does in her clap
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	const val P1_EARLY_CYCLES = 30\b	...and still lands on the same tick
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	const val YELLOW_AFTER = 8\b	Verzik's first attack after yellows: step under on her 6th walking tick
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	val PILLAR_HP_BY_TEAM = listOf\(450, 400, 350, 300, 250\)	Verzik pillars 450 solo down to 250 in 5s
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	val now = t\n	Reds heal Verzik on their pop tick, after that tick's hits
+never	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	!r\.isSlotAssigned \|\| r\.hitpoints <= 0	Reds' heal skipped once the red despawned (reds healed nothing)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	underHer\(	Reds never path under her
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	p\.stunInPlace\(STUN\)	Verzik's bounce stuns in place (hit shows at once), no stall
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/bloat/BloatRoom.kt	p\.stunInPlace\(BloatRules\.HAND_STUN\)	Bloat's flesh stuns in place, no stall
+never	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/bloat/BloatRoom.kt	!BloatRules\.inTank\(x, y\) && p\.hitpoints > 0	Bloat's flies stopping at 0 HP before the death animation ends
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	heldPurple	A purple poisoned through her shield holds its death to the shield's end
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	recoil = false	Verzik P1/P2: vengeance goes off, recoils nothing
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoloRoom.kt	fun dudVengeance	...the dud vengeance itself
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoloRaidScript.kt	"npc\.verzik_initial_quickstart"	Verzik throne options (Return to lobby etc.) on every seated form
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	override val deadSpots	Dead players wait in Verzik's cages by the throne
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/XarpusSolo.kt	override val deadSpots	Xarpus cages left and right
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/XarpusSolo.kt	const val TRAMPLE_TOTAL_MIN = 7\b	Xarpus trample 7-13 over two hits of 3-7
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/XarpusSolo.kt	const val TRAMPLE_TOTAL_MAX = 13\b	...
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/XarpusSolo.kt	const val TRAMPLE_HIT_MIN = 3\b	...
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/XarpusSolo.kt	const val TRAMPLE_HIT_MAX = 7\b	...
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/XarpusSolo.kt	entryHalves = false	...in Entry mode too
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/MaidenSolo.kt	"S4b" to 11\)	4s practice bot freezes every crab before it reaches her
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoloRoom.kt	q\.mes\(WIPE_LINE\)	Restart room sends the wipe line (ToB QoL resets on it)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoloRoom.kt	TobHud\.clearBar\(p\)	Restart mid-room clears the boss bar (ToB QoL's timer ran before the start)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoloRoom.kt	out first, the room starts over a tick later	Restart takes everyone out before the room starts over
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoloRoom.kt	while \(attempt in held	Every restart changes tob_room_attempt for all viewers
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoloRaids.kt	switchedAt	A doubled mode click switches once
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoloRaidScript.kt	LobbyDeath::class\.java	Dying in the lobby respawns you in the lobby
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/lobby/TobLobby.kt	"Verz Harder", "Zik Perfect", "Bloat Goat", "Web Weaver", "Sote Sucker"	Lobby bot names
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/lobby/TobLobby.kt	NpcObserverFilter\.accept = ::sees	Lobby bosses: one npc per look, each player sees only theirs (no wing flap when downed)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/lobby/TobLobby.kt	"loc\.tob_lobby_pillar_fall_1"	Lobby pillars crumble to Normal and back, not a full collapse
+must	api/net/src/main/kotlin/org/rsmod/api/net/rsprot/NetworkFactory.kt	NpcObserverFilter\.accept\(player, npc\)	...the per-player npc filter wired into the protocol
+must	or-cache/src/main/kotlin/dev/openrune/map/packing/MapZoneCopyPacker.kt	else heightOnly\(src\)	Lobby rim tiles keep their heights (no bobbing floor)
+must	or-cache/src/main/kotlin/dev/openrune/CacheTools.kt	\n\s+dropStaleIncrementalState\(\)	Cache build repacks fully when packing inputs change (stale lobby models)
+must	deploy/uk/Dockerfile	kept=/stash/cache-\$rev-v[2-9]	UK keeps no cache from before the stale-model fix
+must	api/specials/src/main/kotlin/org/rsmod/api/specials/scripts/SpecialEnergyScript.kt	const val SWAP_KEEPS_WITHIN = 15\b	Spec regen: a ring swap with 15 or fewer ticks left doesn't reset it
+must	content/other/trading/src/main/kotlin/org/rsmod/content/other/trading/TradeMoves.kt	.	Trading

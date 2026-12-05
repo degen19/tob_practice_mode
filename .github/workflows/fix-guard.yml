@@ -1,0 +1,18 @@
+name: Fix guard
+
+# Every fix the owner has signed off on stays in: a merge or fold that drops one (or brings a fixed bug back) fails
+# here. The list is tools/fixguard/fixes.tsv; a value changed on purpose changes its line in the same commit.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: python3 tools/fixguard/check.py

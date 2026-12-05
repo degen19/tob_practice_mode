@@ -28,6 +28,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
+      # nothing goes to the UK that has lost a signed-off fix (tools/fixguard/fixes.tsv)
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ inputs.ref || 'main' }}
+      - name: Fix guard
+        if: ${{ (inputs.mode || 'release') != 'notice' && (inputs.mode || 'release') != 'logs' }}
+        run: python3 tools/fixguard/check.py
       - name: Run release.sh on the UK server
         env:
           KEY: ${{ secrets.UK_SSH_KEY }}
