@@ -44,3 +44,6 @@ must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/bloat/B
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/bloat/BloatRoom.kt	val from = tile\(px.coerceIn\(bx, bx \+ BLOAT_SIZE - 1\)	Bloat flies: sight from his nearest tile, always hit under him (no swarm) (owner's ToB Recorder run)
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/bloat/BloatRoom.kt	val \(bx, by\) = if \(ran\) twoBack \?: seenFrom else now	Bloat flies: walking from his new tile, running from two ticks back
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/bloat/BloatRoom.kt	if \(under\(bx, by, px, py\)\) return true	Bloat flies hit a player under him (owner)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoloRoom.kt	val fill = if \(hp <= 0\) 0 else .*coerceIn\(1, bar.segments\)	Bosses stay clickable at low hp: a living npc's bar never shows empty (RuneLite hides dead-looking npcs)
+must	api/npc/src/main/kotlin/org/rsmod/api/npc/headbar/InternalNpcHeadbars.kt	coerceIn\(1, segments\)	Npc health bars never empty while alive (unclickable boss fix)
+must	api/npc/src/main/kotlin/org/rsmod/api/npc/NpcExtensions.kt	coerceIn\(1, bar.segments\)	showHealth bar never empty while alive (unclickable boss fix)

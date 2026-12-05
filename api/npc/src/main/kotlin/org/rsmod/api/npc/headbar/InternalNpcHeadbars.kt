@@ -98,6 +98,8 @@ internal object InternalNpcHeadbars {
     }
 
     private fun calculateFill(segments: Int, currHp: Int, maxHp: Int): Int {
-        return (currHp * segments) / maxHp
+        // never empty while it lives: an empty bar reads as dead to the client (RuneLite hides it and its options)
+        if (currHp <= 0) return 0
+        return ((currHp * segments) / maxHp).coerceIn(1, segments)
     }
 }

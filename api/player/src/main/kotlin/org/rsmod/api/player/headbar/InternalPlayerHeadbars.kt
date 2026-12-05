@@ -112,6 +112,7 @@ internal object InternalPlayerHeadbars {
     }
 
     private fun calculateFill(segments: Int, currHp: Int, maxHp: Int): Int {
-        return (currHp * segments) / maxHp
+        if (currHp <= 0) return 0
+        return ((currHp * segments) / maxHp).coerceIn(1, segments)
     }
 }

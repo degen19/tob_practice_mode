@@ -773,7 +773,8 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         npc.showHitmark(mark)
         // its health bar with it, as any NPC hit shows (the client lets it fade when the hits stop)
         val bar = runCatching { npc.visHeadbar(org.rsmod.api.config.refs.params.headbar) }.getOrNull() ?: return
-        val fill = (bar.segments * hp.coerceAtLeast(0) / max.coerceAtLeast(1)).coerceIn(0, bar.segments)
+        // never empty while it lives: an empty bar reads as dead to the client, which hides it and its options (the owner)
+        val fill = if (hp <= 0) 0 else (bar.segments * hp / max.coerceAtLeast(1)).coerceIn(1, bar.segments)
         npc.showHeadbar(org.rsmod.game.headbar.Headbar.fromNoSource(bar.id, bar.id, fill, fill, 0, 0))
     }
 
