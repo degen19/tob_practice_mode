@@ -13,7 +13,8 @@
   "runelite": {
     "version": "1.13.7",
     "bootstrap": "https://raw.githubusercontent.com/runelite/static.runelite.net/44526f62e56303fbdff98438ef680537bc943c13/bootstrap.json",
-    "bootstrapSha256": "7e4eab27dfd070df25bd4874ab5217bffabcb48aa78e85c06e4ab5e017ec6718"
+    "bootstrapSha256": "7e4eab27dfd070df25bd4874ab5217bffabcb48aa78e85c06e4ab5e017ec6718",
+    "party": "https://play-uk.osrstob.com/ws2"
   },
   "launcher": {
     "version": "1.0.5",

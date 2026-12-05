@@ -47,3 +47,4 @@ must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/bloat/B
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoloRoom.kt	val fill = if \(hp <= 0\) 0 else .*coerceIn\(1, bar.segments\)	Bosses stay clickable at low hp: a living npc's bar never shows empty (RuneLite hides dead-looking npcs)
 must	api/npc/src/main/kotlin/org/rsmod/api/npc/headbar/InternalNpcHeadbars.kt	coerceIn\(1, segments\)	Npc health bars never empty while alive (unclickable boss fix)
 must	api/npc/src/main/kotlin/org/rsmod/api/npc/NpcExtensions.kt	coerceIn\(1, bar.segments\)	showHealth bar never empty while alive (unclickable boss fix)
+must	web/runelite-plugin/src/main/java/net/runelite/client/plugins/tobpractice/TobPracticePlugin.java	setSkyboxColor\(0\)	Lobby skybox always black, whatever the player's Skybox plugin says (owner)

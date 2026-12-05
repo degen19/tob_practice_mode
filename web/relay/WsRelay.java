@@ -59,6 +59,7 @@ public final class WsRelay {
         return t;
     });
     private final AtomicInteger open = new AtomicInteger();
+    private final PartyHub party = new PartyHub();
 
     WsRelay(InetSocketAddress listen, InetSocketAddress game, Set<String> origins, boolean proxyV1, String clientIpHeader) {
         this.listen = listen;
@@ -124,6 +125,15 @@ public final class WsRelay {
             String origin = headers.get("origin");
             if (key == null || !"websocket".equalsIgnoreCase(headers.get("upgrade"))) {
                 out.write("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
+                return;
+            }
+            // RuneLite's party socket, pointed here by the launcher instead of RuneLite's own server (no Origin: it isn't a page)
+            if (headers.get(":path").startsWith(PartyHub.PATH)) {
+                browser.setSoTimeout(0);
+                out.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                    + "Sec-WebSocket-Accept: " + accept(key) + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                out.flush();
+                party.serve(headers.get(":path"), in, out);
                 return;
             }
             if (origin == null || !origins.contains(origin)) {
@@ -218,6 +228,8 @@ public final class WsRelay {
             throw new IOException("not a GET");
         }
         Map<String, String> headers = new HashMap<>();
+        String[] request = lines[0].split(" ");
+        headers.put(":path", request.length > 1 ? request[1] : "/");
         for (int i = 1; i < lines.length; i++) {
             int colon = lines[i].indexOf(':');
             if (colon > 0) {
@@ -301,7 +313,7 @@ public final class WsRelay {
         }
     }
 
-    private static void writeFrame(OutputStream out, int opcode, byte[] data, int len) throws IOException {
+    static void writeFrame(OutputStream out, int opcode, byte[] data, int len) throws IOException {
         out.write(0x80 | opcode);
         if (len < 126) {
             out.write(len);
@@ -319,7 +331,7 @@ public final class WsRelay {
         out.flush();
     }
 
-    private static int readByte(InputStream in) throws IOException {
+    static int readByte(InputStream in) throws IOException {
         int b = in.read();
         if (b < 0) {
             throw new EOFException();
@@ -327,3 +339,293 @@ public final class WsRelay {
         return b;
     }
 }
+
+/**
+ * RuneLite's Party server, for the launcher's players: the same protobuf messages RuneLite's own ws2 endpoint speaks
+ * (net.runelite.client.party.Party), so the Party plugin works unchanged while nothing about our world reaches
+ * RuneLite. C2S: 1 Join{1 partyId, 2 memberId}, 2 Part{}, 3 Data{1 data, 2 type}. S2C: 1 UserJoin{1 partyId,
+ * 2 memberId}, 2 UserPart{1 partyId, 2 memberId}, 3 PartyData{1 partyId, 2 memberId, 3 data, 4 type}. Every message
+ * goes to the whole party, the sender included, as RuneLite's server does.
+ */
+final class PartyHub {
+    static final String PATH = "/ws2";
+    private static final int MAX_MESSAGE = 1 << 16;
+    private static final int MAX_MEMBERS = 64;
+
+    private final java.util.Map<Long, java.util.Map<Long, Member>> parties = new java.util.HashMap<>();
+
+    static final class Member {
+        final OutputStream out;
+        long partyId;
+        long memberId;
+
+        Member(OutputStream out) {
+            this.out = out;
+        }
+
+        void send(byte[] msg) {
+            synchronized (out) {
+                try {
+                    WsRelay.writeFrame(out, 0x2, msg, msg.length);
+                } catch (IOException ignored) {
+                    // that member is going; its own loop cleans it up
+                }
+            }
+        }
+    }
+
+    void serve(String path, InputStream in, OutputStream out) throws IOException {
+        Member me = new Member(out);
+        long qParty = query(path, "partyId");
+        long qMember = query(path, "memberId");
+        try {
+            if (qParty != 0 && qMember != 0) {
+                join(me, qParty, qMember);
+            }
+            while (true) {
+                int b0 = WsRelay.readByte(in);
+                int b1 = WsRelay.readByte(in);
+                int opcode = b0 & 0x0F;
+                long len = b1 & 0x7F;
+                if (len == 126) {
+                    len = (WsRelay.readByte(in) << 8) | WsRelay.readByte(in);
+                } else if (len == 127) {
+                    len = 0;
+                    for (int i = 0; i < 8; i++) {
+                        len = (len << 8) | WsRelay.readByte(in);
+                    }
+                }
+                if (len > MAX_MESSAGE || (b1 & 0x80) == 0) {
+                    return;
+                }
+                byte[] mask = in.readNBytes(4);
+                byte[] payload = in.readNBytes((int) len);
+                if (mask.length != 4 || payload.length != len) {
+                    return;
+                }
+                for (int i = 0; i < payload.length; i++) {
+                    payload[i] ^= mask[i & 3];
+                }
+                if (opcode == 0x8) {
+                    synchronized (out) {
+                        WsRelay.writeFrame(out, 0x8, new byte[0], 0);
+                    }
+                    return;
+                }
+                if (opcode == 0x9) {
+                    synchronized (out) {
+                        WsRelay.writeFrame(out, 0xA, payload, payload.length);
+                    }
+                    continue;
+                }
+                if (opcode == 0x2) {
+                    try {
+                        handle(me, payload);
+                    } catch (RuntimeException e) {
+                        return;
+                    }
+                }
+            }
+        } finally {
+            leave(me);
+        }
+    }
+
+    private void handle(Member me, byte[] msg) {
+        Proto.Reader r = new Proto.Reader(msg);
+        while (r.more()) {
+            int tag = r.tag();
+            int field = tag >>> 3;
+            if (field == 1 && (tag & 7) == 2) {
+                Proto.Reader join = new Proto.Reader(r.bytes());
+                long partyId = 0, memberId = 0;
+                while (join.more()) {
+                    int t = join.tag();
+                    if (t >>> 3 == 1) partyId = join.varint();
+                    else if (t >>> 3 == 2) memberId = join.varint();
+                    else join.skip(t);
+                }
+                join(me, partyId, memberId);
+            } else if (field == 2 && (tag & 7) == 2) {
+                r.bytes();
+                leave(me);
+            } else if (field == 3 && (tag & 7) == 2) {
+                Proto.Reader data = new Proto.Reader(r.bytes());
+                byte[] body = new byte[0];
+                byte[] type = new byte[0];
+                while (data.more()) {
+                    int t = data.tag();
+                    if (t >>> 3 == 1) body = data.bytes();
+                    else if (t >>> 3 == 2) type = data.bytes();
+                    else data.skip(t);
+                }
+                if (me.partyId != 0) {
+                    byte[] inner = new Proto.Writer().varint(1, me.partyId).varint(2, me.memberId).bytes(3, body).bytes(4, type).done();
+                    broadcast(me.partyId, new Proto.Writer().bytes(3, inner).done());
+                }
+            } else {
+                r.skip(tag);
+            }
+        }
+    }
+
+    private void join(Member me, long partyId, long memberId) {
+        leave(me);
+        if (partyId == 0 || memberId == 0) {
+            return;
+        }
+        java.util.List<Long> others;
+        synchronized (parties) {
+            java.util.Map<Long, Member> party = parties.computeIfAbsent(partyId, k -> new java.util.LinkedHashMap<>());
+            if (party.size() >= MAX_MEMBERS) {
+                return;
+            }
+            others = new java.util.ArrayList<>(party.keySet());
+            me.partyId = partyId;
+            me.memberId = memberId;
+            party.put(memberId, me);
+        }
+        for (long other : others) {
+            me.send(userEvent(1, partyId, other));
+        }
+        broadcast(partyId, userEvent(1, partyId, memberId));
+    }
+
+    private void leave(Member me) {
+        long partyId = me.partyId;
+        long memberId = me.memberId;
+        if (partyId == 0) {
+            return;
+        }
+        synchronized (parties) {
+            java.util.Map<Long, Member> party = parties.get(partyId);
+            if (party == null || party.get(memberId) != me) {
+                me.partyId = 0;
+                return;
+            }
+            party.remove(memberId);
+            if (party.isEmpty()) {
+                parties.remove(partyId);
+            }
+            me.partyId = 0;
+        }
+        broadcast(partyId, userEvent(2, partyId, memberId));
+    }
+
+    private static byte[] userEvent(int field, long partyId, long memberId) {
+        return new Proto.Writer().bytes(field, new Proto.Writer().varint(1, partyId).varint(2, memberId).done()).done();
+    }
+
+    private void broadcast(long partyId, byte[] msg) {
+        java.util.List<Member> members;
+        synchronized (parties) {
+            java.util.Map<Long, Member> party = parties.get(partyId);
+            if (party == null) {
+                return;
+            }
+            members = new java.util.ArrayList<>(party.values());
+        }
+        for (Member m : members) {
+            m.send(msg);
+        }
+    }
+
+    static long query(String path, String name) {
+        int q = path.indexOf('?');
+        if (q < 0) {
+            return 0;
+        }
+        for (String part : path.substring(q + 1).split("&")) {
+            int eq = part.indexOf('=');
+            if (eq > 0 && part.substring(0, eq).equals(name)) {
+                try {
+                    return Long.parseLong(part.substring(eq + 1));
+                } catch (NumberFormatException e) {
+                    return 0;
+                }
+            }
+        }
+        return 0;
+    }
+}
+
+/** Just enough protobuf for the party messages: varints and length-delimited fields. */
+final class Proto {
+    static final class Reader {
+        private final byte[] b;
+        private int i;
+
+        Reader(byte[] b) {
+            this.b = b;
+        }
+
+        boolean more() {
+            return i < b.length;
+        }
+
+        long varint() {
+            long v = 0;
+            for (int shift = 0; shift < 64; shift += 7) {
+                if (i >= b.length) throw new IllegalArgumentException("truncated");
+                int x = b[i++] & 0xFF;
+                v |= (long) (x & 0x7F) << shift;
+                if ((x & 0x80) == 0) return v;
+            }
+            throw new IllegalArgumentException("varint too long");
+        }
+
+        int tag() {
+            return (int) varint();
+        }
+
+        byte[] bytes() {
+            int len = (int) varint();
+            if (len < 0 || i + len > b.length) throw new IllegalArgumentException("truncated");
+            byte[] out = java.util.Arrays.copyOfRange(b, i, i + len);
+            i += len;
+            return out;
+        }
+
+        void skip(int tag) {
+            switch (tag & 7) {
+                case 0 -> varint();
+                case 1 -> i += 8;
+                case 2 -> bytes();
+                case 5 -> i += 4;
+                default -> throw new IllegalArgumentException("wire type " + (tag & 7));
+            }
+        }
+    }
+
+    static final class Writer {
+        private final ByteArrayOutputStream out = new ByteArrayOutputStream();
+
+        private void raw(long v) {
+            while ((v & ~0x7FL) != 0) {
+                out.write((int) ((v & 0x7F) | 0x80));
+                v >>>= 7;
+            }
+            out.write((int) v);
+        }
+
+        Writer varint(int field, long v) {
+            if (v != 0) {
+                raw((long) field << 3);
+                raw(v);
+            }
+            return this;
+        }
+
+        Writer bytes(int field, byte[] v) {
+            raw(((long) field << 3) | 2);
+            raw(v.length);
+            out.write(v, 0, v.length);
+            return this;
+        }
+
+        byte[] done() {
+            return out.toByteArray();
+        }
+    }
+}
+

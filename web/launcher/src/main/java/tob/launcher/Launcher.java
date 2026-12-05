@@ -28,7 +28,7 @@ import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 
 public final class Launcher {
-    public static final String VERSION = "1.0.5";
+    public static final String VERSION = "1.0.6";
     public static final int GAME_PORT = 43594;
     public static final String DEFAULT_CONFIG = "https://osrstob.com/server.json";
 
@@ -234,8 +234,15 @@ public final class Launcher {
         // The client reads Jagex account tokens from ~/.runelite/<runelite.credentials.path>, credentials.properties by
         // default: a name that doesn't exist there, so it never logs the player in as their real account
         command.add("-Drunelite.credentials.path=tob-practice-no-credentials.properties");
+        List<Path> withOverrides = new ArrayList<>();
+        try {
+            withOverrides.add(RuneLiteServices.write(classpath, HOME.resolve("runelite-overrides"), port, config.runelite.party));
+        } catch (IOException | RuntimeException e) {
+            System.err.println("RuneLite service overrides skipped: " + e.getMessage());
+        }
+        withOverrides.addAll(classpath);
         command.add("-cp");
-        command.add(String.join(java.io.File.pathSeparator, classpath.stream().map(Path::toString).toList()));
+        command.add(String.join(java.io.File.pathSeparator, withOverrides.stream().map(Path::toString).toList()));
         command.add(RUNELITE_MAIN);
         command.add("--jav_config=http://127.0.0.1:" + port + "/jav_config.ws");
         command.addAll(options.passThrough);

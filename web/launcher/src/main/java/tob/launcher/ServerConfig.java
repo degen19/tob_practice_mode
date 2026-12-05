@@ -23,6 +23,8 @@ public final class ServerConfig {
         public String version;
         public String bootstrap;
         public String bootstrapSha256;
+        /** Our party hub for RuneLite's Party plugin (https://, ending /ws2: RuneLite takes it as an HttpUrl); none keeps Party offline. */
+        public String party;
     }
 
     public static final class LauncherRelease {

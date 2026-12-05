@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.Set;
 import javax.inject.Inject;
 import net.runelite.api.Client;
+import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.GameState;
 import net.runelite.api.GraphicsObject;
 import net.runelite.api.MenuEntry;
@@ -17,6 +18,7 @@ import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.Actor;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.events.AnimationChanged;
+import net.runelite.api.events.BeforeRender;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
@@ -75,6 +77,11 @@ import java.util.Map;
 )
 public class TobPracticePlugin extends Plugin
 {
+	/** The lobby's floor template on the server (TobLobby.FLOOR_ZONE_X, FLOOR_ZONE_Z, SIZE_ZONES). */
+	private static final int LOBBY_CHUNK_X = 320;
+	private static final int LOBBY_CHUNK_Y = 1600;
+	private static final int LOBBY_CHUNKS = 6;
+
 	/** TOB_NYLOCAS_DEATH_{MELEE,RANGED,MAGIC}_{STANDARD,DETONATE}. */
 	private static final Set<Integer> NYLO_DEATH_SPOTANIMS = Set.of(1562, 1563, 1564, 1565, 1566, 1567);
 
@@ -373,6 +380,40 @@ public class TobPracticePlugin extends Plugin
 		{
 			client.playSoundEffect(PING_SOUND);
 		}
+	}
+
+	/**
+	 * The lobby floats in a black void: after the Skybox plugin has picked its colour for this frame (from where it
+	 * thinks the instance is, which differs between worlds), set it back to black while the player is in the lobby.
+	 */
+	@Subscribe(priority = -10)
+	public void onBeforeRender(BeforeRender event)
+	{
+		if (inLobby())
+		{
+			client.setSkyboxColor(0);
+		}
+	}
+
+	private boolean inLobby()
+	{
+		if (client.getLocalPlayer() == null || !client.getTopLevelWorldView().isInstance())
+		{
+			return false;
+		}
+		LocalPoint lp = client.getLocalPlayer().getLocalLocation();
+		int[][][] chunks = client.getTopLevelWorldView().getInstanceTemplateChunks();
+		int plane = client.getTopLevelWorldView().getPlane();
+		int cx = lp.getSceneX() >> 3;
+		int cy = lp.getSceneY() >> 3;
+		if (chunks == null || cx < 0 || cy < 0 || cx >= chunks[plane].length || cy >= chunks[plane][cx].length)
+		{
+			return false;
+		}
+		int chunk = chunks[plane][cx][cy];
+		int tx = chunk >> 14 & 0x3FF;
+		int ty = chunk >> 3 & 0x7FF;
+		return tx >= LOBBY_CHUNK_X && tx < LOBBY_CHUNK_X + LOBBY_CHUNKS && ty >= LOBBY_CHUNK_Y && ty < LOBBY_CHUNK_Y + LOBBY_CHUNKS;
 	}
 
 	/** PartyPlugin.onMenuOptionClicked: with the ping hotkey held, a click on a tile pings it instead. */
