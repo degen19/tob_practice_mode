@@ -246,6 +246,7 @@ private fun loadGamevalProvider(snapshot: File?): GameValProvider {
 
 fun buildCache(type: TaskType, force: Boolean = false) {
     GameValProvider.load("../")
+    dropStaleIncrementalState()
 
     val packs = PluginPacks.discover(projectRoot)
     packs.validate()
@@ -394,6 +395,36 @@ private fun newCacheTool(type: TaskType, packTasks: List<CacheTask>): CacheTool 
 
         tasks { packTasks.forEach { +it } }
     }
+}
+
+/**
+ * The incremental packer keys each unit on its source files only, never on the id a gameval gives it or on the packing
+ * code: a branch that renumbers ids, or a change to a packer, leaves the old entries under the old ids and nothing
+ * repacks them (the lobby's models showed another branch's rubble). So when any of those inputs change, the whole
+ * state goes and everything repacks over the cache in place.
+ */
+private fun dropStaleIncrementalState() {
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+    val root = projectRoot.canonicalFile
+    val inputs =
+        root.resolve("content").walkTopDown()
+            .onEnter { it.name != "build" && !it.name.startsWith(".") }
+            .filter { it.isFile && (it.name == "gamevals.toml" || it.invariantSeparatorsPath.contains("/pack/src/main/kotlin/")) }
+            .plus(root.resolve("or-cache/src/main/kotlin").walkTopDown().filter { it.isFile })
+            .plus(listOf(root.resolve("gradle/libs.versions.toml")).filter { it.isFile })
+            .sortedBy { it.relativeTo(root).invariantSeparatorsPath }
+    for (file in inputs) {
+        digest.update(file.relativeTo(root).invariantSeparatorsPath.toByteArray())
+        digest.update(file.readBytes())
+    }
+    val now = digest.digest().joinToString("") { "%02x".format(it) }
+    val stamp = File("../.data/cache", "incremental_inputs.sha256")
+    if (stamp.isFile && stamp.readText().trim() == now) return
+    logger.info { "Gamevals or packing code changed since the last build: repacking everything" }
+    IncrementalSession.clearState(File(getCacheLocation()), incrementalStateFile(TaskType.BUILD))
+    IncrementalSession.clearState(File(getServerCacheLocation()), incrementalStateFile(TaskType.SERVER_CACHE_BUILD))
+    stamp.parentFile.mkdirs()
+    stamp.writeText(now)
 }
 
 private fun incrementalStateFile(type: TaskType): File {

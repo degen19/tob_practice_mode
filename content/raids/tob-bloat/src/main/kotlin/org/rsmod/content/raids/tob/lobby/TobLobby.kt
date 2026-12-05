@@ -503,7 +503,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids) : PluginScrip
         val POTATO_SPOT = CENTRE.first + 3 to CENTRE.second - 4
         val TOMATO_SPOT = CENTRE.first - 3 to CENTRE.second - 4
 
-        val BOT_NAMES = listOf("Tick Perfect", "Bloat Goat", "Nylo Ninja", "Sote Note", "Scythe Guy", "Verz Herder")
+        val BOT_NAMES = listOf("Verz Harder", "Zik Perfect", "Bloat Goat", "Web Weaver", "Sote Sucker")
 
         val PUNS =
             listOf(
