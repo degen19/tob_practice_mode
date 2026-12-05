@@ -1943,7 +1943,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val YELLOW_ORB_END_HEIGHT = 120
         const val YELLOW_ORB_SLOPE = 50
         private val YELLOW_POOL_AGAIN = setOf(2, 5, 8, 11)
-        const val YELLOW_AFTER = 7
+        /** Her first attack after the yellows land: the main game's step-under goes on her 6th tick walking (the owner). */
+        const val YELLOW_AFTER = 8
         const val YELLOW_MIN = 40
         const val YELLOW_MAX = 80
         const val TORNADO_BACK = 16
