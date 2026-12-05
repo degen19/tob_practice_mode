@@ -82,6 +82,7 @@ import net.runelite.api.events.WallObjectSpawned;
 import net.runelite.api.events.WidgetClosed;
 import net.runelite.api.events.WidgetLoaded;
 import net.runelite.api.kit.KitType;
+import net.runelite.client.util.Text;
 import net.runelite.client.RuneLite;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
@@ -314,6 +315,7 @@ public class TobRecorderPlugin extends Plugin
 		}
 
 		recordedTicks = 0;
+		lastParty = new ArrayList<>();
 		markers = 0;
 		knownNpcs.clear();
 		lastEquipment.clear();
@@ -469,6 +471,7 @@ public class TobRecorderPlugin extends Plugin
 		m.put("npcs", npcs);
 		m.put("players", players);
 		m.put("self", selfState());
+		recordParty(m);
 		writer.write(gson.toJson(m));
 		recordedTicks++;
 		events.clear();
@@ -636,6 +639,7 @@ public class TobRecorderPlugin extends Plugin
 			boosted.put(skill.getName().toLowerCase(), client.getBoostedSkillLevel(skill));
 		}
 		m.put("boosted", boosted);
+		m.put("cam", new int[]{client.getCameraYaw(), client.getCameraPitch(), client.getScale()});
 		return m;
 	}
 
@@ -1011,6 +1015,11 @@ public class TobRecorderPlugin extends Plugin
 		e.put("actor", ref(event.getActor()));
 		e.put("amt", h.getAmount());
 		e.put("type", h.getHitsplatType());
+		e.put("gone", h.getDisappearsOnGameCycle());
+		if (h.isOthers())
+		{
+			e.put("others", true);
+		}
 		if (h.isMine())
 		{
 			e.put("mine", true);
@@ -1125,6 +1134,7 @@ public class TobRecorderPlugin extends Plugin
 	public void onMenuOptionClicked(MenuOptionClicked event)
 	{
 		Map<String, Object> e = ev("click");
+		e.put("ms", System.currentTimeMillis());
 		e.put("option", event.getMenuOption());
 		e.put("target", event.getMenuTarget());
 		e.put("action", event.getMenuAction().name());
@@ -1226,6 +1236,39 @@ public class TobRecorderPlugin extends Plugin
 	}
 
 	// ---------------------------------------------------------------- helpers
+
+	private static final int TOB_PARTY_NAMES = 330;
+	private static final int TOB_STATE_VARBIT = 6440;
+	private List<String> lastParty = new ArrayList<>();
+
+	/** The ToB party (names from the party HUD); when the local player isn't in it, they're spectating. */
+	private void recordParty(Map<String, Object> tick)
+	{
+		List<String> party = new ArrayList<>();
+		for (int i = 0; i < 5; i++)
+		{
+			String name = client.getVarcStrValue(TOB_PARTY_NAMES + i);
+			if (name != null && !name.isEmpty())
+			{
+				party.add(Text.sanitize(name));
+			}
+		}
+		if (!party.equals(lastParty))
+		{
+			lastParty = party;
+			Map<String, Object> e = new LinkedHashMap<>();
+			e.put("type", "party");
+			e.put("t", client.getTickCount());
+			e.put("names", party);
+			e.put("tobState", client.getVarbitValue(TOB_STATE_VARBIT));
+			writer.write(gson.toJson(e));
+		}
+		String me = client.getLocalPlayer().getName();
+		if (!party.isEmpty() && me != null && !party.contains(Text.sanitize(me)))
+		{
+			tick.put("spec", true);
+		}
+	}
 
 	private Map<String, Object> ev(String type)
 	{
