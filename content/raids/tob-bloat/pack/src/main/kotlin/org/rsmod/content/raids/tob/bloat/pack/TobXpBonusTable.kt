@@ -24,7 +24,7 @@ object TobXpBonusTable {
 
             fun bonus(row: String, npc: String, upToThree: Int, four: Int, five: Int) {
                 row(row) {
-                    column(NPC, npc)
+                    columnRSCM(NPC, npc)
                     column(UP_TO_THREE, upToThree)
                     column(FOUR, four)
                     column(FIVE, five)
