@@ -379,8 +379,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (dead >= 0) {
             when (t - dead) {
                 DEATH_B_AT -> transmog(v, DEATH_BAT)
-                DEATH_B_AT + DEATH_B_TICKS -> despawn(v)
                 DEATH_TICKS -> {
+                    despawn(v)
                     openThrone()
                     cleared = true
                     mes("Verzik Vitur is defeated. The Theatre is complete - the supply chest outside takes you to any room.")
@@ -2022,9 +2022,11 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             CoordGrid(3166, 4308, 0),
         )
         const val CRAWLER_LIFE = 25
+        /** Her death (the raid recordings, 14 kills): the bat 2 ticks after she falls (9 of 14), gone 6 ticks after it
+         *  (14 of 14), and the throne opens as it goes. */
         const val DEATH_B_AT = 2
-        const val DEATH_TICKS = 10
-        const val DEATH_B_TICKS = 2
+        const val DEATH_B_TICKS = 6
+        const val DEATH_TICKS = DEATH_B_AT + DEATH_B_TICKS
         const val DEATH_BAT = "npc.verzik_death_bat"
 
         val PILLARS = listOf(3161 to 4318, 3161 to 4312, 3161 to 4306, 3173 to 4318, 3173 to 4312, 3173 to 4306)
