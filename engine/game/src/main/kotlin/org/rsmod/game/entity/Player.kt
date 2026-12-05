@@ -1,8 +1,9 @@
 package org.rsmod.game.entity
 
 import org.rsmod.game.interact.InteractionLoc
-import org.rsmod.game.interact.InteractionNpcOp
+import org.rsmod.game.interact.InteractionNpc
 import org.rsmod.game.interact.InteractionObj
+import org.rsmod.game.interact.InteractionPlayer
 import dev.openrune.rscm.RSCM
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
@@ -381,9 +382,10 @@ public class Player(
         get() = !isHaltMovementRequired()
 
     private fun isHaltMovementRequired(): Boolean {
-        // A stall (Lunar spells) holds the caster in place, except a path walked to a red click on a loc, a ground item
-        // or a non-attack NPC op: that carries on. Attacks (and spells on targets, players) stay held.
-        if (currentMapClock < pathHeldUntil && !isRedClickPath()) return true
+        // A stall (Lunar spells) holds a walk-here path; a red click's path to something that isn't moving carries on
+        // (the owner's recordings, 12/5: Maiden, Sotetseg, portals 7 of 7), but not one chasing a moving target (Bloat,
+        // ~60 of 60), whose path the game would have to redo each tick.
+        if (currentMapClock < pathHeldUntil && !isRedClickPathToStillTarget()) return true
         // It seems that only "old" interactions (active for > 1 cycle) will bypass this movement
         // restriction. This can be tested by starting an interaction and opening a modal on the
         // same cycle while having a pending queue. In that case, movement will be stopped until
@@ -395,13 +397,15 @@ public class Player(
         return false
     }
 
-    private fun isRedClickPath(): Boolean =
+    private fun isRedClickPathToStillTarget(): Boolean =
         when (val interaction = interaction) {
             is InteractionLoc, is InteractionObj -> true
-            is InteractionNpcOp ->
-                !interaction.target.visType.actions.getOpOrNull(interaction.op.slot - 1).equals("Attack", ignoreCase = true)
+            is InteractionNpc -> !movedLately(interaction.target)
+            is InteractionPlayer -> !movedLately(interaction.target)
             else -> false
         }
+
+    private fun movedLately(target: PathingEntity): Boolean = currentMapClock - target.lastMovement <= 1
 
     @InternalApi
     public fun assignUid() {

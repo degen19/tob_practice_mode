@@ -89,8 +89,8 @@ constructor(
 
     override fun ScriptContext.startup() {
         TobBotsSwitch.enabled = config.gameplay.tobBots
-        // of the Theatre's rooms only Bloat and Maiden stop you moving through a stall (the owner)
-        org.rsmod.game.entity.StallRules.holdIn { p -> raids.byOwner.values.any { it.id in STALL_ROOMS && it.contains(p.coords) } }
+        // a stall holds a walk-here path in every room, not only Bloat and Maiden (the owner's recordings, 12/5)
+        org.rsmod.game.entity.StallRules.holdIn { true }
         org.rsmod.game.entity.StallRules.onStall { p, locked -> raids.byOwner.values.firstOrNull { it is BloatSolo && it.contains(p.coords) }?.let { (it as BloatSolo).stalled(p, locked) } }
         // Hide/Show on the nylocas counter and the instance timer is the client's own (tob_nylo_count_toggle); nothing to do here
         onIfOverlayButton("component.tob_nylo_count:box") {}
@@ -601,7 +601,6 @@ constructor(
 
         /** NPCs and players in a room drawn from this far (3x the game's 15): the whole room, end to end. */
         const val VIEW_DISTANCE = 45
-        val STALL_ROOMS = setOf(TobRoom.BLOAT, TobRoom.MAIDEN)
         val BLOAT_PROCEDURE_ARGS = setOf("save", "procedures")
         val ROOM_COMMANDS = listOf("maiden", "bloat", "nylo", "sote", "xarpus", "verzik")
 

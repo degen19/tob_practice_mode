@@ -9,9 +9,10 @@ import org.rsmod.game.entity.StallRules
  * the ticks after it are locked - no attacks, hits on the caster held till it ends - and [locked] ticks after the cast
  * you act again, the held attack going off on the same target (the owner: a claw swing on 1 with Spellbook Swap clicked
  * then, stalled 2-4, the next swing on 5). Spellbook Swap and Humidify 3, NPC Contact 7, Hunter Kit 2.
- * Only where [StallRules] says so (the owner: of the Theatre's rooms, Bloat) does a stall stop you moving; elsewhere
- * the path carries on. [holdPath] false (NPC Contact): there, the path ends on the last locked tick, when the game would
- * open the contact's chat (Blert: 222 of 223 Contacts cast on the move last step on the cast + 6; recordings 15 of 15).
+ * Where [StallRules] says so (the Theatre: everywhere) a stall holds a walk-here path; a red click's path to something
+ * standing still carries on (see Player's movement halt). [holdPath] false (NPC Contact): whichever it is, the path ends
+ * on the last locked tick, when the game would open the contact's chat (Blert: 222 of 223 Contacts cast on the move last
+ * step on the cast + 6; the owner's recordings, 12/5: walk-here ones held all 7 ticks, then no path).
  */
 internal fun Player.stall(locked: Int, holdPath: Boolean = true) {
     val cast = currentMapClock
@@ -22,7 +23,8 @@ internal fun Player.stall(locked: Int, holdPath: Boolean = true) {
     afterInteraction += {
         val end = cast + locked
         delay(end - currentMapClock)
-        if (holds) pathHeldUntil = end else if (!holdPath) endPathAfter(end - 1)
+        if (holds) pathHeldUntil = end
+        if (!holdPath) endPathAfter(end - 1)
     }
 }
 

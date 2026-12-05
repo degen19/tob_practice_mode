@@ -15,7 +15,6 @@ import org.rsmod.api.player.ui.ifCloseModal
 import org.rsmod.api.player.stat.baseHitpointsLvl
 import org.rsmod.api.player.vars.boolVarBit
 import org.rsmod.game.entity.Npc
-import org.rsmod.game.interact.InteractionNpc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.util.PathingEntityCommon
 import org.rsmod.game.hit.Hit
@@ -1202,8 +1201,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     /**
      * Her step this tick, which never holds up her attack: toward you when you're out of reach - Blert: from her
      * south-west tile, not her middle (173 of 190 chase steps; the rest blocked) - and, with you under her, a step
-     * out a random way unless an attack on her is walking you out from under her (it keeps her still; a walk-here
-     * doesn't). Clicks are read after this step, so she waits a tick from seeing you under her: a click on her on the
+     * out a random way unless your last click is a red one, on anything (it keeps her still; a walk-here doesn't). Clicks are read after this step, so she waits a tick from seeing you under her: a click on her on the
      * tick you arrive still counts. Her step never waits on a click that isn't moving you: one that found no way out,
      * or was dropped, lets her step out on her next tick.
      */
@@ -1222,8 +1220,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             val dz = sign(here.z - vr.z)
             return if (stepToward(v, vr.x + dx, vr.z) || stepToward(v, vr.x, vr.z + dz)) 1 else 2
         }
-        val leaving = (p.interaction as? InteractionNpc)?.target === v && p.routeDestination.isNotEmpty()
-        if (dist == 0 && t > underSince && !leaving) {
+        if (dist == 0 && t > underSince && !redClicking(p)) {
             for ((x, z) in OUT_STEPS.shuffled()) if (stepToward(v, vr.x + x, vr.z + z)) break
         }
         return dist

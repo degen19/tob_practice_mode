@@ -867,6 +867,12 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
             else -> "varbit.prayer_protectfrommagic"
         }
 
+    /**
+     * Whether [p]'s last click is a red one, on anything - still going, or set this tick or last (a Take with a full
+     * inventory fails as it's made): a boss with them under it doesn't step out (the owner's recordings, 12/5).
+     */
+    fun redClicking(p: Player): Boolean = p.interaction != null || p.interactionSetAt >= d.mapClock.cycle - 1
+
     /** Runs [block] [ticks] ticks from now (on the world queue), if the room still stands. */
     fun later(ticks: Int, block: () -> Unit) {
         val epoch = resets

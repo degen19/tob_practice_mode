@@ -7,7 +7,7 @@ import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
 /**
- * Commorb v2, from the supply chest: clicking it is a 2-tick stall. Where stalls stop you moving ([StallRules]: Bloat)
+ * Commorb v2, from the supply chest: clicking it is a 2-tick stall. Where stalls stop you moving ([StallRules]: the Theatre)
  * it drops your target and your path (a Hunter kit keeps the target); elsewhere the path carries on.
  */
 class CommorbScript : PluginScript() {

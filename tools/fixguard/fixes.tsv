@@ -51,3 +51,12 @@ must	web/runelite-plugin/src/main/java/net/runelite/client/plugins/tobpractice/T
 must	web/launcher/src/main/java/tob/launcher/NetworkShield.java	"crowdsource.runescape.wiki"	Client never uploads to RuneLite or wiki crowdsourcing (owner)
 must	web/launcher/src/main/java/tob/launcher/Agent.java	NetworkShield.install\(\)	Shield installed in the client JVM (owner)
 must	web/launcher/src/main/java/tob/launcher/RuneLiteServices.java	runelite.api.base	RuneLite services pointed at the loopback stub (owner)
+must	engine/game/src/main/kotlin/org/rsmod/game/entity/Player.kt	is InteractionNpc -> !movedLately\(interaction.target\)	Stall: a red click path to a still target carries on, one chasing a moving target holds (owner recordings 12/5)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoloRaidScript.kt	StallRules.holdIn \{ true \}	Stall holds a walk-here path in every room (owner recordings 12/5)
+must	content/skills/magic/lunar-spells/src/main/kotlin/org/rsmod/content/skills/magic/lunar/LunarStall.kt	if \(!holdPath\) endPathAfter\(end - 1\)	Contact ends the path on its last stalled tick, held or not
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/LocatorOrb.kt	HIT_QUEUES.any \{ it in player.queueList \}	Locator orb Feel does nothing while a hit is queued on you (owner)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/LocatorOrb.kt	minOf\(FEEL_DAMAGE, player.hitpoints - 1\)	Locator orb Feel: 10, never your last Hitpoint
+must	content/other/consumables/src/main/kotlin/org.rsmod.content.other.consumables/potion/PotionEffectService.kt	processor = selfDamage	Divine potion damage never sets off Redemption (owner)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	!redClicking\(p\)	Any red click keeps Verzik from stepping out from under you (owner)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/NyloSolo.kt	!redClicking\(p\)	Any red click keeps the Nylo boss from stepping off you (owner)
+never	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/bloat/SupplyCatalog.kt	NOT_YET_AVAILABLE = setOf\([^)]*ds2_orb	Locator orb is available in supplies (owner)

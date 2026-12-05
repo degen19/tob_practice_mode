@@ -135,6 +135,14 @@ public sealed class PathingEntity {
     public val pendingSpotanims: LongArrayList = LongArrayList()
 
     public var interaction: Interaction? = null
+        set(value) {
+            field = value
+            if (value != null) interactionSetAt = currentMapClock
+        }
+
+    /** The map clock an [interaction] was last set on, kept after it ends (a click on a ground item that can't be taken). */
+    public var interactionSetAt: Int = Int.MIN_VALUE
+        private set
 
     /**
      * The currently active [WalkTriggerType].

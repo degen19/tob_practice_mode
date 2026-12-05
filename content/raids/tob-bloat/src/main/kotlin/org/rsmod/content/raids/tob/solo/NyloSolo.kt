@@ -851,7 +851,8 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val pc = real(p.coords)
         val dist = reach(p)
         if (!frozen(b)) {
-            if (dist == 0) b.walk(at(stepOff(here, pc, BOSS_SIZE)))
+            // with them under him he steps off, unless their last click is a red one (the owner)
+            if (dist == 0) { if (!redClicking(p)) b.walk(at(stepOff(here, pc, BOSS_SIZE))) }
             else if (bossStyle == 'M' && dist > 1) b.walk(at(stepToward(here, pc, BOSS_SIZE)))
         }
         if (t != bossNext) return

@@ -3,6 +3,7 @@ package org.rsmod.content.other.consumables.potion
 import dev.openrune.ServerCacheManager
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
+import org.rsmod.api.player.hit.processor.SelfDamagePlayerHitProcessor
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import org.rsmod.api.attr.AttributeKey
@@ -28,6 +29,7 @@ class PotionEffectService
 constructor(
     private val specialEffects: PotionSpecialEffectService,
     private val worldClock: MapClock,
+    private val selfDamage: SelfDamagePlayerHitProcessor,
 ) {
     fun supports(
         effect: PotionEffectRow,
@@ -452,6 +454,7 @@ constructor(
                     takeInstantHit(
                         type = HitType.Typeless,
                         damage = effect.damage,
+                        processor = selfDamage,
                     )
                     spotanim(DIVINE_SPOTANIM)
 

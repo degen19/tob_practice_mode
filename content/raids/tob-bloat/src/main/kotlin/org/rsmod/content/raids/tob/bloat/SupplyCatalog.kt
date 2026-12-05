@@ -179,7 +179,7 @@ object SupplyCatalog {
         )
 
     /** Shown greyed out with a no-entry mark, and not handed out yet. */
-    private val NOT_YET_AVAILABLE = setOf("obj.hundred_dwarf_hot_rockcake", "obj.ds2_orb")
+    private val NOT_YET_AVAILABLE = setOf("obj.hundred_dwarf_hot_rockcake")
 
     private val lists: Map<Tab, List<ItemServerType>> by lazy { build() }
 
