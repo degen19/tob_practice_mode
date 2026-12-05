@@ -298,6 +298,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         }
         if (npc !== verzik) return null
         if (dead >= 0 || phase == 0 || phase == 12 || phase == 23) return 0
+        if (phase == 3 && !enraged && hit.damage > 0 && (npc.hitpoints - hit.damage) * 100 <= npc.baseHitpointsLvl * ENRAGE_PCT) enrage(npc)
         if (phase == 2 && !healedByHits(npc, hit)) armReds(npc.hitpoints - hit.damage)
         if (phase == 1) {
             val dawn = hit.righthandType()?.id == DAWNBRINGER.asRSCM(dev.openrune.rscm.RSCMType.OBJ)
@@ -1021,14 +1022,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             webs.clear()
             return
         }
-        if (!enraged && v.hitpoints * 100 <= v.baseHitpointsLvl * ENRAGE_PCT) {
-            enraged = true
-            enragedAt = t
-            v.say("I'm not done with you just yet!")
-            tornadoAt = t + 1
-            // her next attack 5 ticks from the proc, sooner or later than it was due (verzikSim); not mid-special
-            if (specialUntil < 0 && nextAttack > t) nextAttack = t + P3_EVERY_ENRAGED
-        }
+        if (!enraged && v.hitpoints * 100 <= v.baseHitpointsLvl * ENRAGE_PCT) enrage(v)
         val p = p3Target() ?: return
         tornadoTick(v, p)
         if (specialUntil >= 0) {
@@ -1183,6 +1177,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
                 }
                 yellowSafe = emptySet()
                 yellows = emptyList()
+                // she takes her target back as the blast ends and tracks them till her next attack (the raid recordings)
+                v.facePlayer(p)
                 endSpecial(YELLOW_AFTER)
             }
             return
@@ -1193,10 +1189,13 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             val order = party()
             if (order.isNotEmpty()) volley(v, order[(t - webSpinAt - WEB_FIRST_VOLLEY) % order.size])
         }
-        // with her last web thrown she turns back to you (the main game)
-        if (webSpinAt >= 0 && t - webSpinAt == WEB_LAST_VOLLEY) v.facePlayer(p)
-        // her last web tick: she moves again from here, and attacks 10 ticks on - 5 if the 20% procs on this tick
-        if (left <= 0) endSpecial(if (enragedAt == t) P3_EVERY_ENRAGED else POST_WEBS_GAP)
+        if (webSpinAt >= 0) WEB_TURNS.indexOf(t - webSpinAt).takeIf { it >= 0 }?.let { webTurn(v, it + 1) }
+        // her last web tick: she takes you back as her target (the raid recordings: 30 ticks from the spin, 13 of 13),
+        // moves again from here, and attacks 10 ticks on - 5 if the 20% procs on this tick
+        if (left <= 0) {
+            v.facePlayer(p)
+            endSpecial(if (enragedAt == t) P3_EVERY_ENRAGED else POST_WEBS_GAP)
+        }
     }
 
     /**
@@ -1282,6 +1281,17 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             .minByOrNull { max(abs(it.x - here.x), abs(it.z - here.z)) } ?: return
         p.routeDestination.clear()
         PathingEntityCommon.telejump(p, d.collision, at(out))
+    }
+
+    /**
+     * Spinning, she turns an eighth of the way round every 2-3 ticks, to the same headings every time (the raid
+     * recordings, 13 web phases: south-west 3 ticks after the spin, west at 5, ... south-west again at 23, west at 25,
+     * north-west at 28).
+     */
+    private fun webTurn(v: Npc, step: Int) {
+        val (dx, dz) = HEADINGS[step % HEADINGS.size]
+        val c = center(v)
+        v.faceSquare(at(c.x + dx * WEB_TURN_REACH, c.z + dz * WEB_TURN_REACH))
     }
 
     private fun endSpecial(next: Int) {
@@ -1423,6 +1433,19 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         later(GREEN_PASS_TICKS) { greenLands(next, chain + next, passes - 1) }
     }
 
+    /**
+     * Her 20%: on the hit that takes her there, the shout and her first tornado show that same tick (the raid recordings,
+     * 15 of 15) and her next attack is 5 ticks on, sooner or later than it was due; not mid-special (verzikSim).
+     */
+    private fun enrage(v: Npc) {
+        enraged = true
+        enragedAt = t
+        v.say("I'm not finished with you just yet!")
+        if (tornado == null) tornado = spawn(TORNADO, tornadoTile(v), null)
+        tornadoAt = -1
+        if (specialUntil < 0 && nextAttack > t) nextAttack = t + P3_EVERY_ENRAGED
+    }
+
     private fun tornadoTick(v: Npc, p: Player) {
         if (!enraged) return
         val tor = tornado
@@ -1542,9 +1565,10 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
                 n.anim(NyloLooks.detonateSeq(c.style))
                 val at = here
                 logger.info { "verzik crab t$t pop at $here, player ${p?.let { real(it.coords) }}" }
-                // the blast is rolled where everyone stands on the pop tick and shows the tick after (the owner)
+                // the blast is rolled where everyone stands on the pop tick and shows the tick after (the owner; the raid recordings
+                // show its 40s and 23s with the detonate itself)
                 for (q in party()) {
-                    val dmg = crabDamage(at, real(q.coords))?.let { hurt(q, it, source = n, delay = 2) }
+                    val dmg = crabDamage(at, real(q.coords))?.let { hurt(q, it, source = n) }
                     logger.info { "verzik crab t$t blast from $at, player ${real(q.coords)}, damage $dmg" }
                 }
                 n.hitpoints = 0
@@ -1943,6 +1967,11 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val WEB_LAST = 30
         const val WEB_FIRST_VOLLEY = 4
         const val WEB_LAST_VOLLEY = 29
+        private val WEB_TURNS = listOf(3, 5, 8, 10, 13, 15, 18, 20, 23, 25, 28)
+        const val WEB_TURN_REACH = 8
+
+        /** Her headings an eighth apart, from south (orientation 0) round through west (512), north and east. */
+        private val HEADINGS = listOf(0 to -1, -1 to -1, -1 to 0, -1 to 1, 0 to 1, 1 to 1, 1 to 0, 1 to -1)
         const val WEB_PER_VOLLEY = 3
         const val WEB_SPREAD_MIN = -3
         const val WEB_SPREAD_MAX = 2

@@ -72,3 +72,8 @@ must	web/launcher/src/main/java/tob/launcher/Launcher.java	clientClasspath.addAl
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoloRoom.kt	applyTobXpBonus\(npc\)\n        return npc	Theatre bosses give the main game's xp bonus by party size (XP drop predicted hit, owner)
 must	api/game-process/src/main/kotlin/org/rsmod/api/game/process/npc/NpcPostTickProcess.kt	if \(runsAsSlide\) infoProtocol.teleport\(x, z, level, jump = false\)	NPC 2-tile steps can go as a slide (walk-pace catch-up), as the main game shows Bloat
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/bloat/BloatRoom.kt	npc.runsAsSlide = true	Bloat runs as the main game draws him (owner recordings 12/5)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	if \(phase == 3 && !enraged && hit.damage > 0	Verzik 20% procs on the hit tick, nado + shout same tick, attack 5 on (recordings 15/15, owner 12/5)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	I.m not finished with you just yet!	Verzik enrage shout text (recordings)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	WEB_TURNS = listOf\(3, 5, 8, 10, 13, 15, 18, 20, 23, 25, 28\)	Verzik turns while spinning webs (recordings 13/13, owner 12/5)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	v.facePlayer\(p\)\n                endSpecial\(YELLOW_AFTER\)	Verzik tracks her target after yellows (recordings, owner 12/5)
+mustnot	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	hurt\(q, it, source = n, delay = 2\)	Crab blast a tick sooner (owner 12/5)
