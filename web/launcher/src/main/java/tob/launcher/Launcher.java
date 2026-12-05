@@ -28,7 +28,7 @@ import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 
 public final class Launcher {
-    public static final String VERSION = "1.0.7";
+    public static final String VERSION = "1.0.8";
     public static final int GAME_PORT = 43594;
     public static final String DEFAULT_CONFIG = "https://osrstob.com/server.json";
 
@@ -36,6 +36,7 @@ public final class Launcher {
     private static final String CLIENT_JAR_PREFIX = "client-";
     private static final String INJECTED_JAR_PREFIX = "injected-client-";
     private static final String PLUGINS_JAR = "tob-plugins.jar";
+    private static final String LOCAL_PLUGINS = "local-plugins";
     private static final Path HOME = Path.of(System.getProperty("user.home"), ".tobpractice");
 
     private final HttpClient http = HttpClient.newBuilder()
@@ -90,6 +91,7 @@ public final class Launcher {
         status.step("Starting RuneLite");
         List<Path> clientClasspath = new ArrayList<>(classpath);
         clientClasspath.add(bundledPlugins());
+        clientClasspath.addAll(localPlugins());
         Process client = startClient(config, bootstrap, clientClasspath);
         status.done("RuneLite is starting. You can close this window.");
         if (options.headless) {
@@ -274,6 +276,20 @@ public final class Launcher {
             Files.write(target, jar);
         }
         return target;
+    }
+
+    /**
+     * Plugin jars the player put in ~/.tobpractice/local-plugins themselves (nothing ships there): loaded like the
+     * bundled one, as core plugins, so a plugin of their own (the owner's ToB recorder) runs without developer mode.
+     */
+    static List<Path> localPlugins() throws IOException {
+        Path dir = HOME.resolve(LOCAL_PLUGINS);
+        if (!Files.isDirectory(dir)) {
+            return List.of();
+        }
+        try (var files = Files.list(dir)) {
+            return files.filter(p -> p.getFileName().toString().endsWith(".jar")).sorted().toList();
+        }
     }
 
     private static String ownJar() {

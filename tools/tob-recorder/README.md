@@ -39,3 +39,9 @@ Build: `../../gradlew -p tools/tob-recorder jar`. Then copy the jar into
 Stalls show up as a `click` whose expected step or attack lands one or more ticks late
 in `pos`/`anim`. Comparing `ms` on the click with the tick `ms` shows where in the tick
 it was sent.
+
+## In the ToB Practice launcher
+
+Launcher 1.0.8+ loads any jar in `~/.tobpractice/local-plugins/` as a core plugin. Nothing ships there; it's for
+your own machine. To run the recorder on our servers, build it with its package moved to
+`net.runelite.client.plugins.tobrecorder` (core plugins are found by package) and drop the jar in that folder.

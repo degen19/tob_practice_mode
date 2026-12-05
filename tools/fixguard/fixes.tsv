@@ -68,3 +68,4 @@ must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/Ve
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	const val WEB_LAST = 30\b	Webs: she moves again 30 ticks after the spin (recordings)
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	const val POST_WEBS_GAP = 10\b	Webs: she attacks 40 ticks after the spin (recordings 16/22)
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	const val WEB_WALK_MAX = 20\b	Webs: she always walks all the way to the web tile (recordings 24/24)
+must	web/launcher/src/main/java/tob/launcher/Launcher.java	clientClasspath.addAll\(localPlugins\(\)\)	Launcher loads the owner's own plugin jars from ~/.tobpractice/local-plugins (recorder)
