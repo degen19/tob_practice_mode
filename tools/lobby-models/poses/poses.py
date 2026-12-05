@@ -178,6 +178,16 @@ def pillars():
     return out
 
 
+def pillar_fall():
+    """Verzik's collapsing pillar for the mode switch: the collapse's frames, and each of its colours mapped to the
+    standing pillar's stone as pillars() recolours the crumble poses (so the animated pillar settles onto them)."""
+    standing = pose("loc:32687:-1:0")
+    palette = sorted({f[3] for f in standing["f"]})
+    collapse = pose("loc:32688:8052:0")
+    recolour = {c: nearest(c, palette) for c in sorted({f[3] for f in collapse["f"]})}
+    return {"sequence": sequences_of([8052])["8052"], "recolour": {str(k): v for k, v in recolour.items() if k != v}}
+
+
 def idle_faces(npc, idle, moves=None):
     """The idle's first frame, and the faces it fades and those it carries more than [moves] model units."""
     count = len(sequences_of([idle])[str(idle)]["frames"])
@@ -209,6 +219,7 @@ def main():
         "case": pose("loc:61674:-1:0"),
     }
     poses.update(pillars())
+    poses["pillar_fall"] = pillar_fall()
     for name, m in poses.items():
         if name in ("transitions", "rests") or "held" in m:
             continue

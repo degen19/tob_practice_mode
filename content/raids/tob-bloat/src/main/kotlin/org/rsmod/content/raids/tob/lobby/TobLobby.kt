@@ -6,6 +6,8 @@ import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import jakarta.inject.Inject
 import org.rsmod.api.enums.TobLobbyEnums
+import org.rsmod.api.enums.TobLobbyRubbleEnums
+import org.rsmod.api.player.output.PrivateLocs
 import org.rsmod.api.game.process.GameLifecycle
 import org.rsmod.api.instances.DEFAULT_INSTANCE_GRACE_TICKS
 import org.rsmod.api.instances.InstanceAccess
@@ -25,6 +27,7 @@ import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.util.PathingEntityCommon
 import org.rsmod.game.loc.LocAngle
+import org.rsmod.game.loc.LocInfo
 import org.rsmod.game.loc.LocShape
 import org.rsmod.game.map.Direction
 import org.rsmod.map.CoordGrid
@@ -143,9 +146,17 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids) : PluginScrip
         place(TM19, at, TM19_SPOT)
         solid(place(BOARD, at, BOARD_SPOT))
         solid(place(GEAR, at, GEAR_SPOT))
+        crumbling.clear()
         for ((pillar, deg) in PILLARS.zip(PILLAR_DEGREES)) {
             val spot = ring(deg, PILLAR_RING)
-            loc(pillar, at, spot, facingMiddle(spot))
+            val placed = loc(pillar, at, spot, facingMiddle(spot))
+            if (pillar != STANDING) crumbling += placed to pillar
+        }
+        rubbleTiles.clear()
+        for ((zone, type) in TobLobbyRubbleEnums.tob_lobby_rubble_0) {
+            val tile = at.translate((zone / SIZE_ZONES) * 8 + 4, (zone % SIZE_ZONES) * 8 + 4)
+            rubbleTiles[zone] = tile
+            d.locRepo.add(tile, type?.internalName ?: continue, Int.MAX_VALUE, LocAngle.West, RUBBLE_SHAPE)
         }
         loc(TRAPDOOR, at, TRAPDOOR_SPOT, LocAngle.West)
         for ((i, sky) in SKY.withIndex()) loc(sky, at, ring(360.0 / SKY.size * (i + 0.5), SKY_RING), LocAngle.West)
@@ -188,12 +199,12 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids) : PluginScrip
         return npc
     }
 
-    private fun loc(type: String, at: CoordGrid, spot: Pair<Int, Int>, angle: LocAngle) {
+    private fun loc(type: String, at: CoordGrid, spot: Pair<Int, Int>, angle: LocAngle): LocInfo {
         val def = ServerCacheManager.getObject(type.asRSCM(RSCMType.LOC))
         val turned = angle == LocAngle.North || angle == LocAngle.South
         val w = (if (turned) def?.length else def?.width) ?: 1
         val l = (if (turned) def?.width else def?.length) ?: 1
-        d.locRepo.add(at.translate(spot.first - w / 2, spot.second - l / 2), type, Int.MAX_VALUE, angle, LocShape.CentrepieceStraight)
+        return d.locRepo.add(at.translate(spot.first - w / 2, spot.second - l / 2), type, Int.MAX_VALUE, angle, LocShape.CentrepieceStraight)
     }
 
     /** The quarter turn that points a loc's front (south at angle 0) most nearly at the middle. */
@@ -212,6 +223,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids) : PluginScrip
         if (at == NO_LOBBY) return
         val cycle = d.mapClock.cycle
         settleStatues(cycle)
+        sceneryForEach(cycle)
         if (cycle % POTATO_CHECK == 0) {
             val tile = at.translate(POTATO_SPOT.first, POTATO_SPOT.second)
             if (d.objRepo.findAll(tile).none { it.type == POTATO.asRSCM(RSCMType.OBJ) }) d.objRepo.add(POTATO, tile, Int.MAX_VALUE)
@@ -252,6 +264,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids) : PluginScrip
      */
     private fun switchStatues(player: Player, entry: Boolean) {
         val now = d.mapClock.cycle
+        switchScenery(player, entry, now)
         val due = pending.getOrPut(player) { ArrayList() }
         due.clear()
         for (i in STATUES.indices) {
@@ -272,6 +285,89 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids) : PluginScrip
             if (due.isEmpty()) pending.remove(player)
         }
     }
+
+    /** Verzik's pillars that crumble in Normal (the loc as the map has it, and its crumbled type). */
+    private val crumbling = ArrayList<Pair<LocInfo, String>>()
+
+    /** Each fading rubble zone's tile (the zone's middle, on its wall-decoration layer). */
+    private val rubbleTiles = HashMap<Int, CoordGrid>()
+
+    /** Per player in the lobby: the rubble step their client shows and wants, and when their pillars settle. */
+    private class Scenery(var step: Int, var wanted: Int, var pillarsAt: Int = -1, var pillarsTo: Boolean = false)
+
+    private val scenery = HashMap<Player, Scenery>()
+
+    /**
+     * The hall's pillars and fading rubble follow each player's own mode, as the bosses do: the map holds Normal's
+     * (five pillars crumbled, all the rubble), and a player on Entry is sent their own changes - the pillars stand whole
+     * and half the rubble fades out. A switch plays out for that player alone: the crumbling pillars collapse or rise,
+     * the rubble fades a step a tick (room/lobby's 7c133ebe and 050bbfbf, per player).
+     */
+    private fun switchScenery(player: Player, entry: Boolean, now: Int) {
+        val s = scenery[player] ?: return
+        s.wanted = if (entry) RUBBLE_STEPS.size else 0
+        var longest = 0
+        for ((loc, crumbled) in crumbling) {
+            PrivateLocs.addChange(player, loc.coords, FALLING.asRSCM(RSCMType.LOC), loc.shapeId, loc.angleId)
+            val seq = (if (entry) PILLAR_RISE else PILLAR_FALL).getValue(crumbled)
+            pillarAnim(player, loc, seq)
+            longest = maxOf(longest, TobLobbyEnums.tob_lobby_pillar_ticks.getOrNull(locType(crumbled)) ?: 1)
+        }
+        s.pillarsAt = now + longest
+        s.pillarsTo = entry
+    }
+
+    private fun sceneryForEach(cycle: Int) {
+        val here = d.players.filter { it.isSlotAssigned && inLobby(it) }
+        scenery.keys.retainAll(here.toSet())
+        for (p in here) {
+            var s = scenery[p]
+            if (s == null) {
+                // arrived: the client has the map's Normal scenery once its build is done (the tick after)
+                scenery[p] = Scenery(step = 0, wanted = 0, pillarsAt = cycle + 1, pillarsTo = raids.isEntry(p)).also {
+                    if (raids.isEntry(p)) it.wanted = RUBBLE_STEPS.size
+                    it.step = -1
+                }
+                continue
+            }
+            if (s.pillarsAt in 0..cycle) {
+                for ((loc, crumbled) in crumbling) {
+                    val type = if (s.pillarsTo) STANDING else crumbled
+                    PrivateLocs.addChange(p, loc.coords, type.asRSCM(RSCMType.LOC), loc.shapeId, loc.angleId)
+                }
+                s.pillarsAt = -1
+            }
+            if (s.step < 0) {
+                // fresh build: straight to where this player's mode leaves the rubble, no fade
+                if (cycle >= 0) showRubbleStep(p, s.wanted)
+                s.step = s.wanted
+                continue
+            }
+            if (s.step != s.wanted) {
+                s.step += Integer.signum(s.wanted - s.step)
+                showRubbleStep(p, s.step)
+            }
+        }
+    }
+
+    /** Puts [player]'s fading rubble on fade step [step] (0 solid, RUBBLE_STEPS.size gone). */
+    private fun showRubbleStep(player: Player, step: Int) {
+        val types = RUBBLE_STEPS.getOrNull(step)
+        for ((zone, tile) in rubbleTiles) {
+            val type = types?.getOrNull(zone)
+            if (type == null) PrivateLocs.del(player, tile, RUBBLE_SHAPE.id, LocAngle.West.id)
+            else PrivateLocs.addChange(player, tile, type.id, RUBBLE_SHAPE.id, LocAngle.West.id)
+        }
+    }
+
+    private fun pillarAnim(player: Player, loc: LocInfo, seq: String) {
+        val dx = loc.coords.x - player.buildArea.x
+        val dz = loc.coords.z - player.buildArea.z
+        if (dx !in 0 until BUILD_AREA || dz !in 0 until BUILD_AREA) return
+        player.client.write(net.rsprot.protocol.game.outgoing.specific.LocAnimSpecific(seq.asRSCM(RSCMType.SEQ), dx, dz, loc.shapeId, loc.angleId))
+    }
+
+    private fun locType(name: String) = checkNotNull(ServerCacheManager.getObject(name.asRSCM(RSCMType.LOC))) { "no loc $name" }
 
     /** Npc slot -> which boss and which of its looks (STATUE_*). */
     private val forms = java.util.concurrent.ConcurrentHashMap<Int, Pair<Int, Int>>()
@@ -386,6 +482,33 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids) : PluginScrip
         const val SYMBOL = "loc.tob_lobby_symbol"
         const val VOID = "loc.tob_lobby_void"
         const val STANDING = "loc.tob_dungeon_verzik_pillar"
+        const val FALLING = "loc.tob_lobby_pillar_falling"
+        const val BUILD_AREA = 104
+        val RUBBLE_SHAPE = LocShape.WallDecorStraightNoOffset
+
+        /** gen.py's fading rubble at each step of its fade, solid first (zone key -> loc). */
+        val RUBBLE_STEPS by lazy {
+            listOf(
+                TobLobbyRubbleEnums.tob_lobby_rubble_0,
+                TobLobbyRubbleEnums.tob_lobby_rubble_1,
+                TobLobbyRubbleEnums.tob_lobby_rubble_2,
+                TobLobbyRubbleEnums.tob_lobby_rubble_3,
+            )
+        }
+
+        /** Each crumbling pillar's collapse to its frame, and back up from it. */
+        val PILLAR_FALL =
+            mapOf(
+                "loc.tob_lobby_pillar_crumble_1" to "seq.tob_lobby_pillar_crumble_1_fall",
+                "loc.tob_lobby_pillar_crumble_2" to "seq.tob_lobby_pillar_crumble_2_fall",
+                "loc.tob_lobby_pillar_crumble_3" to "seq.tob_lobby_pillar_crumble_3_fall",
+            )
+        val PILLAR_RISE =
+            mapOf(
+                "loc.tob_lobby_pillar_crumble_1" to "seq.tob_lobby_pillar_crumble_1_rise",
+                "loc.tob_lobby_pillar_crumble_2" to "seq.tob_lobby_pillar_crumble_2_rise",
+                "loc.tob_lobby_pillar_crumble_3" to "seq.tob_lobby_pillar_crumble_3_rise",
+            )
 
         /** Round from north-east, standing pillars between ones starting to crumble (gen.py's PILLARS, in the same order). */
         val PILLARS =

@@ -36,6 +36,9 @@ BOSS_RING = 15
 PILLAR_RING = 18.2
 BOSSES = [("maiden", 45, 6, (0, 7)), ("bloat", 90, 5, (9, 6)), ("nylocas", 135, 3, (0, 0)), ("sotetseg", 225, 5, (0, 7)), ("xarpus", 270, 5, (20, 6)), ("verzik", 315, 7, (33, 7))]
 PILLARS = ["standing", "crumble_1", "standing", "crumble_3", "crumble_2", "standing", "crumble_1", "crumble_2"]
+# The collapse frame each crumbling pillar is frozen at (poses.py's pillars()): in Entry they stand whole, and a mode
+# switch plays the collapse to it (to Normal) or back from it (to Entry) on the falling pillar.
+CRUMBLE_FRAMES = {"crumble_1": 2, "crumble_2": 4, "crumble_3": 5}
 STATION_DEGREES = 34
 # The scales the bosses inherit from A Taste of Hope (128, the default, can't be set over them in the npc configs).
 FROZEN = 255
@@ -301,8 +304,16 @@ def grey(l, j=0):
     return hsl(0, 0, l + j)
 
 
+# Half the rubble fades away in Entry (the hall less ruined) and back in Normal: those pieces are drawn per zone, at
+# each of these face alphas (opaque first), so the lobby can step through them.
+RUBBLE_FADE = [0, 80, 150, 210]
+RUBBLE_FADE_SHARE = 0.5
+
+
 def rubble():
-    """Chips, heaps and drums in lobby tile coordinates, sorted into the tile each one's middle falls on."""
+    """Chips, heaps and drums in lobby tile coordinates. The ones that stay are sorted into the tile each one's middle
+    falls on; the half that fades in and out ([RUBBLE_FADE_SHARE], its own draw, so nothing moves) into the 8x8 zone
+    each one's middle falls on, relative to the zone's middle tile."""
     scale = RADIUS / 15.5
     bosses = [(npc_centre(ring_spot(deg, BOSS_RING), size), size) for _, deg, size, _ in BOSSES]
     pillars = [loc_centre(ring_spot(22.5 + 45 * k, PILLAR_RING), 3) for k in range(8)]
@@ -318,12 +329,23 @@ def rubble():
         return all(math.hypot(x - cx, z - cz) >= r + pad for cx, cz, r in keep_clear) and all(math.hypot(x - px, z - pz) >= 1.6 for px, pz in pillars)
 
     pieces = {}
+    fading = {}
+    fades = random.Random(2718281828)
+    fade_now = [False]
 
     def piece(x, z):
+        if fade_now[0]:
+            key = (int(math.floor(x)) // 8, int(math.floor(z)) // 8)
+            if key not in fading:
+                fading[key] = Model()
+            return fading[key], (key[0] * 8 + 4.5, key[1] * 8 + 4.5)
         key = (int(math.floor(x)), int(math.floor(z)))
         if key not in pieces:
             pieces[key] = Model()
         return pieces[key], (key[0] + 0.5, key[1] + 0.5)
+
+    def decide():
+        fade_now[0] = fades.random() < RUBBLE_FADE_SHARE
 
     def put_chip(x, z, rad, h, l, rnd, n=None):
         m, (tx, tz) = piece(x, z)
@@ -343,6 +365,7 @@ def rubble():
         if not all(clear(ex, ez, 0.6) for ex, ez in ends + [(x, z)]):
             continue
         l = 36 + int(rnd.random() * 10) - 5
+        decide()
         m, (tx, tz) = piece(x, z)
         drum(m, x - tx, z - tz, angle, length, (0.15 + rnd.random() * 0.1) * 1.3, grey(l, 6), grey(l, -8), grey(l))
         drums.append(ends)
@@ -354,6 +377,7 @@ def rubble():
             cx, cz = px + math.cos(a) * d, pz + math.sin(a) * d
             if math.hypot(cx - CENTRE, cz - CENTRE) > RADIUS - 0.5:
                 continue
+            decide()
             for _ in range(4 + int(rnd.random() * 4)):
                 b = rnd.random() * 2 * math.pi
                 e = rnd.random() * 0.6
@@ -364,6 +388,7 @@ def rubble():
             x, z = px + math.cos(a) * d, pz + math.sin(a) * d
             if math.hypot(x - CENTRE, z - CENTRE) > RADIUS - 0.4:
                 continue
+            decide()
             put_chip(x, z, 0.05 + rnd.random() * 0.15, 0.02 + rnd.random() * 0.08, rnd.choice([28, 34, 38]) + int(rnd.random() * 10) - 5, rnd)
     placed, tries = 0, 0
     while placed < 230 and tries < 20000:
@@ -388,9 +413,21 @@ def rubble():
             o, h = 0.05 + rnd.random() * 0.1, 0.02 + rnd.random() * 0.08
         else:
             o, h = 0.15 + rnd.random() * 0.2, 0.05 + rnd.random() * 0.15
+        decide()
         put_chip(x, z, o * 1.6, h, rnd.choice([28, 34, 38]) + int(rnd.random() * 10) - 5, rnd)
         placed += 1
-    return pieces
+    return pieces, fading
+
+
+def faded(m, alpha):
+    """[m] with every face at [alpha] (0 opaque, 255 gone)."""
+    out = Model()
+    out.verts = list(m.verts)
+    out.faces = [f[:4] + (max(f[4], alpha),) + f[5:] for f in m.faces]
+    for attr in ("skin", "vskins"):
+        if hasattr(m, attr):
+            setattr(out, attr, getattr(m, attr))
+    return out
 
 
 # ---- The floor: four facets a tile in slightly different shades (scim's glossy look), lit as above, with a thin seam.
@@ -641,6 +678,18 @@ def transitions(data):
     return out
 
 
+def pillar_falls(fall):
+    """Each crumbling pillar's mode-switch runs of the collapse: "_fall" from whole to its frame, "_rise" back, each
+    holding its last frame (frameStep 1) until the frozen pillar replaces it."""
+    pairs = list(zip(fall["sequence"]["frames"], fall["sequence"]["delays"]))
+    out = {}
+    for name, last in CRUMBLE_FRAMES.items():
+        run = pairs[: last + 1]
+        out[f"tob_lobby_pillar_{name}_fall"] = ([f for f, _ in run], [d for _, d in run], 1)
+        out[f"tob_lobby_pillar_{name}_rise"] = ([f for f, _ in reversed(run)], [d for _, d in reversed(run)], 1)
+    return out
+
+
 def live_model(r, scale):
     """A pose held still (FROZEN) with some faces left live for its stand animation to move: Bloat's flies, Maiden's
     swirl, Verzik's ring, the lights an idle fades.
@@ -682,7 +731,7 @@ def main():
         if f.startswith("tob_lobby_"):
             os.remove(os.path.join(OUT, f))
     models = {}
-    pieces = rubble()
+    pieces, fading = rubble()
     tiles = {}
     seen = {}
     for tx in range(SIZE):
@@ -695,6 +744,13 @@ def main():
                 models[seen[data]] = data
             tiles[(tx, tz)] = seen[data]
     models["tob_lobby_void"] = void_tile().encode()
+    rubble_steps = [{} for _ in RUBBLE_FADE]
+    for (zx, zz), m in sorted(fading.items()):
+        for step, alpha in enumerate(RUBBLE_FADE):
+            name = f"tob_lobby_rubble_{zx}_{zz}_{step}"
+            models[name] = faded(m, alpha).encode()
+            rubble_steps[step][zx * (SIZE // 8) + zz] = name
+    rubble_locs = [n for step in rubble_steps for n in step.values()]
     starry = {}
     for zx in range(SIZE // 8):
         for zz in range(SIZE // 8):
@@ -729,6 +785,7 @@ def main():
         with open(os.path.join(OUT, name + ".dat"), "wb") as f:
             f.write(data)
     animations = transitions(poses["transitions"])
+    animations.update(pillar_falls(poses["pillar_fall"]))
     floors = sorted({n for n in tiles.values() if n.startswith("tob_lobby_tile_")}, key=lambda n: int(n.rsplit("_", 1)[1])) + ["tob_lobby_void"]
     scenery = ["tob_lobby_symbol"] + lights + skies + list(starry.values())
     pillars = [f"tob_lobby_pillar_{n}" for n in ("crumble_1", "crumble_2", "crumble_3")]
@@ -737,10 +794,15 @@ def main():
         f.write("# tools/lobby-models/gen.py.\n")
         for name in floors:
             f.write(f'\n[[object]]\nid = "loc.{name}"\nobjectModels = ["models.{name}"]\nobjectTypes = [22]\ninteractive = 0\nblockWalk = 0\nblockRange = false\n')
-        for name in scenery:
+        for name in scenery + rubble_locs:
             f.write(f'\n[[object]]\nid = "loc.{name}"\nobjectModels = ["models.{name}"]\ninteractive = 0\nblockWalk = 0\nblockRange = false\n')
         for name in pillars:
             f.write(f'\n[[object]]\nid = "loc.{name}"\ninherit = "loc.tob_dungeon_verzik_pillar"\nobjectModels = ["models.{name}"]\n')
+        recolour = poses["pillar_fall"]["recolour"]
+        f.write("\n# Verzik's collapsing pillar at the standing pillar's size, coloured as the crumble models: the mode switch\n")
+        f.write('# plays the collapse (or the rebuild) on it, then the pillar settles on the frozen model.\n')
+        f.write(f'[[object]]\nid = "loc.tob_lobby_pillar_falling"\ninherit = "loc.tob_dungeon_verzik_pillar_collapse"\nsizeX = 3\nsizeY = 3\nanimationId = -1\n')
+        f.write(f'originalColours = {[int(k) for k in recolour]}\nmodifiedColours = {list(recolour.values())}\n')
         for name, (frames, delays, step) in animations.items():
             f.write(f'\n[[animation]]\nid = "seq.{name}"\nframeIDs = {frames}\nframeDelays = {delays}\nframeStep = {step}\nmaxLoops = 99\n')
         f.write('\n[[enum]]\nisServerOnly = true\nid = "enum.tob_lobby_settle_ticks"\nkeyType = "NPC"\nvalueType = "INT"\n\n[enum.values]\n')
@@ -748,14 +810,22 @@ def main():
             if name.endswith("_rising") or name.replace("_calm", "") in (f"tob_lobby_{n}" for n in poses["rests"]):
                 # a tick over the animation, so the held pose is on screen before the frozen model replaces it
                 f.write(f'"npc.{name}" = {-(-sum(delays) // CYCLES_PER_TICK) + 1}\n')
+        f.write('\n[[enum]]\nisServerOnly = true\nid = "enum.tob_lobby_pillar_ticks"\nkeyType = "LOC"\nvalueType = "INT"\n\n[enum.values]\n')
+        for name in CRUMBLE_FRAMES:
+            delays = animations[f"tob_lobby_pillar_{name}_fall"][1]
+            f.write(f'"loc.tob_lobby_pillar_{name}" = {-(-sum(delays) // CYCLES_PER_TICK) + 1}\n')
         f.write('\n[[enum]]\nisServerOnly = true\nid = "enum.tob_lobby_tiles"\nkeyType = "INT"\nvalueType = "LOC"\n\n[enum.values]\n')
         for (x, z), name in sorted(tiles.items()):
             f.write(f'{x * TILE_KEY + z} = "loc.{name}"\n')
+        for step, zones in enumerate(rubble_steps):
+            f.write(f'\n[[enum]]\nisServerOnly = true\nid = "enum.tob_lobby_rubble_{step}"\nkeyType = "INT"\nvalueType = "LOC"\n\n[enum.values]\n')
+            for key, name in sorted(zones.items()):
+                f.write(f'{key} = "loc.{name}"\n')
         f.write('\n[[enum]]\nisServerOnly = true\nid = "enum.tob_lobby_void_stars"\nkeyType = "INT"\nvalueType = "LOC"\n\n[enum.values]\n')
         for key, name in sorted(starry.items()):
             f.write(f'{key} = "loc.{name}"\n')
     names = list(models)
-    locs = floors + scenery + pillars + EXTRA_LOCS
+    locs = floors + scenery + pillars + EXTRA_LOCS + ["tob_lobby_pillar_falling"] + rubble_locs
     with open(GAMEVALS) as f:
         text = f.read()
     for mark in (GAMEVALS_MARK, OLD_MARK):
