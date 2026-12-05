@@ -492,11 +492,16 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         val spared = people.filter { d.raids.undying.add(it) }
         for (p in people) fade(p, toBlack = true)
         d.queues.add(BLINK_FADE_TICKS) {
+            // out first, the room starts over a tick later: started over with them still in it, the boss coming back
+            // started ToB QoL's room timer, and the trip out a tick on froze it (an in-progress restart needed two)
+            val before = people.filter { it.isSlotAssigned }.associateWith { it.coords }
+            for (p in before.keys) jump(p, lobby)
+            d.queues.add(1) {
             val live = d.raids.isLive(this)
             if (live) restart()
-            val back = people.filter { it.isSlotAssigned && live }.associateWith { it.coords }
-            for (p in back.keys) jump(p, lobby)
-            d.queues.add(BLINK_AWAY_TICKS) {
+            val back = people.filter { it.isSlotAssigned && live }.associateWith { p -> if (p.coords != lobby) p.coords else before[p] ?: p.coords }
+            for (p in back.keys) if (p.coords != lobby) jump(p, lobby)
+            d.queues.add((BLINK_AWAY_TICKS - 1).coerceAtLeast(1)) {
                 // a room closed meanwhile (back to the lobby) is left alone: only the screen comes back
                 val stillLive = d.raids.isLive(this)
                 for (p in people) if (p.isSlotAssigned) {
@@ -512,6 +517,7 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
                     }
                     if (stillLive) after()
                 }
+            }
             }
         }
     }
