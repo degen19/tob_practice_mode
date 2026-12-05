@@ -23,6 +23,7 @@ import org.rsmod.api.player.stat.statBase
 import org.rsmod.api.player.stat.statRestore
 import org.rsmod.api.player.vars.intVarp
 import org.rsmod.game.entity.Npc
+import org.rsmod.api.table.TobXpBonusRow
 import org.rsmod.game.entity.Player
 import org.rsmod.game.hit.Hit
 import org.rsmod.game.hit.HitType
@@ -590,6 +591,7 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         }
         d.instances.attachNpc(session.id, npc)
         npcs += npc
+        applyTobXpBonus(npc)
         return npc
     }
 
@@ -605,6 +607,21 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         d.npcRepo.del(npc, Int.MAX_VALUE)
     }
 
+    /**
+     * The Theatre bosses' xp bonus as the main game gives it, by the size of this party ([TobXpBonusRow]); the cache's
+     * stats alone give Bloat +37% where the game gives +70% (the owner: XP drop's predicted hit read 46 for a 57).
+     */
+    fun applyTobXpBonus(npc: Npc) {
+        val id = npc.visType.id
+        val row = TobXpBonusRow.all().firstOrNull { it.npc.id == id } ?: return
+        val size = party().size
+        npc.combatXpMultiplier = when {
+            size >= 5 -> row.five
+            size == 4 -> row.four
+            else -> row.upToThree
+        }
+    }
+
     /** Undo anything this room did to [npc]'s look that the next npc on its avatar mustn't start with. */
     protected open fun restoreLook(npc: Npc) {}
 
@@ -613,6 +630,7 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
             npc.transmog(it, Int.MAX_VALUE)
             // its xp the new form's, as client plugins (XP drop's predicted hit) read it off the form you're hitting
             npc.assignCombatXpMultiplier()
+            applyTobXpBonus(npc)
         }
     }
 

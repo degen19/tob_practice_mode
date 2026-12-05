@@ -55,6 +55,7 @@ tob_lobby_rubble_3 = 64207
 
 [gamevals.dbtable]
 tob_xarpus_scales = 63000
+tob_xp_bonus = 63001
 
 [gamevals.dbrow]
 tob_xarpus_scale_solo = 63000
@@ -62,6 +63,39 @@ tob_xarpus_scale_duo = 63001
 tob_xarpus_scale_trio = 63002
 tob_xarpus_scale_four = 63003
 tob_xarpus_scale_five = 63004
+tob_xp_bonus_bloat_story = 63010
+tob_xp_bonus_nylo_melee_story = 63011
+tob_xp_bonus_nylo_magic_story = 63012
+tob_xp_bonus_nylo_ranged_story = 63013
+tob_xp_bonus_sotetseg_story = 63014
+tob_xp_bonus_verzik_p1_story = 63015
+tob_xp_bonus_verzik_p1_to2_story = 63016
+tob_xp_bonus_verzik_p2_story = 63017
+tob_xp_bonus_verzik_p2_to3_story = 63018
+tob_xp_bonus_verzik_p3_story = 63019
+tob_xp_bonus_verzik_bat_story = 63020
+tob_xp_bonus_bloat = 63021
+tob_xp_bonus_nylo_melee = 63022
+tob_xp_bonus_nylo_magic = 63023
+tob_xp_bonus_nylo_ranged = 63024
+tob_xp_bonus_sotetseg = 63025
+tob_xp_bonus_verzik_p1 = 63026
+tob_xp_bonus_verzik_p1_to2 = 63027
+tob_xp_bonus_verzik_p2 = 63028
+tob_xp_bonus_verzik_p2_to3 = 63029
+tob_xp_bonus_verzik_p3 = 63030
+tob_xp_bonus_verzik_bat = 63031
+tob_xp_bonus_bloat_hard = 63032
+tob_xp_bonus_nylo_melee_hard = 63033
+tob_xp_bonus_nylo_magic_hard = 63034
+tob_xp_bonus_nylo_ranged_hard = 63035
+tob_xp_bonus_sotetseg_hard = 63036
+tob_xp_bonus_verzik_p1_hard = 63037
+tob_xp_bonus_verzik_p1_to2_hard = 63038
+tob_xp_bonus_verzik_p2_hard = 63039
+tob_xp_bonus_verzik_p2_to3_hard = 63040
+tob_xp_bonus_verzik_p3_hard = 63041
+tob_xp_bonus_verzik_bat_hard = 63042
 
 [gamevals.npc]
 tob_lobby_maiden = 64600
