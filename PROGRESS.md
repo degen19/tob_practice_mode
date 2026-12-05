@@ -24,7 +24,7 @@ the module table at the bottom before reading a 0 as "nothing exists".
 | 🟢 | <img src="https://oldschool.runescape.wiki/images/Defence_icon.png?ca0cd" height="20" alt=""> Defence | in `api/combat` | [wiki](https://oldschool.runescape.wiki/w/Defence) |
 | 🟢 | <img src="https://oldschool.runescape.wiki/images/Ranged_icon.png?01b0e" height="20" alt=""> Ranged | in `api/combat` | [wiki](https://oldschool.runescape.wiki/w/Ranged) |
 | 🟢 | <img src="https://oldschool.runescape.wiki/images/Hitpoints_icon.png?a4819" height="20" alt=""> Hitpoints | in `api/combat` | [wiki](https://oldschool.runescape.wiki/w/Hitpoints) |
-| 🟢 | <img src="https://oldschool.runescape.wiki/images/Magic_icon.png?334cf" height="20" alt=""> [Magic](content/skills/magic) | 6,369 loc | [wiki](https://oldschool.runescape.wiki/w/Magic) |
+| 🟢 | <img src="https://oldschool.runescape.wiki/images/Magic_icon.png?334cf" height="20" alt=""> [Magic](content/skills/magic) | 6,374 loc | [wiki](https://oldschool.runescape.wiki/w/Magic) |
 | 🟢 | <img src="https://oldschool.runescape.wiki/images/Prayer_icon.png?7e70b" height="20" alt=""> [Prayer](content/skills/prayer) | 2,607 loc | [wiki](https://oldschool.runescape.wiki/w/Prayer) |
 | 🟢 | <img src="https://oldschool.runescape.wiki/images/Runecraft_icon.png?c278c" height="20" alt=""> [Runecraft](content/skills/runecrafting) | 2,751 loc | [wiki](https://oldschool.runescape.wiki/w/Runecraft) |
 | 🟢 | <img src="https://oldschool.runescape.wiki/images/Slayer_icon.png?cd34f" height="20" alt=""> [Slayer](content/skills/slayer) | 6,033 loc | [wiki](https://oldschool.runescape.wiki/w/Slayer) |
@@ -349,7 +349,7 @@ Found the same way `settings.gradle.kts` finds them: any dir with a `build.gradl
 | `other/bots` | 9 | 1,237 | 1 | 0 | 2026-11-22 |
 | `other/bots/pack` | 3 | 686 | 0 | 0 | 2026-11-22 |
 | `other/commands` | 5 | 1,581 | 0 | 0 | 2026-11-30 |
-| `other/consumables` | 45 | 8,937 | 6 | 0 | 2026-11-30 |
+| `other/consumables` | 45 | 8,942 | 6 | 0 | 2026-12-05 |
 | `other/dave/pack` | 1 | 6 | 0 | 0 | 2026-11-22 |
 | `other/dev-restart` | 1 | 38 | 0 | 0 | 2026-11-22 |
 | `other/discord` | 2 | 81 | 0 | 0 | 2026-11-30 |
@@ -357,7 +357,7 @@ Found the same way `settings.gradle.kts` finds them: any dir with a `build.gradl
 | `other/dwarf-multicannon/pack` | 2 | 161 | 0 | 0 | 2026-11-22 |
 | `other/gravestones` | 8 | 934 | 2 | 2 | 2026-11-22 |
 | `other/gravestones/pack` | 1 | 6 | 0 | 0 | 2026-11-22 |
-| `other/ironman` | 5 | 352 | 0 | 0 | 2026-11-22 |
+| `other/ironman` | 5 | 349 | 0 | 0 | 2026-12-04 |
 | `other/login` | 1 | 184 | 0 | 0 | 2026-11-22 |
 | `other/mapclock` | 1 | 63 | 0 | 0 | 2026-11-22 |
 | `other/moon-sets` | 7 | 628 | 0 | 0 | 2026-11-22 |
@@ -371,7 +371,8 @@ Found the same way `settings.gradle.kts` finds them: any dir with a `build.gradl
 | `other/spawn` | 1 | 333 | 0 | 0 | 2026-11-22 |
 | `other/spawn/pack` | 1 | 6 | 0 | 0 | 2026-11-22 |
 | `other/special-attacks` | 13 | 2,392 | 0 | 0 | 2026-11-30 |
-| `other/special-weapons` | 33 | 3,907 | 2 | 1 | 2026-12-01 |
+| `other/special-weapons` | 33 | 3,907 | 2 | 1 | 2026-12-04 |
+| `other/trading` | 2 | 459 | 1 | 0 | 2026-12-04 |
 | `other/travel-coverage` | 9 | 922 | 2 | 0 | 2026-11-22 |
 | `other/windmill` | 2 | 133 | 0 | 0 | 2026-11-22 |
 | `other/windmill/pack` | 1 | 6 | 0 | 0 | 2026-11-22 |
@@ -379,9 +380,9 @@ Found the same way `settings.gradle.kts` finds them: any dir with a `build.gradl
 | `quest/pack` | 5 | 475 | 0 | 0 | 2026-11-22 |
 | `raids/toa` | 159 | 22,808 | 3 | 1 | 2026-11-22 |
 | `raids/toa/pack` | 8 | 1,629 | 0 | 0 | 2026-11-22 |
-| `raids/tob-bloat` | 71 | 16,356 | 3 | 0 | 2026-12-01 |
-| `raids/tob-bloat/pack` | 2 | 52 | 0 | 0 | 2026-12-01 |
-| `raids/tob-bots` | 32 | 11,983 | 0 | 0 | 2026-12-01 |
+| `raids/tob-bloat` | 82 | 18,159 | 4 | 0 | 2026-12-05 |
+| `raids/tob-bloat/pack` | 2 | 52 | 0 | 0 | 2026-12-04 |
+| `raids/tob-bots` | 34 | 12,231 | 0 | 0 | 2026-12-05 |
 | `skills/cooking` | 13 | 1,412 | 0 | 0 | 2026-11-22 |
 | `skills/cooking/pack` | 1 | 6 | 0 | 0 | 2026-11-22 |
 | `skills/crafting` | 29 | 3,373 | 1 | 0 | 2026-11-30 |
@@ -394,7 +395,7 @@ Found the same way `settings.gradle.kts` finds them: any dir with a `build.gradl
 | `skills/herblore` | 12 | 1,233 | 1 | 1 | 2026-11-22 |
 | `skills/magic/alchemy` | 1 | 253 | 0 | 0 | 2026-11-22 |
 | `skills/magic/arceuus-spells` | 15 | 1,681 | 1 | 1 | 2026-11-30 |
-| `skills/magic/lunar-spells` | 13 | 1,880 | 0 | 0 | 2026-12-01 |
+| `skills/magic/lunar-spells` | 13 | 1,885 | 0 | 0 | 2026-12-05 |
 | `skills/magic/lunar-spells/pack` | 1 | 10 | 0 | 0 | 2026-11-28 |
 | `skills/magic/rune-pouch` | 2 | 299 | 1 | 0 | 2026-11-22 |
 | `skills/magic/spell-attacks` | 8 | 1,536 | 3 | 0 | 2026-12-01 |
