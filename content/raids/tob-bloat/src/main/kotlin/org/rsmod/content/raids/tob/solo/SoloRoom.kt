@@ -682,8 +682,9 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         overhit: Boolean = false,
         veng: Boolean = true,
         recoil: Boolean = true,
+        entryHalves: Boolean = true,
     ): Int {
-        var dmg = if (entryMode) damage / 2 else damage
+        var dmg = if (entryMode && entryHalves) damage / 2 else damage
         if (prayer != null && p.vars[protectVarbit(prayer)] == 1) dmg = (dmg * (1.0 - blocks)).toInt()
         dmg = dmg.coerceAtLeast(0)
         val delay = delay.coerceAtLeast(1)

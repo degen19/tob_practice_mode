@@ -481,8 +481,9 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (!tramples(real(p.coords))) return
         val total = rand(TRAMPLE_TOTAL_MIN, TRAMPLE_TOTAL_MAX)
         val first = rand(maxOf(TRAMPLE_HIT_MIN, total - TRAMPLE_HIT_MAX), minOf(TRAMPLE_HIT_MAX, total - TRAMPLE_HIT_MIN))
-        harm(p, first, TRAMPLE_DELAY)
-        harm(p, total - first, TRAMPLE_DELAY)
+        // 7-13 in Entry mode too (the owner)
+        harm(p, first, TRAMPLE_DELAY, entryHalves = false)
+        harm(p, total - first, TRAMPLE_DELAY, entryHalves = false)
     }
 
     /**
@@ -496,8 +497,8 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         return !((dx == 0 || dx == 4) && (dz == 0 || dz == 4))
     }
 
-    private fun harm(p: Player, damage: Int, delay: Int = 1) {
-        taken.merge(p, hurt(p, damage, source = xarpus, delay = delay, veng = false), Int::plus)
+    private fun harm(p: Player, damage: Int, delay: Int = 1, entryHalves: Boolean = true) {
+        taken.merge(p, hurt(p, damage, source = xarpus, delay = delay, veng = false, entryHalves = entryHalves), Int::plus)
     }
 
     /** Standing in a pool: 4-8 a tick, two ticks on (the recordings: 48 of 48), and poisoned. */
