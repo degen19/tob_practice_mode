@@ -103,14 +103,13 @@ class BloatRoom(
     }
 
     /**
-     * Whom his flies go for: sight either way between his centre tile and the player (the game's line of sight isn't
-     * symmetric round the tank's corners), seen past the tank's four corner tiles: they stop walking but not his
-     * sight. Fitted to the raid recordings (72 rooms, 8,600 player-ticks while he walks): 182 fly sends the full tank
-     * blocked, 108 with its corners open - he on the middle of one side, you beside the middle of the next face, as
-     * in the owner's clip (4 Dec) where flies came on the main game and not here. Players under him get them too.
+     * Whom his flies go for, fitted tick for tick to the owner's ToB Recorder run (5 Dec, 350 walking and running ticks,
+     * 13 off): sight either way between you and the tile of his 5x5 nearest you, seen past the tank's four corner tiles
+     * (they stop walking, not his sight) - and nobody under him: a player inside his footprint gets none.
      */
     fun fliesSee(bx: Int, by: Int, px: Int, py: Int): Boolean {
-        val from = tile(bx + 2, by + 2)
+        if (px in bx until bx + BLOAT_SIZE && py in by until by + BLOAT_SIZE) return false
+        val from = tile(px.coerceIn(bx, bx + BLOAT_SIZE - 1), py.coerceIn(by, by + BLOAT_SIZE - 1))
         val to = tile(px, py)
         val corners = TANK_CORNERS.map { (x, y) -> tile(x, y) }.filter { collision[it.x, it.z, it.level] and CollisionFlag.LOC_PROJ_BLOCKER != 0 }
         for (c in corners) collision.remove(c.x, c.z, c.level, CollisionFlag.LOC_PROJ_BLOCKER)
@@ -150,6 +149,11 @@ class BloatRoom(
     private var lastHands = emptyList<Pair<Int, Int>>()
     private val hands = ArrayList<Pair<Int, List<Pair<Int, Int>>>>()
     private val inSight = HashMap<Player, Int>()
+
+    /** His SW tile at the end of the tick before last. */
+    private var twoBack: Pair<Int, Int>? = null
+
+    private fun cheb(a: Pair<Int, Int>, b: Pair<Int, Int>) = maxOf(kotlin.math.abs(a.first - b.first), kotlin.math.abs(a.second - b.second))
     private var defenceClock = 0
 
     enum class Mode { Walk, Down }
@@ -223,6 +227,7 @@ class BloatRoom(
     @OptIn(InternalApi::class)
     fun reset() {
         t = -1
+        twoBack = null
         mode = Mode.Walk
         walkT = 0
         walkN = 1
@@ -267,8 +272,6 @@ class BloatRoom(
             return
         }
         t++
-        // his flies see from the tile he stood on at the end of last tick, before this tick's step: Blert
-        // recordings of real raids fit that (and a hit one tick later) where his new tile doesn't
         val seenFrom = sw
 
         // ---- him
@@ -353,8 +356,12 @@ class BloatRoom(
             }
         }
 
-        // ---- flies while he walks (below)
-        val (bx, by) = seenFrom
+        // ---- flies while he walks (below): walking, from where his step this tick put him; running (2 tiles this tick or
+        // last), from where he stood two ticks back (the owner's ToB Recorder run: each fits every tick of its own)
+        val now = sw
+        val ran = cheb(now, seenFrom) >= 2 || (twoBack?.let { cheb(seenFrom, it) >= 2 } ?: false)
+        val (bx, by) = if (ran) twoBack ?: seenFrom else now
+        twoBack = seenFrom
         for (p in players) {
             val (x, y) = local(p.coords)
             val sees = mode == Mode.Walk && p in inside && fliesSee(bx, by, x, y)
@@ -519,6 +526,7 @@ class BloatRoom(
         const val FLIES_PROJ = "spotanim.tob_bloat_flies_large"
         const val FLIES_START_OFFSET = 12
         val TANK_CORNERS = listOf(13 to 13, 18 to 13, 13 to 18, 18 to 18)
+        const val BLOAT_SIZE = 5
         const val FLY_TICKS = 1
         const val PASS_TICKS = 1
         const val ENTRY_MAX_FLIES = 8
