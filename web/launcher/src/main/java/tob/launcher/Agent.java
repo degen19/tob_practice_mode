@@ -43,6 +43,7 @@ public final class Agent {
             props.load(reader);
         }
         Patches patches = new Patches(props.getProperty(HOST), props.getProperty(MODULUS));
+        NetworkShield.install();
         serveJavConfig(props);
         instrumentation.addTransformer(new Transformer(patches));
     }
@@ -66,6 +67,14 @@ public final class Agent {
 
     private static void stub(HttpExchange exchange) throws IOException {
         exchange.getRequestBody().readAllBytes();
+        if (exchange.getRequestURI().getPath().endsWith("/item/prices.js")) {
+            try {
+                respond(exchange, NetworkShield.prices());
+                return;
+            } catch (IOException | RuntimeException e) {
+                System.err.println("[tob-launcher] item prices unavailable: " + e.getMessage());
+            }
+        }
         boolean get = "GET".equalsIgnoreCase(exchange.getRequestMethod());
         exchange.sendResponseHeaders(get ? 404 : 204, -1);
         exchange.close();

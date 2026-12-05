@@ -46,3 +46,17 @@ players group together. Nothing runs on the host per player beyond the game serv
   spans assume each group is contiguous, and an incrementally built cache isn't ("Sector index id mismatch").
 - Launcher 1.0.1: RuneLite 1.13's saved Jagex logins (`SessionStore`) read as empty and are never written, so the
   login screen asks for this server's username and password instead of offering the player's real account.
+
+## RuneLite shield (launcher 1.0.6+)
+
+The launched client sends nothing to RuneLite or the wiki's crowdsourcing:
+
+- `RuneLiteServices` rewrites `runelite.properties` at the front of the classpath:
+  - `runelite.api.base` and `runelite.session` go to the agent's loopback stub (`/runelite-stub`).
+  - `runelite.ws` (party) goes to our own party hub (`server.json` `runelite.party`, served by `web/relay/WsRelay.java` on `/ws2`).
+- `NetworkShield` (the agent, in the client JVM) sends any connection to `api.runelite.net`, `runelite.net` or `crowdsource.runescape.wiki` to a closed loopback port. This catches the hardcoded crowdsourcing upload.
+- Item prices: the stub answers `item/prices.js` from the wiki's real-time prices (`prices.runescape.wiki`), cached for 30 minutes.
+- Still allowed:
+  - `static.runelite.net` and `repo.runelite.net` (bootstrap, client config, Plugin Hub downloads).
+  - Jagex hiscores and the wiki's own lookups.
+  - Plugin Hub plugins, which can reach whatever they like.

@@ -48,3 +48,6 @@ must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/So
 must	api/npc/src/main/kotlin/org/rsmod/api/npc/headbar/InternalNpcHeadbars.kt	coerceIn\(1, segments\)	Npc health bars never empty while alive (unclickable boss fix)
 must	api/npc/src/main/kotlin/org/rsmod/api/npc/NpcExtensions.kt	coerceIn\(1, bar.segments\)	showHealth bar never empty while alive (unclickable boss fix)
 must	web/runelite-plugin/src/main/java/net/runelite/client/plugins/tobpractice/TobPracticePlugin.java	setSkyboxColor\(0\)	Lobby skybox always black, whatever the player's Skybox plugin says (owner)
+must	web/launcher/src/main/java/tob/launcher/NetworkShield.java	"crowdsource.runescape.wiki"	Client never uploads to RuneLite or wiki crowdsourcing (owner)
+must	web/launcher/src/main/java/tob/launcher/Agent.java	NetworkShield.install\(\)	Shield installed in the client JVM (owner)
+must	web/launcher/src/main/java/tob/launcher/RuneLiteServices.java	runelite.api.base	RuneLite services pointed at the loopback stub (owner)
