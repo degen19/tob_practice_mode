@@ -4,7 +4,8 @@ A read-only RuneLite plugin. It records everything the client can see in a Theat
 raid, one JSON line per game tick, to `~/.runelite/tob-recorder/`. It records while you
 play and while you spectate (spectated ticks carry `"spec": true`).
 
-Build: `../../gradlew -p tools/tob-recorder jar`. Then copy the jar into
+Build: `../../gradlew -p tools/tob-recorder jar`. Recordings on our servers (the ToB Practice launcher) go to
+`~/.runelite/tob-recorder/practice-server/`, named `practice_*`, apart from real-game ones. Then copy the jar into
 `~/.runelite/sideloaded-plugins/` and start RuneLite with `--developer-mode`.
 
 ## Lines

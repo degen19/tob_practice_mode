@@ -112,7 +112,14 @@ import net.runelite.client.util.HotkeyListener;
 public class TobRecorderPlugin extends Plugin
 {
 	static final int FORMAT_VERSION = 1;
-	static final File OUTPUT_DIR = new File(RuneLite.RUNELITE_DIR, "tob-recorder");
+	/**
+	 * The ToB Practice launcher starts RuneLite with its own credentials file, so this is how we know we're on one of our
+	 * servers and not the real game: those recordings go in their own folder, named practice_*.
+	 */
+	static final boolean PRACTICE_SERVER = String.valueOf(System.getProperty("runelite.credentials.path")).startsWith("tob-practice");
+	static final File OUTPUT_DIR = PRACTICE_SERVER
+		? new File(new File(RuneLite.RUNELITE_DIR, "tob-recorder"), "practice-server")
+		: new File(RuneLite.RUNELITE_DIR, "tob-recorder");
 
 	/** Template region of each ToB room, for the room names in the file. */
 	private static final Map<Integer, String> ROOMS = Map.of(
@@ -303,7 +310,7 @@ public class TobRecorderPlugin extends Plugin
 		}
 		int region = currentTemplateRegion();
 		String stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss"));
-		File file = new File(OUTPUT_DIR, "tob_" + stamp + "_" + ROOMS.getOrDefault(region, "r" + region).replace(' ', '-') + ".jsonl");
+		File file = new File(OUTPUT_DIR, (PRACTICE_SERVER ? "practice_" : "tob_") + stamp + "_" + ROOMS.getOrDefault(region, "r" + region).replace(' ', '-') + ".jsonl");
 		try
 		{
 			writer = new RecordingWriter(file, writerThread);
