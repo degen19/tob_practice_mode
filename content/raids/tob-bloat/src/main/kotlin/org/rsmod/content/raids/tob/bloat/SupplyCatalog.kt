@@ -176,6 +176,7 @@ object SupplyCatalog {
             "obj.tob_fun_undying_phoenix",
             "obj.tob_fun_charged_ballista",
             "obj.tob_fun_santas_rune_sack",
+            "obj.elemental_workshop_helm_book",
         )
 
     /** Shown greyed out with a no-entry mark, and not handed out yet. */
