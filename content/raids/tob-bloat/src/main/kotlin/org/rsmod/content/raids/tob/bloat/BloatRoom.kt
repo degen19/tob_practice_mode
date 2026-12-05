@@ -26,6 +26,7 @@ import org.rsmod.map.CoordGrid
 import kotlin.math.abs
 import kotlin.math.sign
 import org.rsmod.routefinder.collision.CollisionFlagMap
+import org.rsmod.routefinder.flag.CollisionFlag
 
 /**
  * One Bloat room: his walk, turns, speed, downs, stomp, hands and flies, run on the server tick
@@ -102,12 +103,21 @@ class BloatRoom(
 
     /**
      * Whom his flies go for: sight either way between his centre tile and the player (the game's line of sight isn't
-     * symmetric round the tank's corners). Players under him get them too (the owner).
+     * symmetric round the tank's corners), seen past the tank's four corner tiles: they stop walking but not his
+     * sight. Fitted to the raid recordings (72 rooms, 8,600 player-ticks while he walks): 182 fly sends the full tank
+     * blocked, 108 with its corners open - he on the middle of one side, you beside the middle of the next face, as
+     * in the owner's clip (4 Dec) where flies came on the main game and not here. Players under him get them too.
      */
     fun fliesSee(bx: Int, by: Int, px: Int, py: Int): Boolean {
         val from = tile(bx + 2, by + 2)
         val to = tile(px, py)
-        return sight.hasLineOfSight(from.level, from.x, from.z, to.x, to.z) || sight.hasLineOfSight(to.level, to.x, to.z, from.x, from.z)
+        val corners = TANK_CORNERS.map { (x, y) -> tile(x, y) }.filter { collision[it.x, it.z, it.level] and CollisionFlag.LOC_PROJ_BLOCKER != 0 }
+        for (c in corners) collision.remove(c.x, c.z, c.level, CollisionFlag.LOC_PROJ_BLOCKER)
+        try {
+            return sight.hasLineOfSight(from.level, from.x, from.z, to.x, to.z) || sight.hasLineOfSight(to.level, to.x, to.z, from.x, from.z)
+        } finally {
+            for (c in corners) collision.add(c.x, c.z, c.level, CollisionFlag.LOC_PROJ_BLOCKER)
+        }
     }
 
     /** Teammate bots in this room. */
@@ -507,6 +517,7 @@ class BloatRoom(
         const val FLIES_SOUND_RADIUS = 10
         const val FLIES_PROJ = "spotanim.tob_bloat_flies_large"
         const val FLIES_START_OFFSET = 12
+        val TANK_CORNERS = listOf(13 to 13, 18 to 13, 13 to 18, 18 to 18)
         const val FLY_TICKS = 1
         const val PASS_TICKS = 1
         const val ENTRY_MAX_FLIES = 8
