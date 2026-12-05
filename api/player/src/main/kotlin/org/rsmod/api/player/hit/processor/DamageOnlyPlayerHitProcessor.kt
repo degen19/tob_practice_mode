@@ -21,16 +21,13 @@ import org.rsmod.game.entity.PlayerList
 import org.rsmod.game.headbar.Headbar
 import org.rsmod.game.hit.Hit
 
-public open class DamageOnlyPlayerHitProcessor
+public class DamageOnlyPlayerHitProcessor
 @Inject
 constructor(
     private val eventBus: EventBus,
     private val npcList: NpcList,
     private val playerList: PlayerList,
 ) : InstantPlayerHitProcessor {
-    /** Whether the hit counts as one landing on the player (Redemption and the like hear of it). */
-    protected open val impacts: Boolean = true
-
     override fun Player.process(hit: Hit) {
         if (adminGodMode) {
             return
@@ -65,20 +62,9 @@ constructor(
         val headbar = hit.createHeadbar(hitpoints, baseHitpointsLvl)
         showHeadbar(headbar)
 
-        if (impacts) eventBus.publish(PlayerHitEvents.Impact(this, hit))
+        eventBus.publish(PlayerHitEvents.Impact(this, hit))
     }
 
     private fun Hit.createHeadbar(currHp: Int, maxHp: Int): Headbar =
         InternalPlayerHeadbars.createFromHitmark(hitmark, currHp, maxHp, "headbar.health_30")
-}
-
-/**
- * Damage that isn't a hit landing on the player, such as a divine potion's: it takes Hitpoints and shows its hitsplat,
- * but nothing that answers a hit (Redemption) hears of it (the owner).
- */
-public class SelfDamagePlayerHitProcessor
-@Inject
-constructor(eventBus: EventBus, npcList: NpcList, playerList: PlayerList) :
-    DamageOnlyPlayerHitProcessor(eventBus, npcList, playerList) {
-    override val impacts: Boolean = false
 }

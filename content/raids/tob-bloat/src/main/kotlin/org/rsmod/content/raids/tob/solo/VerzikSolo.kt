@@ -1,5 +1,6 @@
 package org.rsmod.content.raids.tob.solo
 
+import org.rsmod.content.raids.tob.GreenBallHits
 import org.rsmod.content.raids.tob.stunInPlace
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
@@ -1410,11 +1411,14 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val pingpong = chain.size >= 3 && chain[chain.size - 3] === q
         val near = party().filter { it !== q && real(it.coords).let { c -> max(abs(c.x - at.x), abs(c.z - at.z)) <= 1 } }
         val next = if (passes > 0 && !pingpong) near.randomOrNull() else null
+        // the ball takes no more than the hitpoints you have as it lands, before anything you click that tick: a locator orb
+        // then can set off Redemption ahead of it (the owner), and it doesn't hold up the orb as other hits on the way do
+        GreenBallHits.due(q, d.mapClock.cycle)
         if (next == null) {
-            hurt(q, q.baseHitpointsLvl * 3 / 4, source = verzik, overhit = true)
+            hurt(q, q.baseHitpointsLvl * 3 / 4, source = verzik)
             return
         }
-        hurt(q, GREEN_PASS_HIT, source = verzik, overhit = true)
+        hurt(q, GREEN_PASS_HIT, source = verzik)
         projTiles("spotanim.verzik_acidbomb_projanim", at, real(next.coords), delay = GREEN_PASS_TICKS * 30, speed = 0, startHeight = GREEN_BALL_END_HEIGHT, endHeight = GREEN_BALL_END_HEIGHT, angle = GREEN_BALL_SLOPE, target = next)
         later(GREEN_PASS_TICKS) { greenLands(next, chain + next, passes - 1) }
     }

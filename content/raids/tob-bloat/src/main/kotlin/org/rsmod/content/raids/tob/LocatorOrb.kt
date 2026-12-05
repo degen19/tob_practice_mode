@@ -17,7 +17,7 @@ import org.rsmod.plugin.scripts.ScriptContext
  * The locator orb's Feel (the owner's recordings, 12/5): a hit of [FEEL_DAMAGE] that never takes your last Hitpoint (a
  * 0 at 1), once a tick however often it's clicked, landing as the click is read - before that tick's queued hits, so
  * Redemption can go off on it first. It does nothing while a hit is waiting to land on you, including on the tick it
- * lands.
+ * lands - Verzik's green ball apart.
  */
 class LocatorOrb @Inject constructor(private val hits: DamageOnlyPlayerHitProcessor, private val clock: MapClock) :
     PluginScript() {
@@ -29,7 +29,9 @@ class LocatorOrb @Inject constructor(private val hits: DamageOnlyPlayerHitProces
 
     private fun feel(player: Player) {
         if (feltAt[player] == clock.cycle) return
-        if (HIT_QUEUES.any { it in player.queueList }) return
+        val hitsDue = HIT_QUEUES.sumOf { player.queueList.count(it) }
+        val queued = hitsDue - minOf(hitsDue, GreenBallHits.queued(player, clock.cycle))
+        if (queued > 0) return
         feltAt[player] = clock.cycle
         val damage = minOf(FEEL_DAMAGE, player.hitpoints - 1).coerceAtLeast(0)
         val hitmark = if (damage > 0) hitmark_groups.regular_damage else hitmark_groups.zero_damage

@@ -3,7 +3,8 @@ package org.rsmod.content.other.consumables.potion
 import dev.openrune.ServerCacheManager
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
-import org.rsmod.api.player.hit.processor.SelfDamagePlayerHitProcessor
+import org.rsmod.api.player.hit.processor.DamageOnlyPlayerHitProcessor
+import org.rsmod.api.player.hit.takeInstantHit
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import org.rsmod.api.attr.AttributeKey
@@ -29,7 +30,7 @@ class PotionEffectService
 constructor(
     private val specialEffects: PotionSpecialEffectService,
     private val worldClock: MapClock,
-    private val selfDamage: SelfDamagePlayerHitProcessor,
+    private val hitProcessor: DamageOnlyPlayerHitProcessor,
 ) {
     fun supports(
         effect: PotionEffectRow,
@@ -451,11 +452,12 @@ constructor(
                         effect = baseEffect,
                     )
 
-                    takeInstantHit(
-                        type = HitType.Typeless,
-                        damage = effect.damage,
-                        processor = selfDamage,
-                    )
+                    // its damage lands late in the tick, after that tick's queued hits: it sets off Redemption, but too
+                    // late to save you from one of them (the owner)
+                    val drinker = player
+                    drinker.afterInteraction += {
+                        drinker.takeInstantHit(HitType.Typeless, effect.damage, hitProcessor)
+                    }
                     spotanim(DIVINE_SPOTANIM)
 
                     activateDivine(effect)
