@@ -525,8 +525,11 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
      * the room, so the client plugins drop what they gathered on the last attempt (SERVER_DATA.md §4).
      */
     private fun newAttempt() {
-        attempt = attempt % ROOM_ATTEMPT_MAX + 1
         val members = listOf(owner) + helpers
+        // the varp has to change for every viewer, or a plugin keeps its last attempt (a new room starts its count again,
+        // so its first restart could set the value a viewer already had, and only the second one reset the timer)
+        val held = (members + watchers).filter { it.isSlotAssigned }.map { it.vars["varp.tob_room_attempt"] }.toSet()
+        do attempt = attempt % ROOM_ATTEMPT_MAX + 1 while (attempt in held && held.size < ROOM_ATTEMPT_MAX)
         for (p in (members + watchers).distinct()) {
             if (!p.isSlotAssigned) continue
             org.rsmod.api.player.vars.VarPlayerIntMapSetter.set(p, "varp.tob_room_attempt", attempt)

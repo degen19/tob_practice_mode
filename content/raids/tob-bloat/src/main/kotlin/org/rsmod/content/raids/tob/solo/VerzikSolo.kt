@@ -408,6 +408,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         orbAt = t + P1_SEND
         // whether a pillar covers you is settled on her clap, from where you stood then: stepping out after it is safe (the owner)
         orbRolls = party().map { q -> Triple(q, rand(0, P1_MAX), pillars.firstOrNull { it.up && blocks(it, center(v), real(q.coords)) }) }
+        logger.info { "verzik P1 clap t$t " + orbRolls.joinToString(" ") { (q, _, c) -> "${q.username}@${real(q.coords)}${if (c != null) " covered" else " open"}" } }
     }
 
     /**
@@ -1758,10 +1759,11 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
         /**
          * Her first clap 19 ticks after her P1 form appears (Blert: 198 of 200, the form there on tick 0; verzikSim's
-         * AUTO_QUEUE_FIRST; the owner). She changes as you answer, mid-tick, and the room's tick 0 is the next one, so 18.
-         * (The raid recordings show 18: they list her change of form a tick late; P3's spawn they list on time.)
+         * AUTO_QUEUE_FIRST; the owner), and that is the tick she looks for who a pillar covers. At 18 she looked a tick
+         * early: Dawn, then three scythes, then behind the pillar (the main game's opener) got hit, where two Dawns and
+         * two scythes didn't (the owner's clips, 4 Dec). The clap's log line ("verzik P1 clap") shows who she saw where.
          */
-        const val P1_FIRST = 18
+        const val P1_FIRST = 19
         const val P1_EVERY = 14
         const val P1_MAX = 137
         const val P1_MELEE_CAP = 10
