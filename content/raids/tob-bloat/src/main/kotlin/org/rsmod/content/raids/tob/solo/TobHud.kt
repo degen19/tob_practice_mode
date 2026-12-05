@@ -65,6 +65,16 @@ object TobHud {
         if (player.ui.containsOverlay(HUD)) player.ifCloseOverlay(HUD, eventBus)
     }
 
+    /**
+     * No fight on: the boss bar's varbits back to none, HUD open or not. ToB QoL starts a room's timer while the bar
+     * shows a fight, so a restart under the fade (HUD closed) left it on and the timer ran before the room started.
+     */
+    fun clearBar(player: Player) {
+        if (player.barType != NONE.type) player.barType = NONE.type
+        if (player.barValue != NONE.value) player.barValue = NONE.value
+        if (player.barMax != NONE.max) player.barMax = NONE.max
+    }
+
     /** The orbs of [party] (in its order) and the bar, written only when they change. */
     fun update(player: Player, bar: Bar?, party: List<Player>) {
         val members = party.take(ORBS.size)

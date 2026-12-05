@@ -543,7 +543,7 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
             if (!p.isSlotAssigned) continue
             org.rsmod.api.player.vars.VarPlayerIntMapSetter.set(p, "varp.tob_room_attempt", attempt)
             // no fight is on until the new attempt starts: hud() skips anyone a death put outside the room
-            if (TobHud.isOpen(p)) TobHud.update(p, null, members)
+            if (TobHud.isOpen(p)) TobHud.update(p, null, members) else TobHud.clearBar(p)
         }
     }
 

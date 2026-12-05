@@ -104,7 +104,14 @@ class SoloRaids {
      * Switches Entry/Normal mode: a party's mode is its leader's, so only the leader switches it and the party switches
      * with them; on your own you switch yourself. Rebuilds the room the switcher is at (outside its barrier).
      */
+    /** The map clock of each player's last mode switch: one click came in twice on the first switch after login. */
+    private val switchedAt = HashMap<String, Int>()
+
     fun switchMode(player: Player) {
+        val now = player.currentMapClock
+        val last = switchedAt[player.username]
+        if (last != null && now - last in 0..SWITCH_GAP) return
+        switchedAt[player.username] = now
         val party = partyOf?.invoke(player)
         if (party != null && party.first() !== player) return player.mes("Only ${party.first().displayName} can switch the party's mode.")
         val entry = !isEntry(player)
@@ -349,4 +356,5 @@ fun SoloRoom.blocked(real: CoordGrid): Boolean {
 
 private var Player.entryShown by boolVarBit("varbit.tob_lobby_entry")
 
+private const val SWITCH_GAP = 1
 internal const val WIPE_LINE = "You have failed. The vampyres take pity on you and allow you to try again."

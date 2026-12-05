@@ -424,7 +424,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val target = real(p.coords)
         val pillar = cover?.takeIf { it.up }
         val tile = pillar?.let { CoordGrid(it.x + 1, it.y + 1, 0) } ?: target
-        val end = P1_LAUNCH + P1_PER_TILE * max(abs(tile.x - from.x), abs(tile.z - from.z))
+        // sent a tick sooner than the recordings' send (her clap now starts a tick before her check) and a tick longer in
+        // the air, so it leaves her hands where it did in her animation and still lands on the same tick (the owner)
+        val end = P1_LAUNCH + P1_EARLY_CYCLES + P1_PER_TILE * max(abs(tile.x - from.x), abs(tile.z - from.z))
         val hits = end / 30
         d.worldRepo.projAnim(
             ProjAnim(
@@ -1823,7 +1825,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val T12_END_Y = 4312
 
         /** The friend's raid recordings (115 orbs): sent 2 ticks after the clap (112), from her south-west tile + (2, 1). */
-        const val P1_SEND = 2
+        const val P1_SEND = 1
+        const val P1_EARLY_CYCLES = 30
         const val P1_WINDUP = 1
         const val P1_FROM_X = 2
         const val P1_FROM_Y = 1
