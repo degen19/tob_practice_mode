@@ -64,6 +64,7 @@ class SoloRaidModule : PluginModule() {
         addSetBinding<org.rsmod.api.death.PvPAttackValidateHook>(TobNoPvp::class.java)
         addSetBinding<org.rsmod.api.npc.hit.NpcHitLandHook>(PracticeInfiniteHp::class.java)
         addSetBinding<org.rsmod.api.death.PlayerDeathOverrideHook>(PracticeNoDeath::class.java)
+        addSetBinding<org.rsmod.api.death.PlayerDeathOverrideHook>(LobbyDeath::class.java)
     }
 }
 
