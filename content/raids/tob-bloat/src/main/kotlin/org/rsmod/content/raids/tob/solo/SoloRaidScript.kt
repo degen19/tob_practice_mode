@@ -245,6 +245,7 @@ constructor(
             onOpNpc2(seated) { returnToLobby(player, this) }
             onOpNpc3(seated) { (raids.around(player) as? VerzikSolo)?.begin(this) }
         }
+        onOpLoc1(VERZIK_TREASURE_ENTRY) { returnToLobby(player, this) }
         onOpLoc2(VERZIK_TREASURE_ENTRY) { returnToLobby(player, this) }
     }
 

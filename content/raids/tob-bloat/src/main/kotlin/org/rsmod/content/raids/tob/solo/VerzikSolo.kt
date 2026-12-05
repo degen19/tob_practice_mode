@@ -214,11 +214,14 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     }
 
     /**
-     * Her throne turns into the way to the treasure room once she's gone. The falling stairs loop back to whole once
-     * the fall ends (126 cycles; the loc rests on its first frame), so the door replaces them on the tick before.
+     * Her throne turns into the way to the treasure room once she's gone: the whole throne goes and the falling stairs
+     * stand in its place (the raid recordings, 14 kills: the 5x4 throne swapped for a blank and the 3x4 stairs a tile
+     * east, the door 5 ticks on). The falling stairs loop back to whole once the fall ends (126 cycles; the loc rests on
+     * its first frame), so the door replaces them on the tick before.
      */
     private fun openThrone() {
         val throne = findLocs(THRONE).firstOrNull()?.second ?: return logger.warn { "verzik: no throne in the room" }
+        showThrone(false)
         val at = real(throne.coords).translate(1, 0)
         val turning = loc(THRONE_TRANSFORMING, at, throne.angle, throne.shape)
         d.worldRepo.locAnim(turning, "seq.verzik_throne_transform")
