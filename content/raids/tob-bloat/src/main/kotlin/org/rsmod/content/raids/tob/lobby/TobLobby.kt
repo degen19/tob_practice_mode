@@ -47,7 +47,7 @@ import org.rsmod.routefinder.flag.CollisionFlag
  */
 class TobLobby
 @Inject
-constructor(private val d: SoloDeps, private val raids: SoloRaids) : PluginScript() {
+constructor(private val d: SoloDeps, private val raids: SoloRaids, private val figures: LobbyFigures) : PluginScript() {
     private val logger = InlineLogger()
     private var base: CoordGrid? = null
     private val wanderers = ArrayList<Player>()
@@ -230,24 +230,27 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids) : PluginScrip
             val tomatoTile = at.translate(TOMATO_SPOT.first, TOMATO_SPOT.second)
             if (d.objRepo.findAll(tomatoTile).none { it.type == TOMATO.asRSCM(RSCMType.OBJ) }) d.objRepo.add(TOMATO, tomatoTile, Int.MAX_VALUE)
         }
-        val bots = raids.bots ?: return
+        // with the Theatre's bots on this world they stand in; without them (the UK) the same names just hang about
+        val bots = raids.bots
         if (!wandering) {
             wandering = true
             for ((i, name) in BOT_NAMES.withIndex()) {
-                val spot = ring(i * 360 / BOT_NAMES.size, BOT_RING)
-                bots.spawn(name, at.translate(spot.first, spot.second))?.let { wanderers += it }
+                val spot = at.translate(ring(i * 360 / BOT_NAMES.size, BOT_RING).first, ring(i * 360 / BOT_NAMES.size, BOT_RING).second)
+                (if (bots != null) bots.spawn(name, spot) else figures.spawn(name, spot))?.let { wanderers += it }
             }
         }
         for (bot in wanderers) {
             if (!bot.isSlotAssigned) continue
             if (d.random.of(WANDER_ODDS) == 0) {
                 val spot = ring(d.random.of(360), BOT_RING_MIN + d.random.of(BOT_RING - BOT_RING_MIN + 1))
-                bots.walk(bot, at.translate(spot.first, spot.second))
+                val to = at.translate(spot.first, spot.second)
+                if (bots != null) bots.walk(bot, to) else figures.walk(bot, to)
             }
         }
         if (cycle % PUN_EVERY == 0 && wanderers.isNotEmpty()) {
             val bot = wanderers[d.random.of(wanderers.size)]
-            if (bot.isSlotAssigned) bot.say(PUNS[d.random.of(PUNS.size)])
+            val lines = if (bots != null) PUNS else COMING_SOON
+            if (bot.isSlotAssigned) bot.say(lines[d.random.of(lines.size)])
         }
     }
 
@@ -653,6 +656,21 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids) : PluginScrip
                 "Five-man scale? I can barely handle a duo.",
                 "I came for the theatre. Nobody warned me about the blood.",
                 "My scythe's so sharp it cut my raid time.",
+            )
+
+        /** What they say on a world without bot teammates yet (the UK): their own release is coming. */
+        val COMING_SOON =
+            listOf(
+                "Bot teammates are coming soon. I'm one of them, so be nice.",
+                "Five of us, raid-ready. Release is close.",
+                "I've been practising my P2 for when they let us in.",
+                "Soon you won't need four friends for a five-man. You'll have us.",
+                "We're nearly done training. Bloat walks, we walk.",
+                "Mr. Mordaut says we're not cleared for the Theatre yet. Soon.",
+                "Coming soon: teammates who never miss a freeze. Probably.",
+                "I'll tank Maiden for you once we're released. Promise.",
+                "Still in testing. I keep standing on the reds.",
+                "When we launch, you're carrying me through Sote.",
             )
     }
 }
