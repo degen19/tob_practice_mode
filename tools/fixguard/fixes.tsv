@@ -44,3 +44,4 @@ must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/bloat/B
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/bloat/BloatRoom.kt	val from = tile\(px.coerceIn\(bx, bx \+ BLOAT_SIZE - 1\)	Bloat flies: sight from his nearest tile, always hit under him (no swarm) (owner's ToB Recorder run)
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/bloat/BloatRoom.kt	val \(bx, by\) = if \(ran\) twoBack \?: seenFrom else now	Bloat flies: walking from his new tile, running from two ticks back
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/bloat/BloatRoom.kt	if \(under\(bx, by, px, py\)\) return true	Bloat flies hit a player under him (owner)
+must	web/runelite-plugin/src/main/java/net/runelite/client/plugins/tobpractice/TobPracticePlugin.java	setSkyboxColor\(0\)	Lobby skybox always black, whatever the player's Skybox plugin says (owner)

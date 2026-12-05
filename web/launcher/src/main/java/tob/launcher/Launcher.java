@@ -235,7 +235,11 @@ public final class Launcher {
         // default: a name that doesn't exist there, so it never logs the player in as their real account
         command.add("-Drunelite.credentials.path=tob-practice-no-credentials.properties");
         List<Path> withOverrides = new ArrayList<>();
-        withOverrides.add(RuneLiteServices.write(classpath, HOME.resolve("runelite-overrides"), port, config.runelite.party));
+        try {
+            withOverrides.add(RuneLiteServices.write(classpath, HOME.resolve("runelite-overrides"), port, config.runelite.party));
+        } catch (IOException | RuntimeException e) {
+            System.err.println("RuneLite service overrides skipped: " + e.getMessage());
+        }
         withOverrides.addAll(classpath);
         command.add("-cp");
         command.add(String.join(java.io.File.pathSeparator, withOverrides.stream().map(Path::toString).toList()));
