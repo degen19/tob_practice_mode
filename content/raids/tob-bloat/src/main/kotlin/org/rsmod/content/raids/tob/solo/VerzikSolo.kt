@@ -325,7 +325,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      * room's step, by when [t] has moved on to the next tick.
      */
     override fun attackable(npc: Npc): Boolean =
-        npc !== heldPurple && !(npc === verzik && (yellowAt >= 0 && t - 1 in yellowAt + 1 until yellowAt + YELLOW_TICKS || walkingToWebs()))
+        npc !== heldPurple && !(npc === verzik && (yellowAt >= 0 && t in yellowAt + 2 until yellowAt + YELLOW_TICKS + YELLOW_AFTER - YELLOW_FIRST_HIT_LEAD || walkingToWebs()))
 
     /** Clicking her on her way to the webs or through her yellows: you turn to her and stay put (the main game). */
     override fun holdsApproach(npc: Npc): Boolean = npc === verzik
@@ -1195,7 +1195,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         }
         // with her last web thrown she turns back to you (the main game)
         if (webSpinAt >= 0 && t - webSpinAt == WEB_LAST_VOLLEY) v.facePlayer(p)
-        // her last web tick: she moves again from here, and attacks 8 ticks on - 5 if the 20% procs on this tick
+        // her last web tick: she moves again from here, and attacks 10 ticks on - 5 if the 20% procs on this tick
         if (left <= 0) endSpecial(if (enragedAt == t) P3_EVERY_ENRAGED else POST_WEBS_GAP)
     }
 
@@ -1255,7 +1255,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      * Webs: she walks to the middle first (Blert: always to 3165,4309, 0-4 steps from the attack tick; no player hits
      * her on the way) and can't be attacked until she's there. Then she spins and her tiles block players: whoever is
      * under her is pushed out, no one beside her. She spins the tick after she gets there (the recordings: 19 of 20),
-     * throws from 4 ticks in to 29, and attacks again 40 ticks in (11 of 13 whole web phases).
+     * throws from 4 ticks in to 29, moves again 30 ticks in and attacks 40 ticks in (16 of 22 whole web phases).
      */
     private fun spinWhenThere(v: Npc, p: Player) {
         val vr = real(v.coords)
@@ -1937,8 +1937,10 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val ENRAGE_PCT = 20
         const val WEB_X = 3165
         const val WEB_Y = 4309
-        const val WEB_WALK_MAX = 6
-        const val WEB_LAST = 32
+        /** A safety stop only: she always walks to the web tile, however far (the raid recordings, 24 of 24). */
+        const val WEB_WALK_MAX = 20
+        /** She's free to move again 30 ticks after the spin (the raid recordings) and attacks 10 after that. */
+        const val WEB_LAST = 30
         const val WEB_FIRST_VOLLEY = 4
         const val WEB_LAST_VOLLEY = 29
         const val WEB_PER_VOLLEY = 3
@@ -1947,7 +1949,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val WEB_LAUNCH = 5
         const val WEB_START_HEIGHT = 350
         const val WEB_SLOPE = 15
-        const val POST_WEBS_GAP = 8
+        const val POST_WEBS_GAP = 10
         private val OUT_STEPS = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
         const val WEB_HP = 10
         const val WEB_LIFE = 16
@@ -1968,6 +1970,11 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         private val YELLOW_POOL_AGAIN = setOf(2, 5, 8, 11)
         /** Her first attack after the yellows land: the main game's step-under goes on her 6th tick walking (the owner). */
         const val YELLOW_AFTER = 8
+        /**
+         * You can hit her again this many ticks before her first attack after the yellows: two swings, then under her as
+         * the second goes off (the raid recordings, 9 of 11; the owner).
+         */
+        const val YELLOW_FIRST_HIT_LEAD = 6
         const val YELLOW_MIN = 40
         const val YELLOW_MAX = 80
         const val TORNADO_BACK = 16

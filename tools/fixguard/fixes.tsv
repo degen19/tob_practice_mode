@@ -64,3 +64,7 @@ must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/Ve
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/bloat/SupplyCatalog.kt	"obj.elemental_workshop_helm_book"	Beaten book in the For Fun supplies (owner)
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/lobby/BeatenBook.kt	invAddOrDrop\(objRepo, SLIP\)	Beaten book drops its slip when your inventory is full (owner)
 must	api/player/src/main/kotlin/org/rsmod/api/player/headbar/InternalPlayerHeadbars.kt	coerceIn\(1, segments\)	A living player's bar never shows empty: no RuneLite planking on a survived hit (owner)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	const val YELLOW_FIRST_HIT_LEAD = 6\b	After yellows you can hit her 6 ticks before her attack: two swings, under on the 6th (owner, recordings 9/11)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	const val WEB_LAST = 30\b	Webs: she moves again 30 ticks after the spin (recordings)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	const val POST_WEBS_GAP = 10\b	Webs: she attacks 40 ticks after the spin (recordings 16/22)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	const val WEB_WALK_MAX = 20\b	Webs: she always walks all the way to the web tile (recordings 24/24)
