@@ -464,6 +464,7 @@ public class TobRecorderPlugin extends Plugin
 		m.put("st", client.getVarpValue(3079));
 		m.put("cyc", client.getGameCycle());
 		m.put("ms", System.currentTimeMillis());
+		m.put("fps", client.getFPS());
 		if (!events.isEmpty())
 		{
 			m.put("ev", new ArrayList<>(events));
