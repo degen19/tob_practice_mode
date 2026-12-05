@@ -17,6 +17,7 @@ import net.rsprot.protocol.api.js5.Js5GroupProvider
 import net.rsprot.protocol.api.suppliers.NpcInfoSupplier
 import net.rsprot.protocol.api.suppliers.WorldEntityInfoSupplier
 import net.rsprot.protocol.common.client.OldSchoolClientType
+import net.rsprot.protocol.game.outgoing.info.npcinfo.NpcAvatarFilter
 import net.rsprot.protocol.message.codec.incoming.provider.GameMessageConsumerRepositoryProvider
 import org.rsmod.api.net.rsprot.provider.ExceptionHandlersProvider
 import org.rsmod.api.net.rsprot.provider.Js5GroupResponseProvider
@@ -26,6 +27,7 @@ import org.rsmod.api.net.rsprot.provider.RsaProvider
 import org.rsmod.api.net.rsprot.provider.WorldEntityProvider
 import org.rsmod.api.server.config.ServerConfig
 import org.rsmod.game.entity.Player
+import org.rsmod.game.entity.npc.NpcObserverFilter
 import org.jire.netty.haproxy.HAProxyMode
 
 @OptIn(ExperimentalUnsignedTypes::class)
@@ -73,6 +75,8 @@ constructor(
     override fun getNpcInfoSupplier(): NpcInfoSupplier {
         return npcSupplier
     }
+
+    override fun getNpcAvatarFilter(): NpcAvatarFilter = NpcAvatarFilter { player, npc -> NpcObserverFilter.accept(player, npc) }
 
     override fun getRsaKeyPair(): RsaKeyPair {
         return RsaProvider.from(Paths.get(".data", "game.key"))

@@ -127,7 +127,16 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids) : PluginScrip
         raids.lobby = { arrival(at) }
         raids.inLobby = ::inLobby
         lay(at)
-        for ((i, spot) in BOSS_SPOTS.withIndex()) place(MODE_FORMS[i], at, spot.second, facingIn(spot.second))
+        // each boss is four npcs on one spot, one per look; each player's client is sent only the look their statue
+        // varbit names. A look coming into view starts its own stand animation from its first frame, which a multi-npc
+        // can't do (the client keeps the base npc's stand animation through every transform)
+        forms.clear()
+        for ((i, spot) in BOSS_SPOTS.withIndex()) {
+            for ((state, type) in listOf(spot.first, RESTING[i], CALM[i], RISING[i]).withIndex()) {
+                forms[place(type, at, spot.second, facingIn(spot.second)).slotId] = i to state
+            }
+        }
+        org.rsmod.game.entity.npc.NpcObserverFilter.accept = ::sees
         for ((light, spot) in LIGHTS.zip(BOSS_SPOTS.map { it.second })) loc(light, at, spot, LocAngle.West)
         loc(SYMBOL, at, CENTRE, LocAngle.West)
         solid(place(TEACHER, at, TEACHER_SPOT, Direction.North))
@@ -262,6 +271,15 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids) : PluginScrip
             due.removeAll { (at, i, value) -> (at <= cycle).also { if (it) setStatue(player, i, value) } }
             if (due.isEmpty()) pending.remove(player)
         }
+    }
+
+    /** Npc slot -> which boss and which of its looks (STATUE_*). */
+    private val forms = java.util.concurrent.ConcurrentHashMap<Int, Pair<Int, Int>>()
+
+    private fun sees(playerSlot: Int, npcSlot: Int): Boolean {
+        val (i, state) = forms[npcSlot] ?: return true
+        val player = d.players[playerSlot] ?: return false
+        return player.vars[STATUES[i]] == state
     }
 
     private fun setStatue(player: Player, i: Int, value: Int) {
