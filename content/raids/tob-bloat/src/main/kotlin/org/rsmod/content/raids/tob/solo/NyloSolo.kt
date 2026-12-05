@@ -37,7 +37,7 @@ import kotlin.math.max
 class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: CoordGrid, copyBase: CoordGrid) :
     SoloRoom(TobRoom.NYLOCAS, owner, session, d, origin, copyBase) {
     override val entry = CoordGrid(3296, 4257, 0)
-    override val deadSpots = listOf(CoordGrid(3290, 4257, 0), CoordGrid(3287, 4254, 0))
+    override val deadSpots = listOf(CoordGrid(3287, 4243, 0), CoordGrid(3287, 4254, 0), CoordGrid(3290, 4257, 0), CoordGrid(3301, 4257, 0), CoordGrid(3304, 4243, 0), CoordGrid(3304, 4254, 0))
     override val chest = CoordGrid(3297, 4259, 0) to LocAngle.West
 
     override fun inArena(c: CoordGrid): Boolean = c.z in 4228..4254 && c.x in 3276..3315

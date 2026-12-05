@@ -51,7 +51,7 @@ import kotlin.math.sign
 class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: CoordGrid, copyBase: CoordGrid) :
     SoloRoom(TobRoom.VERZIK, owner, session, d, origin, copyBase) {
     override val entry = CoordGrid(3167, 4304, 0)
-    override val deadSpots = listOf(CoordGrid(3161, 4325, 0))
+    override val deadSpots = listOf(CoordGrid(3157, 4325, 0), CoordGrid(3159, 4325, 0), CoordGrid(3161, 4325, 0), CoordGrid(3175, 4325, 0), CoordGrid(3177, 4325, 0), CoordGrid(3179, 4325, 0))
     override val chest = CoordGrid(3170, 4303, 0) to LocAngle.North
 
     override fun inArena(c: CoordGrid): Boolean = c.x in ARENA_MIN_X..ARENA_MAX_X && c.z in ARENA_MIN_Y..ARENA_MAX_Y

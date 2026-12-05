@@ -38,6 +38,7 @@ import kotlin.math.abs
 class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: CoordGrid, copyBase: CoordGrid) :
     SoloRoom(TobRoom.XARPUS, owner, session, d, origin, copyBase) {
     override val entry = CoordGrid(3170, 4378, 1)
+    override val deadSpots = listOf(CoordGrid(3157, 4383, 1), CoordGrid(3157, 4391, 1), CoordGrid(3183, 4383, 1), CoordGrid(3183, 4387, 1), CoordGrid(3183, 4391, 1))
     override val chest = CoordGrid(3171, 4375, 1) to LocAngle.West
 
     override fun inArena(c: CoordGrid): Boolean = c.level == 1 && c.x in 3160..3180 && c.z in 4380..4394

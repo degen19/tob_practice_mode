@@ -39,7 +39,7 @@ import org.rsmod.map.CoordGrid
 class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: CoordGrid, copyBase: CoordGrid) :
     SoloRoom(TobRoom.SOTETSEG, owner, session, d, origin, copyBase) {
     override val entry = CoordGrid(3279, 4305, 0)
-    override val deadSpots = listOf(CoordGrid(3289, 4314, 0), CoordGrid(3270, 4313, 0))
+    override val deadSpots = listOf(CoordGrid(3270, 4313, 0), CoordGrid(3270, 4314, 0), CoordGrid(3289, 4313, 0), CoordGrid(3289, 4314, 0))
     override val chest = CoordGrid(3283, 4302, 0) to LocAngle.North
 
     override fun inArena(c: CoordGrid): Boolean = (c.level == 0 && c.x in 3268..3292 && c.z in 4308..4340) || (c.level == 3 && c.x in 3340..3380 && c.z in 4300..4340)

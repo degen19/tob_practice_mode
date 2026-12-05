@@ -92,7 +92,7 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     /** Party members who died while others fought on: in the room's spectating area until it's done, wipes or resets. */
     val fallen = LinkedHashSet<Player>()
 
-    /** Where the dead wait out the room (real tiles), as the raid recordings show them put. */
+    /** The room's spectating cages (real tiles), where the dead wait out the room: the cache's cage markers. */
     open val deadSpots: List<CoordGrid>
         get() = listOf(entry)
 
@@ -104,7 +104,8 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     fun fall(p: Player) {
         fallen += p
         if (p !in watchers) watchers += p
-        jump(p, at(deadSpots.random()))
+        val taken = fallen.filter { it !== p }.map { real(it.coords) }
+        jump(p, at(deadSpots.firstOrNull { it !in taken } ?: deadSpots.random()))
     }
 
     /** The dead come out of the spectating area (the room done, or starting over). */
