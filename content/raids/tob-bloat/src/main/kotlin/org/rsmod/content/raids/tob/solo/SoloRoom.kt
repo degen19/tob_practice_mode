@@ -447,6 +447,9 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     protected fun restartAt(access: ProtectedAccess, tile: CoordGrid, alsoUnderFade: () -> Unit = {}, after: () -> Unit = {}) {
         val p = access.player
         stop(p)
+        // the game's line for a room starting over: ToB QoL drops its room timer on it (the trip out alone left a
+        // running timer frozen, so only a second restart cleared it)
+        for (q in (listOf(owner) + helpers + watchers).distinct()) if (q.isSlotAssigned && (contains(q.coords) || q in watchers)) q.mes(WIPE_LINE)
         blink({
             stop(p)
             jump(p, at(tile))

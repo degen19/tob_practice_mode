@@ -349,4 +349,4 @@ fun SoloRoom.blocked(real: CoordGrid): Boolean {
 
 private var Player.entryShown by boolVarBit("varbit.tob_lobby_entry")
 
-private const val WIPE_LINE = "You have failed. The vampyres take pity on you and allow you to try again."
+internal const val WIPE_LINE = "You have failed. The vampyres take pity on you and allow you to try again."
