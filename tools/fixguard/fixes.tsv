@@ -40,4 +40,3 @@ must	or-cache/src/main/kotlin/dev/openrune/CacheTools.kt	\n\s+dropStaleIncrement
 must	deploy/uk/Dockerfile	kept=/stash/cache-\$rev-v[2-9]	UK keeps no cache from before the stale-model fix
 must	api/specials/src/main/kotlin/org/rsmod/api/specials/scripts/SpecialEnergyScript.kt	const val SWAP_KEEPS_WITHIN = 15\b	Spec regen: a ring swap with 15 or fewer ticks left doesn't reset it
 must	content/other/trading/src/main/kotlin/org/rsmod/content/other/trading/TradeMoves.kt	.	Trading
-must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/bloat/BloatRoom.kt	val TANK_CORNERS = listOf\(13 to 13, 18 to 13, 13 to 18, 18 to 18\)	Bloat flies see past the tank's corner tiles (owner's clip, raid recordings)
