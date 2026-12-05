@@ -171,12 +171,14 @@ class BloatRoom(
         npc.telejump(collision, tile(LOOP[li].first, LOOP[li].second))
     }
 
-    /** Players inside the room (past the barriers). */
-    /** Living players inside the room (past the barriers); the dead are nobody's target. */
+    /**
+     * Players inside the room (past the barriers), 0 hitpoints too: his flies keep landing through the death animation
+     * (the owner, as with Sotetseg's maze); the death then moves them out to the spectating spots, off the floor.
+     */
     fun entrants(players: Iterable<Player>): List<Player> =
         players.filter { p ->
             val (x, y) = local(p.coords)
-            p.coords.level == base.level && BloatRules.inRoom(x, y) && !BloatRules.inTank(x, y) && p.hitpoints > 0
+            p.coords.level == base.level && BloatRules.inRoom(x, y) && !BloatRules.inTank(x, y)
         }
 
     val fightOn: Boolean
