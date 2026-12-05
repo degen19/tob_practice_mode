@@ -13434,43 +13434,43 @@ modifiedColours = [5276, 5276]
 
 [[animation]]
 id = "seq.tob_lobby_pillar_crumble_1_fall"
-frameIDs = [673447937, 673447944, 673447945, 673447945]
-frameDelays = [15, 13, 6, 600]
-frameStep = 1
-maxLoops = 99
-
-[[animation]]
-id = "seq.tob_lobby_pillar_crumble_1_rise"
-frameIDs = [673447945, 673447944, 673447937, 673447937]
-frameDelays = [6, 13, 15, 600]
-frameStep = 1
-maxLoops = 99
-
-[[animation]]
-id = "seq.tob_lobby_pillar_crumble_2_fall"
 frameIDs = [673447937, 673447944, 673447945, 673447954, 673447938, 673447938]
 frameDelays = [15, 13, 6, 5, 5, 600]
 frameStep = 1
 maxLoops = 99
 
 [[animation]]
-id = "seq.tob_lobby_pillar_crumble_2_rise"
+id = "seq.tob_lobby_pillar_crumble_1_rise"
 frameIDs = [673447938, 673447954, 673447945, 673447944, 673447937, 673447937]
 frameDelays = [5, 5, 6, 13, 15, 600]
 frameStep = 1
 maxLoops = 99
 
 [[animation]]
+id = "seq.tob_lobby_pillar_crumble_2_fall"
+frameIDs = [673447937, 673447944, 673447945, 673447954, 673447938, 673447946, 673447939, 673447939]
+frameDelays = [15, 13, 6, 5, 5, 5, 5, 600]
+frameStep = 1
+maxLoops = 99
+
+[[animation]]
+id = "seq.tob_lobby_pillar_crumble_2_rise"
+frameIDs = [673447939, 673447946, 673447938, 673447954, 673447945, 673447944, 673447937, 673447937]
+frameDelays = [5, 5, 5, 5, 6, 13, 15, 600]
+frameStep = 1
+maxLoops = 99
+
+[[animation]]
 id = "seq.tob_lobby_pillar_crumble_3_fall"
-frameIDs = [673447937, 673447944, 673447945, 673447954, 673447938, 673447946, 673447946]
-frameDelays = [15, 13, 6, 5, 5, 5, 600]
+frameIDs = [673447937, 673447944, 673447945, 673447954, 673447938, 673447946, 673447939, 673447947, 673447947]
+frameDelays = [15, 13, 6, 5, 5, 5, 5, 5, 600]
 frameStep = 1
 maxLoops = 99
 
 [[animation]]
 id = "seq.tob_lobby_pillar_crumble_3_rise"
-frameIDs = [673447946, 673447938, 673447954, 673447945, 673447944, 673447937, 673447937]
-frameDelays = [5, 5, 5, 6, 13, 15, 600]
+frameIDs = [673447947, 673447939, 673447946, 673447938, 673447954, 673447945, 673447944, 673447937, 673447937]
+frameDelays = [5, 5, 5, 5, 5, 6, 13, 15, 600]
 frameStep = 1
 maxLoops = 99
 

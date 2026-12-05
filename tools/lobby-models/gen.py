@@ -38,7 +38,8 @@ BOSSES = [("maiden", 45, 6, (0, 7)), ("bloat", 90, 5, (9, 6)), ("nylocas", 135, 
 PILLARS = ["standing", "crumble_1", "standing", "crumble_3", "crumble_2", "standing", "crumble_1", "crumble_2"]
 # The collapse frame each crumbling pillar is frozen at (poses.py's pillars()): in Entry they stand whole, and a mode
 # switch plays the collapse to it (to Normal) or back from it (to Entry) on the falling pillar.
-CRUMBLE_FRAMES = {"crumble_1": 2, "crumble_2": 4, "crumble_3": 5}
+CRUMBLE_FRAMES = {"crumble_1": 4, "crumble_2": 6, "crumble_3": 7}
+HOLD = 600
 STATION_DEGREES = 34
 # The scales the bosses inherit from A Taste of Hope (128, the default, can't be set over them in the npc configs).
 FROZEN = 255
@@ -685,8 +686,9 @@ def pillar_falls(fall):
     out = {}
     for name, last in CRUMBLE_FRAMES.items():
         run = pairs[: last + 1]
-        out[f"tob_lobby_pillar_{name}_fall"] = ([f for f, _ in run], [d for _, d in run], 1)
-        out[f"tob_lobby_pillar_{name}_rise"] = ([f for f, _ in reversed(run)], [d for _, d in reversed(run)], 1)
+        back = list(reversed(run))
+        out[f"tob_lobby_pillar_{name}_fall"] = ([f for f, _ in run] + [run[-1][0]], [d for _, d in run] + [HOLD], 1)
+        out[f"tob_lobby_pillar_{name}_rise"] = ([f for f, _ in back] + [back[-1][0]], [d for _, d in back] + [HOLD], 1)
     return out
 
 
@@ -813,7 +815,7 @@ def main():
         f.write('\n[[enum]]\nisServerOnly = true\nid = "enum.tob_lobby_pillar_ticks"\nkeyType = "LOC"\nvalueType = "INT"\n\n[enum.values]\n')
         for name in CRUMBLE_FRAMES:
             delays = animations[f"tob_lobby_pillar_{name}_fall"][1]
-            f.write(f'"loc.tob_lobby_pillar_{name}" = {-(-sum(delays) // CYCLES_PER_TICK) + 1}\n')
+            f.write(f'"loc.tob_lobby_pillar_{name}" = {-(-sum(delays[:-1]) // CYCLES_PER_TICK) + 1}\n')
         f.write('\n[[enum]]\nisServerOnly = true\nid = "enum.tob_lobby_tiles"\nkeyType = "INT"\nvalueType = "LOC"\n\n[enum.values]\n')
         for (x, z), name in sorted(tiles.items()):
             f.write(f'{x * TILE_KEY + z} = "loc.{name}"\n')

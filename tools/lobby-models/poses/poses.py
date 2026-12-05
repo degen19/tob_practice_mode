@@ -15,6 +15,8 @@ import tempfile
 OUT = "tools/lobby-models/poses.json.gz"
 BLOOD = (0 << 10) | (7 << 7) | 22
 WEB = 115
+# The collapse frame each crumbling pillar is frozen at in Normal (gen.py CRUMBLE_FRAMES)
+CRUMBLE = {"crumble_1": 4, "crumble_2": 6, "crumble_3": 7}
 
 
 def poses_of(specs):
@@ -169,7 +171,7 @@ def pillars():
     standing = pose("loc:32687:-1:0")
     palette = sorted({f[3] for f in standing["f"]})
     out = {}
-    for name, frame in (("crumble_1", 2), ("crumble_2", 4), ("crumble_3", 5)):
+    for name, frame in (("crumble_1", CRUMBLE["crumble_1"]), ("crumble_2", CRUMBLE["crumble_2"]), ("crumble_3", CRUMBLE["crumble_3"])):
         m = pose(f"loc:32688:8052:{frame}")
         m["f"] = [f for f in m["f"] if f[4] < 250 and area(m, f) >= 4]
         for f in m["f"]:
