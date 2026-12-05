@@ -17,8 +17,8 @@
     "party": "https://play-uk.osrstob.com/ws2"
   },
   "launcher": {
-    "version": "1.0.5",
-    "url": "https://github.com/degen19/tob_practice_mode/releases/download/launcher-v1.0.5/tob-launcher.jar",
-    "sha256": "2d314826bc2a93e885c311257a1d1d53cbf13f0a4385f8716e96dbeb7bc4e875"
+    "version": "1.0.6",
+    "url": "https://github.com/degen19/tob_practice_mode/releases/download/launcher-v1.0.6/tob-launcher.jar",
+    "sha256": "f7ca7eb972acfbc9ebcc2602a8e494630ec97f3d0b7d3e2af6e2d39f012b9af6"
   }
 }
