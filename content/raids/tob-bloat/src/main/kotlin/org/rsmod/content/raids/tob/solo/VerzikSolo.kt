@@ -400,9 +400,10 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         shareDroppedDawnbringer()
         for (pl in pillars) if (pl.up) pl.npc?.hitpoints = pl.hp.coerceIn(1, pillarHp)
         if (t == orbAt) for ((q, roll, cover) in orbRolls) orb(v, q, roll, cover)
+        // her clap starts a tick before she checks who she can see (live clip: anim to orb is a tick longer than ours was)
+        if (t == nextAttack - P1_WINDUP) v.anim("seq.verzik_phase1_attack_magic")
         if (t < nextAttack) return
         nextAttack = t + P1_EVERY
-        v.anim("seq.verzik_phase1_attack_magic")
         recordAttack(v, 12)
         // an orb at every player in the room, each with its own roll (the owner)
         orbAt = t + P1_SEND
@@ -1821,6 +1822,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
         /** The friend's raid recordings (115 orbs): sent 2 ticks after the clap (112), from her south-west tile + (2, 1). */
         const val P1_SEND = 2
+        const val P1_WINDUP = 1
         const val P1_FROM_X = 2
         const val P1_FROM_Y = 1
         const val P1_LAUNCH = 20

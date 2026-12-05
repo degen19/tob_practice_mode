@@ -91,9 +91,11 @@ public class MapZoneCopyPacker : CacheTask() {
                 val dstZoneZ = to.zoneZ + zz
                 for (dx in 0 until ZONE) {
                     for (dz in 0 until ZONE) {
-                        if (!copy.keeps(zx * ZONE + dx, zz * ZONE + dz)) continue
+                        val src = srcTiles[index(0, srcZoneX * ZONE + dx, srcZoneZ * ZONE + dz)]
+                        // a dropped tile keeps its height, only its floor goes: an empty tile takes the client's noise
+                        // height, and the corners it shares with the kept tiles pull their edges up and down
                         tiles[index(0, dstZoneX * ZONE + dx, dstZoneZ * ZONE + dz)] =
-                            srcTiles[index(0, srcZoneX * ZONE + dx, srcZoneZ * ZONE + dz)]
+                            if (copy.keeps(zx * ZONE + dx, zz * ZONE + dz)) src else heightOnly(src)
                     }
                 }
                 val it = srcLocs?.spawns?.iterator() ?: continue
@@ -114,6 +116,20 @@ public class MapZoneCopyPacker : CacheTask() {
         for (tile in tiles) terrain.write(tile)
         cache.write(MAPS, to.group, 0, terrain.toByteArray())
         cache.write(MAPS, to.group, 1, encodeLocs(locs))
+    }
+
+    /** [tile]'s height setting alone (its explicit height, or the noise height when it has none), no floor. */
+    private fun heightOnly(tile: ByteArray): ByteArray {
+        val buf = Unpooled.wrappedBuffer(tile)
+        while (buf.isReadable(2)) {
+            val opcode = buf.readUnsignedShort()
+            when {
+                opcode == 0 -> break
+                opcode == 1 -> return byteArrayOf(0, 1, buf.readByte())
+                opcode <= 49 -> buf.skipBytes(2)
+            }
+        }
+        return EMPTY_TILE
     }
 
     private fun splitTiles(data: ByteArray): Array<ByteArray> {

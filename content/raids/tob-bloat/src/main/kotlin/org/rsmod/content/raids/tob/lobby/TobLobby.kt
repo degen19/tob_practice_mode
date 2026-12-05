@@ -308,9 +308,9 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids) : PluginScrip
         s.wanted = if (entry) RUBBLE_STEPS.size else 0
         var longest = 0
         for ((loc, crumbled) in crumbling) {
-            PrivateLocs.addChange(player, loc.coords, FALLING.asRSCM(RSCMType.LOC), loc.shapeId, loc.angleId)
-            val seq = (if (entry) PILLAR_RISE else PILLAR_FALL).getValue(crumbled)
-            pillarAnim(player, loc, seq)
+            // healthy to its own partial crumble (to Normal) or back (to Entry): the loc plays it as it appears
+            val moving = (if (entry) PILLAR_RISE else PILLAR_FALL).getValue(crumbled)
+            PrivateLocs.addChange(player, loc.coords, moving.asRSCM(RSCMType.LOC), loc.shapeId, loc.angleId)
             longest = maxOf(longest, TobLobbyEnums.tob_lobby_pillar_ticks.getOrNull(locType(crumbled)) ?: 1)
         }
         s.pillarsAt = now + longest
@@ -358,13 +358,6 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids) : PluginScrip
             if (type == null) PrivateLocs.del(player, tile, RUBBLE_SHAPE.id, LocAngle.West.id)
             else PrivateLocs.addChange(player, tile, type.id, RUBBLE_SHAPE.id, LocAngle.West.id)
         }
-    }
-
-    private fun pillarAnim(player: Player, loc: LocInfo, seq: String) {
-        val dx = loc.coords.x - player.buildArea.x
-        val dz = loc.coords.z - player.buildArea.z
-        if (dx !in 0 until BUILD_AREA || dz !in 0 until BUILD_AREA) return
-        player.client.write(net.rsprot.protocol.game.outgoing.specific.LocAnimSpecific(seq.asRSCM(RSCMType.SEQ), dx, dz, loc.shapeId, loc.angleId))
     }
 
     private fun locType(name: String) = checkNotNull(ServerCacheManager.getObject(name.asRSCM(RSCMType.LOC))) { "no loc $name" }
@@ -482,8 +475,6 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids) : PluginScrip
         const val SYMBOL = "loc.tob_lobby_symbol"
         const val VOID = "loc.tob_lobby_void"
         const val STANDING = "loc.tob_dungeon_verzik_pillar"
-        const val FALLING = "loc.tob_lobby_pillar_falling"
-        const val BUILD_AREA = 104
         val RUBBLE_SHAPE = LocShape.WallDecorStraightNoOffset
 
         /** gen.py's fading rubble at each step of its fade, solid first (zone key -> loc). */
@@ -496,18 +487,18 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids) : PluginScrip
             )
         }
 
-        /** Each crumbling pillar's collapse to its frame, and back up from it. */
+        /** Each crumbling pillar crumbling from whole to its frozen frame, and back up from it (locs animating). */
         val PILLAR_FALL =
             mapOf(
-                "loc.tob_lobby_pillar_crumble_1" to "seq.tob_lobby_pillar_crumble_1_fall",
-                "loc.tob_lobby_pillar_crumble_2" to "seq.tob_lobby_pillar_crumble_2_fall",
-                "loc.tob_lobby_pillar_crumble_3" to "seq.tob_lobby_pillar_crumble_3_fall",
+                "loc.tob_lobby_pillar_crumble_1" to "loc.tob_lobby_pillar_fall_1",
+                "loc.tob_lobby_pillar_crumble_2" to "loc.tob_lobby_pillar_fall_2",
+                "loc.tob_lobby_pillar_crumble_3" to "loc.tob_lobby_pillar_fall_3",
             )
         val PILLAR_RISE =
             mapOf(
-                "loc.tob_lobby_pillar_crumble_1" to "seq.tob_lobby_pillar_crumble_1_rise",
-                "loc.tob_lobby_pillar_crumble_2" to "seq.tob_lobby_pillar_crumble_2_rise",
-                "loc.tob_lobby_pillar_crumble_3" to "seq.tob_lobby_pillar_crumble_3_rise",
+                "loc.tob_lobby_pillar_crumble_1" to "loc.tob_lobby_pillar_rise_1",
+                "loc.tob_lobby_pillar_crumble_2" to "loc.tob_lobby_pillar_rise_2",
+                "loc.tob_lobby_pillar_crumble_3" to "loc.tob_lobby_pillar_rise_3",
             )
 
         /** Round from north-east, standing pillars between ones starting to crumble (gen.py's PILLARS, in the same order). */
