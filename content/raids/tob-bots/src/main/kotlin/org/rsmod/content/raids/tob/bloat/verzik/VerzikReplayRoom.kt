@@ -272,7 +272,8 @@ class VerzikReplayRoom(
         val id = hitmark_groups.regular_damage.lit.asRSCM(RSCMType.HITMARK)
         b.showHitmark(Hitmark.fromNoSource(self = id, source = id, public = id, damage = before - now, delay = 0))
         val bar = PLAYER_HEADBAR.asRSCM(RSCMType.HEADBAR)
-        val fill = (PLAYER_HEADBAR_SEGMENTS * now.coerceAtLeast(0) / b.baseHitpointsLvl.coerceAtLeast(1)).coerceIn(0, PLAYER_HEADBAR_SEGMENTS)
+        // never empty while they live: an empty bar reads as a death to the client (RuneLite's planking line, the owner)
+        val fill = if (now <= 0) 0 else (PLAYER_HEADBAR_SEGMENTS * now / b.baseHitpointsLvl.coerceAtLeast(1)).coerceIn(1, PLAYER_HEADBAR_SEGMENTS)
         b.showHeadbar(Headbar.fromNoSource(bar, bar, fill, fill, 0, 0))
     }
 
@@ -529,7 +530,7 @@ class VerzikReplayRoom(
         val mark = Hitmark.fromNoSource(self = id, source = id, public = tint, damage = amount, delay = 0)
         npc.showHitmark(mark)
         val bar = npc.visHeadbar(params.headbar)
-        val fill = (bar.segments * npc.hitpoints.coerceAtLeast(0) / npc.baseHitpointsLvl.coerceAtLeast(1)).coerceIn(0, bar.segments)
+        val fill = if (npc.hitpoints <= 0) 0 else (bar.segments * npc.hitpoints / npc.baseHitpointsLvl.coerceAtLeast(1)).coerceIn(1, bar.segments)
         npc.showHeadbar(Headbar.fromNoSource(bar.id, bar.id, fill, fill, 0, 0))
     }
 

@@ -63,3 +63,4 @@ never	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/bloat/
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	hurt\(q, q.baseHitpointsLvl \* 3 / 4, source = verzik\)	Green ball takes no more than your hitpoints as it lands (owner 12/5)
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/bloat/SupplyCatalog.kt	"obj.elemental_workshop_helm_book"	Beaten book in the For Fun supplies (owner)
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/lobby/BeatenBook.kt	invAddOrDrop\(objRepo, SLIP\)	Beaten book drops its slip when your inventory is full (owner)
+must	api/player/src/main/kotlin/org/rsmod/api/player/headbar/InternalPlayerHeadbars.kt	coerceIn\(1, segments\)	A living player's bar never shows empty: no RuneLite planking on a survived hit (owner)
