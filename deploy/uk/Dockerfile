@@ -6,10 +6,12 @@ COPY . .
 # The cache is built from scratch once per revision and kept in a build-cache mount; later builds update it in place
 # (buildCache repacks only what changed), so a code-only release doesn't download and pack the whole cache again.
 # The cache build also writes api/generated, which the server compiles against, so it gets a Gradle run of its own first.
+# The kept cache's key carries a version: bump it to make the next release build the cache from scratch (v2: the kept
+# cache held another branch's lobby models under ids main uses for others, and buildCache only repacks what changed).
 RUN --mount=type=cache,target=/root/.gradle --mount=type=cache,target=/stash \
     cp deploy/uk/world.yml game.yml \
     && chmod +x gradlew \
-    && rev=$(sed -n 's/^revision: *//p' game.yml) && kept=/stash/cache-$rev \
+    && rev=$(sed -n 's/^revision: *//p' game.yml) && kept=/stash/cache-$rev-v2 \
     && if [ -f "$kept/ready" ]; then \
         mkdir -p .data/cache .data/gamevals-binary \
         && cp -a "$kept/cache/." .data/cache/ && cp -a "$kept/gamevals-binary/." .data/gamevals-binary/ \
@@ -35,7 +37,7 @@ COPY . .
 RUN --mount=type=cache,target=/root/.gradle --mount=type=cache,target=/stash \
     cp deploy/uk/world.yml game.yml \
     && chmod +x gradlew \
-    && rev=$(sed -n 's/^revision: *//p' game.yml) && kept=/stash/cache-$rev \
+    && rev=$(sed -n 's/^revision: *//p' game.yml) && kept=/stash/cache-$rev-v2 \
     && { [ -f "$kept/ready" ] && [ -d "$kept/generated" ] || { echo "nothing kept from a release yet: release once first"; exit 1; }; } \
     && mkdir -p .data/cache .data/gamevals-binary api/generated/src \
     && cp -a "$kept/cache/." .data/cache/ && cp -a "$kept/gamevals-binary/." .data/gamevals-binary/ \
