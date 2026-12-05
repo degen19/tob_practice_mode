@@ -104,6 +104,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     /** The purple that's been poisoned: its burst on her comes once, however many poisoned hits land on it. */
     private var poisonedPurple: Npc? = null
 
+    /** A purple poisoned through her healing shield: alive (and out of reach) until its burst at the shield's end. */
+    private var heldPurple: Npc? = null
+
     /* P3 */
     private var special = 0
     private var specialUntil = -1
@@ -175,6 +178,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         yellows = emptyList()
         athanatos = null
         purplePopAt = -1
+        heldPurple = null
         crawlers.clear()
         redCrabs.clear()
         redHeals.clear()
@@ -273,9 +277,16 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     override fun land(npc: Npc, hit: Hit): Int? {
         if (npc === verzik && practiceHold && attacker(hit) != null) practiceHold = false
         if (pillars.any { it.npc === npc }) return 0
+        if (npc === heldPurple) return 0
         if (npc === athanatos) {
             if (hit.queueTag == POISON_QUEUED || poisoned(hit.righthandType()?.name)) {
-                npc.hitpoints = 0
+                // through her healing shield it dies with its burst, held to the shield's end (the owner)
+                if (summoning >= 0 && t - summoning < SUMMON_TICKS) {
+                    npc.hitpoints = 1
+                    heldPurple = npc
+                } else {
+                    npc.hitpoints = 0
+                }
                 if (purplePopAt < 0 && poisonedPurple !== npc) poisonPurple(npc)
                 return 0
             }
@@ -314,7 +325,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      * room's step, by when [t] has moved on to the next tick.
      */
     override fun attackable(npc: Npc): Boolean =
-        !(npc === verzik && (yellowAt >= 0 && t - 1 in yellowAt + 1 until yellowAt + YELLOW_TICKS || walkingToWebs()))
+        npc !== heldPurple && !(npc === verzik && (yellowAt >= 0 && t - 1 in yellowAt + 1 until yellowAt + YELLOW_TICKS || walkingToWebs()))
 
     /** Clicking her on her way to the webs or through her yellows: you turn to her and stay put (the main game). */
     override fun holdsApproach(npc: Npc): Boolean = npc === verzik
@@ -803,6 +814,14 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (purplePopAt in 0..t) {
             purplePopAt = -1
             a?.takeIf { it.isSlotAssigned }?.let { globule(it, v) }
+            heldPurple?.takeIf { it.isSlotAssigned }?.let { crab ->
+                crab.hitpoints = 0
+                val seq = crab.visType.paramOrNull(org.rsmod.api.config.refs.params.death_anim)?.id
+                val length = seq?.let { dev.openrune.ServerCacheManager.getAnim(it)?.tickDuration } ?: 1
+                seq?.let { crab.anim(dev.openrune.rscm.RSCM.getReverseMapping(RSCMType.SEQ, it)) }
+                later(length.coerceAtLeast(1)) { despawn(crab) }
+            }
+            heldPurple = null
             val d = rand(PURPLE_POP_MIN, PURPLE_POP_MAX)
             v.hitpoints = (v.hitpoints - d).coerceAtLeast(2)
             showDamage(v, d, v.hitpoints, p2Hp, hitmark = org.rsmod.api.config.refs.done.hitmark_groups.poison_damage)
