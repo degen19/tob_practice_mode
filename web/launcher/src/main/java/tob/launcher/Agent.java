@@ -58,8 +58,17 @@ public final class Agent {
         HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
         server.createContext("/jav_config.ws", exchange -> respond(exchange, config));
         server.createContext("/worldlist.ws", exchange -> respond(exchange, worlds));
+        // RuneLite's own services, sent here by RuneLiteServices: answered, nothing kept, nothing passed on
+        server.createContext(RuneLiteServices.STUB, Agent::stub);
         server.setExecutor(null);
         server.start();
+    }
+
+    private static void stub(HttpExchange exchange) throws IOException {
+        exchange.getRequestBody().readAllBytes();
+        boolean get = "GET".equalsIgnoreCase(exchange.getRequestMethod());
+        exchange.sendResponseHeaders(get ? 404 : 204, -1);
+        exchange.close();
     }
 
     private static void respond(HttpExchange exchange, byte[] body) throws IOException {
