@@ -450,6 +450,7 @@ class BloatRoom(
         }
         npc.routeDestination.add(tile(to.first, to.second))
         npc.moveSpeed = if (steps >= 2) MoveSpeed.Run else MoveSpeed.Walk
+        npc.runsAsSlide = true
         npc.forcedRoute = true
     }
 

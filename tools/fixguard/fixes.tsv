@@ -70,3 +70,5 @@ must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/Ve
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	const val WEB_WALK_MAX = 20\b	Webs: she always walks all the way to the web tile (recordings 24/24)
 must	web/launcher/src/main/java/tob/launcher/Launcher.java	clientClasspath.addAll\(localPlugins\(\)\)	Launcher loads the owner's own plugin jars from ~/.tobpractice/local-plugins (recorder)
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoloRoom.kt	applyTobXpBonus\(npc\)\n        return npc	Theatre bosses give the main game's xp bonus by party size (XP drop predicted hit, owner)
+must	api/game-process/src/main/kotlin/org/rsmod/api/game/process/npc/NpcPostTickProcess.kt	if \(runsAsSlide\) infoProtocol.teleport\(x, z, level, jump = false\)	NPC 2-tile steps can go as a slide (walk-pace catch-up), as the main game shows Bloat
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/bloat/BloatRoom.kt	npc.runsAsSlide = true	Bloat runs as the main game draws him (owner recordings 12/5)

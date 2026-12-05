@@ -113,6 +113,13 @@ public class Npc(
     public var interactsWhenUnderTarget: Boolean = false
 
     /**
+     * Whether a two-tile step is sent as a short slide to the new tile (a teleport that isn't a jump) rather than a run.
+     * The client walks a slide at walking pace, catching up when it falls behind, where a run is drawn at double speed:
+     * how the main game shows Bloat (the owner's ToB Recorder runs, real and ours).
+     */
+    public var runsAsSlide: Boolean = false
+
+    /**
      * Used for temporarily overwriting a Npc's ap-range, i.e. the distance at which it can
      * perform a ranged attack.
      */

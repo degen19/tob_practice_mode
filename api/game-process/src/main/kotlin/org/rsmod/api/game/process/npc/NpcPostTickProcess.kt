@@ -103,7 +103,7 @@ constructor(
                     updateWalkStep()
                 }
             }
-            2 -> updateRunStep()
+            2 -> if (runsAsSlide) infoProtocol.teleport(x, z, level, jump = false) else updateRunStep()
             else -> throw NotImplementedError("Unhandled step count: $pendingStepCount")
         }
     }
