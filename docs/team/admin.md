@@ -148,6 +148,13 @@ Keep the shared to-do list in `README.md` current: what's live, what each branch
 - Live (22:47 EST 30 Nov): deploy175 (b8dd3be5 bot code split into content/raids/tob-bots behind TobBotHooks; commands admin-only unless opted in (::discordlink, ::worldtype, ::sethp); gameplay.tob-bots, ON in the PC's game.yml; game.yml dev-mode override, written into the realm row) + deploy176 (faea0ade desk: no Start at Maiden). The 45 files the split moved are in the PC's .data/_to_delete/d175.
 - Live (00:35 EST 1 Dec, cache rebuilt): deploy177 (d65a13cb + eea5ca6c lobby statues per player: each boss is a multi-npc on its own 2-bit varbit, tob_temp_transmit_3 bits 12-23, playing the settle/rise for that player only).
 - Live (01:58 EST 1 Dec, cache rebuilt): deploy178 (2a1a31ab practice settings per player in varbits on varp.tob_practice; party leader's Prepot/Restart room cover the party; tomato solo only; members follow the leader into rooms; + 0adc5606 room-end timer wording). Next is deploy179.
+- Lesson (4 Dec): incremental cache builds keyed each unit on its files only, so ids a branch renumbered (room/lobby's
+  models) stayed in the cache under main's ids, and UK and the PC showed another branch's lobby for days. buildCache
+  now drops the incremental state whenever any gamevals.toml, pack Kotlin or or-cache code changes
+  (.data/cache/incremental_inputs.sha256), and UK's kept cache is versioned in deploy/uk/Dockerfile (bump it to force
+  a from-scratch build). Never build another branch into a cache that serves main.
+- Live (21:18 EST 4 Dec, cache repacked in full): deploy179 = main 104861d9 + 749266d3, every tracked file checked
+  against main by md5 (681 replaced); the five deleted ToB drop tables are in .data/_to_delete/d179. Next is deploy180.
 - Lesson: a cache build that failed to pack new varbits (server-only varp) marked them done in .data/cache/incremental_*; deleting those state files makes the next buildCache pack everything again.
 - UK world (uk.osrstob.com, 81.0.247.178): deploy/uk/ (README has the owner's SSH steps). Runs the public export (no bot code), tob-bots off, dev-mode false. A release purges cache-uk.osrstob.com.
 - Owner 30 Nov 10:51: where his 2D sim and the raid recordings disagree on crabs, follow the recordings (our rules already do).
