@@ -282,7 +282,7 @@ object SoloRespawn {
         setups[player] = player.worn.objs.toList() to player.inv.objs.toList()
     }
 
-    /** [access]'s player dies with the party fighting on: the death, then they're back on their feet, watching from the barrier. */
+    /** [access]'s player dies with the party fighting on: the death, then they wait out the room in its spectating area. */
     suspend fun fall(access: ProtectedAccess, room: SoloRoom) {
         with(access) {
             stopAction()
@@ -303,7 +303,7 @@ object SoloRespawn {
             }
             player.rebuildAppearance()
             room.fall(player)
-            mes("You died. You watch the rest of ${room.id.label} from the barrier, and rejoin your party if they clear it.")
+            mes("You died. You watch the rest of ${room.id.label} from the side, and rejoin your party if they clear it.")
             for (q in (listOf(room.owner) + room.helpers).distinct()) if (q !== player && q.isSlotAssigned && room.contains(q.coords)) q.mes("${player.displayName} has died.")
         }
     }

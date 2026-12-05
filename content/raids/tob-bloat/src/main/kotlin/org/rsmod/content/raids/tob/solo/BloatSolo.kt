@@ -20,6 +20,7 @@ import org.rsmod.map.CoordGrid
 class BloatSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: CoordGrid, copyBase: CoordGrid) :
     SoloRoom(TobRoom.BLOAT, owner, session, d, origin, copyBase) {
     override val entry = CoordGrid(3305, 4447, 0)
+    override val deadSpots = listOf(CoordGrid(3295, 4459, 0), CoordGrid(3296, 4459, 0), CoordGrid(3295, 4436, 0), CoordGrid(3296, 4436, 0))
     override val chest = CoordGrid(3308, 4449, 0) to LocAngle.West
 
     override fun inArena(c: CoordGrid): Boolean = BloatRules.inRoom(c.x - BASE_X, c.z - BASE_Y) && !BloatRules.inTank(c.x - BASE_X, c.z - BASE_Y)

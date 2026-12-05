@@ -89,26 +89,29 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     fun party(): List<Player> =
         (listOf(owner) + helpers).filter { it.isSlotAssigned && it !in fallen && standing(it) && contains(it.coords) && inArena(real(it.coords)) }
 
-    /** Party members who died while others fought on: unseen at the barrier until the room is done or it wipes. */
+    /** Party members who died while others fought on: in the room's spectating area until it's done, wipes or resets. */
     val fallen = LinkedHashSet<Player>()
+
+    /** Where the dead wait out the room (real tiles), as the raid recordings show them put. */
+    open val deadSpots: List<CoordGrid>
+        get() = listOf(entry)
 
     /** Whether anyone in the party besides [p] (bots aside) is still up in here: if not, [p] dying wipes the room. */
     fun othersStanding(p: Player): Boolean =
         (listOf(owner) + helpers).any { it !== p && it.isSlotAssigned && it !in fallen && d.raids.bots?.isBot(it) != true && contains(it.coords) && it.hitpoints > 0 }
 
-    /** [p] died with others still up: they watch the rest of the room unseen from the barrier (a wipe is everyone down). */
+    /** [p] died with others still up: they watch the rest of the room from its spectating area, out of reach. */
     fun fall(p: Player) {
         fallen += p
         if (p !in watchers) watchers += p
-        d.playerRepo.hide(p)
-        jump(p, at(entry))
+        jump(p, at(deadSpots.random()))
     }
 
-    /** Everyone down is back up and seen again (the room done, or starting over). */
+    /** The dead come out of the spectating area (the room done, or starting over). */
     fun raiseFallen() {
         for (p in fallen) {
             watchers -= p
-            if (p.isSlotAssigned) d.playerRepo.reveal(p)
+            if (p.isSlotAssigned && contains(p.coords)) jump(p, at(entry))
         }
         fallen.clear()
     }

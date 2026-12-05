@@ -33,6 +33,7 @@ import kotlin.math.min
 class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: CoordGrid, copyBase: CoordGrid) :
     SoloRoom(TobRoom.MAIDEN, owner, session, d, origin, copyBase) {
     override val entry = CoordGrid(3186, 4446, 0)
+    override val deadSpots = listOf(CoordGrid(3166, 4460, 0), CoordGrid(3167, 4460, 0), CoordGrid(3166, 4433, 0), CoordGrid(3167, 4433, 0))
     override val chest = CoordGrid(3188, 4448, 0) to LocAngle.West
 
     override fun inArena(c: CoordGrid): Boolean = c.x in 3160..3184 && c.z in 4435..4458
