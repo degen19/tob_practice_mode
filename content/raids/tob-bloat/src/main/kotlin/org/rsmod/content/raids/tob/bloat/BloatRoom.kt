@@ -105,10 +105,11 @@ class BloatRoom(
     /**
      * Whom his flies go for, fitted tick for tick to the owner's ToB Recorder run (5 Dec, 350 walking and running ticks,
      * 13 off): sight either way between you and the tile of his 5x5 nearest you, seen past the tank's four corner tiles
-     * (they stop walking, not his sight) - and nobody under him: a player inside his footprint gets none.
+     * (they stop walking, not his sight). A player under him is always hit (the owner; no swarm flies, the recording
+     * shows the hits with no projectile).
      */
     fun fliesSee(bx: Int, by: Int, px: Int, py: Int): Boolean {
-        if (px in bx until bx + BLOAT_SIZE && py in by until by + BLOAT_SIZE) return false
+        if (under(bx, by, px, py)) return true
         val from = tile(px.coerceIn(bx, bx + BLOAT_SIZE - 1), py.coerceIn(by, by + BLOAT_SIZE - 1))
         val to = tile(px, py)
         val corners = TANK_CORNERS.map { (x, y) -> tile(x, y) }.filter { collision[it.x, it.z, it.level] and CollisionFlag.LOC_PROJ_BLOCKER != 0 }
@@ -119,6 +120,8 @@ class BloatRoom(
             for (c in corners) collision.add(c.x, c.z, c.level, CollisionFlag.LOC_PROJ_BLOCKER)
         }
     }
+
+    private fun under(bx: Int, by: Int, px: Int, py: Int) = px in bx until bx + BLOAT_SIZE && py in by until by + BLOAT_SIZE
 
     /** Teammate bots in this room. */
     val bots = ArrayList<RoomBot>()
@@ -380,20 +383,20 @@ class BloatRoom(
             for (p in inSight.keys.toList()) {
                 val (px, py) = local(p.coords)
                 logger.info { "bloat flies t$t on ${p.username} at $px,$py from B$bx,$by (sight ${inSight[p]} ticks)" }
-                fly(p, fliesFrom(npc.coords, p.coords), FLY_TICKS)
+                fly(p, fliesFrom(npc.coords, p.coords), FLY_TICKS, swarm = !under(bx, by, px, py))
                 worldQueues?.add(FLY_TICKS + 1) { passFlies(p, lastInside) }
             }
         }
     }
 
     /** A swarm from [from] onto [p], hitting [ticks] later. */
-    private fun fly(p: Player, from: CoordGrid, ticks: Int) {
+    private fun fly(p: Player, from: CoordGrid, ticks: Int, swarm: Boolean = true) {
         // Normal: 10-20 (the raid recordings: 1,600 hits on Protect from Missiles land 7-15, 9 and 12 twice as often -
         // 3/4 of 10-20 rounded down)
         val roll = if (entry) random.of(1, ENTRY_MAX_FLIES) else random.of(BloatRules.MIN_FLIES, BloatRules.MAX_FLIES)
         val dmg = if (p.overheadIcon == Constants.overhead_protect_from_missiles) roll * 3 / 4 else roll
         // the swarm drifts across the floor upright from his side facing you, sent from that tile (recordings)
-        worldRepo.projAnim(
+        if (swarm) worldRepo.projAnim(
             org.rsmod.game.proj.ProjAnim(FLIES_PROJ.asRSCM(RSCMType.SPOTANIM), 0, 0, 0, ticks * 30, 0, FLIES_START_OFFSET, 0, -(p.slotId + 1), from, p.coords),
         )
         p.spotanim(FLIES_SPOT, delay = ticks * 30)
