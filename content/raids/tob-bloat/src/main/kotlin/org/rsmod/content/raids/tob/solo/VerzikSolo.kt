@@ -1,5 +1,6 @@
 package org.rsmod.content.raids.tob.solo
 
+import org.rsmod.content.raids.tob.stunInPlace
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import org.rsmod.api.instances.InstanceSession
@@ -737,7 +738,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         hurt(p, rand(0, if (under) STOMP_MAX else BOUNCE_MAX), source = v, delay = 1, overhit = true, recoil = false)
         knock(v, p, BOUNCE_TILES, slide = true)
         p.spotanim("spotanim.stunned_thieving")
-        p.delay = p.currentMapClock + STUN
+        p.stunInPlace(STUN)
         later(BOUNCE_LANDED + 1) { p.takeIf { it in party() }?.anim("seq.human_stunned") }
     }
 
@@ -856,13 +857,14 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             }
             bloodHeals = 0
         }
-        val now = t - 2
+        val now = t
         if (redHeals.none { it.first <= now }) return
         val v = verzik ?: return redHeals.clear()
         if (phase != 2 || dead >= 0) return redHeals.clear()
         if (v.hitpoints <= 1) p2Killed = true
         for ((_, r) in redHeals.filter { it.first <= now }) {
-            if (!r.isSlotAssigned || r.hitpoints <= 0) continue
+            // the red is gone two ticks after its pop, so its heal can't wait on it still being there
+            if (r.hitpoints <= 0) continue
             healNpcLate(v, r.hitpoints)
             r.hitpoints = 0
         }

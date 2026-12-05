@@ -9,6 +9,7 @@ import org.rsmod.annotations.InternalApi
 import org.rsmod.api.config.Constants
 import org.rsmod.api.instances.InstanceSession
 import org.rsmod.api.player.clearInteractionRoute
+import org.rsmod.content.raids.tob.stunInPlace
 import org.rsmod.api.player.hit.modifier.PlayerHitModifier
 import org.rsmod.api.player.hit.queueHit
 import org.rsmod.api.player.output.mes
@@ -335,9 +336,7 @@ class BloatRoom(
             for (p in inside) {
                 if (local(p.coords) !in tiles) continue
                 p.queueHit(npc, 1, HitType.Typeless, random.of(BloatRules.HAND_MIN, BloatRules.HAND_MAX), hitModifier)
-                p.delay = p.currentMapClock + BloatRules.HAND_STUN
-                // a delay only blocks new clicks: an attack on him would keep walking them after him
-                p.clearInteractionRoute()
+                p.stunInPlace(BloatRules.HAND_STUN)
                 p.spotanim(STUN_SPOT)
             }
         }
