@@ -238,10 +238,13 @@ constructor(
         }
         onOpNpc2(VYREWATCH) { returnToLobby(player, this) }
         // Talk-to from where you stand once she's in range (10 tiles), not walked up to her (the main game)
-        onApNpc1("npc.verzik_initial") { (raids.around(player) as? VerzikSolo)?.begin(this) }
-        onOpNpc2("npc.verzik_initial") { returnToLobby(player, this) }
+        // her seated self is a multi-npc: a click comes in as whichever form the client shows, so each form is bound
+        for (seated in VERZIK_SEATED) {
+            onApNpc1(seated) { (raids.around(player) as? VerzikSolo)?.begin(this) }
+            onOpNpc2(seated) { returnToLobby(player, this) }
+            onOpNpc3(seated) { (raids.around(player) as? VerzikSolo)?.begin(this) }
+        }
         onOpLoc2(VERZIK_TREASURE_ENTRY) { returnToLobby(player, this) }
-        onOpNpc3("npc.verzik_initial") { (raids.around(player) as? VerzikSolo)?.begin(this) }
     }
 
     /** `::bloat save <procedure> <role>`: your part of your last Bloat room, saved as a role bots can play; `::bloat procedures` lists them. */
@@ -593,6 +596,7 @@ constructor(
     companion object {
         const val VYREWATCH = "npc.tob_lobby_vyrewatch"
         const val VERZIK_TREASURE_ENTRY = "loc.tob_dungeon_verzik_throne_door_opened"
+        private val VERZIK_SEATED = listOf("npc.verzik_initial", "npc.verzik_initial_base", "npc.verzik_initial_quickstart")
 
         /** NPCs and players in a room drawn from this far (3x the game's 15): the whole room, end to end. */
         const val VIEW_DISTANCE = 45
