@@ -161,8 +161,9 @@
   </div>
 </div>
 <script>
-  // play/ only when server.json names the relay and cache host (it's built from them; an old copy may linger in caches)
-  fetch("server.json").then((r) => r.json()).then((c) => c.browser && c.browser.websocket && c.browser.cache
+  // play/ only when server.json names the relay and cache host (it's built from them; an old copy may linger in caches),
+  // and not while it's on test at an unlisted link (browser.listed false)
+  fetch("server.json").then((r) => r.json()).then((c) => c.browser && c.browser.websocket && c.browser.cache && c.browser.listed !== false
     ? fetch("play/", { method: "HEAD" }) : { ok: false }).then((r) => {
     if (!r.ok) return;
     const play = document.getElementById("play");

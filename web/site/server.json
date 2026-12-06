@@ -7,8 +7,9 @@
     "modulus": "c98668cd877ba6cf22d7ddcb848117f198c1d638e3d7adfb925dbdbaadfe40e6b4cb66877c72deba4be7df211ec0539fa1698793143e78e4e06edd2771a591bf6344dbe518e41f513d3458b9dd0a9b91fb72af895264eab02a72495bb4c2d0a9a7479281b18c2537f56b261559af9f4712aefb830cc4213fd1698fa9b62e7aef"
   },
   "browser": {
-    "websocket": "",
-    "cache": ""
+    "websocket": "wss://play-uk.osrstob.com",
+    "cache": "https://cache-uk.osrstob.com",
+    "listed": false
   },
   "runelite": {
     "version": "1.13.7",
