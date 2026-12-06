@@ -82,3 +82,4 @@ must	content/raids/tob-bloat/pack/src/main/resources/pack/configs/tob_lobby_floo
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	return logger.warn \{ "verzik: no throne in the room" \}\n        showThrone\(false\)	Verzik throne swapped out as the stairs open, no clipping (recordings 14/14, owner 12/5)
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoloRaidScript.kt	onOpLoc1\(VERZIK_TREASURE_ENTRY\) \{ returnToLobby	Treasure room Enter returns to lobby until the room is built (owner 12/5)
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	const val DEATH_B_TICKS = 6	Verzik death bat stays 6 ticks, throne opens as it goes (recordings 14/14, owner 12/5)
+must	web/client/scripts/cache-host.mjs	const NAME = "server-" \+ statSync	Browser cache named per build, so a stored old dat2 is never read with new idx files (owner 12/5 "Failed to decode index: 2")

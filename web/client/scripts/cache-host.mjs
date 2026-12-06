@@ -10,10 +10,13 @@ if (!cacheDir || !existsSync(join(cacheDir, "main_file_cache.dat2"))) {
     console.error("usage: cache-host.mjs <dir with main_file_cache.dat2> [port] [allowed origin]");
     process.exit(1);
 }
-const NAME = "server";
 const REVISION = 242;
 const LISTING_CACHE = "no-store";
 const FILE_CACHE = "public, max-age=0, s-maxage=86400";
+// The cache's name carries its build time: browsers keep a whole dat2 under the name they fetched it as and reuse it
+// without asking again, so a new cache under the old name would be read with the new idx files ("Failed to decode
+// index"). A new name per build makes them fetch it fresh and drop the old one.
+const NAME = "server-" + statSync(join(cacheDir, "main_file_cache.dat2")).mtime.toISOString().replace(/[-:.TZ]/g, "").slice(0, 14);
 const files = new Map(
     readdirSync(cacheDir).filter((f) => f.startsWith("main_file_cache.")).map((f) => [`/${NAME}/${f}`, join(cacheDir, f)]),
 );
