@@ -241,6 +241,15 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val f
         }
         for (bot in wanderers) {
             if (!bot.isSlotAssigned) continue
+            val dx = bot.coords.x - at.x - CENTRE.first
+            val dz = bot.coords.z - at.z - CENTRE.second
+            if (Math.hypot(dx.toDouble(), dz.toDouble()) > BOT_RING + LEASH_SLACK) {
+                val spot = ring(Math.toDegrees(Math.atan2(dx.toDouble(), dz.toDouble())), BOT_RING - 1)
+                val to = at.translate(spot.first, spot.second)
+                if (bots != null) bots.walk(bot, to) else figures.walk(bot, to)
+                if (d.random.of(LEASH_SHOUT_ODDS) == 0) bot.say(LEASH[d.random.of(LEASH.size)])
+                continue
+            }
             if (d.random.of(WANDER_ODDS) == 0) {
                 val spot = ring(d.random.of(360), BOT_RING_MIN + d.random.of(BOT_RING - BOT_RING_MIN + 1))
                 val to = at.translate(spot.first, spot.second)
@@ -249,7 +258,7 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val f
         }
         if (cycle % PUN_EVERY == 0 && wanderers.isNotEmpty()) {
             val bot = wanderers[d.random.of(wanderers.size)]
-            val lines = if (bots != null) PUNS else COMING_SOON
+            val lines = if (d.random.of(LEASH_CHAT_ODDS) == 0) LEASH else if (bots != null) PUNS else COMING_SOON
             if (bot.isSlotAssigned) bot.say(lines[d.random.of(lines.size)])
         }
     }
@@ -462,6 +471,9 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val f
         const val BOT_RING = 7
         const val BOT_RING_MIN = 4
         const val WANDER_ODDS = 12
+        const val LEASH_SLACK = 0.5
+        const val LEASH_SHOUT_ODDS = 3
+        const val LEASH_CHAT_ODDS = 3
         const val PUN_EVERY = 25
         const val POTATO_CHECK = 10
         const val POTATO = "obj.rotten_potato"
@@ -656,6 +668,21 @@ constructor(private val d: SoloDeps, private val raids: SoloRaids, private val f
                 "Five-man scale? I can barely handle a duo.",
                 "I came for the theatre. Nobody warned me about the blood.",
                 "My scythe's so sharp it cut my raid time.",
+            )
+
+        /** Kept inside Mr. Mordaut's circle until their release, and none too happy about it. */
+        val LEASH =
+            listOf(
+                "Let me out!",
+                "Let me at 'em!",
+                "Hold me back, bro.",
+                "Hold me back before I solo Verzik.",
+                "Who put this leash on me?",
+                "Mr. Mordaut, just unclip me. Five minutes.",
+                "I can see Maiden from here. Let me at her!",
+                "One step past this line and I'm raiding.",
+                "Somebody hold my scythe.",
+                "This circle can't hold me forever.",
             )
 
         /** What they say on a world without bot teammates yet (the UK): their own release is coming. */
