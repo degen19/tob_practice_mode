@@ -106,6 +106,8 @@
         <p>Nothing to install, it loads straight into the game. Uses its own plugins, which may not match RuneLite
           1:1.</p>
         <a class="stone off" id="play" aria-disabled="true">Coming soon</a>
+        <p class="small">Beta: the browser client doesn't have full parity with the launcher client yet. Work is being
+          done to bring it in line, so both versions behave the same and play together.</p>
       </div>
       <div class="well">
         <h2>Launcher</h2>
@@ -170,7 +172,7 @@
     play.href = "play/";
     play.className = "stone";
     play.removeAttribute("aria-disabled");
-    play.textContent = "Play in browser";
+    play.textContent = "Play (Beta)";
   }).catch(() => {});
 
   // The launcher button downloads the installer for the visitor's system straight from the release server.json names.

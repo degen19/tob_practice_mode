@@ -8,8 +8,7 @@
   },
   "browser": {
     "websocket": "wss://play-uk.osrstob.com",
-    "cache": "https://cache-uk.osrstob.com",
-    "listed": false
+    "cache": "https://cache-uk.osrstob.com"
   },
   "runelite": {
     "version": "1.13.7",
