@@ -85,8 +85,9 @@ $reason"; then
         if $compose logs --since "$started" game 2>/dev/null | grep -q "Server ready in"; then break; fi
         sleep 5
     done
-    $compose logs --since "$started" game | grep -m1 "Modulus for server.json" || true
-    $compose logs --since "$started" game | grep -m1 "Server ready in" || {
+    boot=$($compose logs --since "$started" game 2>&1 || true)
+    grep -m1 "Modulus for server.json" <<<"$boot" || true
+    grep -m1 "Server ready in" <<<"$boot" || {
         echo "The server didn't report ready in 5 minutes: $compose logs game" >&2
         $compose logs --since "$started" --tail 80 game >&2
         exit 1
