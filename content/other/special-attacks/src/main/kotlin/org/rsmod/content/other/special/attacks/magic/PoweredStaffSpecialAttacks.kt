@@ -70,6 +70,7 @@ constructor(
             anim("seq.human_eye_of_ayak_special")
             spotanim("spotanim.vfx_ayak_player_special_spotanim")
             target.spotanim("spotanim.vfx_ayak_impact_special_spotanim", height = IMPACT_HEIGHT)
+            manager.soundArea(target, SOUL_REND_IMPACT_SOUND, delay = SOUL_REND_FLIGHT, radius = SOUND_RADIUS)
 
             val accurate = manager.rollStaffAccuracy(this, target, attack.style, multiplier = 2.0)
             val damage =
@@ -107,6 +108,7 @@ constructor(
             objCharges.setValue(player.worn, Wearpos.RightHand.slot, ETHER_VAROBJ, ether - 1)
 
             anim("seq.human_special_accursed")
+            soundSynth(CONDEMN_CAST_SOUND)
             val proj =
                 manager.spawnProjectile(
                     this,
@@ -126,6 +128,9 @@ constructor(
                 }
             if (accurate) {
                 drain(target)
+                manager.soundArea(target, MAGIC_IMPACT_SOUND, delay = clientDelay, radius = SOUND_RADIUS)
+            } else {
+                manager.soundArea(target, SPELL_FAIL_SOUND, delay = clientDelay, radius = SOUND_RADIUS)
             }
             manager.giveCombatXp(this, target, attack, damage)
             manager.queueMagicHit(this, target, damage, clientDelay, serverDelay)
@@ -201,6 +206,7 @@ constructor(
             val boosts = 1 + if (buffed) 1 else 0
             anim("seq.tfa_human_zorya_tome_special_attack")
             spotanim("spotanim.vfx_zorya_tome_spec_spotanim")
+            soundSynth(ZORYA_SPEC_SOUND)
             val proj = manager.spawnProjectile(this, target, "spotanim.vfx_zorya_tome_special_proj", "projanim.zoryas_tome")
             val (serverDelay, clientDelay) = proj.durations
             val accurate =
@@ -214,7 +220,10 @@ constructor(
                 }
             if (accurate) {
                 target.spotanim("spotanim.vfx_zorya_tome_special_impact", delay = clientDelay)
+                manager.soundArea(target, MAGIC_IMPACT_SOUND, delay = clientDelay, radius = SOUND_RADIUS)
                 ZoryasFlow.add(player)
+            } else {
+                manager.soundArea(target, SPELL_FAIL_SOUND, delay = clientDelay, radius = SOUND_RADIUS)
             }
             manager.giveCombatXp(this, target, attack, damage)
             manager.queueMagicHit(this, target, damage, clientDelay, serverDelay)
@@ -240,5 +249,11 @@ constructor(
         const val PULSATE_MAX = 150
         const val PULSATE_CAST_SOUND = "synth.shadow_cast"
         const val PULSATE_IMPACT_SOUND = "synth.contact_darkness_impact"
+        const val CONDEMN_CAST_SOUND = "synth.shadow_cast"
+        const val MAGIC_IMPACT_SOUND = "synth.contact_darkness_impact"
+        const val SPELL_FAIL_SOUND = "synth.spellfail"
+        const val SOUL_REND_IMPACT_SOUND = "synth.delve_boss_eye_of_ayak_impact_01"
+        const val ZORYA_SPEC_SOUND = "synth.tfa_zaryas_tome_book_special_attack_projectile_01"
+        const val SOUND_RADIUS = 10
     }
 }

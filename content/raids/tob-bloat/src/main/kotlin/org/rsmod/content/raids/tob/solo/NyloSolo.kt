@@ -1,20 +1,20 @@
 package org.rsmod.content.raids.tob.solo
 
+import kotlin.math.abs
+import kotlin.math.max
 import org.rsmod.api.instances.InstanceSession
 import org.rsmod.api.npc.showHealth
 import org.rsmod.api.player.PracticeSettings
 import org.rsmod.api.player.clearInteractionRoute
+import org.rsmod.api.player.output.soundSynth
+import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.hit.Hit
 import org.rsmod.game.hit.HitType
 import org.rsmod.game.loc.LocAngle
 import org.rsmod.game.loc.LocInfo
-import org.rsmod.game.loc.LocShape
-import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.map.CoordGrid
-import kotlin.math.abs
-import kotlin.math.max
 
 /**
  * The Nylocas, solo: the 31 waves (Blert's table - lanes, sizes, styles, aggros and flickers, and which pillar each
@@ -80,6 +80,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         var overkilled = false
         var exploding = -1
         val nulledBy = HashSet<Player>()
+
         /** Damage on its way (queued at, amount): a hit that never lands (its queue cleared) drops out after a while. */
         val inbound = ArrayList<IntArray>()
 
@@ -123,6 +124,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
     /** The tomato's Boss spawn: Vasilias comes [PRACTICE_BOSS_CYCLES_SAVED] cycles sooner than after a real cleanup. */
     private var quickBoss = false
+
     /** The tick wave 1 spawned (-1 before): the dev replay mode lines Blert's room up with it. */
     var wave1At = -1
         private set
@@ -216,6 +218,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         if (wrong && n.nulledBy.add(p)) nulls++
         if (p !in n.nulledBy) return hit.damage.also { overkill(n, it) }
         npc.spotanim(SHIELDED)
+        p.soundSynth(DEFLECT_SOUND)
         return 0
     }
 
@@ -262,7 +265,6 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         'R' -> HitType.Ranged
         else -> HitType.Magic
     }
-
 
     private fun prayerFor(s: Char): String = when (s) {
         'M' -> "melee"
@@ -479,6 +481,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
                 npc.routeDestination.clear()
                 npc.anim(NyloLooks.detonateSeq(n.style))
                 gfx(NyloLooks.detonateGfx(n.style), here)
+                sound(DETONATE_SIZZLE_SOUND, here, NYLO_SOUND_RADIUS)
                 val max = if (n.big) BIG_BOOM else SMALL_BOOM
                 for (q in party) if (inBoom(real(q.coords), here, n.big)) hurt(q, rand(0, max), source = npc).also { if (FATE_TRACE) println("nyloboom ${q.username} t$t w${n.wave} $it") }
             }
@@ -575,6 +578,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             npc.faceSquare(at(pillar.x, pillar.y), 3, 3)
             npc.anim(attackSeq(n.style, true))
             pillar.hp -= PILLAR_BITE
+            sound(PILLAR_HIT_SOUND, CoordGrid(pillar.cx, pillar.cy, 0), PILLAR_HIT_SOUND_RADIUS)
         }
     }
 
@@ -762,6 +766,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             pl.npc = null
             if (!pl.shaking) swapPillar(pl, PILLAR_COLLAPSING)
             pl.loc?.let { d.worldRepo.locAnim(it, "seq.nylocas_pillar_collapse") }
+            sound(PILLAR_COLLAPSE_SOUND, CoordGrid(pl.cx, pl.cy, 0), SOUND_RADIUS)
             later(PILLAR_COLLAPSE_TICKS) { swapPillar(pl, PILLAR_DEAD) }
             for (q in party()) hurt(q, rand(PILLAR_FALL_MIN, PILLAR_FALL_MAX))
             mes("A pillar collapses!")
@@ -852,8 +857,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val dist = reach(p)
         if (!frozen(b)) {
             // with them under him he steps off, unless their last click is a red one (the owner)
-            if (dist == 0) { if (!redClicking(p)) b.walk(at(stepOff(here, pc, BOSS_SIZE))) }
-            else if (bossStyle == 'M' && dist > 1) b.walk(at(stepToward(here, pc, BOSS_SIZE)))
+            if (dist == 0) { if (!redClicking(p)) b.walk(at(stepOff(here, pc, BOSS_SIZE))) } else if (bossStyle == 'M' && dist > 1) b.walk(at(stepToward(here, pc, BOSS_SIZE)))
         }
         if (t != bossNext) return
         if (dist == 0 || (bossStyle == 'M' && dist != 1)) {
@@ -1025,6 +1029,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val CAP_WAVE = 20
         const val CAP_EARLY = 12
         const val CAP_LATE = 24
+
         /** A normal-mode nylocas's hitpoints by party size, one to five (Blert's base hitpoints). */
         val SMALL_HP = intArrayOf(8, 8, 8, 9, 11)
         const val ENTRY_SMALL_HP = 2
@@ -1036,6 +1041,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val PENDING_TICKS = 6
         val HIT_TRACE = System.getenv("TOB_HIT_TRACE") != null
         val FATE_TRACE = System.getenv("TOB_TRIO_TRACE") != null
+
         /** A big starts to blow up at 52 like every nylocas (Blert's guide) and is gone, its splits out, 3 later (Blert: 40 of 40 expired bigs leave at 55; smalls at 52). */
         const val BIG_LIFE = 52
         const val BIG_BOOM_TICKS = 3
@@ -1054,6 +1060,13 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val NYLO_ACCURACY = 0.6
         const val AGGRO_RANGE = 2
         const val SHIELDED = "spotanim.tob_nylocas_shielded"
+        const val DEFLECT_SOUND = "synth.spellfail"
+        const val DETONATE_SIZZLE_SOUND = "synth.tob_nylocas_deathdetonate_sizzle"
+        const val PILLAR_HIT_SOUND = "synth.tob_pillar_hit"
+        const val PILLAR_COLLAPSE_SOUND = "synth.tob_pillar_collapse"
+        const val NYLO_SOUND_RADIUS = 5
+        const val PILLAR_HIT_SOUND_RADIUS = 8
+        const val SOUND_RADIUS = 15
         const val FLICK_1 = 5
         const val FLICK_2 = 7
         const val FLICK_3 = 26
@@ -1065,6 +1078,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val PILLAR_COLLAPSING = "loc.tob_nylocas_support_collapsing"
         const val PILLAR_DEAD = "loc.tob_nylocas_support_dead"
         const val PILLAR_COLLAPSE_TICKS = 4
+
         /** The cache's pillar hitpoints (normal, Entry); how they scale with the party isn't known yet. */
         const val PILLAR_HP = 130
         const val PILLAR_HP_PER_MISSING = 50
@@ -1100,6 +1114,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val FLOOR_NARROW_X = 3292..3299
         val FLOOR_NARROW_Z = 4243..4254
         const val ENTRY_PILLAR_HP = 155
+
         /**
          * One hitpoint a bite at every size: the tob-recorder's solo pillars (330 hp, 16,371 bites over 618 windows) lose
          * 0.976 a bite with a spread of 0.07 a bite (an even 0-2 roll would spread 0.67). tools/nylo-sim/pillar/perbite.py.

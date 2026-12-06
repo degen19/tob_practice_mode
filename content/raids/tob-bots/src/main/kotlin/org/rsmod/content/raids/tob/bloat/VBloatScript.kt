@@ -1,12 +1,13 @@
 package org.rsmod.content.raids.tob.bloat
 
-import org.rsmod.content.raids.tob.solo.TobBotsSwitch
-import org.rsmod.api.player.clearInteractionRoute
-import org.rsmod.api.player.PracticeSettings
 import com.github.michaelbull.logging.InlineLogger
+import dev.openrune.rscm.RSCM.asRSCM
+import dev.openrune.rscm.RSCMType
 import dev.openrune.types.MoveRestrict
+import dev.openrune.util.Wearpos
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
+import org.rsmod.api.death.PlayerDeathOverrideHook
 import org.rsmod.api.game.process.GameLifecycle
 import org.rsmod.api.instances.DEFAULT_EMPTY_INSTANCE_RECLAIM_TICKS
 import org.rsmod.api.instances.DEFAULT_INSTANCE_GRACE_TICKS
@@ -14,35 +15,31 @@ import org.rsmod.api.instances.InstanceAccess
 import org.rsmod.api.instances.InstanceArea
 import org.rsmod.api.instances.InstanceManager
 import org.rsmod.api.instances.InstanceSpec
-import org.rsmod.api.death.PlayerDeathOverrideHook
 import org.rsmod.api.npc.hit.NpcHitLandHook
+import org.rsmod.api.player.clearInteractionRoute
 import org.rsmod.api.player.hit.modifier.PlayerHitModifier
 import org.rsmod.api.player.hook.TeleportType
 import org.rsmod.api.player.output.mes
-import org.rsmod.api.player.stat.hitpoints
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.protect.ProtectedAccessLauncher
-import org.rsmod.api.config.constants
+import org.rsmod.api.player.stat.hitpoints
 import org.rsmod.api.random.GameRandom
 import org.rsmod.api.repo.loc.LocRepository
 import org.rsmod.api.repo.npc.NpcRepository
-import org.rsmod.game.loc.LocAngle
-import org.rsmod.game.loc.LocShape
 import org.rsmod.api.repo.world.WorldRepository
 import org.rsmod.api.script.onCommand
 import org.rsmod.api.script.onEvent
-import dev.openrune.rscm.RSCM.asRSCM
-import dev.openrune.rscm.RSCMType
-import dev.openrune.util.Wearpos
-import org.rsmod.game.movement.MoveSpeed
+import org.rsmod.content.raids.tob.bloat.maiden.MaidenRooms
+import org.rsmod.content.raids.tob.solo.TobBotsSwitch
 import org.rsmod.game.MapClock
 import org.rsmod.game.cheat.Cheat
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
-import org.rsmod.game.inv.InvObj
 import org.rsmod.game.entity.PlayerList
-import org.rsmod.content.raids.tob.bloat.maiden.MaidenRooms
 import org.rsmod.game.hit.Hit
+import org.rsmod.game.inv.InvObj
+import org.rsmod.game.loc.LocAngle
+import org.rsmod.game.loc.LocShape
 import org.rsmod.map.CoordGrid
 import org.rsmod.plugin.module.PluginModule
 import org.rsmod.plugin.scripts.PluginScript
@@ -293,17 +290,16 @@ constructor(
         val dz = barrier.z - player.coords.z
         if (dx == 0 && dz == 0) return
         // the other rooms' barriers run east-west (you pass them going north or south)
-        val (dest, dir) =
+        val dest =
             if (dx != 0) {
                 val step = if (dx > 0) 1 else -1
-                CoordGrid(barrier.x + step, player.coords.z, player.coords.level) to (if (step > 0) constants.em_face_east else constants.em_face_west)
+                CoordGrid(barrier.x + step, player.coords.z, player.coords.level)
             } else {
                 val step = if (dz > 0) 1 else -1
-                CoordGrid(player.coords.x, barrier.z + step, player.coords.level) to (if (step > 0) constants.em_face_north else constants.em_face_south)
+                CoordGrid(player.coords.x, barrier.z + step, player.coords.level)
             }
         player.clearInteractionRoute()
-        anim(WALK_SEQ)
-        exactMove(player.coords, dest, delay1 = 0, delay2 = BARRIER_CYCLES, dir = dir, teleportType = TeleportType.Exempt)
+        teleport(dest, TeleportType.Exempt)
         delay(BARRIER_TICKS)
     }
 
@@ -384,8 +380,6 @@ constructor(
         const val INSTANCE_KEY = "tob_bloat_practice"
         const val BLOAT_NPC = "npc.tob_bloat"
         const val BARRIER = "loc.tob_arena_barrier"
-        const val WALK_SEQ = "seq.human_walk_f"
-        const val BARRIER_CYCLES = 60
         const val BARRIER_TICKS = 2
         val BARRIER_ID by lazy { BARRIER.asRSCM(RSCMType.LOC) }
         const val SELF_TEST = "selftest"

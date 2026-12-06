@@ -19,12 +19,10 @@ import org.rsmod.game.entity.PlayerList
  */
 class SoulflameHornSpecialAttack @Inject constructor(private val players: PlayerList) : SpecialAttackMap {
     override fun SpecialAttackRepository.register(manager: SpecialAttackManager) {
-        registerInstant("obj.soulflame_horn", ::entice)
+        registerInstant("obj.soulflame_horn") { blow(manager) }
     }
 
-    private fun entice(access: ProtectedAccess): Boolean = access.blow()
-
-    private fun ProtectedAccess.blow(): Boolean {
+    private fun ProtectedAccess.blow(manager: SpecialAttackManager): Boolean {
         val energy = player.vars[ENERGY]
         val affordable = energy / COST_EACH
         val near =
@@ -38,7 +36,7 @@ class SoulflameHornSpecialAttack @Inject constructor(private val players: Player
         VarPlayerIntMapSetter.set(player, ENERGY, energy - COST_EACH * near.size)
         anim("seq.soulflame_horn_blow_01")
         spotanim("spotanim.vfx_soulflame_horn_spotanim01", slot = constants.spotanim_slot_combat)
-        soundSynth("synth.yama_soulflame_horn_fire_01")
+        manager.soundArea(player, HORN_SOUND, radius = HORN_SOUND_RADIUS)
         val until = player.currentMapClock + BUFF_CYCLES
         HornBuff.give(player, until)
         for (p in near) {
@@ -62,5 +60,7 @@ class SoulflameHornSpecialAttack @Inject constructor(private val players: Player
         const val RADIUS = 3
         const val MAX_PLAYERS = 3
         const val BUFF_CYCLES = 10
+        const val HORN_SOUND = "synth.yama_soulflame_horn_fire_01"
+        const val HORN_SOUND_RADIUS = 5
     }
 }
