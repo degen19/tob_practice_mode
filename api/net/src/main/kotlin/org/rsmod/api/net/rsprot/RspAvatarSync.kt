@@ -76,7 +76,7 @@ class RspAvatarSync(private val infos: Infos) {
         // Telejumps always transmit their temp move speed; it is what tells the client to snap
         // instead of interpolating, and `cachedMoveSpeed` is already `Stationary` until the
         // player moves for the first time.
-        if ((moveSpeed != cachedMoveSpeed || pendingTelejump) && coords != knownCoords) {
+        if ((moveSpeed != cachedMoveSpeed || pendingTelejump || pendingTeleport) && coords != knownCoords) {
             val extendedInfo = playerInfo.avatar.extendedInfo
             extendedInfo.setTempMoveSpeed(moveSpeed.steps)
         }

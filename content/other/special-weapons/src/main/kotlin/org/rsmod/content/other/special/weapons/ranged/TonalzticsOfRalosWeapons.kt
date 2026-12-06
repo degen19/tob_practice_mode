@@ -51,6 +51,7 @@ class TonalzticsOfRalosWeapons : WeaponMap {
             if (charged) {
                 spotanim(CHARGED_LAUNCH, height = 0, slot = constants.spotanim_slot_combat)
             }
+            soundSynth(THROW_SOUND)
             val glaives = if (charged) GLAIVE_TRAVELS else GLAIVE_TRAVELS.take(1)
             var totalDamage = 0
             for (travel in glaives) {
@@ -74,6 +75,7 @@ class TonalzticsOfRalosWeapons : WeaponMap {
 
     private companion object {
         const val THROW_MAX_HIT = 0.75
+        const val THROW_SOUND = "synth.throwingaxe"
         const val CHARGED_THROW = "seq.human_glaive_ralos01_charged_throw"
         const val UNCHARGED_THROW = "seq.human_glaive_ralos01_uncharged_throw"
         const val CHARGED_LAUNCH = "spotanim.vfx_glaive_charged_regular"

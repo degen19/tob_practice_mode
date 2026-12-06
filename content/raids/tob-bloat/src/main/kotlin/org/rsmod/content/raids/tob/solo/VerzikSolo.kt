@@ -1,20 +1,22 @@
 package org.rsmod.content.raids.tob.solo
 
-import org.rsmod.content.raids.tob.GreenBallHits
-import org.rsmod.content.raids.tob.stunInPlace
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.sign
 import org.rsmod.api.instances.InstanceSession
-import org.rsmod.api.invtx.invAdd
 import org.rsmod.api.player.PracticeSettings
+import org.rsmod.api.player.dialogue.mesanims
 import org.rsmod.api.player.hook.TeleportType
 import org.rsmod.api.player.output.mes
-import org.rsmod.api.player.dialogue.mesanims
 import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.player.stat.baseHitpointsLvl
 import org.rsmod.api.player.stat.hitpoints
 import org.rsmod.api.player.ui.ifCloseModal
-import org.rsmod.api.player.stat.baseHitpointsLvl
 import org.rsmod.api.player.vars.boolVarBit
+import org.rsmod.content.raids.tob.GreenBallHits
+import org.rsmod.content.raids.tob.stunInPlace
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.util.PathingEntityCommon
@@ -25,9 +27,6 @@ import org.rsmod.game.loc.LocInfo
 import org.rsmod.game.loc.LocShape
 import org.rsmod.game.proj.ProjAnim
 import org.rsmod.map.CoordGrid
-import kotlin.math.abs
-import kotlin.math.max
-import kotlin.math.sign
 
 /**
  * Verzik Vitur, solo (P1 1500 hitpoints, P2 and P3 2625 each), every phase and the transitions between them.
@@ -121,6 +120,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private var enraged = false
     private var tornado: Npc? = null
     private var tornadoAt = -1
+
     /** Her yellows: a tile for each player, each protecting one player. */
     private var yellows: List<CoordGrid> = emptyList()
     private var orbAt = -1
@@ -267,7 +267,6 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         }
     }
 
-
     override fun owns(npc: Npc): Boolean = super.owns(npc)
 
     override fun floor(npc: Npc): Int? =
@@ -372,7 +371,6 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         'R' -> HitType.Ranged
         else -> HitType.Magic
     }
-
 
     override fun step() {
         val v = verzik ?: return
@@ -1171,7 +1169,10 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
                 val safe = HashSet<Player>()
                 for (q in party()) if (free.remove(real(q.coords))) safe += q
                 yellowSafe = safe
-                for (q in party()) if (q !in safe) hurt(q, rand(YELLOW_MIN, YELLOW_MAX), source = v, delay = 1, overhit = true)
+                for (q in party()) if (q !in safe) {
+                    hurt(q, rand(YELLOW_MIN, YELLOW_MAX), source = v, delay = 1, overhit = true)
+                    sound(YELLOW_BLAST_SOUND, real(q.coords), SOUND_RADIUS, delay = YELLOW_BLAST_SOUND_DELAY)
+                }
             }
             if (left <= 0) {
                 for (q in yellowSafe) if (q in party()) {
@@ -1323,6 +1324,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (dead >= 0 || phase != 3 || webs.any { real(it.npc.coords) == tile }) return
         val n = spawn(WEB, tile, WEB_HP)
         val w = Web(n, t, loc(WEB_LOOK, tile, shape = LocShape.CentrepieceStraight))
+        sound(WEB_SPAWN_SOUND, tile, WEB_SOUND_RADIUS)
         // a web never blocks the way: the loc's own collision comes straight off (the raid recordings: no web changes
         // its tile's collision, 1,581 of 1,581) - you walk through them, only the one that lands on you holds you
         at(tile).let { d.collision.remove(it.x, it.z, it.level, org.rsmod.routefinder.flag.CollisionFlag.LOC) }
@@ -1370,6 +1372,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
                     if (!gone && held.isSlotAssigned && contains(held.coords)) {
                         // not broken in time: it snaps
                         hurt(held, rand(WEB_SNAP_MIN, WEB_SNAP_MAX))
+                        sound(WEB_SNAP_SOUND, real(held.coords), WEB_SOUND_RADIUS)
                         held.mes("The webs grate against your skin as they snap against your ankles.")
                     }
                 }
@@ -1466,6 +1469,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             hurt(p, dmg)
             healNpc(v, dmg * 3)
             v.spotanim("spotanim.verzik_p3_creeper_spot")
+            sound(TORNADO_HIT_SOUND, here, P2_SOUND_RADIUS)
             vanish(tor)
             tornado = null
             tornadoAt = t + TORNADO_BACK
@@ -1832,6 +1836,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val PILLAR_FADE_TICKS = 4
         const val PILLAR_RUBBLE_TICKS = 6
         const val PILLAR_BLOCKER = "loc.invisible_type8_blocking"
+
         // Transition timings from Blert recordings, counted from the tick the room sees the phase die (one after the
         // killing hit lands): P1 sits dead 3 more ticks, her climb-down form lasts 13 and P2 attacks 3 ticks in; P2's
         // body goes the tick after, the P2-to-P3 form lasts 4 and P3 attacks 6 ticks in
@@ -1840,6 +1845,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val P2_FIRST = 3
         const val P2_EVERY = 4
         const val URN_MAX = 44
+
         /**
          * P2 lightning: 0-48 with two or more alive, 11-14 on the last player standing (the owner's sim; one of the few
          * things that scale to a solo). Insulated boots take 40% off either (the wiki: unless it passes through her).
@@ -1924,9 +1930,11 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val SUMMON_TICKS = 12
         const val SHIELD_TICKS = 10
         const val RED_HP = 150
+
         /** Not recorded; scaled from the Maiden crabs (75 a solo on Normal, 16 on Entry). */
         const val ENTRY_RED_HP = 32
         const val BLOOD_MAX = 45
+
         /** Her heal rolls 0-47 and she takes half of it, halved again through Protect from Magic. */
         const val BLOOD_HEAL_MAX = 47
         const val T23_AT = 1
@@ -1939,6 +1947,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         /** Her P2 sounds (the raid recordings: her cast 424 of 424, the bounce 16 of 16, the heal 25 of 25). */
         const val P2_CAST_SOUND = "synth.peak_winch"
         const val P2_SOUND_RADIUS = 10
+
         /** Her P2 reach from her body (the raid recordings: attacks at 9 tiles; 10 assumed). */
         const val P2_RANGE = 10
         const val BOUNCE_CAST_DELAY = 10
@@ -1958,14 +1967,22 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val GREEN_BALL_OUT = 100
         const val GREEN_BALL_SOUND = "synth.bk_explosion"
         const val GREEN_BALL_SOUND_RADIUS = 8
+        const val YELLOW_BLAST_SOUND = "synth.tob_verzik_spark_2"
+        const val YELLOW_BLAST_SOUND_DELAY = 30
+        const val WEB_SPAWN_SOUND = "synth.tob_nylocas_web_spawn"
+        const val WEB_SNAP_SOUND = "synth.snap"
+        const val WEB_SOUND_RADIUS = 7
+        const val TORNADO_HIT_SOUND = "synth.tob_verzik_vampire_heal"
         const val P3_MAX = 33
         const val P3_MAX_ENRAGED = 34
         const val P3_MELEE_MAX = 63
         const val ENRAGE_PCT = 20
         const val WEB_X = 3165
         const val WEB_Y = 4309
+
         /** A safety stop only: she always walks to the web tile, however far (the raid recordings, 24 of 24). */
         const val WEB_WALK_MAX = 20
+
         /** She's free to move again 30 ticks after the spin (the raid recordings) and attacks 10 after that. */
         const val WEB_LAST = 30
         const val WEB_FIRST_VOLLEY = 4
@@ -1989,6 +2006,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val WEB_SNAP = 6
         const val WEB_SNAP_MIN = 40
         const val WEB_SNAP_MAX = 60
+
         /**
          * Yellows (the friend's raid recordings, 14): the orb is thrown at you as she starts, 1000 high, leaving 261
          * cycles on and landing at 405, as the protection shows on you (tick 14); the pool is lit at 0, 2, 5, 8 and 11.
@@ -2000,8 +2018,10 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val YELLOW_ORB_END_HEIGHT = 120
         const val YELLOW_ORB_SLOPE = 50
         private val YELLOW_POOL_AGAIN = setOf(2, 5, 8, 11)
+
         /** Her first attack after the yellows land: the main game's step-under goes on her 6th tick walking (the owner). */
         const val YELLOW_AFTER = 8
+
         /**
          * You can hit her again this many ticks before her first attack after the yellows: two swings, then under her as
          * the second goes off (the raid recordings, 9 of 11; the owner).
@@ -2022,6 +2042,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             CoordGrid(3166, 4308, 0),
         )
         const val CRAWLER_LIFE = 25
+
         /** Her death (the raid recordings, 14 kills): the bat 2 ticks after she falls (9 of 14), gone 6 ticks after it
          *  (14 of 14), and the throne opens as it goes. */
         const val DEATH_B_AT = 2

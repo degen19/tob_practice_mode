@@ -5,10 +5,6 @@ import dev.openrune.rscm.RSCM
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import jakarta.inject.Inject
-import org.rsmod.api.player.stat.baseHitpointsLvl
-import org.rsmod.api.player.stat.basePrayerLvl
-import org.rsmod.api.player.stat.prayerLvl
-import org.rsmod.api.config.constants
 import org.rsmod.api.game.process.GameLifecycle
 import org.rsmod.api.instances.DEFAULT_EMPTY_INSTANCE_RECLAIM_TICKS
 import org.rsmod.api.instances.DEFAULT_INSTANCE_GRACE_TICKS
@@ -22,20 +18,17 @@ import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.protect.ProtectedAccessLauncher
 import org.rsmod.api.player.protect.forcedWalk
+import org.rsmod.api.player.stat.baseHitpointsLvl
+import org.rsmod.api.player.stat.basePrayerLvl
 import org.rsmod.api.player.stat.hitpoints
-import org.rsmod.api.player.stat.stat
-import org.rsmod.api.player.stat.statAdd
-import org.rsmod.api.player.stat.statBase
-import org.rsmod.api.player.stat.statBoost
-import org.rsmod.api.player.syncPrayerOverrides
-import org.rsmod.api.player.vars.varMoveSpeed
+import org.rsmod.api.player.stat.prayerLvl
 import org.rsmod.api.repo.region.RegionTemplate
-import org.rsmod.api.script.onIfOverlayButton
+import org.rsmod.api.script.onApNpc1
 import org.rsmod.api.script.onCommand
 import org.rsmod.api.script.onEvent
+import org.rsmod.api.script.onIfOverlayButton
 import org.rsmod.api.script.onOpLoc1
 import org.rsmod.api.script.onOpLoc2
-import org.rsmod.api.script.onApNpc1
 import org.rsmod.api.script.onOpNpc1
 import org.rsmod.api.script.onOpNpc2
 import org.rsmod.api.script.onOpNpc3
@@ -687,18 +680,10 @@ object SoloBarrier {
                 room.start()
                 onStarted?.invoke(room)
             }
-            val dir =
-                when {
-                    dest.x > p.x -> constants.em_face_east
-                    dest.x < p.x -> constants.em_face_west
-                    dest.z > p.z -> constants.em_face_north
-                    else -> constants.em_face_south
-                }
             // as the game's barrier: you're on the far side from this tick, the walk through drawn over two, and you
             // can't move again until two ticks on, whatever you click (recordings: 640 of 790 crossings; Blert agrees)
             player.clearInteractionRoute()
-            anim(PASS_SEQ)
-            exactMove(p, dest, delay1 = 0, delay2 = PASS_CYCLES, dir = dir, teleportType = TeleportType.Exempt)
+            teleport(dest, TeleportType.Exempt)
             // bots keep the old hold: their walk-ins are tuned on it to Blert's ticks (the Maiden agent's, 144 of 144)
             delay(if (player in noAsk) BOT_PASS_TICKS else PASS_TICKS)
         }
@@ -756,8 +741,6 @@ object SoloBarrier {
     var collision: org.rsmod.routefinder.collision.CollisionFlagMap? = null
 
     private const val CROSS_GRACE = 2
-    private const val PASS_SEQ = "seq.human_walk_f"
-    private const val PASS_CYCLES = 60
     private const val PASS_TICKS = 2
     private const val BOT_PASS_TICKS = 1
 }

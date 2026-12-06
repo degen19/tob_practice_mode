@@ -13,11 +13,11 @@ import org.rsmod.api.npc.stat.statSub
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.stat.basePrayerLvl
 import org.rsmod.api.player.stat.prayerLvl
+import org.rsmod.api.player.vars.intVarp
 import org.rsmod.api.specials.SpecialAttackManager
 import org.rsmod.api.specials.SpecialAttackMap
 import org.rsmod.api.specials.SpecialAttackRepository
 import org.rsmod.api.specials.combat.MeleeSpecialAttack
-import org.rsmod.api.player.vars.intVarp
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.PathingEntity
 import org.rsmod.game.entity.Player
@@ -71,6 +71,7 @@ class MeleeWeaponSpecialAttacks @Inject constructor(private val areaTargets: Are
         private fun ProtectedAccess.disrupt(target: PathingEntity, attack: CombatAttack.Melee) {
             anim("seq.human_special_voidwaker")
             target.spotanim("spotanim.fx_voidwaker_impact", height = 0)
+            manager.soundArea(target, DISRUPT_SOUND, radius = SOUND_RADIUS)
             val max = manager.calculateMeleeMaxHit(this, target, attack.type, attack.style, 1.0)
             val damage = random.of(max / 2, max * 3 / 2)
             manager.giveCombatXp(this, target, attack, damage)
@@ -199,6 +200,7 @@ class MeleeWeaponSpecialAttacks @Inject constructor(private val areaTargets: Are
                 slot = constants.spotanim_slot_combat,
                 height = 0,
             )
+            soundSynth(EVISCERATE_SOUND)
             val accurate =
                 manager.rollMeleeAccuracy(
                     source = this,
@@ -258,6 +260,7 @@ class MeleeWeaponSpecialAttacks @Inject constructor(private val areaTargets: Are
                 slot = constants.spotanim_slot_combat,
                 height = 0,
             )
+            manager.soundArea(player, BEHEAD_SOUND, radius = SOUND_RADIUS)
             val accurate =
                 manager.rollMeleeAccuracy(
                     source = this,
@@ -370,3 +373,7 @@ class MeleeWeaponSpecialAttacks @Inject constructor(private val areaTargets: Are
 private const val BASH_SPOTANIM = "spotanim.dinhs_bulwark_glow_idle"
 private const val BASH_SOUND = "synth.brain_anchor_attack"
 private const val BASH_SOUND_RADIUS = 5
+private const val DISRUPT_SOUND = "synth.dragon_axe_thunder"
+private const val EVISCERATE_SOUND = "synth.a_r_osmumtens_fang_sword_stab_01"
+private const val BEHEAD_SOUND = "synth.weapon_soul_reaper_special_attack"
+private const val SOUND_RADIUS = 5

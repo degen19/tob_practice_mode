@@ -33,6 +33,7 @@ class DefenceDrainSpecialAttacks : SpecialAttackMap {
                 accuracy = 1.0,
                 damage = 1.5,
                 drainPercent = 30,
+                sound = "synth.warhammer_crush",
             )
         registerMelee("obj.dragon_warhammer", smash)
         registerMelee("obj.bh_dragon_warhammer_corrupted", smash)

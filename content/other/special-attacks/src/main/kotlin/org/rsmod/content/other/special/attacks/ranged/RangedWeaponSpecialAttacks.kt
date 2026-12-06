@@ -123,6 +123,7 @@ constructor(
             val bolt = loadedAmmo(manager, ammunition, attack) ?: return false
             anim("seq.xbows_human_fire_and_reload")
             val proj = manager.spawnProjectile(this, target, "spotanim.acb_specialattack", "projanim.bolt")
+            soundSynth(EVOKE_SOUND)
             val (serverDelay, clientDelay) = proj.durations
             ammunition.useQuiverAmmo(player, bolt, target.coords, serverDelay)
             val shot =
@@ -156,9 +157,11 @@ constructor(
             val bolt = loadedAmmo(manager, ammunition, attack) ?: return false
             anim(weaponAnim(attack))
             val proj = manager.spawnProjectile(this, target, travelOf(bolt), "projanim.bolt")
+            soundSynth(ANNIHILATE_SOUND)
             val (serverDelay, clientDelay) = proj.durations
             ammunition.useQuiverAmmo(player, bolt, target.coords, serverDelay)
             target.spotanim("spotanim.firesurge_impact", height = 0, delay = clientDelay)
+            manager.soundArea(target, ANNIHILATE_IMPACT_SOUND, delay = clientDelay, radius = SOUND_RADIUS)
 
             val damage = manager.rollRangedDamage(this, target, attack, maxHitMultiplier = 1.2)
             manager.giveCombatXp(this, target, attack, damage)
@@ -190,6 +193,7 @@ constructor(
             val javelin = loadedAmmo(manager, ammunition, attack) ?: return false
             anim("seq.ballista_special_attack_pvn")
             spotanim("spotanim.ballista_special", height = 0, slot = constants.spotanim_slot_combat)
+            soundSynth(CONCENTRATED_SHOT_SOUND)
             val proj = manager.spawnProjectile(this, target, travelOf(javelin), "projanim.bolt")
             val (serverDelay, clientDelay) = proj.durations
             ammunition.useQuiverAmmo(player, javelin, target.coords, serverDelay)
@@ -229,6 +233,7 @@ constructor(
                 height = 96,
                 slot = constants.spotanim_slot_combat,
             )
+            soundSynth(SNAPSHOT_SOUND)
             var total = 0
             for (projanim in listOf("projanim.doublearrow_one", "projanim.doublearrow_two")) {
                 val proj =
@@ -259,8 +264,9 @@ constructor(
                 return false
             }
             anim(weaponAnim(attack))
+            soundSynth(TOXIC_SIPHON_SOUND)
             val proj =
-                manager.spawnProjectile(this, target, "spotanim.toxic_blowpipe_specialattack", "projanim.thrown")
+                manager.spawnProjectile(this, target, "spotanim.toxic_blowpipe_specialattack", "projanim.blowpipe")
             val (serverDelay, clientDelay) = proj.durations
             val damage =
                 manager.rollRangedDamage(
@@ -418,3 +424,9 @@ private fun weaponAnim(attack: CombatAttack.Ranged): String {
 
 private const val EVOKE_SOUND = "synth.godwars_armadyl_spec"
 private const val EVOKE_SOUND_DELAY = 20
+private const val ANNIHILATE_SOUND = "synth.crossbow"
+private const val ANNIHILATE_IMPACT_SOUND = "synth.firesurge_hit"
+private const val CONCENTRATED_SHOT_SOUND = "synth.ballista"
+private const val SNAPSHOT_SOUND = "synth.snapshot"
+private const val TOXIC_SIPHON_SOUND = "synth.dart"
+private const val SOUND_RADIUS = 5

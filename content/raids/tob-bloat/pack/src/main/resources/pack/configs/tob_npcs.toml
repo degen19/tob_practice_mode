@@ -195,3 +195,27 @@ id = "npc.tob_xarpus_combat"
 inherit = "npc.tob_xarpus_combat"
 [npc.params]
 "param.defend_sound" = "synth.tob_xarpus_hit"
+
+[[npc]]
+id = "npc.maiden_elemental"
+inherit = "npc.maiden_elemental"
+[npc.params]
+"param.defend_sound" = "synth.tob_nylocas_hit"
+
+[[npc]]
+id = "npc.maiden_blood_slug"
+inherit = "npc.maiden_blood_slug"
+[npc.params]
+"param.defend_sound" = "synth.tob_maiden_blood_hit"
+
+[[npc]]
+id = "npc.tob_verzik_phase2_armourednylocas"
+inherit = "npc.tob_verzik_phase2_armourednylocas"
+[npc.params]
+"param.defend_sound" = "synth.tob_nylocas_hit"
+
+[[npc]]
+id = "npc.tob_verzik_phase2_bloodnylocas"
+inherit = "npc.tob_verzik_phase2_bloodnylocas"
+[npc.params]
+"param.defend_sound" = "synth.tob_nylocas_hit"

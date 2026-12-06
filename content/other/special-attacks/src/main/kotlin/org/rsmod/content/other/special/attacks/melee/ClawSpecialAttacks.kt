@@ -181,6 +181,7 @@ class ClawSpecialAttacks @Inject constructor(private val burn: Burn) : SpecialAt
                 slot = constants.spotanim_slot_combat,
                 height = 0,
             )
+            manager.soundArea(player, BURNING_SOUND, radius = BURNING_SOUND_RADIUS)
 
             val max = manager.calculateMeleeMaxHit(this, target, attack.type, attack.style, 1.0)
             val horned = HornBuff.consume(player)
@@ -247,6 +248,8 @@ class ClawSpecialAttacks @Inject constructor(private val burn: Burn) : SpecialAt
         private companion object {
             const val HITS = 3
             const val HORNED_ROLL = 1
+            const val BURNING_SOUND = "synth.burning_claws_swipe_01"
+            const val BURNING_SOUND_RADIUS = 5
         }
     }
 }

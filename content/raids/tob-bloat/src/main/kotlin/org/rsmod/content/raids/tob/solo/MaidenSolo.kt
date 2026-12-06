@@ -1,11 +1,12 @@
 package org.rsmod.content.raids.tob.solo
 
+import kotlin.math.floor
 import org.rsmod.api.instances.InstanceSession
 import org.rsmod.api.player.cheat.hitpointsKeptUntil
 import org.rsmod.api.player.output.soundSynth
-import org.rsmod.api.player.stat.statSub
 import org.rsmod.api.player.stat.baseHitpointsLvl
 import org.rsmod.api.player.stat.hitpoints
+import org.rsmod.api.player.stat.statSub
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.hit.Hit
@@ -13,8 +14,6 @@ import org.rsmod.game.loc.LocAngle
 import org.rsmod.game.loc.LocInfo
 import org.rsmod.game.loc.LocShape
 import org.rsmod.map.CoordGrid
-import kotlin.math.floor
-import kotlin.math.min
 
 /**
  * The Maiden of Sugadinti (2625 hitpoints, crabs of 75 and blood spawns of 90 for a trio and under; 3062 / 87 / 105 for a
@@ -39,6 +38,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     override fun inArena(c: CoordGrid): Boolean = c.x in 3160..3184 && c.z in 4435..4458
 
     private lateinit var maiden: Npc
+
     /** Procs so far: 1 after the 70s, 2 the 50s, 3 the 30s. */
     var phase = 0
         private set
@@ -386,6 +386,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             val q = p.takeIf { it in party() } ?: return@later
             val dmg = if (prays(q, "magic")) roll / 2 else roll
             hurt(q, dmg, source = maiden, overhit = true)
+            sound(SHADOW_IMPACT_SOUND, real(q.coords), SOUND_RADIUS)
             if (dmg > 0) for (stat in drained) q.statSub(stat, constant = (dmg + 1) / 5, percent = 0)
         }
     }
@@ -463,6 +464,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
                 if ((!tomatoPractice || spawns.size < PRACTICE_MAX_SPAWNS) && chance(if (s.stoodOn) 0.2 else 0.1)) {
                     val n = spawn(BLOOD_SPAWN, s.tile, hp(spawnHp))
                     spawns += Spawn(n)
+                    sound(SPLAT_SOUND, s.tile, SOUND_RADIUS)
                 }
                 continue
             }
@@ -655,6 +657,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val FIRST_ATTACK = 9
         const val ATTACK_EVERY = 10
         val FLICKED_DRAIN = listOf("stat.ranged")
+
         /** 1 in 3 once off cooldown, the community figure (Blert's real solos: 47 of 123, which fits). */
         const val THROW_CHANCE = 1.0 / 3
 
@@ -663,6 +666,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val THROW_COOLDOWN = 2
         const val BASE_MAX = 36.5
         const val PER_LEAK = 3.5
+
         /** The freeze practice keeps at most this many blood spawns up at once. */
         const val PRACTICE_MAX_SPAWNS = 2
         const val BLOOD_BASE = 10
@@ -677,6 +681,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val ENTRY_CRAB_HP = 16
         const val CRABS_EACH = 2
         const val FREEZE_SURE_ON_ROLL = 2
+
         /** Blert's TOB_MAIDEN_CRAB_LEAK event. */
         const val LEAK_EVENT = 100
         const val LEAK_DESPAWN = 2
@@ -705,6 +710,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val CRAB_DEATH = "seq.elemental_death"
         const val SPLAT_SOUND = "synth.tob_maiden_blood_impact"
         const val BLEED_SOUND = "synth.tob_maiden_blood_hit"
+        const val SHADOW_IMPACT_SOUND = "synth.shadow_barrage_impact"
 
         /** How far her sounds carry: the reach her own animations' sounds have in the cache. */
         const val SOUND_RADIUS = 15

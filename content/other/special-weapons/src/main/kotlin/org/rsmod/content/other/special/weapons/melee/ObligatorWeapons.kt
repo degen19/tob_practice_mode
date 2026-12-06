@@ -40,10 +40,19 @@ class ObligatorWeapons @Inject constructor(private val worldRepo: WorldRepositor
         private val charged: Boolean,
     ) : MeleeWeapon {
         override suspend fun ProtectedAccess.attack(target: Npc, attack: CombatAttack.Melee): Boolean {
-            // the Smash: the default single hit
             if (player.vars["varp.com_mode"] == SMASH_STANCE) return false
-            manager.playWeaponFx(this, attack)
-            spotanim(if (charged) "spotanim.vfx_obligator_charged_thrust_male" else "spotanim.vfx_obligator_uncharged_thrust_male")
+            val female = isBodyTypeB()
+            anim(if (female) THRUST_ANIM_FEMALE else THRUST_ANIM_MALE)
+            spotanim(
+                when {
+                    female && charged -> CHARGED_SPOT_FEMALE
+                    female -> UNCHARGED_SPOT_FEMALE
+                    charged -> CHARGED_SPOT_MALE
+                    else -> UNCHARGED_SPOT_MALE
+                },
+            )
+            soundSynth(THRUST_SOUND)
+            manager.soundArea(target, THRUST_IMPACT_SOUND, radius = SOUND_RADIUS)
             val line = line(target)
             val hits = LinkedHashMap<Npc, Int>()
             hits[target] = line.count { target.occupies(it) }.coerceAtLeast(1)
@@ -98,6 +107,15 @@ class ObligatorWeapons @Inject constructor(private val worldRepo: WorldRepositor
         const val SMASH_STANCE = 2
         const val REACH = 3
         const val MAX_TARGETS = 3
+        const val SOUND_RADIUS = 5
+        const val THRUST_ANIM_MALE = "seq.tfa_human_obligator_multihit"
+        const val THRUST_ANIM_FEMALE = "seq.tfa_human_obligator_multihit_female"
+        const val CHARGED_SPOT_MALE = "spotanim.vfx_obligator_charged_thrust_male"
+        const val UNCHARGED_SPOT_MALE = "spotanim.vfx_obligator_uncharged_thrust_male"
+        const val CHARGED_SPOT_FEMALE = "spotanim.vfx_obligator_charged_thrust_female"
+        const val UNCHARGED_SPOT_FEMALE = "spotanim.vfx_obligator_uncharged_thrust_female"
+        const val THRUST_SOUND = "synth.tfa_obligator_multihit_metal_projectile_01"
+        const val THRUST_IMPACT_SOUND = "synth.tfa_obligator_multihit_metal_impact_01"
     }
 }
 
