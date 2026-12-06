@@ -40,8 +40,11 @@ players group together. Nothing runs on the host per player beyond the game serv
 - Local test stack (Admin, 1 Dec): login to lobby in about 11 s, Maiden's room loads in about 3 s. Still to do: the
   client asks the relay's host for `/api/world-info`, `/api/login-screen`, `/api/item-prices` and
   `/api/item-alchemy` (TSPS server endpoints our relay doesn't have; harmless but noisy), and these packets aren't
-  translated yet: `CAM_RESET`, `MINIMAP_TOGGLE`, `RESET_ANIMS`, `HIDELOCOPS`, `VARP_RESET`, the friend and ignore
-  lists, `WORLDENTITY_INFO_V7`.
+  translated yet: the friend and ignore lists, `WORLDENTITY_INFO_V7` (boats; empty here).
+- Game packets the browser dropped (Admin, 5 Dec): `CAM_SHAKE`, `CAM_TARGET_V4` (spectating), `CAM_RESET`,
+  `HINT_ARROW`, `MINIMAP_TOGGLE`, `RESET_ANIMS`, `HIDELOCOPS` and `VARP_RESET` now translate (`inbound.ts`); the ones
+  TSPS had no handler for live in `overlay/tsps2-game-packets.patch` (applied after `tsps.patch`) and
+  `overlay/client/game/LocOpsVisibility.ts`. The owner's bar: plugins may differ from RuneLite, the game may not.
 - The UK cache host serves a defragmented copy (`web/client/scripts/defrag-cache.mjs`): the sparse loader's range
   spans assume each group is contiguous, and an incrementally built cache isn't ("Sector index id mismatch").
 - Launcher 1.0.1: RuneLite 1.13's saved Jagex logins (`SessionStore`) read as empty and are never written, so the

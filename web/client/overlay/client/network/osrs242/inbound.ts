@@ -148,6 +148,49 @@ export class Inbound {
                 return one({ type: "hide_npc_ops", payload: { hidden: b.g1() !== 0 } });
             case "HIDEOBJOPS":
                 return one({ type: "hide_obj_ops", payload: { hidden: b.g1() !== 0 } });
+            case "HIDELOCOPS":
+                return one({ type: "hide_loc_ops", payload: { hidden: b.g1() !== 0 } });
+            case "MINIMAP_TOGGLE":
+                return one({ type: "minimap_state", payload: { state: b.g1() } });
+            case "RESET_ANIMS":
+                return one({ type: "reset_anims", payload: {} });
+            case "VARP_RESET":
+                return one({ type: "varp_reset", payload: {} });
+            case "CAM_RESET":
+                return one({ type: "camera", payload: { mode: "reset" } });
+            case "CAM_SHAKE": {
+                const slot = b.g1();
+                const randomAmplitude = b.g1();
+                const sineAmplitude = b.g1();
+                return one({ type: "camera", payload: { mode: "shake", slot, randomAmplitude, sineAmplitude, sineFrequency: b.g1() } });
+            }
+            case "CAM_TARGET_V4": {
+                const index = b.g4();
+                const kind = b.g1Alt1();
+                if (kind === 0) return one({ type: "camera", payload: { mode: "target", player: index, cycles: 0 } });
+                if (kind === 1) return one({ type: "camera", payload: { mode: "target", npc: index, cycles: 0 } });
+                if (kind === 2) return one({ type: "camera", payload: { mode: "target", worldEntity: index, cycles: 0 } });
+                return one({
+                    type: "camera",
+                    payload: { mode: "target", x: (index >>> 14) & 0x3fff, y: index & 0x3fff, level: (index >>> 28) & 0x3, cycles: 0 },
+                });
+            }
+            case "HINT_ARROW": {
+                const kind = b.g1();
+                if (kind === 1) return one({ type: "hint_arrow", payload: { arrowType: 1, a: b.g2() } });
+                if (kind === 10) return one({ type: "hint_arrow", payload: { arrowType: 3, a: b.g2() } });
+                if (kind === 11) {
+                    const a = b.g2();
+                    return one({ type: "hint_arrow", payload: { arrowType: 4, a, c: b.g3() } });
+                }
+                if (kind >= 2 && kind <= 6) {
+                    const x = b.g2();
+                    const z = b.g2();
+                    const height = b.g1();
+                    return one({ type: "hint_arrow", payload: { arrowType: 2, a: x, b: z, c: height, d: (kind << 2) | (this.world.level & 3) } });
+                }
+                return one({ type: "hint_arrow", payload: { arrowType: 0 } });
+            }
             case "SET_INTERACTION_MODE": {
                 const worldId = b.g2s();
                 const tileMode = b.g1();

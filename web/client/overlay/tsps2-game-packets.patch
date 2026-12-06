@@ -1,0 +1,83 @@
+--- a/client/network/serverConnection/handlers/inboundWorld.ts	2026-12-05 19:50:07.741019243 -0500
++++ b/client/network/serverConnection/handlers/inboundWorld.ts	2026-12-05 19:50:21.745106832 -0500
+@@ -2,6 +2,7 @@
+ import { sampleBridgeHeightForWorldTile, sampleCameraHeightForWorldTile } from "../../../game/scene/BridgeHeightSampler";
+ import { interactionModes } from "../../../game/InteractionModes";
+ import { npcOpsVisibility } from "../../../game/NpcOpsVisibility";
++import { locOpsVisibility } from "../../../game/LocOpsVisibility";
+ import { groundObjOpsVisibility } from "../../../game/GroundObjOpsVisibility";
+ import {
+     VARP_AREA_SOUNDS_VOLUME,
+@@ -71,6 +72,36 @@
+         groundObjOpsVisibility.set(msg.payload.hidden === true);
+         return true;
+     }
++    if (msg.type === "hide_loc_ops") {
++        locOpsVisibility.set(msg.payload.hidden === true);
++        return true;
++    }
++    if (msg.type === "minimap_state" || msg.type === "reset_anims" || msg.type === "varp_reset") {
++        try {
++            const client: any = ((typeof window !== "undefined" ? window : globalThis) as any).__osrsClient;
++            if (!client) return true;
++            if (msg.type === "minimap_state") {
++                client.widgetManager?.setMinimapState?.(Number(msg.payload?.state) | 0);
++            } else if (msg.type === "reset_anims") {
++                // every actor's own sequence stops, as the native client's reset_anims does
++                for (const id of client.npcEcs?.getAllActiveIds?.() ?? []) client.npcEcs.clearSeq(id);
++                for (const i of client.playerEcs?.getAllActiveIndices?.() ?? []) {
++                    client.playerEcs.setAnimSeqId(i, -1);
++                    client.playerEcs.setAnimSeqDelay(i, 0);
++                    client.playerEcs.setAnimSeqFrame(i, 0);
++                }
++            } else {
++                // varp_reset: every varp back to 0 (varcs and client preferences stay)
++                const vars = client.varManager;
++                vars?.values?.fill?.(0);
++                vars?.serverValues?.fill?.(0);
++                client.updateVars?.();
++            }
++        } catch (err) {
++            console.warn(`${msg.type} handler error`, err);
++        }
++        return true;
++    }
+     if (msg.type === "region_replacement") {
+         try {
+             const client = ((typeof window !== "undefined" ? window : globalThis) as any)
+--- a/client/render/render/interact/check.ts	2026-12-05 19:50:07.745493192 -0500
++++ b/client/render/render/interact/check.ts	2026-12-05 19:50:21.742198959 -0500
+@@ -183,6 +183,7 @@
+ import { SdMapDataLoader } from "../../loader/SdMapDataLoader";
+ import { SdMapLoaderInput } from "../../loader/SdMapLoaderInput";
+ import { isDoorLocType } from "../../loc/SceneLocs";
++import { locOpsVisibility } from "../../../game/LocOpsVisibility";
+ import {
+     DynamicNpcAnimLoader,
+     DynamicNpcFrameGeometry,
+@@ -1019,6 +1020,7 @@
+                     const opFlags = host.osrsClient.locOpFlagsAt?.(worldTileX, worldTileY, interactId);
+                     const locLevel = hit.locLevel ?? interactionPlane;
+                     for (let actionIdx = 4; actionIdx >= 0; actionIdx--) {
++                        if (locOpsVisibility.hidden) break;
+                         const customAction = warpActions?.get(actionIdx);
+                         const option = customAction ?? (resolvedLocType.entityOps
+                             ? resolvedLocType.entityOps.opName(actionIdx, resolvedLocType.actions?.[actionIdx], host.osrsClient.varManager)
+--- a/client/game/OsrsClient.ts	2026-12-05 19:50:07.750457788 -0500
++++ b/client/game/OsrsClient.ts	2026-12-05 19:50:21.744485580 -0500
+@@ -346,6 +346,7 @@
+ import type { GraphicsDefaults } from "../rs/config/defaults/GraphicsDefaults";
+ import { interactionModes } from "./InteractionModes";
+ import { npcOpsVisibility } from "./NpcOpsVisibility";
++import { locOpsVisibility } from "./LocOpsVisibility";
+ import { groundObjOpsVisibility } from "./GroundObjOpsVisibility";
+ import { RuneLite } from "../runelite/client/RuneLite";
+ import { notifyActorGraphic, notifyActorHitsplat, notifyActorHealth } from "./ActorEventHooks";
+@@ -9347,6 +9348,7 @@
+             interactionModes.clear();
+             npcOpsVisibility.clear();
+             groundObjOpsVisibility.clear();
++            locOpsVisibility.clear();
+ 
+             // Clear the last account's varps and transient varcs, keeping persistent client
+             // preferences loaded: the next login only sends its non-zero varps, so anything
