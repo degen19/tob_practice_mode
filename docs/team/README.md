@@ -163,6 +163,8 @@ If OpenRS2 is unreachable from your workspace, tell the owner. The Admin has a w
 - **Live server, no room commands (the owner):** players can't teleport between rooms or watch with `::` commands;
   they watch from the lobby (right-click a boss, Watch, pick a scale, with a warning when no procedure is built). See
   `lobby.md`.
+- **Team builder, plans and bot runs (the owner, 12/5-12/6):** the library, seats, gear and trade plans, the supply
+  chest, watch mode and how bots carry a plan out. See `team-builder.md`.
 - **Practice toggles:** always max hit, infinite supplies and infinite spec apply to people only, never to raid bots
   (`PracticeSettings.*For(player)`, e56ed17). Use those accessors in any new check.
 - **How players connect (the owner), two choices on the site:**
