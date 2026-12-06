@@ -9,6 +9,7 @@ import org.rsmod.annotations.InternalApi
 import org.rsmod.api.config.Constants
 import org.rsmod.api.instances.InstanceSession
 import org.rsmod.api.player.clearInteractionRoute
+import org.rsmod.content.raids.tob.commands.seesTickCounters
 import org.rsmod.content.raids.tob.stunInPlace
 import org.rsmod.api.player.hit.modifier.PlayerHitModifier
 import org.rsmod.api.player.hit.queueHit
@@ -344,8 +345,11 @@ class BloatRoom(
         }
 
         // the tick counter over him: ticks walked (the tick he goes down still shows his walk count), then
-        // while down 32 (first full-damage tick) to 1 (2 is the stomp, its damage lands on 1) and 0 as he gets up
-        npc.say(if (mode == Mode.Walk || t == downAt) "$walkT" else "${down}")
+        // while down 32 (first full-damage tick) to 1 (2 is the stomp, its damage lands on 1) and 0 as he gets up.
+        // The walk count only shows when someone inside has it on (::tick counters, whitelisted; the owner 12/5) -
+        // overhead text is everyone's, so it shows for the room
+        val walking = mode == Mode.Walk || t == downAt
+        if (!walking) npc.say("${down}") else if (inside.any { it.seesTickCounters() }) npc.say("$walkT")
 
         // ---- hands landing (the shadows fell 3 ticks ago)
         val landing = hands.filter { it.first == t }

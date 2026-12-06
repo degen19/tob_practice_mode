@@ -415,6 +415,12 @@ scope = "Temp"
 transmit = "Never"
 
 [[varbit]]
+id = "varbit.tob_tick_counters"
+varp = "varp.tob_practice"
+startBit = 11
+endBit = 11
+
+[[varbit]]
 id = "varbit.tob_practice_no_deaths"
 varp = "varp.tob_practice"
 startBit = 0

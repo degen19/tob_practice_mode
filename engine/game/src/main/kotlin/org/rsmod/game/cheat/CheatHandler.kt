@@ -1,5 +1,7 @@
 package org.rsmod.game.cheat
 
+import org.rsmod.game.entity.Player
+
 /**
  * @param registrant The classloader of the actual `cheat { ... }` lambda a caller passed to
  *   [org.rsmod.api.cheat.CheatHandlerBuilder], captured before it gets wrapped in validation
@@ -11,4 +13,6 @@ public class CheatHandler(
     public val desc: String?,
     public val action: Cheat.() -> Unit,
     public val registrant: ClassLoader?,
+    /** Whether [Player] may use it, for listing commands (`::commands`); null when unknown (not listed). */
+    public val visibleTo: ((Player) -> Boolean)? = null,
 )

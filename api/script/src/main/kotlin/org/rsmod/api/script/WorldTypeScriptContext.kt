@@ -116,6 +116,7 @@ public object WorldTypeScriptContext {
                         }
                     },
                     registrant = handler.registrant,
+                    visibleTo = handler.visibleTo?.let { visible -> { p -> gate.allows(p.worldType) && visible(p) } },
                 ),
             )
         }
