@@ -10,6 +10,7 @@ export type World = {
 };
 
 type InvSlot = { slot: number; itemId: number; quantity: number };
+type GroundStack = { id: number; itemId: number; quantity: number; tile: { x: number; y: number; level: number }; ownership: number };
 
 export type GpiInit = { localCoord: number; lowRes: Int32Array };
 
@@ -35,7 +36,7 @@ const ENCLOSED = [
     "SCRIPTEDPROJ_CHANGE", "LOC_ADD_CHANGE_V2",
 ];
 const ZONE_PAYLOAD_SIZES: Record<string, number> = {
-    SOUND_AREA: 7, MAP_ANIM: 6, LOC_MERGE: 14, LOC_ANIM: 4, MAP_PROJANIM_V2: 24, OBJ_UNCUSTOMISE: 7, OBJ_ADD: 17,
+    SOUND_AREA: 7, MAP_ANIM: 6, LOC_MERGE: 14, LOC_ANIM: 4, MAP_PROJANIM_V2: 24, OBJ_UNCUSTOMISE: 7, OBJ_ADD: 14,
     OBJ_COUNT: 11, LOC_DEL: 2, OBJ_CUSTOMISE: 17, OBJ_ENABLED_OPS: 4, OBJ_DEL: 7,
 };
 
@@ -61,6 +62,10 @@ export class Inbound {
     tick = 0;
     private zone = { x: 0, z: 0, level: 0 };
     private readonly inventories = new Map<number, InvSlot[]>();
+    /** Ground stacks the server has shown, for TSPS's ground_items deltas (OBJ_ADD / OBJ_COUNT / OBJ_DEL). */
+    private readonly ground = new Map<number, GroundStack>();
+    private groundSerial = 0;
+    private nextGroundId = 1;
     private readonly stats = Array.from({ length: STAT_COUNT }, () => ({ xp: 0, level: 1 }));
     private runEnergy = 10000;
     private weight = 0;
@@ -79,15 +84,20 @@ export class Inbound {
             }
             case "SERVER_TICK_END":
                 return one({ type: "tick", payload: { tick: ++this.tick, time: Date.now() } });
-            case "REBUILD_NORMAL_V2":
-                return this.rebuild(b);
-            case "REBUILD_REGION_V2":
-                return this.rebuildRegion(b);
+            case "REBUILD_NORMAL_V2": {
+                const built = this.rebuild(b);
+                return { ...built, messages: [...this.clearGround(() => true), ...built.messages] };
+            }
+            case "REBUILD_REGION_V2": {
+                const built = this.rebuildRegion(b);
+                return { ...built, messages: [...this.clearGround(() => true), ...built.messages] };
+            }
+
             case "UPDATE_ZONE_FULL_FOLLOWS": {
                 const x = b.g1Alt3();
                 const level = b.g1Alt2();
                 this.zone = { x, z: b.g1Alt1(), level };
-                return { messages: [] };
+                return { messages: this.clearGround((t) => this.inZone(t)) };
             }
             case "UPDATE_ZONE_PARTIAL_FOLLOWS": {
                 const level = b.g1Alt3();
@@ -108,6 +118,9 @@ export class Inbound {
                 }
                 return { messages };
             }
+            case "OBJ_ADD":
+            case "OBJ_DEL":
+            case "OBJ_COUNT":
             case "LOC_ADD_CHANGE_V2":
             case "LOC_ADD_CHANGE_V3":
             case "LOC_DEL":
@@ -452,6 +465,38 @@ export class Inbound {
                 const props = b.g1Alt2();
                 return { type: "loc_del", payload: { tile: tile(coord), level, shape: props >> 2, rotation: props & 3 } };
             }
+            case "OBJ_ADD": {
+                const itemId = b.g2Alt1();
+                const ownership = b.g1Alt3();
+                const at = tile(b.g1Alt1());
+                b.g2();
+                b.g2();
+                b.g1Alt1();
+                b.g1();
+                const quantity = b.g4Alt1();
+                const stack = { id: this.nextGroundId++, itemId, quantity, tile: { ...at, level }, ownership: ownership & 3 };
+                this.ground.set(stack.id, stack);
+                return this.groundDelta([stack], []);
+            }
+            case "OBJ_DEL": {
+                const itemId = b.g2Alt1();
+                const at = tile(b.g1Alt3());
+                const quantity = b.g4Alt1();
+                const gone = this.findGround(itemId, at.x, at.y, level, quantity);
+                if (!gone) return undefined;
+                this.ground.delete(gone.id);
+                return this.groundDelta([], [gone.id]);
+            }
+            case "OBJ_COUNT": {
+                const at = tile(b.g1Alt2());
+                const old = b.g4Alt3();
+                const quantity = b.g4();
+                const itemId = b.g2Alt3();
+                const stack = this.findGround(itemId, at.x, at.y, level, old);
+                if (!stack) return undefined;
+                stack.quantity = quantity;
+                return this.groundDelta([stack], []);
+            }
             default: {
                 const size = ZONE_PAYLOAD_SIZES[name];
                 if (size === undefined) return null;
@@ -501,6 +546,41 @@ export class Inbound {
         this.inventories.set(inventory, slots);
         if (inventory === MAIN_INVENTORY) return one({ type: "inventory", payload: { kind: "snapshot", slots } });
         return this.inventorySnapshot(inventory);
+    }
+
+    private groundDelta(upserts: GroundStack[], removes: number[]): any {
+        return { type: "ground_items", payload: { kind: "delta", serial: ++this.groundSerial, upserts: upserts.map((g) => ({ ...g, tile: { ...g.tile } })), removes } };
+    }
+
+    /** A stack on a tile, the one with [quantity] first (two of one obj can lie on a tile). */
+    private findGround(itemId: number, x: number, y: number, level: number, quantity: number): GroundStack | undefined {
+        let any: GroundStack | undefined;
+        for (const g of this.ground.values()) {
+            if (g.itemId !== itemId || g.tile.x !== x || g.tile.y !== y || g.tile.level !== level) continue;
+            if (g.quantity === quantity) return g;
+            any ??= g;
+        }
+        return any;
+    }
+
+    private inZone(t: { x: number; y: number; level: number }): boolean {
+        const x = this.world.baseX + this.zone.x;
+        const y = this.world.baseY + this.zone.z;
+        return t.level === this.zone.level && t.x >= x && t.x < x + 8 && t.y >= y && t.y < y + 8;
+    }
+
+    /** Drops the ground stacks [which] picks (a zone sent afresh, or a new scene). */
+    private clearGround(which: (t: { x: number; y: number; level: number }) => boolean): any[] {
+        const removes: number[] = [];
+        for (const g of this.ground.values()) if (which(g.tile)) removes.push(g.id);
+        if (removes.length === 0) return [];
+        for (const id of removes) this.ground.delete(id);
+        return [this.groundDelta([], removes)];
+    }
+
+    /** The obj in a slot of an inventory as the server last sent it (-1: empty or unknown). */
+    objAt(inventory: number, slot: number): number {
+        return this.inventories.get(inventory)?.[slot]?.itemId ?? -1;
     }
 
     private invPartial(b: Buf): Translated {

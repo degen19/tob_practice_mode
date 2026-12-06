@@ -8,7 +8,7 @@ import { WIRE_PROTOCOL_CHANNEL, WIRE_PROTOCOL_VERSION } from "../serverConnectio
 import { Inbound, type World } from "./inbound";
 import { NpcInfo242 } from "./NpcInfo242";
 import { PlayerInfo242 } from "./PlayerInfo242";
-import { PROT, clientCheat, messagePublic, opNpc, opPlayer, opLoc, translateTspsPackets } from "./outbound";
+import { PROT, clientCheat, messagePublic, opNpc, opPlayer, opLoc, opObj, ifButtonD, ifButtonT, opLocT, opNpcT, opObjT, opPlayerT, translateTspsPackets, type Held } from "./outbound";
 import { Out } from "./Buf";
 import { GameSocket as RelaySocket } from "./lib/net/socket.js";
 import { GameStream } from "./lib/net/game.js";
@@ -27,6 +27,12 @@ const TICK_MS = 600;
 const RESIZABLE = 2;
 const LOGOUT_BUTTON = (182 << 16) | 8;
 const NO_SLOT = 0xffff;
+const INVENTORY_ITEMS = (149 << 16) | 0;
+const MAIN_INVENTORY = 93;
+/** The inventory's if_button op for each of an obj's five inventory ops (the server's HeldOpScript: op2-4, 6, 7). */
+const HELD_OPS = [2, 3, 4, 6, 7];
+const EXAMINE_OP = 10;
+const TAKE_OP = 3;
 
 /** The server's RSA modulus, from server.json's game.modulus (REACT_APP_GAME_MODULUS in development). */
 export function gameModulus(): string {
@@ -119,6 +125,47 @@ export class Osrs242Session extends EventTarget implements GameSocket {
             case "resume_stringdialog":
                 this.sendPacket(PROT.RESUME_P_STRINGDIALOG, new Out().pjstr(String(p.value ?? "")).toBytes());
                 return;
+            case "inventory_use": {
+                const op = this.heldOp(p.itemId | 0, String(p.option ?? ""));
+                if (op === undefined) return this.unknown(`inventory_use ${p.option}`);
+                this.sendPacket(PROT.IF_BUTTONX, new Out().p4(INVENTORY_ITEMS).p2(p.slot | 0).p2(p.itemId | 0).p1(op).toBytes());
+                return;
+            }
+            case "inventory_move": {
+                const from = this.invSlot(p.from | 0);
+                const to = this.invSlot(p.to | 0);
+                this.sendPacket(PROT.IF_BUTTOND, ifButtonD(from, to));
+                return;
+            }
+            case "inventory_use_on": {
+                const held = this.invSlot(p.slot | 0, p.itemId | 0);
+                const t = p.target ?? {};
+                const x = t.tile?.x | 0;
+                const z = t.tile?.y | 0;
+                switch (t.kind) {
+                    case "inv":
+                        this.sendPacket(PROT.IF_BUTTONT, ifButtonT(held, this.invSlot(t.slot | 0, t.itemId | 0)));
+                        return;
+                    case "npc":
+                        this.sendPacket(PROT.OPNPCT, opNpcT(t.id | 0, 0, held));
+                        return;
+                    case "player":
+                        this.sendPacket(PROT.OPPLAYERT, opPlayerT(t.id | 0, 0, held));
+                        return;
+                    case "loc":
+                        this.sendPacket(PROT.OPLOCT, opLocT(t.id | 0, x, z, 0, held));
+                        return;
+                    case "obj":
+                        this.sendPacket(PROT.OPOBJT, opObjT(t.id | 0, x, z, 0, held));
+                        return;
+                }
+                return this.unknown(`inventory_use_on ${t.kind}`);
+            }
+            case "ground_item_action": {
+                const op = Math.max(1, Math.min(5, (p.opNum | 0) || TAKE_OP));
+                this.sendPacket(PROT.OPOBJ[op - 1], opObj(op, p.itemId | 0, p.tile?.x | 0, p.tile?.y | 0, 0, 0));
+                return;
+            }
             case "ping":
             case "varp_transmit":
             case "interact_stop":
@@ -128,6 +175,23 @@ export class Osrs242Session extends EventTarget implements GameSocket {
             default:
                 this.unknown(`message ${msg.type}`);
         }
+    }
+
+    /** An inventory slot as the game knows it: the inventory's items component, the slot and the obj in it. */
+    private invSlot(slot: number, obj?: number): Held {
+        const known = obj ?? this.inbound?.objAt(MAIN_INVENTORY, slot) ?? -1;
+        return { widget: INVENTORY_ITEMS, slot, obj: known >= 0 ? known : NO_SLOT };
+    }
+
+    /** The if_button op for an inventory option by its name: the obj's own ops, as the real client numbers them. */
+    private heldOp(itemId: number, option: string): number | undefined {
+        const wanted = option.trim().toLowerCase();
+        if (wanted === "examine") return EXAMINE_OP;
+        const type = (globalThis as any).__osrsClient?.objTypeLoader?.load?.(itemId);
+        const ops: (string | null)[] = type?.inventoryActions ?? [];
+        const index = ops.findIndex((o) => (o ?? "").toLowerCase() === wanted);
+        if (index >= 0) return HELD_OPS[index];
+        return wanted === "drop" ? HELD_OPS[4] : undefined;
     }
 
     close(code = 1000, reason = ""): void {

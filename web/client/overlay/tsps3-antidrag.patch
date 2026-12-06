@@ -1,0 +1,13 @@
+--- a/client/game/widgets/input/widgetDragInput.ts
++++ b/client/game/widgets/input/widgetDragInput.ts
+@@ -27,7 +27,9 @@
+             const dy = (my - widgetInteraction.dragClickY) / renderScaleY;
+             const dist = Math.max(Math.abs(dx), Math.abs(dy));
+             const zone = widgetInteraction.clickedWidget.dragZoneSize ?? 0;
+-            const threshold = widgetInteraction.clickedWidget.dragThreshold ?? 0;
++            // Anti Drag (tobantidrag) can hold an item longer before it moves
++            const antiDrag = Number((globalThis as any).__tobAntiDrag?.(widgetInteraction.clickedWidget)) | 0;
++            const threshold = Math.max(widgetInteraction.clickedWidget.dragThreshold ?? 0, antiDrag);
+ 
+             if (widgetInteraction.widgetDragDuration > threshold && dist > zone) {
+                 widgetInteraction.isDraggingWidget = true;

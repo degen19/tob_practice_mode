@@ -210,6 +210,12 @@ export class Out {
     p4Alt1(v: number): this {
         return this.p1(v).p1(v >> 8).p1(v >> 16).p1(v >> 24);
     }
+    p4Alt2(v: number): this {
+        return this.p1(v >> 8).p1(v).p1(v >> 24).p1(v >> 16);
+    }
+    p3Alt2(v: number): this {
+        return this.p1(v >> 16).p1(v).p1(v >> 8);
+    }
     p4Alt3(v: number): this {
         return this.p1(v >> 16).p1(v >> 24).p1(v).p1(v >> 8);
     }

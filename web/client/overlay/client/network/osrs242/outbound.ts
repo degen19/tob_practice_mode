@@ -21,6 +21,12 @@ export const PROT = {
     RESUME_P_NAMEDIALOG: [33, -1],
     RESUME_P_STRINGDIALOG: [39, -1],
     CLOSE_MODAL: [103, 0],
+    IF_BUTTOND: [19, 16],
+    IF_BUTTONT: [30, 16],
+    OPNPCT: [20, 11],
+    OPLOCT: [25, 16],
+    OPOBJT: [91, 15],
+    OPPLAYERT: [106, 11],
     MAP_BUILD_COMPLETE: [35, 0],
     WINDOW_STATUS: [79, 5],
 } as const;
@@ -242,4 +248,33 @@ export function messagePublic(text: string, colour: number, effect: number, patt
     else lengthBytes = [((length + 0x8000) >> 8) & 0xff, (length + 0x8000) & 0xff];
     const n = huffman.compress(raw, 0, raw.length, packed, 0);
     return o.pdata(lengthBytes).pdata(packed.subarray(0, n)).toBytes();
+}
+
+/** The packets for an item used on something and for a drag, in the orders rsprot's 242 decoders read them. */
+export type Held = { widget: number; slot: number; obj: number };
+
+export function ifButtonT(selected: Held, target: Held): Uint8Array {
+    return new Out().p4(target.widget).p2Alt2(selected.obj).p4Alt2(selected.widget).p2Alt2(selected.slot)
+        .p2Alt1(target.slot).p2(target.obj).toBytes();
+}
+
+export function ifButtonD(selected: Held, target: Held): Uint8Array {
+    return new Out().p2(target.obj).p2Alt3(selected.slot).p2Alt2(selected.obj).p4(target.widget)
+        .p2Alt2(target.slot).p4Alt2(selected.widget).toBytes();
+}
+
+export function opNpcT(index: number, ctrl: number, held: Held): Uint8Array {
+    return new Out().p1Alt2(ctrl).p2Alt3(held.obj).p4Alt3(held.widget).p2(held.slot).p2Alt1(index).toBytes();
+}
+
+export function opPlayerT(index: number, ctrl: number, held: Held): Uint8Array {
+    return new Out().p1Alt2(ctrl).p4Alt3(held.widget).p2Alt2(held.obj).p2Alt2(held.slot).p2Alt2(index).toBytes();
+}
+
+export function opLocT(id: number, x: number, z: number, ctrl: number, held: Held): Uint8Array {
+    return new Out().p2Alt1(x).p4Alt2(held.widget).p2Alt1(z).p1(ctrl).p2Alt3(held.obj).p3Alt2(id).p2Alt2(held.slot).toBytes();
+}
+
+export function opObjT(id: number, x: number, z: number, ctrl: number, held: Held): Uint8Array {
+    return new Out().p2(held.obj).p4Alt1(held.widget).p2Alt2(z).p2Alt1(held.slot).p2Alt2(id).p1Alt2(ctrl).p2Alt2(x).toBytes();
 }

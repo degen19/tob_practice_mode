@@ -6,6 +6,7 @@ import { NyloDeathIndicatorsPlugin } from "../tobdeathindicators/NyloDeathIndica
 import { PredictedHitsPlugin } from "../tobpredictedhits/PredictedHitsPlugin";
 import { SpecialCounterPlugin } from "../tobspecialcounter/SpecialCounterPlugin";
 import { PartyPlugin } from "../tobparty/PartyPlugin";
+import { AntiDragPlugin } from "../tobantidrag/AntiDragPlugin";
 
 /** The ToB practice plugins, registered after the TSPS core plugins they build on. */
 export const TOB_PLUGINS: ReadonlyArray<PluginClass> = [
@@ -16,4 +17,5 @@ export const TOB_PLUGINS: ReadonlyArray<PluginClass> = [
     PredictedHitsPlugin,
     SpecialCounterPlugin,
     PartyPlugin,
+    AntiDragPlugin,
 ];

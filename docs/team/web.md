@@ -45,6 +45,12 @@ players group together. Nothing runs on the host per player beyond the game serv
   `HINT_ARROW`, `MINIMAP_TOGGLE`, `RESET_ANIMS`, `HIDELOCOPS` and `VARP_RESET` now translate (`inbound.ts`); the ones
   TSPS had no handler for live in `overlay/tsps2-game-packets.patch` (applied after `tsps.patch`) and
   `overlay/client/game/LocOpsVisibility.ts`. The owner's bar: plugins may differ from RuneLite, the game may not.
+- Items (Admin, 5 Dec): TSPS sends inventory ops, drags, use-on and ground-item ops as its own messages; the session
+  turns them into `IF_BUTTONX` (the obj's op by name, op2-4/6/7 as `HeldOpScript` reads them), `IF_BUTTOND`,
+  `IF_BUTTONT`, `OPNPCT`, `OPPLAYERT`, `OPLOCT` (V2), `OPOBJT` and `OPOBJn` (layouts from rsprot's 242 decoders).
+  Ground items come from `OBJ_ADD` / `OBJ_COUNT` / `OBJ_DEL` as TSPS's `ground_items` deltas; `OBJ_ADD` is 14 bytes in
+  242 (it was skipped as 17, which garbled the rest of that zone packet). Anti Drag (RuneLite's, 30 client ticks,
+  always on) is `tobantidrag` with `overlay/tsps3-antidrag.patch`.
 - The UK cache host serves a defragmented copy (`web/client/scripts/defrag-cache.mjs`): the sparse loader's range
   spans assume each group is contiguous, and an incrementally built cache isn't ("Sector index id mismatch").
 - Launcher 1.0.1: RuneLite 1.13's saved Jagex logins (`SessionStore`) read as empty and are never written, so the
