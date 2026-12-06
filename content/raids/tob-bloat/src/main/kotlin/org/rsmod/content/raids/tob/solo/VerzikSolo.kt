@@ -151,6 +151,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private var webBlock = 0
 
     override fun build() {
+        throneTurning = null
+        throneBlank = null
         showThrone(false)
         phase = 0
         practiceHold = false
@@ -221,15 +223,24 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      */
     private fun openThrone() {
         val throne = findLocs(THRONE).firstOrNull()?.second ?: return logger.warn { "verzik: no throne in the room" }
-        showThrone(false)
-        val at = real(throne.coords).translate(1, 0)
-        val turning = loc(THRONE_TRANSFORMING, at, throne.angle, throne.shape)
-        d.worldRepo.locAnim(turning, "seq.verzik_throne_transform")
-        later(THRONE_TRANSFORM_TICKS) {
-            delLoc(turning)
-            loc(THRONE_DOOR, at, throne.angle, throne.shape)
-        }
+        val at = real(throne.coords)
+        // the throne itself goes: the recordings show it swapped for a blank on its tile, which a room reset takes away
+        // again (the map's throne comes back)
+        throneBlank = loc(THRONE_BLANK, at, throne.angle, throne.shape)
+        throneTurning = loc(THRONE_TRANSFORMING, at.translate(1, 0), throne.angle, throne.shape)
+        d.worldRepo.locAnim(throneTurning!!, "seq.verzik_throne_transform")
     }
+
+    /** The falling stairs become the open door [THRONE_TRANSFORM_TICKS] after they start (see [openThrone]). */
+    private fun throneDoor() {
+        val turning = throneTurning ?: return
+        throneTurning = null
+        delLoc(turning)
+        loc(THRONE_DOOR, real(turning.coords), turning.angle, turning.shape)
+    }
+
+    private var throneBlank: org.rsmod.game.loc.LocInfo? = null
+    private var throneTurning: org.rsmod.game.loc.LocInfo? = null
 
     /**
      * She starts when you speak to her on her throne: her chathead, the ready prompt, then her answer on the tick she
@@ -377,6 +388,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (dead >= 0) {
             when (t - dead) {
                 DEATH_B_AT -> transmog(v, DEATH_BAT)
+                DEATH_TICKS + THRONE_TRANSFORM_TICKS -> throneDoor()
                 DEATH_TICKS -> {
                     despawn(v)
                     openThrone()
@@ -1792,6 +1804,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val THRONE_NPC_TICKS = 3
         const val THRONE_TRANSFORMING = "loc.tob_dungeon_verzik_throne_transforming"
         const val THRONE_DOOR = "loc.tob_dungeon_verzik_throne_door_opened"
+        const val THRONE_BLANK = "loc.invisible_type8_blocking"
         const val THRONE_TRANSFORM_TICKS = 5
         const val TORNADO_REACH = 6
         const val TORNADO_TRIES = 40
