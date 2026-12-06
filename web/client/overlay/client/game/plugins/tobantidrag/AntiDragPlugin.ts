@@ -19,6 +19,7 @@ export class AntiDragPlugin extends Plugin {
         configKey: "antidragplugin",
     };
 
+    static config = AntiDragConfig;
     readonly config = inject(ConfigManager).getConfig(AntiDragConfig);
     private shift = false;
     private ctrl = false;

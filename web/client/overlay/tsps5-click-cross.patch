@@ -1,0 +1,18 @@
+--- a/client/render/render/interact/highlight4.ts
++++ b/client/render/render/interact/highlight4.ts
+@@ -291,7 +291,14 @@
+         color: "red" | "yellow",
+     ): void {
+ 
+-        if (!tile || !ClientState.showMouseCross) return;
++        if (!ClientState.showMouseCross) return;
++        // a click high on a tall model (Verzik above her feet) has no ground tile under the cursor; the native client
++        // still draws its cross where you clicked, so anchor it on the player's tile instead
++        if (!tile) {
++            const own = (host as any).getLocalPlayerTile?.();
++            if (!own) return;
++            tile = { tileX: own.x | 0, tileY: own.y | 0 };
++        }
+         const playerPlane = host.getPlayerBasePlane() | 0;
+         let plane = tile.plane ?? playerPlane;
+         let tileX = tile.tileX | 0;

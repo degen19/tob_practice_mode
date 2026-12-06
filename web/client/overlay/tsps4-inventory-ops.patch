@@ -1,0 +1,14 @@
+--- a/client/game/widgets/widgetActionHandlers.ts
++++ b/client/game/widgets/widgetActionHandlers.ts
+@@ -276,7 +276,10 @@
+     // bank op ("Empty" on a coal bag or fish barrel), which the server handles as a bank op.
+     // Sent as a plain inventory option it would empty into the inventory, or do nothing for
+     // items with no inventory "Empty".
+-    if (isInventoryItem && groupId !== BANK_SIDE_GROUP && inventoryItemActions.includes(optionLower)) {
++    // any of an inventory item's own ops goes to the server as that op, not just the common verbs (the rotten potato's
++    // Settings or Prepot, say); Use and Examine are handled elsewhere
++    const ownInventoryOp = groupId === 149 && optionLower !== "use" && optionLower !== "examine" && optionLower !== "cancel";
++    if (isInventoryItem && groupId !== BANK_SIDE_GROUP && (inventoryItemActions.includes(optionLower) || ownInventoryOp)) {
+         const targetSlot = event.slot ?? event.widget.childIndex ?? childId;
+         const quantity = event.widget.itemQuantity ?? 1;
+         console.log(
