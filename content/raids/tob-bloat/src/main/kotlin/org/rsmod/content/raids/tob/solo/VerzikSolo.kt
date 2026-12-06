@@ -751,10 +751,15 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         sound(P2_CAST_SOUND, center(v), P2_SOUND_RADIUS, delay = BOUNCE_CAST_DELAY)
         sound(BOUNCE_SOUND, center(v), P2_SOUND_RADIUS, delay = BOUNCE_SOUND_DELAY)
         hurt(p, rand(0, if (under) STOMP_MAX else BOUNCE_MAX), source = v, delay = 1, overhit = true, recoil = false)
-        knock(v, p, BOUNCE_TILES, slide = true)
-        p.spotanim("spotanim.stunned_thieving")
-        p.stunInPlace(STUN)
-        later(BOUNCE_LANDED + 1) { p.takeIf { it in party() }?.anim("seq.human_stunned") }
+        // thrown the tick after her swing, with the hit: the fly-back, the stun stars, and no step until 6 ticks after
+        // landing (the raid recordings, 6 bounces: knocked back 1 tick after her animation, first step 7 after; eating
+        // and drinking from 5)
+        later(BOUNCE_KNOCK) {
+            if (p !in party()) return@later
+            knock(v, p, BOUNCE_TILES, slide = true)
+            p.spotanim("spotanim.stunned_thieving")
+            p.stunInPlace(STUN)
+        }
     }
 
     /** Pushes [p] away from [v] by up to [tiles] free tiles. */
@@ -1903,8 +1908,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val BOUNCE_MAX = 60
         const val STOMP_MAX = 80
         const val BOUNCE_TILES = 3
-        const val STUN = 5
-        const val BOUNCE_LANDED = 2
+        const val STUN = 6
+        const val BOUNCE_KNOCK = 1
         const val MIN_PURPLE = 16
         const val ATHANATOS_HP = 50
         const val ATHANATOS_FLIGHT = 6
