@@ -141,6 +141,9 @@ class SoloRaids {
     /** Set by the lobby's parties: the online members of [Player]'s party, leader first (null when they're on their own). */
     var partyOf: ((Player) -> List<Player>?)? = null
 
+    /** Set by the lobby's parties: the team [Player] leads (their seats, bots and roles), null unless they lead one. */
+    var teamOf: ((Player) -> TobGroup?)? = null
+
     /** Set by [SoloRaidScript]: take a player to a room (closing the one they're in); pass the script's access from inside one. */
     var travel: ((Player, TobRoom, ProtectedAccess?) -> Unit)? = null
 

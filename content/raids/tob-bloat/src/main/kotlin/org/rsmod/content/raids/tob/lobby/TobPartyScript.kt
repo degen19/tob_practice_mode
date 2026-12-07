@@ -56,6 +56,7 @@ constructor(
             onOpNpc1(form) { buildTeam() }
             onOpNpc2(form) { raids.switchMode(player) }
         }
+        raids.teamOf = { player -> parties[player.username]?.takeIf { it.leader == player.username }?.group }
         raids.partyOf = { player -> parties[player.username]?.takeIf { it.members.size > 1 }?.let { party -> party.members.mapNotNull(::online).sortedBy { it.username != party.leader } } }
         onPlayerLogout { leave(player) }
     }

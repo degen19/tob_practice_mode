@@ -322,6 +322,12 @@ constructor(
         if (raids.spectating(player) != null) return player.mes("You're spectating: stop first (::spectate, or the potato's Return to lobby).")
         val party = raids.partyOf?.invoke(player)
         if (party != null && party.first() !== player) return followLeader(player, party.first(), room, access)
+        // a leader with their geared-up bots behind them takes the whole team in, each bot in its seat
+        val team = raids.teamOf?.invoke(player)
+        if (team != null && team.bots.isNotEmpty() && raids.followers[player.username].orEmpty().any { it.isSlotAssigned }) {
+            raids.startGroup?.invoke(player, team, room, access)?.let { player.mes(it) }
+            return
+        }
         // into the raid at its start: no surge cooldown carried in
         if (room == TobRoom.MAIDEN) org.rsmod.api.player.SurgeCooldown.clear(player)
         val old = raids.byOwner[player.username]
