@@ -1,10 +1,11 @@
 package org.rsmod.content.other.consumables.potion
 
-import org.rsmod.api.player.PracticeSettings
 import dev.openrune.types.ItemServerType
 import jakarta.inject.Inject
+import jakarta.inject.Singleton
 import org.rsmod.api.area.checker.AreaChecker
 import org.rsmod.api.area.checker.isInWilderness
+import org.rsmod.api.player.PracticeSettings
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.script.onOpHeld1
 import org.rsmod.api.script.onOpHeld2
@@ -19,6 +20,7 @@ import org.rsmod.game.inv.Inventory
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
+@Singleton
 class ConsumePotionScript
 @Inject
 constructor(
@@ -170,19 +172,19 @@ constructor(
         }
     }
 
-    private fun ProtectedAccess.drink(
+    internal fun ProtectedAccess.drink(
         potion: PotionRow,
         slot: Int,
         type: ItemServerType,
         inventory: Inventory,
-    ) {
+    ): Boolean {
         if (
             !ConsumableDelayState.canConsume(
                 access = this,
                 type = potionConsumableType(potion.mix),
             )
         ) {
-            return
+            return false
         }
 
         val doseIndex =
@@ -191,12 +193,12 @@ constructor(
             }
 
         if (doseIndex == -1) {
-            return
+            return false
         }
 
         if (potion.wildernessOnly && !canDrinkBlighted()) {
             mes("The blighted potion can be used only in the Wilderness.")
-            return
+            return false
         }
 
         if (
@@ -212,7 +214,7 @@ constructor(
                     raidOnly = potion.raidOnly,
                 ),
             )
-            return
+            return false
         }
 
         val refusal =
@@ -227,11 +229,11 @@ constructor(
 
         if (refusal != null) {
             mes(refusal)
-            return
+            return false
         }
 
         if (!effects.canApply(this, potion.effect)) {
-            return
+            return false
         }
 
         val replacement =
@@ -249,7 +251,7 @@ constructor(
                 )
 
             if (transaction.failure) {
-                return
+                return false
             }
         }
 
@@ -285,6 +287,7 @@ constructor(
                 consumedIndex = doseIndex,
             ),
         )
+        return true
     }
 
     private fun ProtectedAccess.canDrinkBlighted(): Boolean =
