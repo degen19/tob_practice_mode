@@ -233,6 +233,22 @@ class HealthOrbCureTest {
     }
 
     @Test
+    fun `with no remedy at all the orb falls back on Cure Me, after the prayer book`() {
+        var cast = 0
+        val fallbacks = HealthOrbFallbacks().apply { add { cast++; true } }
+        val script = createScript(fallbacks)
+        val p = player()
+        VarPlayerIntMapSetter.set(p, "varp.poison_severity", 10)
+        assertTrue(run(p) { with(script) { cureFromHealthOrb() } })
+        assertEquals(1, cast)
+
+        p.inv[0] = InvObj(PRAYER_BOOK)
+        p.worn[Wearpos.Front.slot] = InvObj(HOLY_SYMBOL)
+        assertTrue(run(p) { with(script) { cureFromHealthOrb() } })
+        assertEquals(1, cast)
+    }
+
+    @Test
     fun `the prayer book needs a symbol worn`() {
         val script = createScript()
         val p = player()
@@ -244,7 +260,7 @@ class HealthOrbCureTest {
         assertEquals(99, p.stat("stat.prayer"))
     }
 
-    private fun createScript(): HealthOrbCureScript {
+    private fun createScript(fallbacks: HealthOrbFallbacks = HealthOrbFallbacks()): HealthOrbCureScript {
         val events = EventBus()
         val clock = MapClock().apply { cycle = 100 }
         val collision = CollisionFlagMap()
@@ -289,7 +305,7 @@ class HealthOrbCureTest {
         val consumePotion = ConsumePotionScript(areaChecker, potionEffects, activityAccess)
         val foodSpecial = FoodSpecialEffectService(SpicyStewEffect(), KebabEffect())
         val consumeFood = ConsumeFoodScript(areaChecker, FoodEffectService(), foodSpecial, activityAccess)
-        return HealthOrbCureScript(consumePotion, consumeFood)
+        return HealthOrbCureScript(consumePotion, consumeFood, fallbacks)
     }
 
     private fun run(p: Player, block: ProtectedAccess.() -> Boolean): Boolean {

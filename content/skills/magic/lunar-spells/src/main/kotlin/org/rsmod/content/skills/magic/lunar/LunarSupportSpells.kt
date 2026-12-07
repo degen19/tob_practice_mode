@@ -2,6 +2,7 @@ package org.rsmod.content.skills.magic.lunar
 
 import jakarta.inject.Inject
 import kotlin.math.min
+import org.rsmod.api.combat.commons.magic.Spellbook
 import org.rsmod.api.mechanics.toxins.impl.PlayerPoison
 import org.rsmod.api.mechanics.toxins.impl.PlayerVenom
 import org.rsmod.api.player.output.mes
@@ -12,6 +13,7 @@ import org.rsmod.api.player.stat.statHeal
 import org.rsmod.api.player.stat.statSub
 import org.rsmod.api.script.onIfOverlayButton
 import org.rsmod.api.script.onPlayerQueueWithArgs
+import org.rsmod.content.other.consumables.HealthOrbFallbacks
 import org.rsmod.game.entity.Player
 import org.rsmod.map.CoordGrid
 import org.rsmod.plugin.scripts.PluginScript
@@ -21,14 +23,21 @@ import org.rsmod.plugin.scripts.ScriptContext
  * The Lunar spells cast on yourself and the players around you: Cure Me, Cure Group, Heal Group
  * and Dream.
  */
-class LunarSupportSpells @Inject constructor(private val caster: LunarCaster) : PluginScript() {
+class LunarSupportSpells
+@Inject
+constructor(private val caster: LunarCaster, private val orb: HealthOrbFallbacks) : PluginScript() {
     override fun ScriptContext.startup() {
         onIfOverlayButton("component.magic_spellbook:cure_me") { cureMe() }
         onIfOverlayButton("component.magic_spellbook:cure_group") { cureGroup() }
         onIfOverlayButton("component.magic_spellbook:heal_group") { healGroup() }
         onIfOverlayButton("component.magic_spellbook:dream") { dream() }
         onPlayerQueueWithArgs<DreamState>(DREAM_QUEUE) { dreamTick(it.args) }
+        orb.add { orbCureMe() }
     }
+
+    /** The HP orb with no remedy carried: Cure Me, quietly skipped off the Lunar book or without what it needs. */
+    private fun ProtectedAccess.orbCureMe(): Boolean =
+        player.vars[SPELLBOOK] == Spellbook.Lunars.varValue && player.isPoisonedOrVenomed() && castCureMe(quiet = true)
 
     /** Cure Me (71): cures your own poison the way an antipoison would (venom becomes poison). */
     private fun ProtectedAccess.cureMe() {
@@ -36,15 +45,19 @@ class LunarSupportSpells @Inject constructor(private val caster: LunarCaster) : 
             mes("You are not poisoned.")
             return
         }
-        val spell = caster.spell("obj.71_cure_me") ?: return
-        if (!caster.cast(player, spell)) {
-            return
-        }
+        castCureMe(quiet = false)
+    }
+
+    private fun ProtectedAccess.castCureMe(quiet: Boolean): Boolean {
+        val spell = caster.spell("obj.71_cure_me") ?: return false
+        if (quiet && !caster.canCast(player, spell)) return false
+        if (!caster.cast(player, spell)) return false
         anim(PUSH_ANIM)
         spotanim("spotanim.quest_lunar_cure_me_spot", height = 92)
         soundSynth(CURE_SOUND)
         player.curePoison()
         mes("You have cured yourself of poison.")
+        return true
     }
 
     /**
@@ -173,6 +186,7 @@ class LunarSupportSpells @Inject constructor(private val caster: LunarCaster) : 
         const val PUSH_ANIM = "seq.quest_lunar_pushing_magic_animation"
         const val GROUP_ANIM = "seq.quest_lunar_spell_cast_spell_on_group"
         const val CURE_SOUND = "synth.tbcu_diseasecure"
+        const val SPELLBOOK = "varbit.spellbook"
         const val DREAM_QUEUE = "queue.lunar_dream"
                 const val DREAM_LOOP_ANIM = "seq.dream_player_dream_spell_ready"
         const val DREAM_HEAL_TICKS = 50

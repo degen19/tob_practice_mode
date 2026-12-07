@@ -26,6 +26,7 @@ class HealthOrbCureScript
 constructor(
     private val potions: ConsumePotionScript,
     private val foods: ConsumeFoodScript,
+    private val fallbacks: HealthOrbFallbacks,
 ) : PluginScript() {
     private val poisonCurePotions: Map<Int, Pair<PotionRow, ItemServerType>> by lazy { potionsWhere { curesPoisonOrVenom(it) } }
 
@@ -60,7 +61,7 @@ constructor(
 
     /**
      * The game's orb: the strongest remedy carried, potions first (the longest poison immunity; of one potion, the
-     * fewest doses left, then the first in the inventory), then a venom sac, then the prayer book.
+     * fewest doses left, then the first in the inventory), then a venom sac, then the prayer book, then Cure Me.
      */
     internal fun ProtectedAccess.cureFromHealthOrb(): Boolean {
         val poisonedOrVenomed = PlayerVenom.isEnvenomed(player) || PlayerPoison.isPoisoned(player)
@@ -77,7 +78,7 @@ constructor(
                     return with(foods) { consume(food, slot, item, player.inv) }
                 }
             }
-            return recitePrayer()
+            return recitePrayer() || with(fallbacks) { cureFromFallbacks() }
         }
 
         pick(diseaseCurePotions) { 0 }?.let { (slot, potion, item) ->
