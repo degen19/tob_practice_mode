@@ -79,7 +79,7 @@ class MaidenCrew(
 
     private inner class Bot(val player: Player, val role: NyloRole, val i: Int) {
         val dps: Int? = DPS_SLOT[role]
-        val lists = (if (quad) QUAD_LISTS else LISTS).getValue(role)
+        val lists = (if (quad) QUAD_LISTS else LISTS).getValue(role).let { MaidenProcedureOverride.active?.lists(role, it) ?: it }
         var seq: List<String> = lists[0]
         var step = 0
         var dinDone = false
@@ -188,6 +188,7 @@ class MaidenCrew(
         VarPlayerIntMapSetter.set(bot, "varp.option_run", 1)
         VarPlayerIntMapSetter.set(bot, "varbit.option_acceptaid", 1)
         bot.runEnergy = FULL_RUN
+        MaidenProcedureOverride.active?.seats?.get(crew.first { it.player === bot }.role)?.let { VarPlayerIntMapSetter.set(bot, "varp.sa_energy", it.startSpec * 10) }
         if (crew.first { it.player === bot }.role.freezes) return
         VarPlayerIntMapSetter.set(bot, "varbit.death_charge_scroll_used", 1)
         VarPlayerIntMapSetter.set(bot, "varbit.death_charge_charges", DEATH_CHARGES)
