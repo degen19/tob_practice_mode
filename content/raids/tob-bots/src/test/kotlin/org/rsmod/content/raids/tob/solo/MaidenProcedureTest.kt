@@ -17,15 +17,15 @@ class MaidenProcedureTest {
 
     @Test
     fun `the opening is used line for line`() {
-        val lists = plan("Ea0.TMS...").lists(NyloRole.Melee, melee)
+        val lists = plan("ea0.tms...").lists(NyloRole.Melee, melee)
         assertEquals(listOf("tbr", "maul", "scythe"), lists[0])
-        val ax = plan("Ea0.XRS...").lists(NyloRole.Melee, melee)
+        val ax = plan("ea0.xrs...").lists(NyloRole.Melee, melee)
         assertEquals(listOf("ax", "ralos", "scythe"), ax[0])
     }
 
     @Test
     fun `specs replace the built-in specs and keep the backend lines in place`() {
-        val lists = plan("Ea0.TMS..Z.D").lists(NyloRole.Melee, melee)
+        val lists = plan("ea0.tms..z.d").lists(NyloRole.Melee, melee)
         assertEquals(listOf("qscy"), lists[1])
         assertEquals(listOf("qs1", "qs1", "zcbs", "qscy"), lists[2])
         assertEquals(listOf("tdin", "tdin2", "qscy"), lists[3])
@@ -33,7 +33,7 @@ class MaidenProcedureTest {
 
     @Test
     fun `no specs in a phase drops the built-in ones`() {
-        val lists = plan("Ea0....").lists(NyloRole.Melee, melee)
+        val lists = plan("ea0....").lists(NyloRole.Melee, melee)
         assertEquals(melee[0], lists[0], "an empty opening keeps the built-in one")
         assertEquals(listOf("qs1", "qs1", "qscy"), lists[2])
         assertEquals(listOf("qscy"), lists[3])
@@ -41,22 +41,40 @@ class MaidenProcedureTest {
 
     @Test
     fun `roles without a seat keep their built-in lists`() {
-        assertEquals(melee, plan("Ra0.tS...").lists(NyloRole.Melee, melee))
+        assertEquals(melee, plan("ra0.as...").lists(NyloRole.Melee, melee))
     }
 
     @Test
     fun `starting spec and LB cycles are read`() {
-        val seat = plan("Fb2.TXRT...,Ea3.TMS...").seats.getValue(NyloRole.Freezer)
+        val seat = plan("fb2.txrt...,ea3.tms...").seats.getValue(NyloRole.Freezer)
         assertEquals(95, seat.startSpec)
         assertEquals(2, seat.lbCycles)
     }
 
     @Test
+    fun `the team builder's server defaults play the built-in lists exactly`() {
+        val ranger4 = listOf(listOf("tba", "scythe"), listOf("qscy"), listOf("qn12", "qn12", "qchin", "surge", "zcbs", "qscy"), listOf("qspec", "qscy"))
+        val code4 = plan("fa0.txrt..uz.,ma0.txrat..uz.,ra0.as..uz.,ea0.tms..du.c")
+        assertEquals(melee, code4.lists(NyloRole.Melee, melee))
+        assertEquals(ranger4, code4.lists(NyloRole.Ranger, ranger4))
+        val melee3 = listOf(listOf("tbr", "ralos", "scythe"), listOf("tdps"), listOf("tdin", "surge", "tdin2", "tdps"), listOf("tdps", "zcbs", "tdps"))
+        val mage3 = listOf(listOf("tbr", "ralos", "ax", "tbr"), listOf("tfz", "tfz", "tfz", "tfz", "tfz", "surge", "zcbs", "tbr"), listOf("tfz", "tfz", "tfz", "tfz", "tfz", "tpile"), listOf("tfz", "tfz", "tfz", "tfz", "tfz", "tpile", "scythe"))
+        val code3 = plan("ma0.trxt.uz..,ra0.trs..uz.,ea0.trs..du.z")
+        assertEquals(melee3, code3.lists(NyloRole.Melee, melee3))
+        assertEquals(mage3, code3.lists(NyloRole.Mage, mage3))
+    }
+
+    @Test
+    fun `codes typed in capitals read the same`() {
+        assertEquals(plan("ea0.tms..z.d").lists(NyloRole.Melee, melee), plan("EA0.TMS..Z.D").lists(NyloRole.Melee, melee))
+    }
+
+    @Test
     fun `bad codes say why`() {
-        assertTrue(MaidenProcedure.parse("Qa0....").isFailure)
-        assertTrue(MaidenProcedure.parse("Fa0.TQ...").isFailure)
-        assertTrue(MaidenProcedure.parse("Fa0.T").isFailure)
-        assertTrue(MaidenProcedure.parse("Fa0....,Fa0....").isFailure)
-        assertTrue(MaidenProcedure.parse("Fc0....").isFailure)
+        assertTrue(MaidenProcedure.parse("qa0....").isFailure)
+        assertTrue(MaidenProcedure.parse("fa0.tq...").isFailure)
+        assertTrue(MaidenProcedure.parse("fa0.t").isFailure)
+        assertTrue(MaidenProcedure.parse("fa0....,fa0....").isFailure)
+        assertTrue(MaidenProcedure.parse("fc0....").isFailure)
     }
 }
