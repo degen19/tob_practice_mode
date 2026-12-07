@@ -15,8 +15,6 @@ import org.junit.jupiter.api.parallel.ExecutionMode
 import org.junit.jupiter.api.parallel.ResourceLock
 import org.rsmod.annotations.InternalApi
 import org.rsmod.api.area.checker.AreaChecker
-import org.rsmod.api.combat.commons.magic.Spellbook
-import org.rsmod.api.combat.manager.MagicRuneManager
 import org.rsmod.api.inv.storage.PlayerItemStorage
 import org.rsmod.api.invtx.InvTransactionsScript
 import org.rsmod.api.mechanics.toxins.impl.PlayerDisease
@@ -33,13 +31,6 @@ import org.rsmod.api.registry.npc.NpcRegistry
 import org.rsmod.api.registry.region.RegionRegistry
 import org.rsmod.api.registry.zone.ZonePlayerActivityBitSet
 import org.rsmod.api.registry.zone.ZoneUpdateMap
-import org.rsmod.api.spells.MagicSpellRegistry
-import org.rsmod.api.spells.runes.combo.ComboRuneRepository
-import org.rsmod.api.spells.runes.compact.CompactRuneRepository
-import org.rsmod.api.spells.runes.fake.FakeRuneRepository
-import org.rsmod.api.spells.runes.staves.StaffSubstituteRepository
-import org.rsmod.api.spells.runes.subs.RuneSubstituteRepository
-import org.rsmod.api.spells.runes.unlimited.UnlimitedRuneRepository
 import org.rsmod.content.other.consumables.food.ConsumeFoodScript
 import org.rsmod.content.other.consumables.food.FoodEffectService
 import org.rsmod.content.other.consumables.food.FoodSpecialEffectService
@@ -62,6 +53,8 @@ import org.rsmod.content.other.consumables.potion.toa.ToaLiquidAdrenalineEffect
 import org.rsmod.content.other.consumables.potion.toa.ToaOverTimeEffect
 import org.rsmod.content.other.consumables.potion.toa.ToaPotionEffect
 import org.rsmod.content.other.consumables.potion.toa.ToaSmellingSaltsEffect
+import dev.openrune.util.Wearpos
+import org.rsmod.api.player.stat.stat
 import org.rsmod.events.EventBus
 import org.rsmod.game.MapClock
 import org.rsmod.game.area.AreaIndex
@@ -97,7 +90,7 @@ class HealthOrbCureTest {
     }
 
     @Test
-    fun `clicking health orb while poisoned drinks first cure potion and clears poison`() {
+    fun `clicking health orb while poisoned drinks the strongest cure and clears poison`() {
         val script = createScript()
         val p = player()
         p.inv[0] = InvObj(SHARK)
@@ -107,9 +100,36 @@ class HealthOrbCureTest {
 
         assertTrue(run(p) { with(script) { cureFromHealthOrb() } })
         assertFalse(PlayerPoison.isPoisoned(p))
-        assertEquals(ANTIPOISON_3.asRSCM(), p.inv[2]?.id)
-        assertEquals(SANFEW_4.asRSCM(), p.inv[5]?.id)
+        assertEquals(ANTIPOISON_4.asRSCM(), p.inv[2]?.id)
+        assertEquals(SANFEW_3.asRSCM(), p.inv[5]?.id)
         assertEquals(1, p.inv.count(SHARK))
+    }
+
+    @Test
+    fun `of one cure the orb drinks the potion with the fewest doses left`() {
+        val script = createScript()
+        val p = player()
+        p.inv[0] = InvObj(ANTIPOISON_4)
+        p.inv[4] = InvObj(ANTIPOISON_1)
+        VarPlayerIntMapSetter.set(p, "varp.poison_severity", 10)
+
+        assertTrue(run(p) { with(script) { cureFromHealthOrb() } })
+        assertEquals(ANTIPOISON_4.asRSCM(), p.inv[0]?.id)
+        assertEquals(VIAL.asRSCM(), p.inv[4]?.id)
+    }
+
+    @Test
+    fun `potions come before the prayer book`() {
+        val script = createScript()
+        val p = player()
+        p.inv[0] = InvObj(PRAYER_BOOK)
+        p.inv[1] = InvObj(ANTIPOISON_4)
+        p.worn[Wearpos.Front.slot] = InvObj(HOLY_SYMBOL)
+        VarPlayerIntMapSetter.set(p, "varp.poison_severity", PlayerPoison.severityForInitialDamage(7))
+
+        assertTrue(run(p) { with(script) { cureFromHealthOrb() } })
+        assertEquals(ANTIPOISON_3.asRSCM(), p.inv[1]?.id)
+        assertEquals(99, p.stat("stat.prayer"))
     }
 
     @Test
@@ -185,36 +205,43 @@ class HealthOrbCureTest {
     }
 
     @Test
-    fun `clicking health orb while poisoned with no cure potion falls back to lunar cure me`() {
+    fun `with no potion the prayer book cures poison for its prayer points`() {
         val script = createScript()
         val p = player()
-        VarPlayerIntMapSetter.set(p, "varbit.spellbook", Spellbook.Lunars.varValue)
-        VarPlayerIntMapSetter.set(p, "varp.poison_severity", 10)
-        p.inv[0] = InvObj(ASTRAL_RUNE, 2)
-        p.inv[1] = InvObj(COSMIC_RUNE, 2)
-        p.inv[2] = InvObj(LAW_RUNE, 1)
+        p.inv[0] = InvObj(PRAYER_BOOK)
+        p.worn[Wearpos.Front.slot] = InvObj(HOLY_SYMBOL)
+        VarPlayerIntMapSetter.set(p, "varp.poison_severity", PlayerPoison.severityForInitialDamage(7))
 
         assertTrue(run(p) { with(script) { cureFromHealthOrb() } })
         assertFalse(PlayerPoison.isPoisoned(p))
-        assertEquals(0, p.inv.count(ASTRAL_RUNE))
-        assertEquals(0, p.inv.count(COSMIC_RUNE))
-        assertEquals(0, p.inv.count(LAW_RUNE))
+        assertEquals(96, p.stat("stat.prayer"))
+        assertEquals(1, p.inv.count(PRAYER_BOOK))
     }
 
     @Test
-    fun `clicking health orb off lunar spellbook does not consume runes`() {
+    fun `short of prayer points the prayer book only weakens the poison`() {
         val script = createScript()
         val p = player()
-        VarPlayerIntMapSetter.set(p, "varbit.spellbook", Spellbook.Standard.varValue)
+        p.inv[0] = InvObj(PRAYER_BOOK)
+        p.worn[Wearpos.Front.slot] = InvObj(HALLOWED_SYMBOL)
+        p.statMap.setCurrentLevel("stat.prayer", 1)
+        VarPlayerIntMapSetter.set(p, "varp.poison_severity", PlayerPoison.severityForInitialDamage(7))
+
+        assertTrue(run(p) { with(script) { cureFromHealthOrb() } })
+        assertEquals(0, p.stat("stat.prayer"))
+        assertEquals(5, PlayerPoison.damageForSeverity(p.vars["varp.poison_severity"]))
+    }
+
+    @Test
+    fun `the prayer book needs a symbol worn`() {
+        val script = createScript()
+        val p = player()
+        p.inv[0] = InvObj(PRAYER_BOOK)
         VarPlayerIntMapSetter.set(p, "varp.poison_severity", 10)
-        p.inv[0] = InvObj(ASTRAL_RUNE, 2)
-        p.inv[1] = InvObj(COSMIC_RUNE, 2)
-        p.inv[2] = InvObj(LAW_RUNE, 1)
-        val before = snapshot(p)
 
         assertFalse(run(p) { with(script) { cureFromHealthOrb() } })
         assertTrue(PlayerPoison.isPoisoned(p))
-        assertEquals(before, snapshot(p))
+        assertEquals(99, p.stat("stat.prayer"))
     }
 
     private fun createScript(): HealthOrbCureScript {
@@ -262,26 +289,7 @@ class HealthOrbCureTest {
         val consumePotion = ConsumePotionScript(areaChecker, potionEffects, activityAccess)
         val foodSpecial = FoodSpecialEffectService(SpicyStewEffect(), KebabEffect())
         val consumeFood = ConsumeFoodScript(areaChecker, FoodEffectService(), foodSpecial, activityAccess)
-        val spells = MagicSpellRegistry().initInternal()
-        val runes =
-            MagicRuneManager(
-                fakes = FakeRuneRepository().initInternal(),
-                combos = ComboRuneRepository().initInternal(),
-                compact = CompactRuneRepository().initInternal(),
-                unlimited = UnlimitedRuneRepository().initInternal(),
-                staffSubs = StaffSubstituteRepository().initInternal(),
-                runeSubs = RuneSubstituteRepository().initInternal(),
-                questRequirements = emptySet(),
-            )
-        return HealthOrbCureScript(consumePotion, consumeFood, spells, runes)
-    }
-
-    private fun <T : Any> T.initInternal(): T {
-        javaClass.declaredMethods
-            .first { it.name.startsWith("init") && it.parameterCount == 0 }
-            .apply { isAccessible = true }
-            .invoke(this)
-        return this
+        return HealthOrbCureScript(consumePotion, consumeFood)
     }
 
     private fun run(p: Player, block: ProtectedAccess.() -> Boolean): Boolean {
@@ -340,9 +348,9 @@ class HealthOrbCureTest {
         private const val SANFEW_3 = "obj.sanfew_salve_3_dose"
         private const val RELICYMS_4 = "obj.relicyms_balm4"
         private const val RELICYMS_3 = "obj.relicyms_balm3"
-        private const val ASTRAL_RUNE = "obj.astralrune"
-        private const val COSMIC_RUNE = "obj.cosmicrune"
-        private const val LAW_RUNE = "obj.lawrune"
+        private const val PRAYER_BOOK = "obj.brain_inv_saradomin_book"
+        private const val HOLY_SYMBOL = "obj.blessedstar"
+        private const val HALLOWED_SYMBOL = "obj.hallowed_symbol"
 
         private val restored = mutableListOf<() -> Unit>()
 
