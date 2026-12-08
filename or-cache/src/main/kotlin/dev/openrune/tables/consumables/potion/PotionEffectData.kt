@@ -364,6 +364,43 @@ internal enum class PotionEffectData(
         kind = "handler",
         handler = "guthix_rest",
     ),
+    RUBY_HARVEST(
+        key = "ruby_harvest",
+        kind = "stat_boost",
+        skills = listOf("stat.attack"),
+        base = 4,
+        percent = 15,
+    ),
+    SAPPHIRE_GLACIALIS(
+        key = "sapphire_glacialis",
+        kind = "stat_boost",
+        skills = listOf("stat.defence"),
+        base = 4,
+        percent = 15,
+    ),
+    BLACK_WARLOCK(
+        key = "black_warlock",
+        kind = "stat_boost",
+        skills = listOf("stat.strength"),
+        base = 4,
+        percent = 15,
+    ),
+    SNOWY_KNIGHT(
+        key = "snowy_knight",
+        kind = "compound",
+    ),
+    SUNLIGHT_MOTH(
+        key = "sunlight_moth",
+        kind = "stat_restore",
+        base = 6,
+        percent = 20,
+        excludedSkills = listOf("stat.sailing"),
+    ),
+    MOONLIGHT_MOTH(
+        key = "moonlight_moth",
+        kind = "prayer_restore",
+        base = 22,
+    ),
     NZONE_OVERLOAD(
         key = "nzone_overload",
         kind = "handler",
