@@ -3,9 +3,13 @@ package org.rsmod.content.other.consumables.potion
 import org.rsmod.api.player.PracticeSettings
 import dev.openrune.types.ItemServerType
 import jakarta.inject.Inject
+import kotlin.math.abs
+import kotlin.math.max
 import org.rsmod.api.area.checker.AreaChecker
 import org.rsmod.api.area.checker.isInWilderness
 import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.player.protect.ProtectedAccessLauncher
+import org.rsmod.api.player.vars.boolVarBit
 import org.rsmod.api.script.onOpHeld1
 import org.rsmod.api.script.onOpHeld2
 import org.rsmod.api.script.onOpHeld3
@@ -15,6 +19,8 @@ import org.rsmod.content.other.consumables.ActivityConsumable
 import org.rsmod.content.other.consumables.ConsumableActivityAccess
 import org.rsmod.content.other.consumables.ConsumableDelayState
 import org.rsmod.content.other.consumables.ConsumableType
+import org.rsmod.game.entity.Player
+import org.rsmod.game.entity.PlayerList
 import org.rsmod.game.inv.Inventory
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
@@ -25,6 +31,8 @@ constructor(
     private val areaChecker: AreaChecker,
     private val effects: PotionEffectService,
     private val activityAccess: ConsumableActivityAccess,
+    private val players: PlayerList,
+    private val protectedAccess: ProtectedAccessLauncher,
 ) : PluginScript() {
     override fun ScriptContext.startup() {
         val registrations =
@@ -270,6 +278,10 @@ constructor(
             amount = potion.heal,
         )
 
+        if (potion.category == HUNTER_MIX && mapMultiway()) {
+            shareHunterMix(potion)
+        }
+
         ConsumableDelayState.recordConsumption(
             access = this,
             type = potionConsumableType(potion.mix),
@@ -295,6 +307,26 @@ constructor(
             ),
         )
     }
+
+    private fun ProtectedAccess.shareHunterMix(potion: PotionRow) {
+        val drinker = player
+        val sharer = drinker.displayName
+        players
+            .filter { it !== drinker && it.acceptAid && it.coords.level == drinker.coords.level }
+            .filter { distance(drinker, it) <= MIX_SHARE_RADIUS }
+            .sortedBy { distance(drinker, it) }
+            .take(MIX_SHARE_MAX_PLAYERS)
+            .forEach { target ->
+                protectedAccess.launch(target) {
+                    effects.apply(this, potion.effect)
+                    effects.healMix(this, potion.heal)
+                    mes("$sharer has shared a ${potion.name.lowercase()} with you.")
+                }
+            }
+    }
+
+    private fun distance(a: Player, b: Player): Int =
+        max(abs(a.coords.x - b.coords.x), abs(a.coords.z - b.coords.z))
 
     private fun ProtectedAccess.canDrinkBlighted(): Boolean =
         coords.isInWilderness(areaChecker) || areaChecker.inArea(FEROX_ENCLAVE, coords)
@@ -404,6 +436,12 @@ constructor(
 
         const val HUNTER_JAR = "hunter_jar"
 
+        const val HUNTER_MIX = "hunter_mix"
+
+        const val MIX_SHARE_RADIUS = 2
+
+        const val MIX_SHARE_MAX_PLAYERS = 3
+
         val CONSUME_OPTIONS: Set<String> =
             setOf(
                 "Drink",
@@ -414,6 +452,8 @@ constructor(
             )
     }
 }
+
+private var Player.acceptAid by boolVarBit("varbit.option_acceptaid")
 
 internal fun potionConsumableType(mix: Boolean): ConsumableType =
     if (mix) ConsumableType.FOOD else ConsumableType.POTION
