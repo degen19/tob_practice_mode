@@ -29,7 +29,7 @@ internal object PrayerRestoreBonus {
         WORN.any(isWorn) || CARRIED.any(isCarried)
 
     fun percent(basePercent: Int, applies: Boolean): Int =
-        if (applies) basePercent + EXTRA_PERCENT else basePercent
+        if (applies && basePercent > 0) basePercent + EXTRA_PERCENT else basePercent
 }
 
 internal fun ProtectedAccess.prayerRestorePercent(basePercent: Int): Int =

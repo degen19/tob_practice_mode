@@ -253,8 +253,12 @@ constructor(
             }
         }
 
-        anim(DRINK_ANIMATION)
-        soundSynth(DRINK_SOUND)
+        val released = potion.category == HUNTER_JAR
+
+        if (!released) {
+            anim(DRINK_ANIMATION)
+            soundSynth(DRINK_SOUND)
+        }
 
         effects.apply(
             access = this,
@@ -274,6 +278,11 @@ constructor(
         )
 
         player.resetFaceEntity()
+
+        if (released) {
+            mes("You release the ${potion.name.lowercase()}.")
+            return
+        }
 
         mes(
             "You drink some of your ${potion.name.lowercase()}.",
@@ -393,12 +402,15 @@ constructor(
 
         const val EMPTY_OPTION = "Empty"
 
+        const val HUNTER_JAR = "hunter_jar"
+
         val CONSUME_OPTIONS: Set<String> =
             setOf(
                 "Drink",
                 "Crush",
                 "Apply",
                 "Crack",
+                "Release",
             )
     }
 }
