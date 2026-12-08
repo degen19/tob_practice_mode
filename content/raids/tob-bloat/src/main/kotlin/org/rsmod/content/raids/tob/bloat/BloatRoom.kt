@@ -346,10 +346,10 @@ class BloatRoom(
 
         // the tick counter over him: ticks walked (the tick he goes down still shows his walk count), then
         // while down 32 (first full-damage tick) to 1 (2 is the stomp, its damage lands on 1) and 0 as he gets up.
-        // The walk count only shows when someone inside has it on (::tick counters, whitelisted; the owner 12/5) -
-        // overhead text is everyone's, so it shows for the room
+        // Off by default, walking or down: it shows only when someone inside has it on (::tick counters, whitelisted;
+        // the owner 12/5, 12/8) - overhead text is everyone's, so it shows for the room
         val walking = mode == Mode.Walk || t == downAt
-        if (!walking) npc.say("${down}") else if (inside.any { it.seesTickCounters() }) npc.say("$walkT")
+        if (inside.any { it.seesTickCounters() }) npc.say(if (walking) "$walkT" else "${down}")
 
         // ---- hands landing (the shadows fell 3 ticks ago)
         val landing = hands.filter { it.first == t }
