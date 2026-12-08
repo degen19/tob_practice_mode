@@ -1,22 +1,23 @@
 package org.rsmod.content.raids.tob.solo
 
 import dev.openrune.rscm.RSCM.asRSCM
+import kotlin.math.abs
 import org.rsmod.api.config.refs.done.hitmark_groups
 import org.rsmod.api.instances.InstanceSession
-import org.rsmod.api.mechanics.toxins.impl.PlayerPoison
 import org.rsmod.api.invtx.invAdd
+import org.rsmod.api.mechanics.toxins.impl.PlayerPoison
 import org.rsmod.api.player.output.soundSynth
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.table.TobXarpusScalesRow
 import org.rsmod.game.client.NoopClient
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
+import org.rsmod.game.entity.util.EntityFaceAngle
 import org.rsmod.game.hit.Hit
 import org.rsmod.game.loc.LocAngle
 import org.rsmod.game.loc.LocInfo
 import org.rsmod.game.loc.LocShape
 import org.rsmod.map.CoordGrid
-import kotlin.math.abs
 
 /**
  * Xarpus, for the party that came in (Blert's 50 fastest rooms of each scale: [TobXarpusScalesRow]).
@@ -546,14 +547,8 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         nextGaze = (0..3).filter { it != next }.let { it[rand(it.size)] }
         gazeAt = t
         recordAttack(xarpus, 25 + next)
-        val (dx, dy) = when (next) {
-            0 -> 8 to 8
-            1 -> 8 to -8
-            2 -> -8 to -8
-            else -> -8 to 8
-        }
         xarpus.resetFaceEntity()
-        xarpus.faceSquare(at(X + 2 + dx, Y + 2 + dy, 1))
+        xarpus.pendingFaceAngle = EntityFaceAngle(STARE_ANGLES[next])
     }
 
     /** After Xarpus you walk on yourself: past the skeleton (the Dawnbringer) to the exit door. */
@@ -668,6 +663,12 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         /** The middle of his pool: solid while he's in it (the owner's). */
         val CENTRE = CoordGrid(X + 2, Y + 2, 1)
         const val GAZE_TICKS = 8
+
+        /**
+         * His P3 stare angles by quarter (NE, SE, SW, NW), as the game sends them (12 recorded raids, every turn): not
+         * the exact diagonals, SE and NW are 33 off them (1792 and 768).
+         */
+        val STARE_ANGLES = intArrayOf(1280, 1825, 256, 735)
         const val SCREECH_TICKS = 3
         const val SPIT_BACK_MIN = 50
         const val SPIT_BACK_MAX = 75
