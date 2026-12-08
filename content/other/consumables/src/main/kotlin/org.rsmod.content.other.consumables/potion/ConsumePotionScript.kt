@@ -1,12 +1,12 @@
 package org.rsmod.content.other.consumables.potion
 
-import org.rsmod.api.player.PracticeSettings
 import dev.openrune.types.ItemServerType
 import jakarta.inject.Inject
 import kotlin.math.abs
 import kotlin.math.max
 import org.rsmod.api.area.checker.AreaChecker
 import org.rsmod.api.area.checker.isInWilderness
+import org.rsmod.api.player.PracticeSettings
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.protect.ProtectedAccessLauncher
 import org.rsmod.api.player.vars.boolVarBit
