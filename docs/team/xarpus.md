@@ -51,3 +51,34 @@ the stared quarter (192 falls back to the leader).
 The owner: all rooms must play to everyone in the party, as Verzik had to be fixed for. `SoloRoom.inside()` /
 `player()` / `present()` are the leader only; use `party()` (everyone standing in the arena) and pick targets the way
 the game does. When it's in, say so here: the Admin tests with 2+ players on the PC loop and folds.
+
+
+## His turns against the raid recordings (Admin, 8 Dec): P2 spit turns a tick late, P3 right
+
+The owner thought his turns looked a tick too long. Checked against the 12 recorded raids that reach Xarpus, and against
+a bot trio on `main` (17ad1c4f) with the face angle and animation logged by tick.
+
+The recorder's `ori` is the angle the server sent (RuneLite `getOrientation()`), not the one being drawn: players' `ori`
+jumps up to 1024 between ticks, faster than any client turn. So the recordings give the tick each turn is sent, not how
+long it takes to draw. The drawing is the client's: Xarpus (8340) has no `turnspeed` in the cache, so he turns at the
+default 32 a client cycle, about half a tick for 90 degrees and just over a tick for 180, the same on both. Ours sends
+his face angles without the instant flag, as the game does.
+
+| | Recordings (12 raids) | Server |
+|---|---|---|
+| P3: first turn after "Xarpus begins to stare intently." | +8 ticks (12 of 12) | +8 |
+| P3: ticks between turns | 8 (60 of 60) | 8 |
+| P2: turn against his throw (anim 8059, spit 1555) | turn on tick N, throw on N+1 (284 of 284) | turn and throw on the same tick |
+| P2: does the turn face the spit's landing tile? | yes, already on tick N (307 of 307) | yes, a tick late |
+
+**P2 (to fix):** `spit()` picks the target, calls `faceSquare` and queues the throw (`THROW_AFTER`), but the face angle
+and the throw animation reach the client on the same tick. In the game he has turned to the landing tile the tick before
+he throws; ours is still turning as the throw starts, which is the extra tick the owner saw.
+
+Proposed fix: split the spit over two ticks. The tick before the throw, pick the target, read its tile and face it; on
+the throw tick, play the anim and send the spit at that stored tile. Keep the throw, projectile and acid ticks as they
+are (fitted to Blert and the recordings above). Watch the tile read: done a tick sooner, it must still be "the tile you
+stood on 2 ticks before you see it" (the comment in `spit()`); re-check against the recordings after the change.
+
+**P3 (fine):** timing matches. Minor: the recorded stare angles are 256, 735, 1280 and 1825; ours are the exact
+diagonals 256, 768, 1280 and 1792. NW and SE differ by 33, about one client cycle of turning, barely visible.
