@@ -1,10 +1,11 @@
 package org.rsmod.content.raids.tob.solo
 
 import dev.openrune.rscm.RSCM.asRSCM
+import kotlin.math.abs
 import org.rsmod.api.config.refs.done.hitmark_groups
 import org.rsmod.api.instances.InstanceSession
-import org.rsmod.api.mechanics.toxins.impl.PlayerPoison
 import org.rsmod.api.invtx.invAdd
+import org.rsmod.api.mechanics.toxins.impl.PlayerPoison
 import org.rsmod.api.player.output.soundSynth
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.table.TobXarpusScalesRow
@@ -17,7 +18,6 @@ import org.rsmod.game.loc.LocAngle
 import org.rsmod.game.loc.LocInfo
 import org.rsmod.game.loc.LocShape
 import org.rsmod.map.CoordGrid
-import kotlin.math.abs
 
 /**
  * Xarpus, for the party that came in (Blert's 50 fastest rooms of each scale: [TobXarpusScalesRow]).
