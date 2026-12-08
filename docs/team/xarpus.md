@@ -53,7 +53,7 @@ The owner: all rooms must play to everyone in the party, as Verzik had to be fix
 the game does. When it's in, say so here: the Admin tests with 2+ players on the PC loop and folds.
 
 
-## His turns against the raid recordings (Admin, 8 Dec): P2 spit turns a tick late, P3 right
+## His turns against the raid recordings (Admin, 8 Dec): timing right, two P3 stare angles fixed
 
 The owner thought his turns looked a tick too long. Checked against the 12 recorded raids that reach Xarpus, and against
 a bot trio on `main` (17ad1c4f) with the face angle and animation logged by tick.
@@ -67,18 +67,16 @@ his face angles without the instant flag, as the game does.
 | | Recordings (12 raids) | Server |
 |---|---|---|
 | P3: first turn after "Xarpus begins to stare intently." | +8 ticks (12 of 12) | +8 |
-| P3: ticks between turns | 8 (60 of 60) | 8 |
-| P2: turn against his throw (anim 8059, spit 1555) | turn on tick N, throw on N+1 (284 of 284) | turn and throw on the same tick |
-| P2: does the turn face the spit's landing tile? | yes, already on tick N (307 of 307) | yes, a tick late |
+| P3: ticks between turns | 8 (52 of 52) | 8 |
+| P3: stare angles (NE, SE, SW, NW) | 1280, 1825, 256, 735 (64 of 64) | were 1280, 1792, 256, 768; now as recorded |
+| P2: turn, throw (anim 8059) and spit (1555) | turn on N; throw on N+1 (284 of 284), spit sent with it (245 of 246) | turn on N, throw on N+1, spit sent on N with a tick more delay: looks the same |
+| P2: tile the spit is aimed at | where the target stood 2 ticks before the spit is sent (246 of 246 moving) | unchanged |
 
-**P2 (to fix):** `spit()` picks the target, calls `faceSquare` and queues the throw (`THROW_AFTER`), but the face angle
-and the throw animation reach the client on the same tick. In the game he has turned to the landing tile the tick before
-he throws; ours is still turning as the throw starts, which is the extra tick the owner saw.
+**P3 angles (fixed):** he faced the exact diagonals; the game sends 735 and 1825 for NW and SE (33 off, about one
+client cycle of turning). `turn()` now sends the recorded angle for the quarter (`STARE_ANGLES`) instead of facing a
+tile 8 out on the diagonal.
 
-Proposed fix: split the spit over two ticks. The tick before the throw, pick the target, read its tile and face it; on
-the throw tick, play the anim and send the spit at that stored tile. Keep the throw, projectile and acid ticks as they
-are (fitted to Blert and the recordings above). Watch the tile read: done a tick sooner, it must still be "the tile you
-stood on 2 ticks before you see it" (the comment in `spit()`); re-check against the recordings after the change.
-
-**P3 (fine):** timing matches. Minor: the recorded stare angles are 256, 735, 1280 and 1825; ours are the exact
-diagonals 256, 768, 1280 and 1792. NW and SE differ by 33, about one client cycle of turning, barely visible.
+**Timing (no change):** matches, P2 and P3. A trap when reading the `projlog.patch` logs: `ANIMLOG` prints when the
+anim is set, and the room's queued actions run before the map clock ticks, so a queued anim prints one cycle lower than
+the tick it is sent on (a face angle logged in post-tick is not shifted). Read raw, P2 looks like the turn
+and throw on the same tick; they are a tick apart, as in the game.
