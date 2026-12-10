@@ -9,6 +9,7 @@ import org.rsmod.api.npc.hit.NpcHitpointsFloorHook
 import org.rsmod.api.player.deathResetTimers
 import org.rsmod.api.player.disablePrayers
 import org.rsmod.api.player.hit.modifier.PlayerHitModifier
+import org.rsmod.api.player.clearInteractionRoute
 import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.stat.baseHitpointsLvl
@@ -287,6 +288,24 @@ object SoloRespawn {
 
     fun save(player: Player) {
         setups[player] = player.worn.objs.toList() to player.inv.objs.toList()
+    }
+
+    /** A room wiped (Nylocas's four pillars down): [player] is put back as after a death, with the setup they went in with. */
+    fun restore(player: Player) {
+        player.clearInteractionRoute()
+        player.resetFaceEntity()
+        player.clearQueue("queue.hit")
+        player.frozen = false
+        player.disablePrayers()
+        player.deathResetTimers()
+        player.statRestoreAll(dev.openrune.ServerCacheManager.getStats().values.map { dev.openrune.rscm.RSCM.getReverseMapping(dev.openrune.rscm.RSCMType.STAT, it.id) })
+        setups[player]?.let { (worn, inv) ->
+            for (slot in worn.indices) player.worn[slot] = worn[slot]
+            for (slot in inv.indices) player.inv[slot] = inv[slot]
+        }
+        player.specialEnergy = 1000
+        player.runEnergy = org.rsmod.api.config.constants.run_max_energy
+        player.rebuildAppearance()
     }
 
     /** [access]'s player dies with the party fighting on: the death, then they wait out the room in its spectating area. */

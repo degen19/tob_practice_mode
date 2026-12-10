@@ -6,6 +6,7 @@ import org.rsmod.api.instances.InstanceSession
 import org.rsmod.api.npc.showHealth
 import org.rsmod.api.player.PracticeSettings
 import org.rsmod.api.player.clearInteractionRoute
+import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.output.soundSynth
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.game.entity.Npc
@@ -29,7 +30,7 @@ import org.rsmod.map.CoordGrid
  * - A big one splits into two small ones of random styles when it dies, killed or gone off. Every nylocas explodes
  *   52 ticks after it spawns (a big one 53), hurting anyone next to it (a big one: the 4x4 reaching 2 tiles west and south of its south-west tile).
  * - A pillar that falls hurts you for 25 to 35, and the nylocas that were on it come for you. When all four are down
- *   the game wipes the room; for practice the waves carry on and Vasilias still comes.
+ *   the room wipes, as in the game (the owner, 12/9): everyone in it goes back outside with the setup they went in with.
  * - Vasilias drops in 16 ticks after the last nylocas goes (a 2-tick descent), melee first, and goes for one of the party
  *   straight away; every 10 ticks he changes to another style.
  *   The wrong style heals him and comes back at you. Melee: two attacks, 4 ticks apart; ranged/magic: one.
@@ -41,6 +42,18 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     override val chest = CoordGrid(3297, 4259, 0) to LocAngle.West
 
     override fun inArena(c: CoordGrid): Boolean = c.z in 4228..4254 && c.x in 3276..3315
+
+    init {
+        LIVE += this
+    }
+
+    override fun onCleanup() {
+        LIVE -= this
+    }
+
+    /** A pillar, or a nylocas of this room still in its lane: a Dinh's Shield Bash can't take either (the owner). */
+    private fun laneBound(npc: Npc): Boolean =
+        pillars.any { it.npc === npc } || nylos.any { n -> n.npc === npc && n.lane?.let { inLane(it, real(npc.coords)) } == true }
 
     private class Spawn(val lane: String, val x: Int, val y: Int, val big: Boolean, val rot: String, val target: String)
 
@@ -90,8 +103,10 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         }
         var biting = false
 
-        /** The last freeze end seen on it (so a new freeze is held to [NYLO_FREEZE_TICKS] once). */
+        /** The last freeze end seen on it, and the tick a freeze on it lets it bite again ([NYLO_BITE_PAUSE]). */
         var freezeSeen = 0
+        var biteFrom = 0
+        var lastTile: CoordGrid? = null
         var hidden = false
         var labelAt = Int.MIN_VALUE
         val size: Int
@@ -307,7 +322,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         if (instanceTick == WAVE_TICK) cycleAt = t
         if (wave >= WAVES.size) return
         if (t < nextWaveAt || instanceTick != WAVE_TICK) return
-        val cap = if (wave + 1 >= CAP_WAVE) CAP_LATE else CAP_EARLY
+        val cap = capFor(wave + 1)
         val alive = roomCount()
         if (alive >= cap) {
             stalls++
@@ -342,7 +357,12 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
     private fun spawnNylo(s: Spawn) {
         val first = s.rot[0]
-        val npc = spawn(typeOf(s.big, false, first), CoordGrid(OX + s.x, OY + s.y, 0), if (s.big) hp(BIG_HP[partyIndex()], ENTRY_BIG_HP) else hp(SMALL_HP[partyIndex()], ENTRY_SMALL_HP))
+        val facing = when (s.lane) {
+            "W" -> org.rsmod.game.map.Direction.East
+            "S" -> org.rsmod.game.map.Direction.North
+            else -> org.rsmod.game.map.Direction.West
+        }
+        val npc = spawn(typeOf(s.big, false, first), CoordGrid(OX + s.x, OY + s.y, 0), if (s.big) hp(BIG_HP[partyIndex()], ENTRY_BIG_HP) else hp(SMALL_HP[partyIndex()], ENTRY_SMALL_HP), facing = facing)
         npc.moveRestrict = dev.openrune.types.MoveRestrict.BlockedNormal
         val pillar = if (s.target == "A") null else pillars.first { it.name == s.target }
         val n = Nylo(npc, t, s.big, s.lane, s.rot, s.target == "A", pillar, wave, "w$wave:${s.x}:${s.y}:${if (s.big) "B" else "s"}", CoordGrid(OX + s.x, OY + s.y, 0))
@@ -364,7 +384,8 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             val c = CoordGrid(at.x + i, at.z + i, 0)
             val npc = spawn(typeOf(false, false, style), c, hp(SMALL_HP[partyIndex()], ENTRY_SMALL_HP))
             npc.moveRestrict = dev.openrune.types.MoveRestrict.BlockedNormal
-            val n = Nylo(npc, t, false, null, style.toString(), false, nearestPillar(c), wave, "$parent:$i")
+            val pillar = splitPillar(c)
+            val n = Nylo(npc, t, false, null, style.toString(), !pillar.up, pillar.takeIf { it.up }, wave, "$parent:$i")
             n.style = style
             shield(n)
             nylos += n
@@ -402,6 +423,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         // made see-through and unclickable rather than taken off the clients: a player facing it keeps facing it, as with
         // the game's (client-side) indicator - taking it away turned anyone facing it to face south (the owner)
         if (doomed) {
+            if (n.labelAt != Int.MIN_VALUE) n.npc.say("")
             n.npc.infoProtocol.setTransparency(HIDDEN)
             n.npc.hideAllOps()
             // its health bar goes too, and hits land on it unseen ([hidesSplats])
@@ -434,13 +456,14 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     private fun nearestPillar(c: CoordGrid): Pillar? = pillars.filter { it.up }.minByOrNull { abs(it.cx - c.x) + abs(it.cy - c.z) }
 
     /**
-     * Where a split walks: its nearest standing pillar about 30% of the time, otherwise any other standing one (Blert:
-     * 2,334 splits, 30% nearest; a client recording of a duo room: 31 of 103).
+     * Where a split walks: its nearest pillar about 30% of the time, otherwise any other (Blert: 2,334 splits, 30% nearest;
+     * the owner's two real solos, 12/9: 37/33/27/32 by distance rank). Fallen pillars stay in the draw and a split that
+     * draws one comes for you (those solos: 0 of 120 splits went for him with all four up, 16 of 22 with one).
      */
-    private fun splitPillar(c: CoordGrid): Pillar? {
-        val nearest = nearestPillar(c) ?: return null
-        val others = pillars.filter { it.up && it !== nearest }
-        return if (others.isEmpty() || rand(100) < SPLIT_NEAREST) nearest else others[rand(others.size)]
+    private fun splitPillar(c: CoordGrid): Pillar {
+        val nearest = pillars.minBy { abs(it.cx - c.x) + abs(it.cy - c.z) }
+        val others = pillars.filter { it !== nearest }
+        return if (rand(100) < SPLIT_NEAREST) nearest else others[rand(others.size)]
     }
 
     /* ---- one nylocas's tick */
@@ -458,7 +481,8 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
                 if (n.labelAt != Int.MIN_VALUE) npc.say("")
                 if (FATE_TRACE) println("nylofate ${owner.username} t$t w${n.wave} ${if (n.big) "big" else if (n.lane == null) "split" else "small"} killed age $age${n.spawnTile?.let { " @${it.x - OX},${it.z - OY}" } ?: ""} key ${n.key}")
                 npc.routeDestination.clear()
-                gfx(NyloLooks.deathGfx(n.style), here)
+                // hidden by the death indicators it dies unseen too, as the plugin stops drawing it
+                if (!n.hidden) gfx(NyloLooks.deathGfx(n.style), here)
                 if (n.big) {
                     dying += Int.MAX_VALUE
                     later(if (n.overkilled) BIG_DEATH - 1 else BIG_DEATH) {
@@ -479,7 +503,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
                 n.exploding = t
                 if (FATE_TRACE) println("nylofate ${owner.username} t$t w${n.wave} ${if (n.big) "big" else if (n.lane == null) "split" else "small"} expired age $age${n.spawnTile?.let { " @${it.x - OX},${it.z - OY}" } ?: ""} key ${n.key}")
                 npc.routeDestination.clear()
-                npc.anim(NyloLooks.detonateSeq(n.style))
+                if (n.big) npc.anim(NyloLooks.detonateSeq(n.style))
                 gfx(NyloLooks.detonateGfx(n.style), here)
                 sound(DETONATE_SIZZLE_SOUND, here, NYLO_SOUND_RADIUS)
                 val max = if (n.big) BIG_BOOM else SMALL_BOOM
@@ -502,6 +526,11 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             }
             if (s != null && s != n.style) {
                 n.style = s
+                // a new colour is a new npc to the client: anyone attacking it stops until they click it again
+                for (p in d.players) {
+                    val i = p.interaction as? org.rsmod.game.interact.InteractionNpc ?: continue
+                    if (i.target === npc) p.clearInteractionRoute()
+                }
                 look(n)
                 label(n)
             }
@@ -511,7 +540,14 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         if (age == 0) return
         holdFreeze(n)
         if (frozen(npc)) {
-            n.biting = false
+            // frozen in place for the spell's whole freeze, but a nylocas already beside its pillar bites again
+            // [NYLO_BITE_PAUSE] ticks after the freeze lands
+            val pillar = n.pillar
+            if (t < n.biteFrom || n.aggro || pillar == null || !pillar.up || !beside(here, n.size, pillar)) {
+                n.biting = false
+                return
+            }
+            bite(n, pillar, t)
             return
         }
         // down the lane first
@@ -523,6 +559,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         if (n.aggro && !n.fighting) {
             n.fighting = true
             look(n)
+            (n.target?.takeIf { it in party } ?: party.randomOrNull()?.also { n.target = it })?.let { npc.facePlayer(it) }
         }
         if (n.aggro) {
             val p = n.target?.takeIf { it in party } ?: party.randomOrNull()?.also { n.target = it } ?: return
@@ -530,8 +567,13 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             val dist = boxDist(pc.x, pc.z, here.x, here.z, here.x + n.size - 1, here.z + n.size - 1)
             val inPlace = if (n.style == 'M') here in meleeSpots(pc, n.size) else dist in 1..AGGRO_RANGE
             if (!inPlace) {
-                val goal = if (n.style == 'M' || dist == 0) meleeSpots(pc, n.size).filter { free(it, n.size) }.minByOrNull { chebyshev(here, it) } else pc
-                if (goal != null) npc.walk(at(stepToward(here, goal, n.size)))
+                // coming for a player, nylocas block each other as npcs do: none steps onto another's tiles
+                val open = { c: CoordGrid -> free(c, n.size) && unclaimed(c, n) }
+                if (n.style == 'M' && dist > 0) {
+                    chase(here, pc, n.size, open)?.let { npc.walk(at(it)); return }
+                }
+                val goal = if (n.style == 'M' || dist == 0) meleeSpots(pc, n.size).filter(open).minByOrNull { chebyshev(here, it) } else pc
+                if (goal != null) npc.walk(at(stepToward(here, goal, n.size, open)))
                 return
             }
             if (t >= n.nextAttack) attackPlayer(n, p)
@@ -555,6 +597,8 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
                 if (!jostled(n, here, next, pillar)) {
                     npc.walk(at(next))
                     heading[n] = next
+                n.lastTile = here
+                    n.lastTile = here
                     return
                 }
                 if (n.stop != here) return
@@ -569,8 +613,13 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             return
         }
         if (FATE_TRACE && !n.biting) println("nylostop ${owner.username} t$t ${n.key} ${pillar.name} ${here.x - OX} ${here.z - OY} ${n.size}")
-        // the first bite comes 3 ticks after it arrives beside the pillar (or its freeze ends): this tick sees the
-        // step it took last tick
+        bite(n, pillar, t)
+    }
+
+    private fun bite(n: Nylo, pillar: Pillar, t: Int) {
+        val npc = n.npc
+        // the first bite comes 3 ticks after it arrives beside the pillar (or a freeze's pause ends): this tick sees
+        // the step it took last tick
         if (!n.biting) n.nextAttack = maxOf(n.nextAttack, t + PILLAR_FIRST_BITE)
         n.biting = true
         if (t >= n.nextAttack) {
@@ -646,45 +695,70 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         return ways.filter { free(it.first, size) }.minByOrNull { it.second }?.first ?: from
     }
 
-    /**
-     * A nylo whose next step puts its south-west tile on another live nylo's south-west tile is blocked, whatever either
-     * one's size (Blert, 300 rooms: smalls take that step 19-20% of the time against 91% onto a free tile, bigs 34-56%
-     * against 96%, so a blocked big squeezes through [BIG_SQUEEZE]% of the time; a step that only overlaps another's other tiles goes ahead 83-98%). A blocked nylo beside its pillar
-     * settles where it is; elsewhere it steps to a random walkable neighbour, which is the back-and-forth at a crowded
-     * pillar. True when it was blocked (and has moved or settled).
-     */
     /** Where each nylo is stepping this tick, so two don't take the same free tile in one tick. */
     private val heading = HashMap<Nylo, CoordGrid>()
 
+    /**
+     * A nylo whose next step would put any of its tiles on any tile of another live nylo walking to a pillar is blocked,
+     * whatever either one's size: a big holds all four of its tiles (the owner, 12/9: bigs weren't blocking others like
+     * in the real game). One that has turned on a player blocks no one (the owner, 12/9: pillar nylos never get stuck
+     * behind aggressive ones). A blocked nylo still squeezes through [SMALL_SQUEEZE]/[BIG_SQUEEZE]% of the time. Beside
+     * its pillar it settles where it is; elsewhere it slides round: the open neighbouring tile that gets it closest to
+     * where it is going, else towards the nearest open side of its pillar (a small one [REROUTE]% of the time, otherwise
+     * any open neighbour), never straight back to the tile it just left; a big one with nowhere better waits. Real
+     * nylos walking to a pillar stand still 1-3% of their ticks (tob-recorder, the owner's two real solos, 12/9). True
+     * when it was blocked.
+     */
     private fun jostled(n: Nylo, here: CoordGrid, next: CoordGrid, pillar: Pillar): Boolean {
-        val taken = nylos.filter { o -> o !== n && o.diedAt < 0 && o.npc.isSlotAssigned && o.npc.hitpoints > 0 }.map { o -> heading[o] ?: real(o.npc.coords) }.toSet()
-        if (next !in taken || rand(100) < (if (n.size == 2) BIG_SQUEEZE else SMALL_SQUEEZE)) return false
-        if (beside(here, n.size, pillar) && here !in taken) {
+        val others = nylos.filter { o -> o !== n && !o.aggro && o.diedAt < 0 && o.npc.isSlotAssigned && o.npc.hitpoints > 0 }.map { o -> (heading[o] ?: real(o.npc.coords)) to o.size }
+        val taken = { c: CoordGrid -> others.any { (oc, os) -> c.x <= oc.x + os - 1 && c.x + n.size - 1 >= oc.x && c.z <= oc.z + os - 1 && c.z + n.size - 1 >= oc.z } }
+        if (!taken(next) || rand(100) < (if (n.size == 2) BIG_SQUEEZE else SMALL_SQUEEZE)) return false
+        if (beside(here, n.size, pillar) && !taken(here)) {
             n.stop = here
             return true
         }
-        val around = (-1..1).flatMap { x -> (-1..1).map { z -> CoordGrid(here.x + x, here.z + z, 0) } }.filter { it != here && free(it, n.size) && it !in taken }
+        val around = (-1..1).flatMap { x -> (-1..1).map { z -> CoordGrid(here.x + x, here.z + z, 0) } }.filter { it != here && free(it, n.size) && !taken(it) }
         if (around.isEmpty()) return true
-        val to = if (rand(100) < REROUTE) {
-            val open = (pillar.x - n.size - 1..pillar.x + 4).flatMap { x -> (pillar.y - n.size - 1..pillar.y + 4).map { z -> CoordGrid(x, z, 0) } }
-                .filter { beside(it, n.size, pillar) && free(it, n.size) && it !in taken }
-            val goal = open.minByOrNull { maxOf(abs(it.x - here.x), abs(it.z - here.z)) }
-            goal?.let { n.stop = it; around.minByOrNull { a -> maxOf(abs(it.x - a.x), abs(it.z - a.z)) } } ?: around[rand(around.size)]
-        } else around[rand(around.size)]
+        val goal = n.stop ?: CoordGrid(pillar.cx, pillar.cy, 0)
+        val closer = around.filter { chebyshev(it, goal) < chebyshev(here, goal) }
+        val to = closer.minByOrNull { chebyshev(it, goal) * 100 + abs(it.x - goal.x) + abs(it.z - goal.z) }
+            ?: if (n.size == 2 || rand(100) < REROUTE) {
+                val open = (pillar.x - n.size - 1..pillar.x + 4).flatMap { x -> (pillar.y - n.size - 1..pillar.y + 4).map { z -> CoordGrid(x, z, 0) } }
+                    .filter { beside(it, n.size, pillar) && free(it, n.size) && !taken(it) }
+                open.minByOrNull { chebyshev(it, here) }?.let { side -> n.stop = side; around.filter { it != n.lastTile }.minByOrNull { chebyshev(it, side) } }
+            } else {
+                null
+            }
+            ?: around.filter { it != n.lastTile }.takeIf { n.size == 1 && it.isNotEmpty() }?.let { it[rand(it.size)] }
+            ?: return true
         n.npc.walk(at(to))
         heading[n] = to
+        n.lastTile = here
         return true
     }
 
-    private fun stepToward(from: CoordGrid, to: CoordGrid, size: Int): CoordGrid {
+    private fun stepToward(from: CoordGrid, to: CoordGrid, size: Int, ok: (CoordGrid) -> Boolean = { free(it, size) }): CoordGrid {
         val dx = sign(to.x - from.x)
         val dy = sign(to.z - from.z)
         val opts = listOf(CoordGrid(from.x + dx, from.z + dy, 0), CoordGrid(from.x + dx, from.z, 0), CoordGrid(from.x, from.z + dy, 0))
-        opts.firstOrNull { it != from && free(it, size) }?.let { return it }
+        opts.firstOrNull { it != from && ok(it) }?.let { return it }
         val here = chebyshev(from, to)
         return (-1..1).flatMap { x -> (-1..1).map { z -> CoordGrid(from.x + x, from.z + z, 0) } }
-            .filter { it != from && free(it, size) && chebyshev(it, to) <= here }
+            .filter { it != from && ok(it) && chebyshev(it, to) <= here }
             .minByOrNull { chebyshev(it, to) * 2 + abs(it.x - to.x) + abs(it.z - to.z) } ?: from
+    }
+
+    /**
+     * A melee nylocas's step after its player the way npcs follow: diagonally towards the player's tile, else along x,
+     * else along z, never onto the player. So one west of you when you step south steps east, back beside you (the
+     * owner, 12/9, real game), rather than south after you.
+     */
+    private fun chase(from: CoordGrid, pc: CoordGrid, size: Int, ok: (CoordGrid) -> Boolean): CoordGrid? {
+        val dx = sign(pc.x - from.x)
+        val dz = sign(pc.z - from.z)
+        val onPlayer = { c: CoordGrid -> pc.x in c.x until c.x + size && pc.z in c.z until c.z + size }
+        return listOf(CoordGrid(from.x + dx, from.z + dz, 0), CoordGrid(from.x + dx, from.z, 0), CoordGrid(from.x, from.z + dz, 0))
+            .firstOrNull { it != from && !onPlayer(it) && ok(it) }
     }
 
     /** A nylocas of [size] at [c] shares a side with [pillar] (none bite it from a corner). */
@@ -713,6 +787,14 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     private fun chebyshev(a: CoordGrid, b: CoordGrid): Int = maxOf(abs(a.x - b.x), abs(a.z - b.z))
 
     /** Nylocas walk the lanes (no tiles for players) and the floor, and only the pillars stand in their way there. */
+    /** No other live nylocas stands on (or is stepping onto) the tiles [n] would take at [c]. */
+    private fun unclaimed(c: CoordGrid, n: Nylo): Boolean =
+        nylos.none { o ->
+            if (o === n || !o.npc.isSlotAssigned || o.npc.hitpoints <= 0 || o.exploding >= 0) return@none false
+            val oc = o.npc.routeDestination.lastOrNull()?.let { real(it) } ?: real(o.npc.coords)
+            listOf(real(o.npc.coords), oc).any { at -> c.x <= at.x + o.size - 1 && c.x + n.size - 1 >= at.x && c.z <= at.z + o.size - 1 && c.z + n.size - 1 >= at.z }
+        }
+
     private fun free(c: CoordGrid, size: Int): Boolean =
         (0 until size).all { dx -> (0 until size).all { dz -> nyloTile(c.x + dx, c.z + dz) } } &&
             pillars.none { p -> p.up && c.x + size - 1 >= p.x && c.x <= p.x + 2 && c.z + size - 1 >= p.y && c.z <= p.y + 2 }
@@ -726,17 +808,16 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
     private fun frozen(n: Npc): Boolean = n.vars["varn.freeze_end_clock"] > d.mapClock.cycle
 
-    /** A freeze on a nylocas lasts [NYLO_FREEZE_TICKS] from the tick it lands, not the spell's full 32. */
+    /** A new freeze on a nylocas keeps the spell's full length; it stops the nylocas biting for [NYLO_BITE_PAUSE]. */
     private fun holdFreeze(n: Nylo) {
         val end = n.npc.vars["varn.freeze_end_clock"]
         if (end == n.freezeSeen) return
         val now = d.mapClock.cycle
-        val held = if (end > now) minOf(end, now + NYLO_FREEZE_TICKS) else end
-        if (held != end) {
-            n.npc.vars["varn.freeze_end_clock"] = held
-            n.npc.vars["varn.freeze_immunity_end_clock"] = held + (n.npc.vars["varn.freeze_immunity_end_clock"] - end).coerceAtLeast(0)
+        if (end > now) {
+            n.biteFrom = now + NYLO_BITE_PAUSE
+            n.biting = false
         }
-        n.freezeSeen = held
+        n.freezeSeen = end
     }
 
     /* ---- pillars */
@@ -770,12 +851,25 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             later(PILLAR_COLLAPSE_TICKS) { swapPillar(pl, PILLAR_DEAD) }
             for (q in party()) hurt(q, rand(PILLAR_FALL_MIN, PILLAR_FALL_MAX))
             mes("A pillar collapses!")
-            // the game wipes the room here; for practice the wave carries on and Vasilias still comes
             if (pillars.none { it.up } && !allDown) {
                 allDown = true
-                mes("The last pillar falls. (In the game this wipes the room; here the waves carry on.)")
+                wipe()
             }
         }
+    }
+
+    /** All four pillars down: the room wipes, as in the game, and starts over with everyone outside it. */
+    private fun wipe() {
+        val members = (listOf(owner) + helpers).distinct().filter { it.isSlotAssigned && contains(it.coords) }
+        for (q in (members + watchers).distinct()) if (q.isSlotAssigned) q.mes(WIPE_LINE)
+        blink({
+            for (p in members) {
+                SoloRespawn.restore(p)
+                jump(p, at(entry))
+            }
+            resets++
+            reset()
+        })
     }
 
     override fun hudFor(viewer: Player) {
@@ -949,10 +1043,13 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         get() = roomCount()
 
     val cap: Int
-        get() = if (wave + 1 >= CAP_WAVE) CAP_LATE else CAP_EARLY
+        get() = capFor(wave + 1)
 
-    /** The cap wave [n]'s check counts against. */
-    fun capFor(n: Int): Int = if (n >= CAP_WAVE) CAP_LATE else CAP_EARLY
+    /**
+     * The cap wave [n]'s check counts against. Alone, wave 20 still checks the early cap: the owner's two real solos
+     * (tob-recorder, 12/9) held it 52 and 88 ticks with 13-18 nylocas up and let it in at 11, then let wave 21 in past 12.
+     */
+    fun capFor(n: Int): Int = if (n >= (if (party().size == 1) SOLO_CAP_WAVE else CAP_WAVE)) CAP_LATE else CAP_EARLY
 
     /** The next tick a wave tries to spawn (a cycle start no earlier than its natural stall allows). */
     val nextWaveCheck: Int
@@ -1009,6 +1106,12 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     override fun debug(): String = nylos.take(4).joinToString(" ") { "${real(it.npc.coords).x - OX},${real(it.npc.coords).z - OY}${it.style}" } + " wave $wave nylos ${nylos.size} (${nylos.count { it.aggro }} aggro) pillars ${pillars.map { it.hp }} boss ${boss?.hitpoints} $bossStyle"
 
     private companion object {
+        private val LIVE: MutableSet<NyloSolo> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+        init {
+            org.rsmod.api.combat.manager.ShieldBashRules.add { _, npc -> LIVE.any { it.laneBound(npc) } }
+        }
+
         /** Fully see-through for as long as the client lets one effect run (about 11 minutes), and back to normal. */
         val HIDDEN = org.rsmod.game.entity.util.EntityTransparency(0, 32767, 255, 255)
         val SHOWN = org.rsmod.game.entity.util.EntityTransparency(0, 0, 0, 0)
@@ -1027,6 +1130,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val CYCLE = 4
         const val WAVE_TICK = 1
         const val CAP_WAVE = 20
+        const val SOLO_CAP_WAVE = 21
         const val CAP_EARLY = 12
         const val CAP_LATE = 24
 
@@ -1045,7 +1149,8 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         /** A big starts to blow up at 52 like every nylocas (Blert's guide) and is gone, its splits out, 3 later (Blert: 40 of 40 expired bigs leave at 55; smalls at 52). */
         const val BIG_LIFE = 52
         const val BIG_BOOM_TICKS = 3
-        const val DETONATE_TICKS = 2
+        /** A small one that runs out of time is gone the tick it blows (tob-recorder, 12/9: 98 unhit smalls in two real solos, every one gone at 52, none animating first). */
+        const val DETONATE_TICKS = 0
         const val BIG_DEATH = 7
 
         /** The share (in 100) of splits that walk to their nearest pillar; the rest pick another at random. */
@@ -1056,7 +1161,8 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val BIG_BOOM_REACH = 2
         const val SMALL_MAX = 17
         const val BIG_MAX = 24
-        const val NYLO_SPEED = 4
+        /** An aggressive nylocas attacks every 3 ticks (tob-recorder, 12/9: 108 of 125 repeat attacks in two solos, 14 of 24 in three 5-man rooms). */
+        const val NYLO_SPEED = 3
         const val NYLO_ACCURACY = 0.6
         const val AGGRO_RANGE = 2
         const val SHIELDED = "spotanim.tob_nylocas_shielded"
@@ -1098,10 +1204,11 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val PILLAR_FIRST_BITE = 2
 
         /**
-         * An Ice Barrage/Burst holds a nylocas 12 ticks from the tick it lands, not 32 (tob-recorder: 23 frozen nylos
-         * next stepped 12 or 13 ticks on; frozen pillar biters bit again 14-15 ticks on, then every 3).
+         * An Ice Barrage/Burst holds a nylocas in place for the spell's full freeze (the owner, 12/9; a walking big
+         * barraged in his real solo hadn't moved 31 ticks on), but a frozen pillar biter bites again 14 ticks after
+         * it lands (his real solo: 14 of 16), then every 3: the pause, then [PILLAR_FIRST_BITE], seen a tick late.
          */
-        const val NYLO_FREEZE_TICKS = 12
+        const val NYLO_BITE_PAUSE = 11
         const val MAX_PARTY = 5
         const val PILLAR_SCALE_BASE = 2
         val WEST_EAST_LANE_Z = 4248..4249
