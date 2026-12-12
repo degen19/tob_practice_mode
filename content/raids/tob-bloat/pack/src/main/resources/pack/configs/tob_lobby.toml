@@ -420,6 +420,19 @@ varp = "varp.tob_practice"
 startBit = 11
 endBit = 11
 
+# A whitelisted player's Bloat turn and down ticks (::bloat turn/down; 0: as the game rolls them).
+[[varbit]]
+id = "varbit.tob_bloat_turn_at"
+varp = "varp.tob_practice"
+startBit = 12
+endBit = 17
+
+[[varbit]]
+id = "varbit.tob_bloat_down_at"
+varp = "varp.tob_practice"
+startBit = 18
+endBit = 23
+
 [[varbit]]
 id = "varbit.tob_practice_no_deaths"
 varp = "varp.tob_practice"

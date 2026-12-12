@@ -256,6 +256,8 @@ tob_practice_max_verzik_crabs = 64645
 tob_practice_wave_labels = 64646
 tob_practice_all_verzik_crabs = 64643
 tob_tick_counters = 64647
+tob_bloat_turn_at = 64648
+tob_bloat_down_at = 64649
 
 # The lobby's models: written by tools/lobby-models/gen.py, everything below this line.
 [gamevals.models]

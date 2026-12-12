@@ -297,7 +297,9 @@ class BloatRoom(
                 if (pct >= 40) block = BloatRules.BLOCK
                 speed = want
             }
-            if (turnCd > BloatRules.TURN_CD && random.of(1000) < BloatRules.TURN_PER_MILLE) {
+            // a whitelisted player's set turn: none before it, then on it whatever the cooldown, and as rolled after it
+            val turnNow = if (turnAt > 0 && walkT <= turnAt) walkT == turnAt else turnCd > BloatRules.TURN_CD && random.of(1000) < BloatRules.TURN_PER_MILLE
+            if (turnNow) {
                 dir = -dir
                 turnCd = 0
                 block = BloatRules.BLOCK
@@ -309,7 +311,9 @@ class BloatRoom(
             val walked = walkT - 1
             var goDown = false
             if (block == 0) {
-                if (walked > window.last) goDown = true
+                // a whitelisted player's set down: never before it, on it unless a turn or speed change holds him up
+                if (downOn > 0) goDown = walkT >= downOn
+                else if (walked > window.last) goDown = true
                 else if (walked >= window.first && random.of(4) == 0) goDown = true
             }
             if (!goDown) {
@@ -429,6 +433,10 @@ class BloatRoom(
         org.rsmod.api.player.output.Camera.camShake(p, org.rsmod.api.player.output.CamShakeAxis.UP_DOWN, SHAKE_RANDOM, 0, 0)
         worldQueues?.add(SHAKE_TICKS) { if (p.isSlotAssigned) org.rsmod.api.player.output.Camera.camShakeResetAll(p) }
     }
+
+    /** The walk tick (the counter over him) he turns on and the one he goes down on, set by a whitelisted player (0: rolled). */
+    var turnAt = 0
+    var downOn = 0
 
     /** Entry mode: flies hit up to 8 and the stomp 20 to 40 (Normal: 20, and 40 to 80). */
     var entry = false
