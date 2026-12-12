@@ -388,7 +388,7 @@ class BloatRoom(
                 val (px, py) = local(p.coords)
                 logger.info { "bloat flies t$t on ${p.username} at $px,$py from B$bx,$by (sight ${inSight[p]} ticks)" }
                 fly(p, fliesFrom(npc.coords, p.coords), FLY_TICKS, swarm = !under(bx, by, px, py))
-                worldQueues?.add(FLY_TICKS + 1) { passFlies(p, lastInside) }
+                worldQueues?.add(FLY_TICKS + 2) { passFlies(p, lastInside) }
             }
         }
     }
@@ -405,8 +405,10 @@ class BloatRoom(
         )
         p.spotanim(FLIES_SPOT, delay = ticks * 30)
         worldRepo.soundArea(p.coords, FLIES_SOUNDS[random.of(0, FLIES_SOUNDS.size - 1)], radius = FLIES_SOUND_RADIUS)
-        // vengeance-proof, as the stomp
-        p.queueHit(ticks, HitType.Typeless, minOf(dmg, p.hitpoints), hitModifier)
+        // vengeance-proof, as the stomp; rolled as they're sent and queued until the swarm lands a tick later (a hit queued
+        // this early in the tick would land on this one), so a phoenix necklace set off by one clears the next one already
+        // on its way (the owner, 12/12)
+        p.queueHit(ticks + 1, HitType.Typeless, minOf(dmg, p.hitpoints), hitModifier)
     }
 
     /** The flies landing on [p] pass on to another player in [p]'s line of sight (one, at random), if there is one. */
