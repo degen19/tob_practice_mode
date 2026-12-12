@@ -15,6 +15,10 @@ import org.rsmod.api.instances.RegionLocal
 import org.rsmod.api.player.clearInteractionRoute
 import org.rsmod.api.player.hook.TeleportType
 import org.rsmod.api.player.output.mes
+import org.rsmod.content.raids.tob.commands.BLOAT_SETTING_ARGS
+import dev.or2.central.account.Rights
+import org.rsmod.content.raids.tob.commands.TobWhitelist
+import org.rsmod.content.raids.tob.commands.bloatSettings
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.protect.ProtectedAccessLauncher
 import org.rsmod.api.player.protect.forcedWalk
@@ -210,8 +214,15 @@ constructor(
         }
         for (name in ROOM_COMMANDS) {
             onCommand(name) {
-                desc = "Theatre of Blood, solo: ::$name (same as ::tob $name)"
+                desc = if (name == "bloat") "Theatre of Blood, solo: ::bloat (same as ::tob bloat); whitelist: ::bloat turn X / down X / details" else "Theatre of Blood, solo: ::$name (same as ::tob $name)"
+                // the whitelist's ::bloat turn/down/details share the room command, so it lets them in and checks the rest itself
+                if (name == "bloat") {
+                    requiredRights = null
+                    visibleTo = { it.modLevel.isAtLeast(Rights.ADMINISTRATOR) || TobWhitelist.contains(it) }
+                }
                 cheat {
+                    if (name == "bloat" && args.getOrNull(0)?.lowercase() in BLOAT_SETTING_ARGS) return@cheat bloatSettings(player, args)
+                    if (name == "bloat" && !player.modLevel.isAtLeast(Rights.ADMINISTRATOR)) return@cheat player.mes("Usage: ::bloat turn X, ::bloat down X (1-63, 0 to clear) or ::bloat details")
                     if (name == "bloat" && args.getOrNull(0)?.lowercase() in BLOAT_PROCEDURE_ARGS) bloatProcedures()
                     else if (!TobBotsSwitch.refuse(player)) copy(args = listOf(name)).tob()
                 }

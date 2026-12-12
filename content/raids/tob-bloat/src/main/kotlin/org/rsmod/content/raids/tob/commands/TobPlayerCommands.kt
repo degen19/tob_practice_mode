@@ -4,6 +4,7 @@ import org.rsmod.api.player.output.mes
 import org.rsmod.api.script.onCommand
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
+import org.rsmod.game.entity.Player
 
 /** `::commands` (every command you can use, with what it does) and the whitelist's `::tick counters`. */
 class TobPlayerCommands : PluginScript() {
@@ -20,22 +21,6 @@ class TobPlayerCommands : PluginScript() {
                 for ((name, handler) in usable) player.mes("::$name - ${handler.desc ?: ""}")
             }
         }
-        onCommand("bloat") {
-            desc = "::bloat turn X / ::bloat down X / ::bloat details - Bloat turns, or goes down, on walk tick X (0: as the game rolls it)"
-            requiredRights = null
-            visibleTo = TobWhitelist::contains
-            invalidArgs = BLOAT_USAGE
-            cheat {
-                if (!TobWhitelist.contains(player)) return@cheat player.mes("That isn't available yet.")
-                val what = args.getOrNull(0)?.lowercase()
-                if (what == "details") return@cheat player.mes(player.bloatDetails() ?: "Bloat: nothing set; he turns and goes down as the game rolls it.")
-                val at = args.getOrNull(1)?.toIntOrNull()
-                if (what !in setOf("turn", "down") || at == null || at !in 0..BLOAT_TICK_MAX) return@cheat player.mes(BLOAT_USAGE)
-                if (what == "turn") player.bloatTurnAt = at else player.bloatDownAt = at
-                val verb = if (what == "turn") "turns" else "goes down"
-                player.mes(if (at == 0) "Bloat $verb as the game rolls it again." else "Bloat $verb on walk tick $at, not before (from your next room or reset).")
-            }
-        }
         onCommand("tick") {
             desc = "::tick counters - Bloat's tick counter over his head while he walks, on or off"
             requiredRights = null
@@ -49,9 +34,21 @@ class TobPlayerCommands : PluginScript() {
             }
         }
     }
-
-    private companion object {
-        const val BLOAT_TICK_MAX = 63
-        const val BLOAT_USAGE = "Usage: ::bloat turn X, ::bloat down X (1-63, 0 to clear) or ::bloat details"
-    }
 }
+
+/** `::bloat turn X`, `::bloat down X` and `::bloat details` (whitelisted players), sent on from the room command `::bloat`. */
+val BLOAT_SETTING_ARGS = setOf("turn", "down", "details")
+
+fun bloatSettings(player: Player, args: List<String>) {
+    if (!TobWhitelist.contains(player)) return player.mes("That isn't available yet.")
+    val what = args.getOrNull(0)?.lowercase()
+    if (what == "details") return player.mes(player.bloatDetails() ?: "Bloat: nothing set; he turns and goes down as the game rolls it.")
+    val at = args.getOrNull(1)?.toIntOrNull()
+    if (what !in setOf("turn", "down") || at == null || at !in 0..BLOAT_TICK_MAX) return player.mes(BLOAT_USAGE)
+    if (what == "turn") player.bloatTurnAt = at else player.bloatDownAt = at
+    val verb = if (what == "turn") "turns" else "goes down"
+    player.mes(if (at == 0) "Bloat $verb as the game rolls it again." else "Bloat $verb on walk tick $at, not before (from your party's next room or reset).")
+}
+
+private const val BLOAT_TICK_MAX = 63
+private const val BLOAT_USAGE = "Usage: ::bloat turn X, ::bloat down X (1-63, 0 to clear) or ::bloat details"
