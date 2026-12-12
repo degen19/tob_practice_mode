@@ -569,11 +569,11 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             if (!inPlace) {
                 // coming for a player, nylocas block each other as npcs do: none steps onto another's tiles
                 val open = { c: CoordGrid -> free(c, n.size) && unclaimed(c, n) }
-                if (n.style == 'M' && dist > 0) {
-                    chase(here, pc, n.size, open)?.let { npc.walk(at(it)); return }
+                if (dist > 0) {
+                    chase(here, pc, n.size, open)?.let { npc.walk(at(it)) }
+                    return
                 }
-                val goal = if (n.style == 'M' || dist == 0) meleeSpots(pc, n.size).filter(open).minByOrNull { chebyshev(here, it) } else pc
-                if (goal != null) npc.walk(at(stepToward(here, goal, n.size, open)))
+                meleeSpots(pc, n.size).filter(open).minByOrNull { chebyshev(here, it) }?.let { npc.walk(at(stepToward(here, it, n.size, open))) }
                 return
             }
             if (t >= n.nextAttack) attackPlayer(n, p)
@@ -749,9 +749,11 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     }
 
     /**
-     * A melee nylocas's step after its player the way npcs follow: diagonally towards the player's tile, else along x,
-     * else along z, never onto the player. So one west of you when you step south steps east, back beside you (the
-     * owner, 12/9, real game), rather than south after you.
+     * An aggressive nylocas's step after its player the way npcs follow: diagonally towards the player's tile, else
+     * along x (east/west), else along z, never onto the player; with all three blocked it waits rather than walking
+     * round. So one west of you when you step south steps east, back beside you (the owner, 12/9, real game), and one
+     * held up behind another doesn't path round it (the owner, 12/10). Real aggressive nylos: straight steps 2-3x as
+     * often east/west as north/south, and 21-43% of their ticks spent waiting (tob-recorder, two real solos).
      */
     private fun chase(from: CoordGrid, pc: CoordGrid, size: Int, ok: (CoordGrid) -> Boolean): CoordGrid? {
         val dx = sign(pc.x - from.x)
@@ -950,8 +952,11 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val pc = real(p.coords)
         val dist = reach(p)
         if (!frozen(b)) {
-            // with them under him he steps off, unless their last click is a red one (the owner)
-            if (dist == 0) { if (!redClicking(p)) b.walk(at(stepOff(here, pc, BOSS_SIZE))) } else if (bossStyle == 'M' && dist > 1) b.walk(at(stepToward(here, pc, BOSS_SIZE)))
+            // with them under him he steps off, unless their last click is a red one (the owner); after a change of form
+            // he holds still until his first attack of it is due, and stepping off is the tell to click (the owner, 12/10,
+            // real game: he moved 4 ticks after changing)
+            val settling = bossLast < formAt && t < bossNext
+            if (dist == 0) { if (!redClicking(p) && !settling) b.walk(at(stepOff(here, pc, BOSS_SIZE))) } else if (bossStyle == 'M' && dist > 1) b.walk(at(stepToward(here, pc, BOSS_SIZE)))
         }
         if (t != bossNext) return
         if (dist == 0 || (bossStyle == 'M' && dist != 1)) {
