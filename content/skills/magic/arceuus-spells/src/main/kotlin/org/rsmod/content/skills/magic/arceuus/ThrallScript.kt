@@ -30,7 +30,9 @@ import org.rsmod.game.MapClock
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.hit.HitType
-import org.rsmod.game.interact.InteractionNpc
+import org.rsmod.game.interact.InteractionNpcOp
+import org.rsmod.game.interact.InteractionNpcT
+import org.rsmod.game.interact.InteractionOp
 import org.rsmod.game.inv.isType
 import org.rsmod.game.movement.MoveSpeed
 import org.rsmod.game.proj.ProjAnim
@@ -182,7 +184,7 @@ constructor(
 
     private fun attack(thrall: Live, now: Int) {
         val owner = thrall.owner
-        val fighting = (owner.interaction as? InteractionNpc)?.target
+        val fighting = fightingTarget(owner)
         if (fighting != null && valid(fighting, owner)) thrall.target = fighting
         val target = thrall.target?.takeIf { valid(it, owner) }
         if (target == null) {
@@ -241,8 +243,17 @@ constructor(
         return max(1, (end + 29) / 30)
     }
 
+    /** Only an npc the owner attacks (its Attack op, or a spell on it): talking to a lobby npc or opening a chest npc isn't a fight. */
+    private fun fightingTarget(owner: Player): Npc? =
+        when (val interaction = owner.interaction) {
+            is InteractionNpcOp -> interaction.target.takeIf { interaction.op == InteractionOp.Op2 }
+            is InteractionNpcT -> interaction.target
+            else -> null
+        }
+
     private fun valid(target: Npc, owner: Player): Boolean =
         target.isSlotAssigned &&
+            target.visType.hasAttackOp() &&
             target.hitpoints > 0 &&
             target.coords.level == owner.coords.level &&
             max(abs(target.coords.x - owner.coords.x), abs(target.coords.z - owner.coords.z)) <= TARGET_RANGE
