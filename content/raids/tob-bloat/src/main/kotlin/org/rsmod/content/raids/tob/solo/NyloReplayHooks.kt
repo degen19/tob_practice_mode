@@ -20,6 +20,9 @@ object NyloReplayHooks {
         /** Hitpoints to set on the real room's tick [b]: (nylo key, hitpoints). */
         fun hpAt(b: Int): List<Pair<String, Int>>?
 
+        /** How many hitsplats showed on nylo [key] on the real room's tick [b] it was killed on. */
+        fun splats(key: String, b: Int): Int = 0
+
         fun splitStyle(key: String): Char?
 
         fun splitPillar(key: String): String?

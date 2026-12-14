@@ -52,7 +52,8 @@ must	web/launcher/src/main/java/tob/launcher/NetworkShield.java	"crowdsource.run
 must	web/launcher/src/main/java/tob/launcher/Agent.java	NetworkShield.install\(\)	Shield installed in the client JVM (owner)
 must	web/launcher/src/main/java/tob/launcher/RuneLiteServices.java	runelite.api.base	RuneLite services pointed at the loopback stub (owner)
 must	engine/game/src/main/kotlin/org/rsmod/game/entity/Player.kt	is InteractionNpc -> !movedLately\(interaction.target\)	Stall: a red click path to a still target carries on, one chasing a moving target holds (owner recordings 12/5)
-must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoloRaidScript.kt	StallRules.holdIn \{ true \}	Stall holds a walk-here path in every room (owner recordings 12/5)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoloRaidScript.kt	QueueCategory.LongDiscard in p.queueList	Stall holds a walk-here path only with a long queue pending, always at Bloat (owner's SBS clip + recordings 12/14; replaces the 12/5 every-room hold)
+never	content/interfaces/prayer-tab/src/main/kotlin/org/rsmod/content/interfaces/prayer/tab/util/PlayerExtensions.kt	clearQueue\("queue.preserve_activation"\)\n\s*softTimer\("timer.stat_boost_restore"	Turning Preserve off keeps its 25-tick long queue (owner's clip 12/14)
 must	content/skills/magic/lunar-spells/src/main/kotlin/org/rsmod/content/skills/magic/lunar/LunarStall.kt	if \(!holdPath\) endPathAfter\(end - 1\)	Contact ends the path on its last stalled tick, held or not
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/LocatorOrb.kt	GreenBallHits.queued\(player, clock.cycle\)	Locator orb Feel does nothing while a hit is queued on you, the green ball apart (owner)
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/LocatorOrb.kt	minOf\(FEEL_DAMAGE, player.hitpoints - 1\)	Locator orb Feel: 10, never your last Hitpoint

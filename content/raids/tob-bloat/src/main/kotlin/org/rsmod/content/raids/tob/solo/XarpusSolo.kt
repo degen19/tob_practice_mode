@@ -64,6 +64,15 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     var nextSpit = 0
         private set
     private var spitTurn = 0
+    private var spits = 0
+    private var gazes = 0
+    private val replay: RoomReplayHooks.XarpusReplay? get() = RoomReplayHooks.xarpus
+
+    private fun trace(what: String, at: Int = t) {
+        if (replay != null) println("xartrace t$at $what")
+    }
+
+    private fun local(c: CoordGrid): String = "${c.x - X},${c.z - Y}"
 
     /** What each player has taken from him (acid, poison, trampling, spit-backs). */
     val taken = HashMap<Player, Int>()
@@ -145,6 +154,8 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         nextGaze = -1
         dead = -1
         spitTurn = 0
+        spits = 0
+        gazes = 0
         lastSpitAt = -1
         lastSpitTarget = null
         taken.clear()
@@ -175,7 +186,11 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     }
 
     /** The order he spits in (and the bounces follow): the owner, then the others as they came in. */
-    private fun order(): List<Player> = party().let { here -> (listOf(owner) + helpers).filter { it in here } }
+    private fun order(): List<Player> {
+        val all = listOf(owner) + helpers
+        val ordered = replay?.spitOrder()?.mapNotNull { all.getOrNull(it) } ?: all
+        return party().let { here -> ordered.filter { it in here } }
+    }
 
     override fun floor(npc: Npc): Int? = if (npc === xarpus && dead < 0) 1 else null
 
@@ -221,8 +236,12 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
                 DEATH_B_AT -> {
                     transmog(xarpus, "npc.xarpus_death")
                     xarpus.anim("seq.tob_xarpus_death_b")
+                    trace("deathb")
                 }
-                DEATH_B_AT + DEATH_B_TICKS -> despawn(xarpus)
+                DEATH_B_AT + DEATH_B_TICKS -> {
+                    despawn(xarpus)
+                    trace("gone")
+                }
                 DEATH_TICKS -> {
                     cleared = true
                     mes("The way on is open: leave by the north barrier for Verzik Vitur.")
@@ -256,6 +275,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             } else if (age >= HEAL_FROM && e.tile !in stood) {
                 e.heals += t
                 heals++
+                trace("heal ${local(e.tile)}")
                 // as recorded (141): 10 cycles a tile, 0 to 270 at slope 50; the heal shows as it arrives
                 val lands = projTiles("spotanim.tob_xarpus_exhumed_energyorb", e.tile, CoordGrid(X + 2, Y + 2, 1), speed = ORB_SPEED, startHeight = 0, endHeight = ORB_END_HEIGHT, angle = ORB_SLOPE) + 1
                 sound(HEAL_SHOT_SOUND, e.tile, SOUND_RADIUS)
@@ -275,7 +295,8 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         }
         if (firstExhumed >= 0 && exhumeds < scale.exhumeds && (t - firstExhumed) % scale.exhumedGap == 0) {
             exhumeds++
-            val tile = exhumedTile()
+            val tile = replay?.exhumed(exhumeds - 1)?.let { (dx, dz) -> CoordGrid(X + dx, Y + dz, 1) } ?: exhumedTile()
+            trace("exhumed ${local(tile)}")
             // a ground decoration (you stand on it), rising, looping, then sinking
             val l = loc("loc.tob_xarpus_exhumed", tile, shape = LocShape.GroundDecor)
             d.worldRepo.locAnim(l, "seq.tob_xarpus_exhumed_start")
@@ -337,6 +358,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         }
         exhumedsUp.clear()
         recordEvent(140, "\"xarpusPhase\":1")
+        trace("rise")
         blockPlayers(CENTRE, 1, false)
         phase = 2
         xarpus.resetTransmog()
@@ -349,18 +371,33 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     /* ---- the fight */
 
+    /**
+     * He dies on the tick the killing hit lands (the raid recordings: his death animation with the hit that empties his
+     * bar), so the check runs once the tick's hits are in, not on the room's next step.
+     */
+    override fun late() {
+        if (t <= 0 || phase < 2 || dead >= 0) return
+        replay?.xarpusBar(t - 1)?.let { bar -> xarpus.hitpoints = ((hp * bar + 99) / 100).coerceIn(0, hp) }
+        if (xarpus.hitpoints <= 1) die(t - 1)
+    }
+
+    private fun die(at: Int) {
+        dead = at
+        trace("death", at)
+        xarpus.hitpoints = 0
+        xarpus.anim("seq.tob_xarpus_death_a")
+        sound(DEATH_SOUND, real(xarpus.coords), DEATH_SOUND_RADIUS)
+        for ((c, l) in pools) {
+            delLoc(l)
+            gfx(POOL_END[rand(POOL_END.size)], c)
+        }
+        pools.clear()
+        mes("Xarpus is dead.")
+    }
+
     private fun fight() {
         if (xarpus.hitpoints <= 1) {
-            dead = t
-            xarpus.hitpoints = 0
-            xarpus.anim("seq.tob_xarpus_death_a")
-            sound(DEATH_SOUND, real(xarpus.coords), DEATH_SOUND_RADIUS)
-            for ((c, l) in pools) {
-                delLoc(l)
-                gfx(POOL_END[rand(POOL_END.size)], c)
-            }
-            pools.clear()
-            mes("Xarpus is dead.")
+            die(t)
             return
         }
         // the screech, on his next cycle at or under 25% (of his hitpoints after the heals)
@@ -374,7 +411,8 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             xarpus.say("Screeeeech!")
             mes("Xarpus begins to stare intently.")
             gazeAt = t
-            nextGaze = rand(4)
+            nextGaze = replay?.gaze(0) ?: rand(4)
+            trace("screech")
         }
         val party = party()
         for (p in party) poison(p)
@@ -409,6 +447,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val tile = real(p.coords)
         lastSpitAt = t
         lastSpitTarget = p
+        trace("spit ${local(tile)}")
         recordAttack(xarpus, 10)
         // he turns once, to the tile it's thrown at, and holds that way: no lock on you as you move (the owner)
         xarpus.faceSquare(at(tile))
@@ -416,7 +455,8 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         // the animation's, a tick in, the tick before the next read (432 recorded spit sounds; the owner's)
         later(THROW_AFTER) { if (phase == 2 && xarpus.isSlotAssigned) xarpus.anim("seq.tob_xarpus_attack_ranged") }
         val next = (1 until order.size).map { real(order[(k + it) % order.size].coords) }
-        val bounces = rand(1, MAX_BOUNCES)
+        val bounces = replay?.bounces(spits) ?: rand(1, MAX_BOUNCES)
+        spits++
         // the raid recordings (417 spits): aimed at the tile you stood on 2 ticks before you see it, it leaves the tick
         // after his throw (with its sound) and arrives with the acid, a tick per tile from his centre (the tile is read
         // before this tick's movement, so sent now it shows on the game's ticks)
@@ -436,6 +476,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (phase != 2) return
         val origin = bounced?.let { "{\"x\":${it.x},\"y\":${it.z}}" } ?: "null"
         recordEvent(142, "\"xarpusSplat\":{\"source\":${if (bounced == null) 1 else 2},\"startTick\":$from,\"bounceFrom\":$origin}", tile)
+        trace("splat ${local(tile)}")
         gfx("spotanim.tob_xarpus_acidsplash", tile)
         sound(ACID_FLOOR_SOUND, tile, SOUND_RADIUS)
         if (tile !in pools) {
@@ -543,7 +584,9 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private fun turn() {
         val next = nextGaze
         gaze = next
-        nextGaze = (0..3).filter { it != next }.let { it[rand(it.size)] }
+        gazes++
+        nextGaze = replay?.gaze(gazes)?.takeIf { it != next } ?: (0..3).filter { it != next }.let { it[rand(it.size)] }
+        trace("turn $next")
         gazeAt = t
         recordAttack(xarpus, 25 + next)
         val (dx, dy) = when (next) {
@@ -672,9 +715,9 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val SPIT_BACK_MIN = 50
         const val SPIT_BACK_MAX = 75
         const val SPIT_BACK_GAP = 4
-        const val DEATH_B_AT = 3
-        const val DEATH_TICKS = 6
-        const val DEATH_B_TICKS = 2
+        const val DEATH_B_AT = 1
+        const val DEATH_TICKS = 7
+        const val DEATH_B_TICKS = 3
         val POOL_END =
             listOf(
                 "spotanim.tob_xarpus_acidpool_end_0",

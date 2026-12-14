@@ -110,6 +110,13 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
         /** Where it stood when its last tick began: the step it took then, carried on the tick after it dies. */
         var tickStart: CoordGrid? = null
+
+        /** Which way it faced along x when it died or blew up (east 1, west -1, else 0): where a big's splits come out. */
+        var faceX = 0
+
+        /** The last tick hits landed on it, and how many landed then. */
+        var hitTick = -1
+        var hitsOnTick = 0
         var hidden = false
         var labelAt = Int.MIN_VALUE
         val size: Int
@@ -231,6 +238,11 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             return hit.damage
         }
         val n = nylos.firstOrNull { it.npc === npc } ?: return null
+        if (n.hitTick != t) {
+            n.hitTick = t
+            n.hitsOnTick = 0
+        }
+        n.hitsOnTick++
         if (HIT_TRACE && wave >= 28) println("nylohit t$t w${n.wave}${if (n.big) "B" else ""}${n.style} ${hit.type} ${hit.damage} by ${attacker(hit)?.username} nulled ${n.nulledBy.map { it.username }}")
         if (hit.queueTag > 0) n.inbound.firstOrNull { it[1] == hit.queueTag - 1 }?.let { n.inbound.remove(it) }
         if (hit.type == HitType.Typeless) return hit.damage.also { overkill(n, it) }
@@ -387,7 +399,15 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         if (left <= 0 || (damage >= left && n.pending(t) > 0)) n.overkilled = true
     }
 
-    private fun split(at: CoordGrid, parent: String) {
+    /**
+     * Where a big's two splits come out: on the tile it ends up on and the one up and to the right of it, moved a tile
+     * the way it faced if it faced east or west and both tiles are clear (tob-recorder, three 4-man rooms 12/14, from
+     * the tile it ended on: facing east, 31 of 38 a tile east; facing west, 18 of 29 a tile west; facing north, 32 of 32
+     * on it).
+     */
+    private fun split(here: CoordGrid, parent: String, faceX: Int = 0) {
+        val moved = CoordGrid(here.x + faceX, here.z, here.level)
+        val at = if (faceX != 0 && free(moved, 1) && free(CoordGrid(moved.x + 1, moved.z + 1, moved.level), 1)) moved else here
         for (i in 0 until 2) {
             val style = NyloReplayHooks.active?.splitStyle("$parent:$i") ?: "MRG"[rand(3)]
             splitStyles[STYLES.indexOf(style)]++
@@ -491,6 +511,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
                 if (n.labelAt != Int.MIN_VALUE) npc.say("")
                 if (FATE_TRACE) println("nylofate ${owner.username} t$t w${n.wave} ${if (n.big) "big" else if (n.lane == null) "split" else "small"} killed age $age${n.spawnTile?.let { " @${it.x - OX},${it.z - OY}" } ?: ""} key ${n.key}")
                 npc.routeDestination.clear()
+                n.faceX = faceX(n, here)
                 deathStep(n, here)
                 // hidden by the death indicators it dies unseen too, as the plugin stops drawing it
                 if (!n.hidden) gfx(NyloLooks.deathGfx(n.style), here)
@@ -498,7 +519,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
                     dying += Int.MAX_VALUE
                     later(NyloReplayHooks.active?.splitAt(n.key)?.let { (it + replayOffset - t).coerceAtLeast(1) } ?: if (n.overkilled) BIG_DEATH - 1 else BIG_DEATH) {
                         dying.remove(Int.MAX_VALUE)
-                        split(if (npc.isSlotAssigned) real(npc.coords) else here, n.key)
+                        split(if (npc.isSlotAssigned) real(npc.coords) else here, n.key, n.faceX)
                     }
                 } else {
                     dying += t + SMALL_DEATH
@@ -512,6 +533,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         if (age >= life) {
             if (n.exploding < 0) {
                 n.exploding = t
+                n.faceX = faceX(n, here)
                 if (FATE_TRACE) println("nylofate ${owner.username} t$t w${n.wave} ${if (n.big) "big" else if (n.lane == null) "split" else "small"} expired age $age${n.spawnTile?.let { " @${it.x - OX},${it.z - OY}" } ?: ""} key ${n.key}")
                 npc.routeDestination.clear()
                 if (n.big) npc.anim(NyloLooks.detonateSeq(n.style))
@@ -522,7 +544,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             }
             if (t - n.exploding >= (if (n.big) BIG_BOOM_TICKS else DETONATE_TICKS)) {
                 despawn(npc)
-                if (n.big) split(here, n.key)
+                if (n.big) split(here, n.key, n.faceX)
             }
             return
         }
@@ -775,15 +797,29 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             .firstOrNull { it != from && !onPlayer(it) && ok(it) }
     }
 
-    /** A nylocas of [size] at [c] shares a side with [pillar] (none bite it from a corner). */
+    /** Which way along x a nylocas faces: the way it last stepped, or, standing beside its pillar, towards it. */
+    private fun faceX(n: Nylo, here: CoordGrid): Int {
+        n.tickStart?.let { from ->
+            val dx = here.x - from.x
+            val dz = here.z - from.z
+            if (dx != 0 || dz != 0) return if (dz == 0) dx.coerceIn(-1, 1) else 0
+        }
+        val pillar = n.pillar ?: return 0
+        return when {
+            here.x + n.size == pillar.x -> 1
+            here.x == pillar.x + 3 -> -1
+            else -> 0
+        }
+    }
+
     /**
-     * A nylocas killed mid-walk takes the step it was on once more the tick after it dies (the hit lands after npcs
-     * move, the walk is already under way), unless that step is blocked or it was already where it was going - beside
-     * its pillar, or at the player it was after. tob-recorder, four 4-man rooms 12/14: of 444 killed while walking,
-     * 273 moved again the tick after; a big's splits come out where it ends up (its last step east or west: the first
-     * split a tile on that way in 55 of 72).
+     * A nylocas killed mid-walk takes the step it was on once more the tick after it dies, unless more than one hit
+     * landed on it the tick it died, that step is blocked or it was already where it was going - beside its pillar, or
+     * at the player it was after. tob-recorder, three 4-man rooms 12/14, killed while walking: with one hit on the killing
+     * tick 223 of 302 moved again, with two or more 93 of 106 stopped.
      */
     private fun deathStep(n: Nylo, here: CoordGrid) {
+        if (n.hitTick >= t - 1 && n.hitsOnTick >= 2) return
         val from = n.tickStart ?: return
         val dx = (here.x - from.x).coerceIn(-1, 1)
         val dz = (here.z - from.z).coerceIn(-1, 1)
@@ -795,6 +831,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         n.npc.walk(at(next))
     }
 
+    /** A nylocas of [size] at [c] shares a side with [pillar] (none bite it from a corner). */
     private fun beside(c: CoordGrid, size: Int, pillar: Pillar): Boolean {
         val acrossX = c.x + size - 1 >= pillar.x && c.x <= pillar.x + 2
         val acrossZ = c.z + size - 1 >= pillar.y && c.z <= pillar.y + 2
@@ -870,7 +907,11 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             if (n.npc.hitpoints > h) {
                 n.npc.hitpoints = h
                 // a kill no hit made: nothing else takes the body away, so it goes once its death animation is over
-                if (h == 0) later(if (n.big) BIG_DEATH else SMALL_DEATH) { if (n.npc.isSlotAssigned) despawn(n.npc) }
+                if (h == 0) {
+                    n.hitTick = t
+                    n.hitsOnTick = r.splats(k, b - 1)
+                    later(if (n.big) BIG_DEATH else SMALL_DEATH) { if (n.npc.isSlotAssigned) despawn(n.npc) }
+                }
             }
         }
         println("nylotrace b$b " + nylos.filter { it.npc.isSlotAssigned && it.npc.hitpoints > 0 }.joinToString(" ") { val c = real(it.npc.coords); "${it.key}@${c.x - OX},${c.z - OY}" } + " | " + pillars.joinToString(" ") { "${it.name}=${it.hp}" })

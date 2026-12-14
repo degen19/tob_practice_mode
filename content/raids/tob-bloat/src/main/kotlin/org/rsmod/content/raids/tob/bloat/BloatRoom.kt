@@ -276,6 +276,20 @@ class BloatRoom(
             return
         }
         t++
+        val replay = org.rsmod.content.raids.tob.solo.RoomReplayHooks.bloat
+        if (replay != null) {
+            if (t == 0) replay.start?.let { (x, y, d) -> start(x, y, d) }
+            replay.bar(t - 1)?.let { bar -> npc.hitpoints = ((max * bar + 159) / 160).coerceIn(1, max) }
+            repeat(replay.splats(t - 1)) {
+                if (npc.hitpoints * 100 < max * 40) {
+                    if (!below40) {
+                        below40 = true
+                        flipN = 0
+                    }
+                    flipN++
+                }
+            }
+        }
         val seenFrom = sw
 
         // ---- him
@@ -298,7 +312,10 @@ class BloatRoom(
                 speed = want
             }
             // a whitelisted player's set turn: none before it, then on it whatever the cooldown, and as rolled after it
-            val turnNow = if (turnAt > 0 && walkT <= turnAt) walkT == turnAt else turnCd > BloatRules.TURN_CD && random.of(1000) < BloatRules.TURN_PER_MILLE
+            val turnNow =
+                if (replay != null) {
+                    (replay.turns(t) && turnCd > BloatRules.TURN_CD).also { if (replay.turns(t) && !it) println("bloatrule t$t turn refused: cooldown $turnCd") }
+                } else if (turnAt > 0 && walkT <= turnAt) walkT == turnAt else turnCd > BloatRules.TURN_CD && random.of(1000) < BloatRules.TURN_PER_MILLE
             if (turnNow) {
                 dir = -dir
                 turnCd = 0
@@ -314,8 +331,9 @@ class BloatRoom(
                 // a whitelisted player's set down: never before it, on it unless a turn or speed change holds him up
                 if (downOn > 0) goDown = walkT >= downOn
                 else if (walked > window.last) goDown = true
-                else if (walked >= window.first && random.of(4) == 0) goDown = true
+                else if (walked >= window.first && (if (replay != null) replay.downs(t) else random.of(4) == 0)) goDown = true
             }
+            if (replay != null && replay.downs(t) && !goDown) println("bloatrule t$t down refused: block $block walked $walked window $window")
             if (!goDown) {
                 val from = LOOP[li]
                 li = Math.floorMod(li + dir * stride(), LOOP.size)
@@ -329,6 +347,7 @@ class BloatRoom(
                 }
                 handGap--
             }
+            if (replay != null) println("bloattrace t$t ${LOOP[li].first},${LOOP[li].second} walk spd$speed hp ${npc.hitpoints}/$max${if (goDown) " DOWN" else ""}")
             if (goDown) {
                 mode = Mode.Down
                 downAt = t

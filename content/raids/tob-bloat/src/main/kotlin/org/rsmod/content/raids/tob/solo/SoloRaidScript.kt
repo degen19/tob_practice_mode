@@ -86,8 +86,13 @@ constructor(
 
     override fun ScriptContext.startup() {
         TobBotsSwitch.enabled = config.gameplay.tobBots
-        // a stall holds a walk-here path in every room, not only Bloat and Maiden (the owner's recordings, 12/5)
-        org.rsmod.game.entity.StallRules.holdIn { true }
+        // a stall holds a walk-here path only while a long queue is pending (Preserve turned on, even flicked, queues one
+        // for 25 ticks: the owner's clip, 12/14), and always at Bloat (the raid recordings, 12/14: 112 of 112 Spellbook
+        // Swaps and Humidifies cast mid-walk there held; at Maiden 29 of 55 Swaps dragged on)
+        org.rsmod.game.entity.StallRules.holdIn { p ->
+            org.rsmod.game.queue.QueueCategory.LongDiscard in p.queueList || org.rsmod.game.queue.QueueCategory.LongAccelerate in p.queueList ||
+                raids.byOwner.values.any { it is BloatSolo && it.contains(p.coords) }
+        }
         org.rsmod.game.entity.StallRules.holdFromCastIn { p -> raids.byOwner.values.any { it is BloatSolo && it.contains(p.coords) } }
         org.rsmod.game.entity.StallRules.onStall { p, locked -> raids.byOwner.values.firstOrNull { it is BloatSolo && it.contains(p.coords) }?.let { (it as BloatSolo).stalled(p, locked) } }
         // Hide/Show on the nylocas counter and the instance timer is the client's own (tob_nylo_count_toggle); nothing to do here
