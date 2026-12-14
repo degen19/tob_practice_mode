@@ -20,8 +20,11 @@ object NyloReplayHooks {
         /** Hitpoints to set on the real room's tick [b]: (nylo key, hitpoints). */
         fun hpAt(b: Int): List<Pair<String, Int>>?
 
-        /** How many hitsplats showed on nylo [key] on the real room's tick [b] it was killed on. */
-        fun splats(key: String, b: Int): Int = 0
+        /** Whether a hitsplat showed on nylo [key] after the one that killed it, on the real room's tick [b]. */
+        fun hitAfterKill(key: String, b: Int): Boolean = false
+
+        /** The nylos an Ice Barrage froze on the real room's tick [b]. */
+        fun freezes(b: Int): List<String> = emptyList()
 
         fun splitStyle(key: String): Char?
 
