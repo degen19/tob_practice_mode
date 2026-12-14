@@ -95,9 +95,10 @@ constructor(
 
     /**
      * Humidify (68): fills every empty water container in the inventory (vials, bowls, buckets,
-     * jugs, cups, fishbowls, waterskins and watering cans) in one cast.
+     * jugs, cups, fishbowls, waterskins and watering cans) in one cast, as the stall ends (the owner, 12/14), only those
+     * still empty then.
      */
-    private fun ProtectedAccess.humidify() {
+    private suspend fun ProtectedAccess.humidify() {
         val slots = inv.indices.filter { i -> HUMIDIFY.keys.any { inv[i].isType(it) } }
         if (slots.isEmpty()) {
             mes("You have nothing in your inventory that this spell can humidify.")
@@ -110,8 +111,9 @@ constructor(
         anim("seq.dream_player_humidify_spell")
         spotanim("spotanim.dream_humidify_spell_spotanim", height = 92)
         player.stall(SHORT_STALL)
+        delay(SHORT_STALL)
         for (slot in slots) {
-            val empty = HUMIDIFY.keys.first { inv[slot].isType(it) }
+            val empty = HUMIDIFY.keys.firstOrNull { inv[slot].isType(it) } ?: continue
             invReplaceSlot(inv, slot, 1, HUMIDIFY.getValue(empty).objType())
         }
     }

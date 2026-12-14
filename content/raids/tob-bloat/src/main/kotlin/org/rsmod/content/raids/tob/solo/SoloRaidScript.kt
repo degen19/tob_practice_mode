@@ -88,6 +88,7 @@ constructor(
         TobBotsSwitch.enabled = config.gameplay.tobBots
         // a stall holds a walk-here path in every room, not only Bloat and Maiden (the owner's recordings, 12/5)
         org.rsmod.game.entity.StallRules.holdIn { true }
+        org.rsmod.game.entity.StallRules.holdFromCastIn { p -> raids.byOwner.values.any { it is BloatSolo && it.contains(p.coords) } }
         org.rsmod.game.entity.StallRules.onStall { p, locked -> raids.byOwner.values.firstOrNull { it is BloatSolo && it.contains(p.coords) }?.let { (it as BloatSolo).stalled(p, locked) } }
         // Hide/Show on the nylocas counter and the instance timer is the client's own (tob_nylo_count_toggle); nothing to do here
         onIfOverlayButton("component.tob_nylo_count:box") {}

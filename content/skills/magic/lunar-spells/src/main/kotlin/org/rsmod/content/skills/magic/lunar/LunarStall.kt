@@ -18,6 +18,7 @@ internal fun Player.stall(locked: Int, holdPath: Boolean = true) {
     val cast = currentMapClock
     val holds = StallRules.holdsMovement(this)
     StallRules.stalled(this, locked)
+    if (holds && StallRules.holdsFromCast(this)) pathHeldUntil = cast + locked
     // the game's cast sets its delay before the cast tick's queues run: a hit due that tick waits out the stall too
     queuesHeldUntil = cast + locked
     afterInteraction += {
