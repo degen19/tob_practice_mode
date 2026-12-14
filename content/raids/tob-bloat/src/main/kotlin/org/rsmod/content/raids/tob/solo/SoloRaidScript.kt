@@ -676,8 +676,10 @@ object SoloBarrier {
                     if (missing.isNotEmpty()) return mes("Your whole party has to be here first: ${missing.joinToString { it.displayName }}.")
                     val choice = chatMenu("Is your party ready to fight?", "Yes, let's begin.", "No, don't start yet.")
                     if (choice != 0) return
-                    SoloRespawn.save(player)
                 }
+                // the setup a death hands back is the one you walk in with, whoever started the room (the owner, 12/14:
+                // a death in a room someone else had started gave back an older setup)
+                if (!watching) SoloRespawn.save(player)
             } else if (!room.cleared) {
                 return mes("You can't leave while the fight goes on.")
             }
