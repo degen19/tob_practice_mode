@@ -781,7 +781,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
      * move, the walk is already under way), unless that step is blocked or it was already where it was going - beside
      * its pillar, or at the player it was after. tob-recorder, four 4-man rooms 12/14: of 444 killed while walking,
      * 273 moved again the tick after; a big's splits come out where it ends up (its last step east or west: the first
-     * split a tile on that way in 55 of 63).
+     * split a tile on that way in 55 of 72).
      */
     private fun deathStep(n: Nylo, here: CoordGrid) {
         val from = n.tickStart ?: return
