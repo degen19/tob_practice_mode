@@ -1022,11 +1022,14 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     /** Spectators (also [watchers]): unseen, untouchable, free to walk the room; never in [party]. */
     val spectators = LinkedHashSet<Player>()
 
-    fun rand(n: Int): Int = d.random.of(0, n - 1)
+    /** A room's own dice, set for dev replays so nothing else on the server (lobby bots and the like) shifts its rolls. */
+    var ownRandom: java.util.Random? = null
 
-    fun rand(lo: Int, hi: Int): Int = d.random.of(lo, hi)
+    fun rand(n: Int): Int = ownRandom?.nextInt(n) ?: d.random.of(0, n - 1)
 
-    fun chance(p: Double): Boolean = d.random.randomDouble() < p
+    fun rand(lo: Int, hi: Int): Int = ownRandom?.let { lo + it.nextInt(hi - lo + 1) } ?: d.random.of(lo, hi)
+
+    fun chance(p: Double): Boolean = (ownRandom?.nextDouble() ?: d.random.randomDouble()) < p
 
     /** Chebyshev distance from a tile to an NPC's footprint (0 under it). */
     fun dist(c: CoordGrid, n: Npc): Int {
