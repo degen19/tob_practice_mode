@@ -14,6 +14,12 @@ object NyloReplayHooks {
         /** The real room's tick wave 1 spawned on; the room lines its own up to it. */
         val wave1: Int
 
+        /** The first wave the recording saw (a spectator who joined late); the room starts there, on [wave1]'s tick. */
+        val firstWave: Int get() = 1
+
+        /** Pillar [name]'s hitpoints, in percent, when the recording started. */
+        fun pillarStart(name: String): Int? = null
+
         /** The real room's tick wave [n] spawned on, or null to let the room decide. */
         fun waveAt(n: Int): Int?
 

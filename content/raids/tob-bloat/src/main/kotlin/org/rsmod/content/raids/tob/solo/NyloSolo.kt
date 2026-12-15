@@ -215,11 +215,12 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
     /** The room's pillars at the hitpoints for who's in it (they spawn before a team's last members are in). */
     private fun scalePillars() {
+        val replay = NyloReplayHooks.active?.takeIf { it.firstWave > 1 }
         for (p in pillars) {
-            p.hp = pillarHp
+            p.hp = replay?.pillarStart(p.name)?.let { (pillarHp * it / 100).coerceAtLeast(1) } ?: pillarHp
             p.npc?.let {
                 it.baseHitpointsLvl = pillarHp
-                it.hitpoints = pillarHp
+                it.hitpoints = p.hp
             }
         }
     }
@@ -339,6 +340,11 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         logger.info { "nylocas: last one gone at t$t, Vasilias at t$bossAt" }
     }
 
+    private fun joinLate(replay: NyloReplayHooks.Replay) {
+        wave = replay.firstWave - 1
+        scalePillars()
+    }
+
     private fun waves() {
         if (instanceTick == WAVE_TICK) cycleAt = t
         if (wave >= WAVES.size) return
@@ -354,10 +360,12 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             recordEvent(121, "\"nyloWave\":{\"wave\":${wave + 1},\"nylosAlive\":$alive,\"roomCap\":$cap}")
             return
         }
+        val replay = NyloReplayHooks.active
+        if (wave == 0 && replay != null && replay.firstWave in 2..WAVES.size) joinLate(replay)
         val w = WAVES[wave]
         wave++
-        if (wave == 1) wave1At = t
-        if (wave == 1) NyloReplayHooks.active?.let { replayOffset = t - it.wave1 }
+        if (wave1At < 0) wave1At = t
+        if (wave1At == t) replay?.let { replayOffset = t - it.wave1 }
         recordEvent(120, "\"nyloWave\":{\"wave\":$wave,\"nylosAlive\":$alive,\"roomCap\":$cap}")
         for (s in w.spawns) spawnNylo(s)
         logger.info { "nylocas: wave $wave at t$t, clock ${d.mapClock.cycle}, instance tick $instanceTick" }
@@ -760,6 +768,9 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
      */
     private fun deathStep(n: Nylo, here: CoordGrid, party: List<Player>) {
         if (n.hitTick >= t - 1 && n.hitAfterKill || n.queuedHits > 0 || n.overkilled) return
+        // one chasing a player gets no step after it dies: its last is the one on the tick it's killed (tob-recorder,
+        // 21 rooms: 0 of 115 moved twice, where 135 of 444 walking to a pillar did)
+        if (n.aggro && n.fighting) return
         if (SNAP_BIGS && n.big && NyloReplayHooks.active != null) return
         val from = n.tickStart ?: return
         if (from == here) {
