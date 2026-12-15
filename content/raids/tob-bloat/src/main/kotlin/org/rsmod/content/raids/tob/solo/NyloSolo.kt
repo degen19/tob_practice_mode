@@ -613,7 +613,9 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         // walked straight on to the lane's end)
         val laneEnd = (n.lane ?: n.splitLane)?.takeIf { inLane(it, here) }?.let { laneEnd(it, here) }
         if (laneEnd != null && age < LANE_TICKS) {
-            npc.walk(at(stepToward(here, laneEnd, n.size)))
+            val next = stepToward(here, laneEnd, n.size)
+            npc.walk(at(next))
+            heading[n] = next
             return
         }
         if (n.aggro && !n.fighting && !dying) {
