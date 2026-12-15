@@ -1,18 +1,23 @@
 package org.rsmod.content.interfaces.spellbook.tab
 
 import dev.openrune.definition.type.widget.IfEvent
+import dev.openrune.rscm.RSCM
+import dev.openrune.rscm.RSCMType
+import jakarta.inject.Inject
 import dev.openrune.types.aconverted.interf.IfButtonOp
+import org.rsmod.api.combat.manager.PracticeSpellTargets
 import org.rsmod.api.player.output.ClientScripts
 import org.rsmod.api.player.output.soundSynth
 import org.rsmod.api.player.ui.ifSetEvents
 import org.rsmod.api.player.vars.boolVarBit
 import org.rsmod.api.script.onIfOpen
 import org.rsmod.api.script.onIfOverlayButton
+import org.rsmod.api.spells.MagicSpellRegistry
 import org.rsmod.game.entity.Player
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
-class MagicTabFilterScript : PluginScript() {
+class MagicTabFilterScript @Inject constructor(private val spells: MagicSpellRegistry) : PluginScript() {
 
     override fun ScriptContext.startup() {
         onIfOpen("interface.magic_spellbook") { player.onTabOpen() }
@@ -26,6 +31,22 @@ class MagicTabFilterScript : PluginScript() {
 
     private fun Player.onTabOpen() {
         ifSetEvents("component.magic_spellbook:filtermenu", 0..6, IfEvent.Op1)
+        if (PracticeSpellTargets.enabled) aimAtAnyone()
+    }
+
+    /** Every spell can be aimed at a player or an npc, for the practice targets; anything else just doesn't take it. */
+    private fun Player.aimAtAnyone() {
+        for (spell in spells.allSpells()) {
+            val static = spell.component.events.toLong()
+            if (static and TARGETS == TARGETS) continue
+            val name = RSCM.getReverseMapping(RSCMType.COMPONENT, spell.component.packed)
+            val events = IfEvent.entries.filter { static and it.bitmask != 0L } + IfEvent.TgtNpc + IfEvent.TgtPlayer
+            ifSetEvents(name, -1..-1, *events.toTypedArray())
+        }
+    }
+
+    private companion object {
+        val TARGETS = IfEvent.TgtNpc.bitmask or IfEvent.TgtPlayer.bitmask
     }
 
     private fun Player.selectStoneOp(op: IfButtonOp) {

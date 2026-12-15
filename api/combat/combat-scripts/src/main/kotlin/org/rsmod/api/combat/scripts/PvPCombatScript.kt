@@ -7,9 +7,12 @@ import org.rsmod.api.combat.PvPCombat
 import org.rsmod.api.combat.WildernessPjTimer
 import org.rsmod.api.combat.commons.CombatAttack
 import org.rsmod.api.combat.commons.magic.MagicSpell
+import org.rsmod.api.combat.commons.magic.MagicSpellType
 import org.rsmod.api.combat.commons.magic.Spellbook
 import org.rsmod.api.combat.commons.styles.AttackStyle
 import org.rsmod.api.combat.manager.MagicRuneManager
+import org.rsmod.api.combat.manager.MagicRuneManager.CastResult
+import org.rsmod.api.combat.manager.PracticeSpellTargets
 import org.rsmod.api.combat.player.aggressiveNpc
 import org.rsmod.api.combat.player.armedSpecialAtMeleeDistance
 import org.rsmod.api.combat.player.attackRange
@@ -60,9 +63,33 @@ constructor(
         onApPlayer2 { attemptCombatAp(it.target) }
         onOpPlayer1 { attemptCombatOp(it.target) }
         onOpPlayer2 { attemptCombatOp(it.target) }
-        for (spell in spells.combatSpells()) {
+        val attacks = spells.combatSpells()
+        for (spell in attacks) {
             onApPlayerT(spell.component) { attemptCombatSpell(it.target, spell) }
         }
+        val handled = attacks.mapTo(HashSet()) { it.component.packed }
+        for (spell in spells.allSpells()) {
+            if (handled.add(spell.component.packed)) onApPlayerT(spell.component) { attemptPracticeOnly(it.target, spell) }
+        }
+    }
+
+    /** A spell that isn't an attack (Tele Other, ...) cast on a player: nothing, but a practice target takes it. */
+    private suspend fun ProtectedAccess.attemptPracticeOnly(target: Player, spell: MagicSpell) {
+        if (PracticeSpellTargets.test(player, target)) practiceCast(target, spell)
+    }
+
+    /** A cast on a practice target: its runes and its cast; an attack lands for no damage and no hitsplat. */
+    private suspend fun ProtectedAccess.practiceCast(target: Player, spell: MagicSpell) {
+        if (!runes.canCastSpell(player, spell)) return
+        if (spell.type == MagicSpellType.Combat && spell.spellbook != Spellbook.Lunars) {
+            combat.attack(this, target, resolveCombatAttack(player.righthand, null, null, spell))
+        } else {
+            if (runes.attemptCast(player, spell) !is CastResult.Success) return
+            faceEntitySquare(target)
+            anim(if (spell.type == MagicSpellType.Teleport) TELE_OTHER_SEQ else CAST_SEQ)
+            if (spell.type == MagicSpellType.Teleport) spotanim(TELE_OTHER_SPOT, height = 92)
+        }
+        PracticeSpellTargets.cast(player, target, spell)
     }
 
     private suspend fun ProtectedAccess.attemptCombatAp(target: Player) {
@@ -108,6 +135,7 @@ constructor(
     }
 
     private suspend fun ProtectedAccess.attemptCombatSpell(target: Player, spell: MagicSpell) {
+        if (PracticeSpellTargets.test(player, target)) return practiceCast(target, spell)
         val canCast = runes.canCastSpell(player, spell)
         if (!canCast) {
             return
@@ -201,5 +229,11 @@ constructor(
             }
         }
         return true
+    }
+
+    private companion object {
+        const val CAST_SEQ = "seq.human_casting"
+        const val TELE_OTHER_SEQ = "seq.human_teleport_other_casting"
+        const val TELE_OTHER_SPOT = "spotanim.teleport_other_casting"
     }
 }
