@@ -42,6 +42,11 @@ constructor(
         if (books.activeSpellbook(player) != Spellbook.Lunars) {
             return
         }
+        // a swap already cast is still on its way in (the book changes as the stall ends): clicks meanwhile do nothing
+        // (the owner: spam-clicking cast it again and again)
+        if (swappedAt[player]?.let { clock.cycle - it <= SHORT_STALL } == true) {
+            return
+        }
         val book =
             when (op) {
                 IfButtonOp.Op2 -> Spellbook.Standard

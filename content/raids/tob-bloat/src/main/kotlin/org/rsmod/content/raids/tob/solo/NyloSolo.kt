@@ -166,7 +166,6 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     private var bossStyle = 'M'
     private var formAt = 0
     private var bossNext = 0
-    private var bossLast = -100
     private var bossDead = -1
     private var allDown = false
     private var lastGoneAt = -1
@@ -201,6 +200,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     }
 
     override fun onStart() {
+        if (NyloReplayHooks.active != null) ownRandom = java.util.Random(REPLAY_SEED)
         scalePillars()
     }
 
@@ -554,8 +554,8 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
                 if (n.big) npc.anim(NyloLooks.detonateSeq(n.style))
                 gfx(NyloLooks.detonateGfx(n.style), here)
                 sound(DETONATE_SIZZLE_SOUND, here, NYLO_SOUND_RADIUS)
-                val max = if (n.big) BIG_BOOM else SMALL_BOOM
-                for (q in party) if (inBoom(real(q.coords), here, n.big)) hurt(q, rand(0, max), source = npc).also { if (FATE_TRACE) println("nyloboom ${q.username} t$t w${n.wave} $it") }
+                val (min, max) = if (n.big) BIG_BOOM_MIN to BIG_BOOM else SMALL_BOOM_MIN to SMALL_BOOM
+                for (q in party) if (inBoom(real(q.coords), here, n.big)) hurt(q, rand(min, max), source = npc).also { if (FATE_TRACE) println("nyloboom ${q.username} t$t w${n.wave} $it") }
             }
             if (t - n.exploding >= (if (n.big) BIG_BOOM_TICKS else DETONATE_TICKS)) {
                 despawn(npc)
@@ -803,9 +803,13 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             )
         }
 
+    /**
+     * A blow-up reaches two tiles out from the nylocas's own tiles, every way (tob-recorder: smalls hit 29 of 37 players
+     * within two tiles and 2 of 78 three out; bigs 5 of 7 within two).
+     */
     private fun inBoom(c: CoordGrid, sw: CoordGrid, big: Boolean): Boolean {
-        val reach = if (big) BIG_BOOM_REACH else 1
-        return c.x - sw.x in -reach..1 && c.z - sw.z in -reach..1
+        val far = (if (big) 2 else 1) - 1 + BOOM_REACH
+        return c.x - sw.x in -BOOM_REACH..far && c.z - sw.z in -BOOM_REACH..far
     }
 
     /**
@@ -1103,33 +1107,36 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             bossTarget = party.minByOrNull { q -> real(q.coords).let { boxDist(it.x, it.z, bc.x, bc.z, bc.x + BOSS_SIZE - 1, bc.z + BOSS_SIZE - 1) } }
         } else if (bossStyle != '-' && t - formAt == FORM_TICKS) {
             form("MRG".filter { it != bossStyle }[rand(2)])
-            bossNext = if (bossStyle == 'M') t + MELEE_FIRST else maxOf(t + RANGED_FIRST, bossLast + RANGED_GAP)
+            // every form swings first 2 or 3 ticks in, then every 4 (tob-recorder, 15 rooms: 89 at +2, 51 at +3; 146 of
+            // 147 gaps 4 ticks, ranged and magic as much as melee)
+            bossNext = t + BOSS_FIRST + if (chance(BOSS_FIRST_LATE)) 1 else 0
         }
         if (bossStyle == '-') return
         val here = real(b.coords)
         fun reach(q: Player) = real(q.coords).let { c -> boxDist(c.x, c.z, here.x, here.z, here.x + BOSS_SIZE - 1, here.z + BOSS_SIZE - 1) }
+        // his melee reaches a side, never a corner (tob-recorder: 103 of 103 swings)
+        fun beside(q: Player) = real(q.coords).let { c -> reach(q) == 1 && (c.x in here.x until here.x + BOSS_SIZE || c.z in here.z until here.z + BOSS_SIZE) }
         // his melee form stays put on whoever is beside him (Blert: he holds his tile in most rooms) and only steps for
         // the nearest one when nobody is
-        if (bossStyle == 'M' && bossTarget?.let { it !in party || reach(it) != 1 } != false) {
-            bossTarget = party.filter { reach(it) == 1 }.let { if (it.isEmpty()) null else it[rand(it.size)] } ?: party.minByOrNull { reach(it) }
+        if (bossStyle == 'M' && bossTarget?.let { it !in party || !beside(it) } != false) {
+            bossTarget = party.filter { beside(it) }.let { if (it.isEmpty()) null else it[rand(it.size)] } ?: party.minByOrNull { reach(it) }
         }
         val p = bossTarget?.takeIf { it in party } ?: (if (party.isEmpty()) null else party[rand(party.size)])?.also { bossTarget = it } ?: return
         val pc = real(p.coords)
         val dist = reach(p)
+        val due = t >= bossNext
         if (!frozen(b)) {
-            // with them under him he steps off, unless their last click is a red one (the owner); after a change of form
-            // he holds still until his first attack of it is due, and stepping off is the tell to click (the owner, 12/10,
-            // real game: he moved 4 ticks after changing)
-            val settling = bossLast < formAt && t < bossNext
-            if (dist == 0) { if (!redClicking(p) && !settling) b.walk(at(stepOff(here, pc, BOSS_SIZE))) } else if (bossStyle == 'M' && dist > 1) b.walk(at(stepToward(here, pc, BOSS_SIZE)))
+            // with them under him he holds still until his attack is due, then steps off - the tell to click (the owner;
+            // tob-recorder: he barely moves while players stand under him); a red click under him keeps him there
+            if (dist == 0) { if (due && !redClicking(p)) b.walk(at(stepOff(here, pc, BOSS_SIZE))) }
+            else if (bossStyle == 'M' && !beside(p)) b.walk(at(stepToward(here, pc, BOSS_SIZE)))
         }
-        if (t != bossNext) return
-        if (dist == 0 || (bossStyle == 'M' && dist != 1)) {
+        if (!due) return
+        if (dist == 0 || (bossStyle == 'M' && !beside(p))) {
             bossNext = t + 1
             return
         }
-        bossLast = t
-        if (bossStyle == 'M' && t - formAt < FORM_TICKS - MELEE_GAP) bossNext = t + MELEE_GAP
+        bossNext = if (t - formAt < FORM_TICKS - BOSS_GAP) t + BOSS_GAP else Int.MAX_VALUE
         b.facePlayer(p)
         b.anim(NyloLooks.attack(bossStyle))
         recordAttack(b, when (bossStyle) { 'M' -> 4; 'R' -> 5; else -> 6 })
@@ -1156,6 +1163,8 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             if (i.target === b) p.clearInteractionRoute()
         }
         b.mode = null
+        // a block animation still playing from the old form breaks the new model (the owner, swapping to ranged)
+        b.resetAnim()
         transmog(b, when (s) {
             'M' -> "npc.nylocas_boss_melee"
             'R' -> "npc.nylocas_boss_ranged"
@@ -1324,9 +1333,12 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val BIG_DEATH = 7
 
         const val SMALL_DEATH = 2
+        /** What a blow-up hits for (tob-recorder: smalls 15-18 in 34 of 36 hits, bigs 18-20 in 10). */
+        const val SMALL_BOOM_MIN = 15
         const val SMALL_BOOM = 18
-        const val BIG_BOOM = 21
-        const val BIG_BOOM_REACH = 2
+        const val BIG_BOOM_MIN = 18
+        const val BIG_BOOM = 20
+        const val BOOM_REACH = 2
         const val SMALL_MAX = 17
         const val BIG_MAX = 24
         /** An aggressive nylocas attacks every 3 ticks (tob-recorder, 12/9: 108 of 125 repeat attacks in two solos, 14 of 24 in three 5-man rooms). */
@@ -1361,10 +1373,11 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
         /**
          * A pillar's hitpoints in a party of five, and what each missing player adds. A bite takes one: the raid
-         * recordings' health bars over their bites (tob-recorder, eight 4-man rooms 12/5-12/14, 32 pillars: median 198,
-         * so 200 in 4s; two solos 12/9, pillars bitten to nothing: at least 337, so 350).
+         * recordings' bites (bite animations only) over their health bars, 17 rooms 12/5-12/15: 183 per bar in 4s, 234
+         * in trios, 285 in duos, 328 solo, and solo pillars fell after 317-329 bites - so 180, 230, 280 and 330.
          */
-        const val PILLAR_HP = 150
+        const val PILLAR_HP = 130
+        const val REPLAY_SEED = 19L
         const val PILLAR_HP_PER_MISSING = 50
 
         /** A blocked big still gets through this often (Blert: 34% onto a small's SW, 56% onto a big's). */
@@ -1425,11 +1438,10 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val BOSS_CYCLES = 5
         const val BOSS_DROP = 2
         const val FORM_TICKS = 10
-        const val MELEE_FIRST = 4
+        const val BOSS_FIRST = 2
+        const val BOSS_FIRST_LATE = 0.36
+        const val BOSS_GAP = 4
         const val SPAWN_MELEE_FIRST = 1
-        const val MELEE_GAP = 4
-        const val RANGED_FIRST = 5
-        const val RANGED_GAP = 8
         const val BOSS_MAX = 70
         const val BOSS_DEATH_SEQ_TICKS = 5
 
