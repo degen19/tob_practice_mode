@@ -34,11 +34,14 @@ class MagicTabFilterScript @Inject constructor(private val spells: MagicSpellReg
         if (PracticeSpellTargets.enabled) aimAtAnyone()
     }
 
-    /** Every spell can be aimed at a player or an npc, for the practice targets; anything else just doesn't take it. */
+    /**
+     * Every spell that's cast on something (Telegrab, Superheat...) can be aimed at a player or an npc too, for the
+     * practice targets. Ones cast straight from the book (Vengeance, Spellbook Swap, teleports) stay as they are.
+     */
     private fun Player.aimAtAnyone() {
         for (spell in spells.allSpells()) {
             val static = spell.component.events.toLong()
-            if (static and TARGETS == TARGETS) continue
+            if (static and ANY_TARGET == 0L || static and TARGETS == TARGETS) continue
             val name = RSCM.getReverseMapping(RSCMType.COMPONENT, spell.component.packed)
             val events = IfEvent.entries.filter { static and it.bitmask != 0L } + IfEvent.TgtNpc + IfEvent.TgtPlayer
             ifSetEvents(name, -1..-1, *events.toTypedArray())
@@ -47,6 +50,8 @@ class MagicTabFilterScript @Inject constructor(private val spells: MagicSpellReg
 
     private companion object {
         val TARGETS = IfEvent.TgtNpc.bitmask or IfEvent.TgtPlayer.bitmask
+        val ANY_TARGET = IfEvent.TgtObj.bitmask or IfEvent.TgtNpc.bitmask or IfEvent.TgtLoc.bitmask or
+            IfEvent.TgtPlayer.bitmask or IfEvent.TgtInv.bitmask or IfEvent.TgtCom.bitmask
     }
 
     private fun Player.selectStoneOp(op: IfButtonOp) {
