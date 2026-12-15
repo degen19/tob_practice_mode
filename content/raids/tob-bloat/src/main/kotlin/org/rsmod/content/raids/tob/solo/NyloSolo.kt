@@ -810,8 +810,8 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
      * A nylocas's step towards its pillar, as the tob-recorder rooms show it (eighteen rooms 12/5-12/14, 7,146 steps
      * walking to a pillar): straight at the pillar's middle (a big one from the middle of its own four tiles), diagonally
      * when it's off both ways; held up, a diagonal goes along z, else along x; a straight step takes the diagonal beside
-     * it; with those shut a small one steps to any open tile at random and a big one turns square or waits. Only lane and
-     * pillar walls clip a diagonal. Out of its lane it never steps back into one. Nylocas block each other only by the
+     * it; with those shut a small one steps to any open tile at random and a big one turns square or waits. Only the lane
+     * and room walls clip a diagonal, not a pillar's corner. Out of its lane it never steps back into one. Nylocas block each other only by the
      * tile they stand on (a big one's south-west tile), the room moving them one at a time in the order they came in.
      */
     private fun pillarStep(n: Nylo, here: CoordGrid, pillar: Pillar): CoordGrid {
@@ -888,9 +888,12 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             if (x in here.x until here.x + s && z in here.z until here.z + s) continue
             if (!floorTile(x, z)) return false
         }
-        if (s == 1 && ox != 0 && oz != 0 && (!nyloTile(here.x + ox, here.z) || !nyloTile(here.x, here.z + oz))) return false
+        if (s == 1 && ox != 0 && oz != 0 && (!cornerOpen(here.x + ox, here.z) || !cornerOpen(here.x, here.z + oz))) return false
         return !swTaken(to, n)
     }
+
+    /** A small one cuts a diagonal past a pillar's corner (tob-recorder, 13 rooms: 29 of 35 did), but not a wall's. */
+    private fun cornerOpen(x: Int, z: Int): Boolean = nyloTile(x, z) || pillars.any { p -> x in p.x..p.x + 2 && z in p.y..p.y + 2 }
 
     private fun floorTile(x: Int, z: Int): Boolean =
         nyloTile(x, z) && LANES.none { inLane(it, CoordGrid(x, z, 0)) } && pillars.none { p -> p.up && x in p.x..p.x + 2 && z in p.y..p.y + 2 }
