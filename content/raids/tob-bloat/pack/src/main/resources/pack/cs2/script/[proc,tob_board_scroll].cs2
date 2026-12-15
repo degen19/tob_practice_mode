@@ -1,0 +1,8 @@
+[proc,tob_board_scroll](component $bar, component $layer, int $content)
+// a scrollbar only when there's more than fits
+cc_deleteall($bar);
+if ($content <= if_getheight($layer)) {
+    if_setscrollpos(0, 0, $layer);
+    return;
+}
+~scrollbar_vertical($bar, $layer, "scrollbar_dragger_v2,3", "scrollbar_dragger_v2,0", "scrollbar_dragger_v2,1", "scrollbar_dragger_v2,2", "scrollbar_v2,0", "scrollbar_v2,1");

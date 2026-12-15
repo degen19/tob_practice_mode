@@ -2037,8 +2037,12 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val YELLOW_ORB_SLOPE = 50
         private val YELLOW_POOL_AGAIN = setOf(2, 5, 8, 11)
 
-        /** Her first attack after the yellows land: the main game's step-under goes on her 6th tick walking (the owner). */
-        const val YELLOW_AFTER = 8
+        /**
+         * Her first attack after the yellows land: 21 ticks after they start (Blert, 28 of 30 yellows, with tornadoes out or
+         * not; the other two a 20% proc), so you can hit her from 14 on (Blert's earliest player attacks; the owner, 12/12:
+         * both were a tick late).
+         */
+        const val YELLOW_AFTER = 7
 
         /**
          * You can hit her again this many ticks before her first attack after the yellows: two swings, then under her as

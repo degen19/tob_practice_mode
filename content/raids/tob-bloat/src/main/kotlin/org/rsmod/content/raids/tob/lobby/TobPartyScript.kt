@@ -5,6 +5,13 @@ import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import jakarta.inject.Inject
 import org.rsmod.api.player.output.mes
+import org.rsmod.api.player.output.runClientScript
+import org.rsmod.api.player.ui.ifOpenMainModal
+import org.rsmod.api.player.ui.ifSetEvents
+import org.rsmod.api.script.onCommand
+import org.rsmod.api.script.onIfClose
+import org.rsmod.api.script.onIfModalDrag
+import org.rsmod.api.script.onIfModalButton
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.stat.baseAttackLvl
 import org.rsmod.api.player.stat.baseDefenceLvl
@@ -44,10 +51,29 @@ constructor(
     private val raids: SoloRaids,
     private val clock: MapClock,
     private val spellbooks: MagicSpellbookManager,
+    private val board: TeamBoard,
+    private val launcher: org.rsmod.api.player.protect.ProtectedAccessLauncher,
 ) : PluginScript() {
     private var Player.friendsFilter by intVarBit("varbit.tob_lobby_friends_filter")
     override fun ScriptContext.startup() {
         onOpNpc1(TobLobby.BOARD) { board() }
+        if (System.getenv("TOB_BOARD_DEV") == "1") {
+            onCommand("teamboard") {
+                desc = "::teamboard <screen 1-5> [tab] - opens a team screen (dev servers only)"
+                requiredRights = null
+                cheat {
+                    val screen = TeamBoard.Screen.entries.getOrNull(args.getOrNull(0)?.toIntOrNull() ?: 1) ?: TeamBoard.Screen.BuildTeam
+                    val tab = args.getOrNull(1)?.toIntOrNull() ?: -1
+                    launcher.launch(player) { board.open(this, screen, tab) }
+                }
+            }
+            System.getenv("TOB_BOARD_OPEN")?.split(',')?.mapNotNull { it.trim().toIntOrNull() }?.takeIf { it.isNotEmpty() }?.let { v ->
+                onPlayerLogin { launcher.launch(player) { delay(3); board.open(this, TeamBoard.Screen.entries[v[0]], v.getOrElse(1) { 0 }) } }
+            }
+        }
+        for (layer in TeamBoard.LAYERS) onIfModalButton(layer) { board.click(this, layer, it.comsub, it.op) }
+        for ((from, to) in TeamBoard.DRAGS) onIfModalDrag(from, to) { board.drag(this, from, it.selectedSlot ?: return@onIfModalDrag, to, it.targetSlot ?: return@onIfModalDrag) }
+        onIfClose(TeamBoard.BOARD_IF) { board.closed(player) }
         onOpNpc2(TobLobby.BOARD) { spectateMenu() }
         onOpNpc3(TobLobby.BOARD) { spectatorSwitch() }
         raids.allowsSpectators = { room -> parties[room.owner.username]?.allowSpectators ?: true }
@@ -321,150 +347,28 @@ constructor(
         return true
     }
 
-    /** Gear up: the team's bot seats spawn by the leader in their kit and fall in behind them (replacing any already out). */
-    private fun gearUp(party: TobParty, leader: Player): String? {
-        val spawn = raids.gearUp ?: return "Not available yet."
-        dismiss(party.leader)
-        if (party.group.bots.isEmpty()) return "Everyone's a person: there are no bots to gear up."
-        val line = spawn(party.group, leader.coords) ?: return "There's no room for the bots right now."
-        raids.followers[party.leader] = line
-        return null
-    }
+    private fun regear(party: TobParty) = board.regear(party)
 
-    /** After the team changes, the bots following its leader are swapped for the new team's. */
-    private fun regear(party: TobParty) {
-        if (party.leader !in raids.followers) return
-        val leader = online(party.leader) ?: return dismiss(party.leader)
-        gearUp(party, leader)?.let { leader.mes(it) }
-    }
-
-    private fun dismiss(leader: String) {
-        for (bot in raids.followers.remove(leader) ?: return) raids.bots?.remove(bot)
-    }
+    private fun dismiss(leader: String) = board.dismiss(leader)
 
     private fun tell(party: TobParty, text: String) {
         for (name in party.members) online(name)?.mes(text)
     }
 
-    /** Build Team: the leader sets the team up; anyone in the party can pick their own seat. */
+    /**
+     * Mr. Mordaut's Build Team (the owner, 12/7): Build Team, Saved Teams, Build Procedure, Saved Procedures and
+     * Assign Roles, each its own screen ([TeamBoard], Assign Roles here). Mode stays his right-click.
+     */
     private suspend fun ProtectedAccess.buildTeam() {
         val party = parties[player.username] ?: parties.own(player.username)
-        val leads = party.leader == player.username
-        while (true) {
-            val options = buildList {
-                add("Show the team")
-                add("Choose my seat")
-                if (leads) add("Team size: ${party.group.size}")
-                if (leads) add(if (raids.isEntry(player)) "Mode: Entry (switch to Normal)" else "Mode: Normal (switch to Entry)")
-                if (leads) add("Freezers' spellbook")
-                if (leads) add("Team setups")
-                if (leads) add("Gear up the team")
-                add("Done")
-            }
-            val picked = options[menu("Build Team", *options.toTypedArray())]
-            when {
-                picked == "Show the team" -> describe(party.group).forEach { mes(it) }
-                picked == "Choose my seat" -> chooseSeat(party)
-                picked.startsWith("Team size") -> chooseSize(party)
-                picked.startsWith("Mode:") -> raids.switchMode(player)
-                picked == "Freezers' spellbook" -> chooseBook(party)
-                picked == "Team setups" -> teamSetups(party)
-                picked == "Gear up the team" -> return gearUp(party, player)?.let { mes(it) } ?: mes("Your team falls in behind you.")
-                else -> return
-            }
+        if (party.leader != player.username) return board.open(this, TeamBoard.Screen.Roles)
+        when (menu("Build Team", "Build Team", "Saved Teams", "Build Procedure", "Saved Procedures", "Assign Roles")) {
+            0 -> board.open(this, TeamBoard.Screen.BuildTeam)
+            1 -> board.open(this, TeamBoard.Screen.SavedTeams)
+            2 -> board.open(this, TeamBoard.Screen.BuildProcedure)
+            3 -> board.open(this, TeamBoard.Screen.SavedProcedures)
+            4 -> board.open(this, TeamBoard.Screen.Roles)
         }
-    }
-
-    private suspend fun ProtectedAccess.chooseSize(party: TobParty) {
-        val sizes = (maxOf(party.members.size, TobGroup.MIN_SIZE)..TobGroup.MAX_SIZE).toList()
-        val choice = menu("Team size", *sizes.map { SIZE_NAMES.getValue(it) }.toTypedArray())
-        val size = sizes[choice]
-        val old = party.group.seats
-        party.group = party.group.copy(seats = TobGroup.standardRoles(size).mapIndexed { i, role -> TobSeat(role, old.getOrNull(i)?.person) })
-        party.reseat()
-        party.teamSetup = null
-        regear(party)
-        mes("The team is a ${SIZE_NAMES.getValue(size)}.")
-    }
-
-    private suspend fun ProtectedAccess.chooseSeat(party: TobParty) {
-        val seats = party.group.seats
-        val choice = menu("Your seat", *seats.mapIndexed { i, s -> "Player ${i + 1}: ${s.role} (${s.person ?: "bot"})" }.toTypedArray())
-        val target = seats[choice]
-        if (target.person != null && target.person != player.username) return mes("${target.person} sits there.")
-        val mine = seats.indexOfFirst { it.person == player.username }
-        val updated = seats.toMutableList()
-        if (mine >= 0) updated[mine] = updated[mine].copy(person = null)
-        updated[choice] = target.copy(person = player.username)
-        party.group = party.group.copy(seats = updated)
-        regear(party)
-        mes("You'll play Player ${choice + 1}, the ${target.role}.")
-    }
-
-    private suspend fun ProtectedAccess.chooseBook(party: TobParty) {
-        val choice = menu("Freezers' spellbook", "Ancients (no Death Charge)", "Lunars with Spellbook Swap (Death Charge too)")
-        val book = if (choice == 0) SeatBook.Standard else SeatBook.LunarSwap
-        party.group = party.group.copy(seats = party.group.seats.map { if (it.role.freezes) it.copy(book = book) else it })
-        regear(party)
-        mes("Freezers on ${if (book == SeatBook.Standard) "the Ancients" else "the Lunars, swapping for barrages"}.")
-    }
-
-    /**
-     * The leader's saved teams for the party's size ([TeamSetups.PER_SCALE] of them): load one (roles, the freezers'
-     * book, the practice settings, and the seats' gear for Load Set at the gear rack), save the team as it stands over
-     * one, or delete one.
-     */
-    private suspend fun ProtectedAccess.teamSetups(party: TobParty) {
-        val size = party.group.size
-        if (size < TeamSetups.MIN_SIZE) return mes("Team setups are for a duo up to a five: set the team size first.")
-        val scale = SIZE_NAMES.getValue(size)
-        while (true) {
-            val slots = (0 until TeamSetups.PER_SCALE).map { TeamSetups.get(player, TeamSetups.index(size, it)) }
-            val lines = slots.mapIndexed { i, team -> "${scale.replaceFirstChar(Char::titlecase)} team ${i + 1}: ${team?.let(::summary) ?: "empty"}" }
-            val pick = menu("Team setups: $scale", *(lines + "Done").toTypedArray())
-            if (pick >= slots.size) return
-            val index = TeamSetups.index(size, pick)
-            val team = slots[pick]
-            if (team == null) {
-                TeamSetups.save(player, index, capture(party))
-                mes("Saved the team as $scale team ${pick + 1}: its roles, settings and everyone's gear.")
-                continue
-            }
-            when (menu("$scale team ${pick + 1}", "Load it", "Save the team over it", "Delete it", "Back")) {
-                0 -> return loadTeam(party, team)
-                1 -> {
-                    TeamSetups.save(player, index, capture(party))
-                    mes("$scale team ${pick + 1} now holds the team as it stands.")
-                }
-                2 -> {
-                    TeamSetups.delete(player, index)
-                    mes("$scale team ${pick + 1} deleted.")
-                }
-            }
-        }
-    }
-
-    private fun summary(team: TeamSetup): String = team.seats.joinToString(", ") { it.role.name }
-
-    /** The team as it stands: each seat's role and book, and the gear of whoever fills it (person or following bot). */
-    private fun capture(party: TobParty): TeamSetup {
-        val following = ArrayDeque(raids.followers[party.leader].orEmpty())
-        val seats =
-            party.group.seats.map { seat ->
-                val wearer = if (seat.person != null) online(seat.person) else following.removeFirstOrNull()
-                TeamSeat(seat.role, seat.book, wearer?.let { GearSetup.capture(it, spellbooks.activeSpellbook(it)) })
-            }
-        return TeamSetup(seats, party.group.settings)
-    }
-
-    private fun ProtectedAccess.loadTeam(party: TobParty, team: TeamSetup) {
-        if (party.members.size > team.size) return mes("Your party has more people than that team has seats.")
-        val old = party.group.seats
-        party.group = party.group.copy(seats = team.seats.mapIndexed { i, s -> TobSeat(s.role, old.getOrNull(i)?.person, s.book) }, settings = team.settings)
-        party.reseat()
-        party.teamSetup = team
-        regear(party)
-        tell(party, "${player.displayName} loads a team setup: ${summary(team)}. Load Set from any seat at the gear rack.")
     }
 
     companion object {

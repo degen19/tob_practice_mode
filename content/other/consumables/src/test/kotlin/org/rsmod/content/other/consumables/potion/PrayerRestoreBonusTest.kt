@@ -15,6 +15,7 @@ class PrayerRestoreBonusTest {
         "sanfew serum, 99, 4, 30, 33, 35",
         "prayer potion, 70, 7, 25, 24, 25",
         "prayer potion, 3, 7, 25, 7, 7",
+        "moonlight moth, 99, 22, 0, 22, 22",
     )
     fun `the bonus raises the prayer percentage by two`(
         name: String,

@@ -5,6 +5,11 @@ import dev.openrune.rscm.RSCMType
 import org.rsmod.api.instances.InstanceSession
 import org.rsmod.api.player.righthand
 import org.rsmod.content.raids.tob.bloat.BloatRoom
+import org.rsmod.content.raids.tob.commands.TobWhitelist
+import org.rsmod.content.raids.tob.commands.bloatDetails
+import org.rsmod.content.raids.tob.commands.bloatTurnAt
+import org.rsmod.content.raids.tob.commands.bloatDownAt
+import org.rsmod.api.player.output.mes
 import org.rsmod.content.raids.tob.bloat.BloatRules
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
@@ -38,6 +43,15 @@ class BloatSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Co
         room = BloatRoom(session, bloat, at(BASE_X, BASE_Y), d.random, d.worldRepo, d.playerHits, d.collision, hp, region.southWest, region.northEast)
         room.worldQueues = d.queues
         room.entry = entryMode
+        // a whitelisted player's set turn and down tick (the leader's first), told to the whitelisted as the room opens
+        val party = (listOf(owner) + helpers).filter { it.isSlotAssigned }
+        val setter = party.firstOrNull { TobWhitelist.contains(it) && it.bloatDetails() != null }
+        if (setter != null) {
+            room.turnAt = setter.bloatTurnAt
+            room.downOn = setter.bloatDownAt
+            val details = setter.bloatDetails()!!
+            for (q in party) if (TobWhitelist.contains(q)) q.mes(if (q === setter) details else "${setter.displayName}'s $details")
+        }
         val (sx, sy) = room.sw
         bloat.telejump(d.collision, at(BASE_X + sx, BASE_Y + sy))
     }

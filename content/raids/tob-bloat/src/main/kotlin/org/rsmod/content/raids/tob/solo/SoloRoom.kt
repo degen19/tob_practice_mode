@@ -577,8 +577,9 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
 
     /* ---- helpers */
 
-    fun spawn(type: String, real: CoordGrid, hp: Int? = null, walk: Boolean = true): Npc {
+    fun spawn(type: String, real: CoordGrid, hp: Int? = null, walk: Boolean = true, facing: org.rsmod.game.map.Direction? = null): Npc {
         val npc = Npc(type, at(real))
+        if (facing != null) npc.respawnDir = facing
         d.npcRepo.add(npc, Int.MAX_VALUE)
         npc.respawns = false
         npc.survivesErrors = true

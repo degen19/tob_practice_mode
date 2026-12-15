@@ -1,0 +1,18 @@
+[proc,tob_board_baritem](component $layer, int $id, int $x, int $w, int $h, int $type, int $colour, int $bg, string $op, string $label)
+if ($type = 0) {
+    ~tob_ui_stone($layer, $id, $x, 0, $w, $h, $label, $colour, $bg, $op);
+    return;
+}
+if ($type = 3) {
+    ~tob_ui_rect($layer, $id, $x, 0, $w, $h, 0x14110d);
+    ~tob_ui_rect($layer, calc($id + 1), calc($x + 1), 1, calc($w - 2), calc($h - 2), 0x1f1a14);
+    ~tob_ui_text($layer, calc($id + 4), calc($x + 6), 0, calc($w - 8), $h, $label, $colour, 0, 0);
+} else {
+    ~tob_ui_text($layer, calc($id + 4), $x, 0, $w, $h, $label, $colour, 0, 0);
+}
+if (string_length($op) > 0) {
+    cc_setop(1, $op);
+    cc_setopbase("");
+    cc_setonmouseover("tob_button_hover(event_com, event_comsubid, 0xffff00)");
+    cc_setonmouseleave("tob_button_hover(event_com, event_comsubid, $colour)");
+}

@@ -38,4 +38,6 @@ dependencies {
 
 dependencies {
     implementation(libs.jackson.databind)
+    implementation(projects.api.attr)
+    implementation(projects.content.skills.magic.runePouch)
 }

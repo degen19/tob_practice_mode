@@ -1,0 +1,47 @@
+[clientscript,tob_roles_draw](string $rows)
+def_component $list = tob_roles:list;
+def_component $scrollbar = tob_roles:scrollbar;
+cc_deleteall($list);
+def_int $n = ~tob_count($rows, "|");
+def_int $i = 0;
+def_int $y = 0;
+def_int $id = 0;
+def_string $row = "";
+while ($i < $n) {
+    $row = ~tob_part($rows, "|", $i);
+    $y = calc($i * 50);
+    $id = calc($i * 20);
+    cc_create($list, ^iftype_rectangle, $id);
+    cc_setposition(0, $y, ^setpos_abs_left, ^setpos_abs_top);
+    cc_setsize(474, 46, ^setsize_abs, ^setsize_abs);
+    cc_setcolour(0x14110d);
+    cc_setfill(true);
+    cc_create($list, ^iftype_rectangle, calc($id + 1));
+    cc_setposition(1, calc($y + 1), ^setpos_abs_left, ^setpos_abs_top);
+    cc_setsize(472, 44, ^setsize_abs, ^setsize_abs);
+    cc_setcolour(0x2b241c);
+    cc_setfill(true);
+    cc_create($list, ^iftype_text, calc($id + 2));
+    cc_setposition(10, calc($y + 4), ^setpos_abs_left, ^setpos_abs_top);
+    cc_setsize(200, 18, ^setsize_abs, ^setsize_abs);
+    cc_settextfont(b12_full);
+    cc_settextalign(^settextalign_left, ^settextalign_centre, 0);
+    cc_settextshadow(true);
+    cc_setcolour(0xff981f);
+    cc_settext(append(append(~tob_part($row, ";", 0), ": "), ~tob_part($row, ";", 1)));
+    cc_create($list, ^iftype_text, calc($id + 3));
+    cc_setposition(10, calc($y + 24), ^setpos_abs_left, ^setpos_abs_top);
+    cc_setsize(200, 18, ^setsize_abs, ^setsize_abs);
+    cc_settextfont(p12_full);
+    cc_settextalign(^settextalign_left, ^settextalign_centre, 0);
+    cc_settextshadow(true);
+    cc_setcolour(0xffffff);
+    cc_settext(~tob_part($row, ";", 2));
+    ~tob_button($list, calc($id + 4), 226, calc($y + 12), 80, "Take seat", "Take seat");
+    ~tob_button($list, calc($id + 7), 310, calc($y + 12), 76, "Move up", "Move up");
+    ~tob_button($list, calc($id + 10), 390, calc($y + 12), 76, "Move down", "Move down");
+    $i = calc($i + 1);
+}
+if_setscrollsize(0, calc($n * 50), $list);
+if_setscrollpos(0, 0, $list);
+~scrollbar_vertical($scrollbar, $list, "scrollbar_dragger_v2,3", "scrollbar_dragger_v2,0", "scrollbar_dragger_v2,1", "scrollbar_dragger_v2,2", "scrollbar_v2,0", "scrollbar_v2,1");

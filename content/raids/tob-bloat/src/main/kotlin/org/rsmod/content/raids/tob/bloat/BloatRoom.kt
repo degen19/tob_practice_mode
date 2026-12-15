@@ -276,6 +276,21 @@ class BloatRoom(
             return
         }
         t++
+        val replay = org.rsmod.content.raids.tob.solo.RoomReplayHooks.bloat
+        if (replay != null) {
+            if (t == 0) replay.start?.let { (x, y, d) -> start(x, y, d) }
+            replay.bar(t - 1)?.let { bar -> npc.hitpoints = ((max * bar + 159) / 160).coerceIn(1, max) }
+            repeat(replay.splats(t - 1)) {
+                if (fullDamage) attackedInDown = true
+                if (npc.hitpoints * 100 < max * 40) {
+                    if (!below40) {
+                        below40 = true
+                        flipN = 0
+                    }
+                    flipN++
+                }
+            }
+        }
         val seenFrom = sw
 
         // ---- him
@@ -297,7 +312,12 @@ class BloatRoom(
                 if (pct >= 40) block = BloatRules.BLOCK
                 speed = want
             }
-            if (turnCd > BloatRules.TURN_CD && random.of(1000) < BloatRules.TURN_PER_MILLE) {
+            // a whitelisted player's set turn: none before it, then on it whatever the cooldown, and as rolled after it
+            val turnNow =
+                if (replay != null) {
+                    (replay.turns(t) && turnCd > BloatRules.TURN_CD).also { if (replay.turns(t) && !it) println("bloatrule t$t turn refused: cooldown $turnCd") }
+                } else if (turnAt > 0 && walkT <= turnAt) walkT == turnAt else turnCd > BloatRules.TURN_CD && random.of(1000) < BloatRules.TURN_PER_MILLE
+            if (turnNow) {
                 dir = -dir
                 turnCd = 0
                 block = BloatRules.BLOCK
@@ -309,9 +329,12 @@ class BloatRoom(
             val walked = walkT - 1
             var goDown = false
             if (block == 0) {
-                if (walked > window.last) goDown = true
-                else if (walked >= window.first && random.of(4) == 0) goDown = true
+                // a whitelisted player's set down: never before it, on it unless a turn or speed change holds him up
+                if (downOn > 0) goDown = walkT >= downOn
+                else if (walked > window.last) goDown = true
+                else if (walked >= window.first && (if (replay != null) replay.downs(t) else random.of(4) == 0)) goDown = true
             }
+            if (replay != null && replay.downs(t) && !goDown) println("bloatrule t$t down refused: block $block walked $walked window $window")
             if (!goDown) {
                 val from = LOOP[li]
                 li = Math.floorMod(li + dir * stride(), LOOP.size)
@@ -325,6 +348,7 @@ class BloatRoom(
                 }
                 handGap--
             }
+            if (replay != null) println("bloattrace t$t ${LOOP[li].first},${LOOP[li].second} walk spd$speed hp ${npc.hitpoints}/$max${if (goDown) " DOWN" else ""}")
             if (goDown) {
                 mode = Mode.Down
                 downAt = t
@@ -346,10 +370,10 @@ class BloatRoom(
 
         // the tick counter over him: ticks walked (the tick he goes down still shows his walk count), then
         // while down 32 (first full-damage tick) to 1 (2 is the stomp, its damage lands on 1) and 0 as he gets up.
-        // The walk count only shows when someone inside has it on (::tick counters, whitelisted; the owner 12/5) -
-        // overhead text is everyone's, so it shows for the room
+        // Off by default, walking or down: it shows only when someone inside has it on (::tick counters, whitelisted;
+        // the owner 12/5, 12/8) - overhead text is everyone's, so it shows for the room
         val walking = mode == Mode.Walk || t == downAt
-        if (!walking) npc.say("${down}") else if (inside.any { it.seesTickCounters() }) npc.say("$walkT")
+        if (inside.any { it.seesTickCounters() }) npc.say(if (walking) "$walkT" else "${down}")
 
         // ---- hands landing (the shadows fell 3 ticks ago)
         val landing = hands.filter { it.first == t }
@@ -388,7 +412,7 @@ class BloatRoom(
                 val (px, py) = local(p.coords)
                 logger.info { "bloat flies t$t on ${p.username} at $px,$py from B$bx,$by (sight ${inSight[p]} ticks)" }
                 fly(p, fliesFrom(npc.coords, p.coords), FLY_TICKS, swarm = !under(bx, by, px, py))
-                worldQueues?.add(FLY_TICKS + 1) { passFlies(p, lastInside) }
+                worldQueues?.add(FLY_TICKS + 2) { passFlies(p, lastInside) }
             }
         }
     }
@@ -405,8 +429,10 @@ class BloatRoom(
         )
         p.spotanim(FLIES_SPOT, delay = ticks * 30)
         worldRepo.soundArea(p.coords, FLIES_SOUNDS[random.of(0, FLIES_SOUNDS.size - 1)], radius = FLIES_SOUND_RADIUS)
-        // vengeance-proof, as the stomp
-        p.queueHit(ticks, HitType.Typeless, minOf(dmg, p.hitpoints), hitModifier)
+        // vengeance-proof, as the stomp; rolled as they're sent and queued until the swarm lands a tick later (a hit queued
+        // this early in the tick would land on this one), so a phoenix necklace set off by one clears the next one already
+        // on its way (the owner, 12/12)
+        p.queueHit(ticks + 1, HitType.Typeless, minOf(dmg, p.hitpoints), hitModifier)
     }
 
     /** The flies landing on [p] pass on to another player in [p]'s line of sight (one, at random), if there is one. */
@@ -427,6 +453,10 @@ class BloatRoom(
         org.rsmod.api.player.output.Camera.camShake(p, org.rsmod.api.player.output.CamShakeAxis.UP_DOWN, SHAKE_RANDOM, 0, 0)
         worldQueues?.add(SHAKE_TICKS) { if (p.isSlotAssigned) org.rsmod.api.player.output.Camera.camShakeResetAll(p) }
     }
+
+    /** The walk tick (the counter over him) he turns on and the one he goes down on, set by a whitelisted player (0: rolled). */
+    var turnAt = 0
+    var downOn = 0
 
     /** Entry mode: flies hit up to 8 and the stomp 20 to 40 (Normal: 20, and 40 to 80). */
     var entry = false

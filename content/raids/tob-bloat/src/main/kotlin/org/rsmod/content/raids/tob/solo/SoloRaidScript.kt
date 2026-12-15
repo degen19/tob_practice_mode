@@ -15,6 +15,10 @@ import org.rsmod.api.instances.RegionLocal
 import org.rsmod.api.player.clearInteractionRoute
 import org.rsmod.api.player.hook.TeleportType
 import org.rsmod.api.player.output.mes
+import org.rsmod.content.raids.tob.commands.BLOAT_SETTING_ARGS
+import dev.or2.central.account.Rights
+import org.rsmod.content.raids.tob.commands.TobWhitelist
+import org.rsmod.content.raids.tob.commands.bloatSettings
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.protect.ProtectedAccessLauncher
 import org.rsmod.api.player.protect.forcedWalk
@@ -82,8 +86,14 @@ constructor(
 
     override fun ScriptContext.startup() {
         TobBotsSwitch.enabled = config.gameplay.tobBots
-        // a stall holds a walk-here path in every room, not only Bloat and Maiden (the owner's recordings, 12/5)
-        org.rsmod.game.entity.StallRules.holdIn { true }
+        // a stall holds a walk-here path only while a long queue is pending (Preserve turned on, even flicked, queues one
+        // for 25 ticks: the owner's clip, 12/14), and always at Bloat (the raid recordings, 12/14: 112 of 112 Spellbook
+        // Swaps and Humidifies cast mid-walk there held; at Maiden 29 of 55 Swaps dragged on)
+        org.rsmod.game.entity.StallRules.holdIn { p ->
+            org.rsmod.game.queue.QueueCategory.LongDiscard in p.queueList || org.rsmod.game.queue.QueueCategory.LongAccelerate in p.queueList ||
+                raids.byOwner.values.any { it is BloatSolo && it.contains(p.coords) }
+        }
+        org.rsmod.game.entity.StallRules.holdFromCastIn { p -> raids.byOwner.values.any { it is BloatSolo && it.contains(p.coords) } }
         org.rsmod.game.entity.StallRules.onStall { p, locked -> raids.byOwner.values.firstOrNull { it is BloatSolo && it.contains(p.coords) }?.let { (it as BloatSolo).stalled(p, locked) } }
         // Hide/Show on the nylocas counter and the instance timer is the client's own (tob_nylo_count_toggle); nothing to do here
         onIfOverlayButton("component.tob_nylo_count:box") {}
@@ -210,8 +220,15 @@ constructor(
         }
         for (name in ROOM_COMMANDS) {
             onCommand(name) {
-                desc = "Theatre of Blood, solo: ::$name (same as ::tob $name)"
+                desc = if (name == "bloat") "Theatre of Blood, solo: ::bloat (same as ::tob bloat); whitelist: ::bloat turn X / down X / details" else "Theatre of Blood, solo: ::$name (same as ::tob $name)"
+                // the whitelist's ::bloat turn/down/details share the room command, so it lets them in and checks the rest itself
+                if (name == "bloat") {
+                    requiredRights = null
+                    visibleTo = { it.modLevel.isAtLeast(Rights.ADMINISTRATOR) || TobWhitelist.contains(it) }
+                }
                 cheat {
+                    if (name == "bloat" && args.getOrNull(0)?.lowercase() in BLOAT_SETTING_ARGS) return@cheat bloatSettings(player, args)
+                    if (name == "bloat" && !player.modLevel.isAtLeast(Rights.ADMINISTRATOR)) return@cheat player.mes("Usage: ::bloat turn X, ::bloat down X (1-63, 0 to clear) or ::bloat details")
                     if (name == "bloat" && args.getOrNull(0)?.lowercase() in BLOAT_PROCEDURE_ARGS) bloatProcedures()
                     else if (!TobBotsSwitch.refuse(player)) copy(args = listOf(name)).tob()
                 }
@@ -670,8 +687,10 @@ object SoloBarrier {
                     if (missing.isNotEmpty()) return mes("Your whole party has to be here first: ${missing.joinToString { it.displayName }}.")
                     val choice = chatMenu("Is your party ready to fight?", "Yes, let's begin.", "No, don't start yet.")
                     if (choice != 0) return
-                    SoloRespawn.save(player)
                 }
+                // the setup a death hands back is the one you walk in with, whoever started the room (the owner, 12/14:
+                // a death in a room someone else had started gave back an older setup)
+                if (!watching) SoloRespawn.save(player)
             } else if (!room.cleared) {
                 return mes("You can't leave while the fight goes on.")
             }

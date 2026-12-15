@@ -4,9 +4,48 @@ tob_supplies_side = 1132
 tob_nylo_count = 1133
 tob_instance_timer = 1134
 tob_ping = 1135
+tob_roles = 1140
+tob_board = 1136
 
 [gamevals.inv]
 tob_supplies = 1131
+tob_board = 1141
+tob_team_1_rooms = 64718
+tob_team_2_rooms = 64719
+tob_team_3_rooms = 64720
+tob_team_4_rooms = 64721
+tob_team_5_rooms = 64722
+tob_team_6_rooms = 64723
+tob_team_7_rooms = 64724
+tob_team_8_rooms = 64725
+tob_team_9_rooms = 64726
+tob_team_10_rooms = 64727
+tob_team_11_rooms = 64728
+tob_team_12_rooms = 64729
+tob_team_1_moves = 64730
+tob_team_2_moves = 64731
+tob_team_3_moves = 64732
+tob_team_4_moves = 64733
+tob_team_5_moves = 64734
+tob_team_6_moves = 64735
+tob_team_7_moves = 64736
+tob_team_8_moves = 64737
+tob_team_9_moves = 64738
+tob_team_10_moves = 64739
+tob_team_11_moves = 64740
+tob_team_12_moves = 64741
+tob_team_1_pouch = 64742
+tob_team_2_pouch = 64743
+tob_team_3_pouch = 64744
+tob_team_4_pouch = 64745
+tob_team_5_pouch = 64746
+tob_team_6_pouch = 64747
+tob_team_7_pouch = 64748
+tob_team_8_pouch = 64749
+tob_team_9_pouch = 64750
+tob_team_10_pouch = 64751
+tob_team_11_pouch = 64752
+tob_team_12_pouch = 64753
 tob_setup_1 = 64700
 tob_setup_2 = 64701
 tob_setup_3 = 64702
@@ -40,6 +79,15 @@ tob_hud_spectator_ops = 45630
 tob_pov_cursor = 45633
 tob_pov_cursor_step = 45636
 tob_pov_cursor_clear = 45639
+tob_roles_init = 45642
+tob_roles_draw = 45645
+tob_board_open = 45660
+tob_board_bar = 45663
+tob_board_party = 45684
+tob_board_totals = 45687
+tob_board_library = 45690
+tob_board_seats = 45696
+tob_board_proc = 45699
 
 [gamevals.enum]
 combo_rune_aether = 65408
@@ -236,6 +284,20 @@ tob_party_ping_from_6 = 7976
 tob_party_ping_from_7 = 7977
 tob_room_attempt = 7980
 tob_practice = 64725
+tob_board = 64726
+tob_team_1_rooms = 64727
+tob_team_2_rooms = 64728
+tob_team_3_rooms = 64729
+tob_team_4_rooms = 64730
+tob_team_5_rooms = 64731
+tob_team_6_rooms = 64732
+tob_team_7_rooms = 64733
+tob_team_8_rooms = 64734
+tob_team_9_rooms = 64735
+tob_team_10_rooms = 64736
+tob_team_11_rooms = 64737
+tob_team_12_rooms = 64738
+tob_board_search = 64739
 
 [gamevals.varbit]
 tob_lobby_entry = 64630
@@ -256,6 +318,8 @@ tob_practice_max_verzik_crabs = 64645
 tob_practice_wave_labels = 64646
 tob_practice_all_verzik_crabs = 64643
 tob_tick_counters = 64647
+tob_bloat_turn_at = 64648
+tob_bloat_down_at = 64649
 
 # The lobby's models: written by tools/lobby-models/gen.py, everything below this line.
 [gamevals.models]

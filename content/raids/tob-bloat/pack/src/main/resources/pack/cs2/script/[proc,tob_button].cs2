@@ -1,0 +1,23 @@
+[proc,tob_button](component $layer, int $id, int $x, int $y, int $w, string $label, string $op)
+cc_create($layer, ^iftype_rectangle, $id);
+cc_setposition($x, $y, ^setpos_abs_left, ^setpos_abs_top);
+cc_setsize($w, 22, ^setsize_abs, ^setsize_abs);
+cc_setcolour(0x1a1611);
+cc_setfill(true);
+cc_create($layer, ^iftype_rectangle, calc($id + 1));
+cc_setposition(calc($x + 1), calc($y + 1), ^setpos_abs_left, ^setpos_abs_top);
+cc_setsize(calc($w - 2), 20, ^setsize_abs, ^setsize_abs);
+cc_setcolour(0x4a4036);
+cc_setfill(true);
+cc_create($layer, ^iftype_text, calc($id + 2));
+cc_setposition($x, $y, ^setpos_abs_left, ^setpos_abs_top);
+cc_setsize($w, 22, ^setsize_abs, ^setsize_abs);
+cc_settextfont(p11_full);
+cc_settextalign(^settextalign_centre, ^settextalign_centre, 0);
+cc_settextshadow(true);
+cc_setcolour(0xff981f);
+cc_settext($label);
+cc_setop(1, $op);
+cc_setopbase("");
+cc_setonmouseover("tob_button_hover(event_com, event_comsubid, 0xffff00)");
+cc_setonmouseleave("tob_button_hover(event_com, event_comsubid, 0xff981f)");

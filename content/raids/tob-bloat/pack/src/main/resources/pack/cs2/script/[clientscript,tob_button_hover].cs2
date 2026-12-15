@@ -1,0 +1,4 @@
+[clientscript,tob_button_hover](component $layer, int $sub, int $colour)
+if (cc_find($layer, $sub) = ^true) {
+    cc_setcolour($colour);
+}

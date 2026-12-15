@@ -36,8 +36,8 @@ internal fun ProtectedAccess.disablePrayerStatRegen(prayer: Prayer) {
             softTimer("timer.health_regen", constants.health_regen_interval)
         }
 
+        // its 25-tick long queue stays on after it's turned off (a flick still leaves you queued), and does nothing then
         prayer.enabled == "varbit.prayer_preserve" -> {
-            clearQueue("queue.preserve_activation")
             softTimer("timer.stat_boost_restore", constants.stat_boost_restore_interval)
         }
     }

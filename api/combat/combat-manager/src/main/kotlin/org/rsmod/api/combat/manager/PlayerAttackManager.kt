@@ -54,6 +54,7 @@ import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.PathingEntity
 import org.rsmod.game.entity.Player
 import org.rsmod.game.hit.Hit
+import org.rsmod.game.hit.Hitmark
 import org.rsmod.game.hit.HitType
 import org.rsmod.game.interact.InteractionOp
 import org.rsmod.game.proj.ProjAnim
@@ -1194,6 +1195,9 @@ constructor(
         spellbook: Spellbook?,
         sunfireRune: Boolean,
     ): Boolean {
+        if (PracticeSpellTargets.takes(source, target)) {
+            return true
+        }
         if (source.adminMaxHit || forcesMaxHit(target, FORCED_MAGIC)) {
             return true
         }
@@ -1263,6 +1267,9 @@ constructor(
         attackRate: Int,
         sunfireRune: Boolean,
     ): Int {
+        if (PracticeSpellTargets.takes(source, target)) {
+            return 0
+        }
         val hitRange =
             calculateSpellMaxHit(
                 source = source,
@@ -1574,6 +1581,9 @@ constructor(
         hitDelay: Int,
         retaliationDelay: Int,
     ): Hit {
+        if (PracticeSpellTargets.testNpc(source, target)) {
+            return Hit(HitType.Magic, Hitmark(0L), source.uid.packed, null, spell?.id)
+        }
         // Note: Retaliation must be queued _before_ the hit. If queued after, every hit would
         // trigger the "speed-up" death mechanic, since the hit queues would no longer be the
         // last entries in the queue list at the time of processing.
@@ -1601,6 +1611,10 @@ constructor(
         hitDelay: Int,
         retaliationDelay: Int,
     ): Hit {
+        // a practice target takes the spell but no hit at all: no hitsplat, no retaliation
+        if (PracticeSpellTargets.test(source, target)) {
+            return Hit(HitType.Magic, Hitmark(0L), source.uid.packed, null, spell?.id)
+        }
         // Note: Retaliation must be queued _before_ the hit. If queued after, every hit would
         // trigger the "speed-up" death mechanic, since the hit queues would no longer be the
         // last entries in the queue list at the time of processing.

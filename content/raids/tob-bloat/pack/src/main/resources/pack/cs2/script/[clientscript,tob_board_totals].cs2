@@ -1,0 +1,33 @@
+[clientscript,tob_board_totals](int $count)
+// Team totals along the bottom: inv tob_board from slot 390, each item and how many the team has
+def_component $foot = tob_board:footer;
+def_int $w = if_getwidth($foot);
+def_int $h = if_getheight($foot);
+def_int $i = 0;
+def_int $x = 0;
+def_int $tw = 0;
+def_obj $obj = null;
+def_string $num = "";
+cc_deleteall($foot);
+~tob_ui_rect($foot, 299, 0, 0, $w, 1, 0x262019);
+~tob_ui_text($foot, 298, 0, 2, 80, $h, "Team totals:", 0xff981f, 0, 0);
+$x = calc(parawidth("Team totals:", 2000, p11_full) + 14);
+while ($i < $count) {
+    $obj = inv_getobj(tob_board, calc(390 + $i));
+    if ($obj ! null) {
+        $num = append("x", tostring(inv_getnum(tob_board, calc(390 + $i))));
+        $tw = parawidth($num, 2000, p11_full);
+        if (calc($x + 30 + $tw) <= $w) {
+            cc_create($foot, ^iftype_graphic, calc($i * 2));
+            cc_setposition($x, 1, ^setpos_abs_left, ^setpos_abs_top);
+            cc_setsize(28, 24, ^setsize_abs, ^setsize_abs);
+            cc_setgraphicshadow(0x333333);
+            cc_setoutline(1);
+            cc_setobject_nonum($obj, 1);
+            cc_setopbase(append(append("<col=ff9040>", oc_name($obj)), "</col>"));
+            ~tob_ui_text($foot, calc($i * 2 + 1), calc($x + 30), 2, calc($tw + 4), $h, $num, 0xffffff, 0, 0);
+        }
+        $x = calc($x + 30 + $tw + 14);
+    }
+    $i = calc($i + 1);
+}

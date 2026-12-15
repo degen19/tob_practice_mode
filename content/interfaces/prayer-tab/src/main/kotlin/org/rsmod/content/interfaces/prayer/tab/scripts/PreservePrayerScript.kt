@@ -1,10 +1,13 @@
 package org.rsmod.content.interfaces.prayer.tab.scripts
 
 import org.rsmod.api.config.constants
+import org.rsmod.api.player.vars.boolVarBit
 import org.rsmod.api.script.onPlayerQueue
 import org.rsmod.game.entity.Player
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
+
+private var Player.preserveOn by boolVarBit("varbit.prayer_preserve")
 
 class PreservePrayerScript : PluginScript() {
     override fun ScriptContext.startup() {
@@ -12,6 +15,7 @@ class PreservePrayerScript : PluginScript() {
     }
 
     private fun Player.activatePreserveEffect() {
+        if (!preserveOn) return
         val boostedInterval = constants.stat_boost_restore_interval * 1.5
         softTimer("timer.stat_boost_restore", boostedInterval.toInt())
     }

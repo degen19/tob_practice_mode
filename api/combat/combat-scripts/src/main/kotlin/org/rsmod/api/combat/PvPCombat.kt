@@ -8,6 +8,7 @@ import jakarta.inject.Inject
 import org.rsmod.api.combat.commons.CombatAttack
 import org.rsmod.api.combat.manager.EnchantedBolts
 import org.rsmod.api.combat.manager.PlayerAttackManager
+import org.rsmod.api.combat.manager.PracticeSpellTargets
 import org.rsmod.api.combat.manager.RangedAmmoManager
 import org.rsmod.api.combat.player.activateMagicSpecial
 import org.rsmod.api.combat.player.activateMeleeSpecial
@@ -316,7 +317,7 @@ constructor(
 
         val spell = spellsReg[RSCM.getReverseMapping(RSCMType.OBJ, attack.spell.obj.id)]
         if (spell != null) {
-            applyPkVars(target)
+            if (!PracticeSpellTargets.test(player, target)) applyPkVars(target)
             spell.attack(this, target, attack)
             spellManager.afterSpell(this, target, attack)
             return

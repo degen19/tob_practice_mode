@@ -1,0 +1,77 @@
+[clientscript,tob_board_seats](string $people, string $help, string $cards)
+// Seats: the party down the left, a card a seat in orb order (orb, plan, weapon and book, who sits, the sit button)
+// $people: name;where;colour;bg split by |; $cards: orb colour;plan;who;who colour;button;button colour;edge;weapon slot;book split by |
+~tob_board_body(170, 40, 40);
+def_component $side = tob_board:side;
+def_component $main = tob_board:main;
+cc_deleteall($side);
+cc_deleteall($main);
+cc_deleteall(tob_board:sidebar);
+def_int $sw = if_getwidth($side);
+def_int $mw = if_getwidth($main);
+def_int $mh = if_getheight($main);
+~tob_ui_text($side, 400, 0, 0, $sw, 18, "Your party", 0xff981f, 1, 0);
+def_int $n = ~tob_count($people, "|");
+def_int $i = 0;
+def_int $y = 22;
+def_string $p = "";
+while ($i < $n) {
+    $p = ~tob_part($people, "|", $i);
+    ~tob_ui_stone($side, calc($i * 6), 0, $y, $sw, 22, "", parseint(~tob_part($p, ";", 2)), parseint(~tob_part($p, ";", 3)), "Select");
+    if (cc_find($side, calc($i * 6 + 4)) = ^true) {
+        cc_setopbase(append(append("<col=ff9040>", ~tob_part($p, ";", 0)), "</col>"));
+    }
+    ~tob_ui_text($side, calc($i * 6 + 5), 6, $y, calc($sw - 12), 22, ~tob_part($p, ";", 0), parseint(~tob_part($p, ";", 2)), 0, 0);
+    ~tob_ui_text($side, calc(300 + $i), 6, $y, calc($sw - 12), 22, ~tob_part($p, ";", 1), 0xc8c0b4, 0, 2);
+    $y = calc($y + 25);
+    $i = calc($i + 1);
+}
+def_int $th = calc(13 * paraheight($help, $sw, p11_full));
+~tob_ui_text($side, 401, 0, calc($y + 4), $sw, $th, $help, 0x9f9f9f, 0, 3);
+$n = ~tob_count($cards, "|");
+def_int $cw = 150;
+def_int $ch = 250;
+def_int $gap = 12;
+def_int $x = calc(($mw - $n * $cw - ($n - 1) * $gap) / 2);
+if ($x < 0) {
+    $x = 0;
+}
+def_int $cy = 0;
+def_int $base = 0;
+def_string $c = "";
+def_string $who = "";
+def_int $book = 0;
+$i = 0;
+while ($i < $n) {
+    $c = ~tob_part($cards, "|", $i);
+    $base = calc($i * 60);
+    ~tob_ui_rect($main, $base, $x, $cy, $cw, $ch, parseint(~tob_part($c, ";", 6)));
+    ~tob_ui_rect($main, calc($base + 1), calc($x + 1), calc($cy + 1), calc($cw - 2), calc($ch - 2), 0x14110d);
+    ~tob_ui_rect($main, calc($base + 2), calc($x + 2), calc($cy + 2), calc($cw - 4), calc($ch - 4), 0x2b241c);
+    ~tob_ui_orb($main, calc($base + 3), calc($x + $cw / 2), calc($cy + 26), 16, parseint(~tob_part($c, ";", 0)));
+    ~tob_ui_text($main, calc($base + 33), $x, calc($cy + 14), $cw, 24, tostring(calc($i + 1)), 0x000000, 2, 1);
+    if (cc_find($main, calc($base + 33)) = ^true) {
+        cc_settextshadow(false);
+    }
+    ~tob_ui_text($main, calc($base + 34), $x, calc($cy + 48), $cw, 16, append("Orb ", tostring(calc($i + 1))), 0xff981f, 0, 1);
+    ~tob_ui_text($main, calc($base + 35), $x, calc($cy + 68), $cw, 18, ~tob_part($c, ";", 1), 0xffffff, 1, 1);
+    ~tob_ui_item($main, calc($base + 36), calc($x + $cw / 2 - 38), calc($cy + 92), parseint(~tob_part($c, ";", 7)), 0);
+    $book = parseint(~tob_part($c, ";", 8));
+    cc_create($main, ^iftype_graphic, calc($base + 37));
+    cc_setposition(calc($x + $cw / 2 + 6), calc($cy + 94), ^setpos_abs_left, ^setpos_abs_top);
+    cc_setsize(26, 26, ^setsize_abs, ^setsize_abs);
+    if ($book = 1) {
+        cc_setgraphic("sideicons_interface,18");
+    } else if ($book = 2) {
+        cc_setgraphic("sideicons_interface,19");
+    } else if ($book = 3) {
+        cc_setgraphic("sideicons_interface,20");
+    } else {
+        cc_setgraphic("sideicons_interface,6");
+    }
+    $who = ~tob_part($c, ";", 2);
+    ~tob_ui_text($main, calc($base + 38), calc($x + 4), calc($cy + 136), calc($cw - 8), 44, $who, parseint(~tob_part($c, ";", 3)), 1, 1);
+    ~tob_ui_stone($main, calc($base + 40), calc($x + 12), calc($cy + $ch - 36), calc($cw - 24), 24, ~tob_part($c, ";", 4), parseint(~tob_part($c, ";", 5)), 0x4a4036, "Sit");
+    $x = calc($x + $cw + $gap);
+    $i = calc($i + 1);
+}

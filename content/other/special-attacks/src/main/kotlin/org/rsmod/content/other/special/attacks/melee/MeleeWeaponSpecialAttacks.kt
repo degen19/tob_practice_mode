@@ -5,6 +5,7 @@ import org.rsmod.api.combat.commons.CombatAttack
 import org.rsmod.api.combat.commons.CombatEffects
 import org.rsmod.api.combat.commons.types.MeleeAttackType
 import org.rsmod.api.combat.manager.AreaTargets
+import org.rsmod.api.combat.manager.ShieldBashRules
 import org.rsmod.api.config.constants
 import org.rsmod.api.mechanics.toxins.impl.NpcPoison
 import org.rsmod.api.mechanics.toxins.impl.PlayerPoison
@@ -306,7 +307,7 @@ class MeleeWeaponSpecialAttacks @Inject constructor(private val areaTargets: Are
             bash(target, attack, drain = false)
             if (mapMultiway()) {
                 val area = Bounds(player.coords.translate(-AREA_RADIUS, -AREA_RADIUS), AREA_SIZE)
-                val others = areaTargets.npcsIn(player, area, listOf(target), MAX_TARGETS - 1)
+                val others = areaTargets.npcsIn(player, area, listOf(target)).filterNot { ShieldBashRules.blocked(player, it) }.take(MAX_TARGETS - 1)
                 for (npc in others) {
                     bash(npc, attack)
                 }

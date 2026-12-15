@@ -1,0 +1,61 @@
+[proc,tob_board_picker](string $picker)
+// the attack picker: a window over the board, each group's options as stones with their picture (ids 100 + i * 6), Cancel (900)
+def_component $o = tob_board:overlay;
+def_int $w = if_getwidth($o);
+def_int $h = if_getheight($o);
+~tob_ui_rect($o, 0, 0, 0, $w, $h, 0x000000);
+cc_settrans(140);
+cc_setop(1, "Close");
+cc_setopbase("");
+def_int $pw = 360;
+def_int $ng = calc(~tob_count($picker, "^") - 1);
+def_int $g = 0;
+def_int $i = 0;
+def_int $no = 0;
+def_int $j = 0;
+def_int $lines = 0;
+def_int $per = calc(($pw - 20) / 112);
+while ($g < $ng) {
+    $no = ~tob_count(~tob_part(~tob_part($picker, "^", calc($g + 1)), ";", 1), "~");
+    $lines = calc($lines + ($no + $per - 1) / $per);
+    $g = calc($g + 1);
+}
+def_int $ph = calc(40 + $ng * 18 + $lines * 42 + 36);
+def_int $px = calc(($w - $pw) / 2);
+def_int $py = calc(($h - $ph) / 2);
+~tob_ui_rect($o, 1, $px, $py, $pw, $ph, 0x262019);
+~tob_ui_rect($o, 2, calc($px + 3), calc($py + 3), calc($pw - 6), calc($ph - 6), 0x6e6253);
+~tob_ui_rect($o, 3, calc($px + 5), calc($py + 5), calc($pw - 10), calc($ph - 10), 0x3e3529);
+~tob_ui_text($o, 4, $px, calc($py + 10), $pw, 20, ~tob_part($picker, "^", 0), 0xff981f, 2, 1);
+def_int $y = calc($py + 36);
+def_string $group = "";
+def_string $opts = "";
+def_string $opt = "";
+def_int $ox = 0;
+$g = 0;
+while ($g < $ng) {
+    $group = ~tob_part($picker, "^", calc($g + 1));
+    ~tob_ui_text($o, calc(10 + $g), calc($px + 10), $y, calc($pw - 20), 16, ~tob_part($group, ";", 0), 0x9f9f9f, 0, 0);
+    $y = calc($y + 18);
+    $opts = ~tob_part($group, ";", 1);
+    $no = ~tob_count($opts, "~");
+    $j = 0;
+    while ($j < $no) {
+        $opt = ~tob_part($opts, "~", $j);
+        $ox = calc($px + 10 + $j % $per * 112);
+        ~tob_ui_stone($o, calc(100 + $i * 6), $ox, calc($y + $j / $per * 42), 108, 38, "", parseint(~tob_part($opt, ",", 2)), 0x4a4036, "Pick");
+        if (cc_find($o, calc(100 + $i * 6 + 4)) = ^true) {
+            cc_setposition(calc($ox + 34), calc($y + $j / $per * 42), ^setpos_abs_left, ^setpos_abs_top);
+            cc_setsize(72, 38, ^setsize_abs, ^setsize_abs);
+            cc_settextalign(^settextalign_left, ^settextalign_centre, 0);
+            cc_settext(~tob_part($opt, ",", 1));
+            cc_setopbase(append(append("<col=ff9040>", ~tob_part($opt, ",", 1)), "</col>"));
+        }
+        ~tob_ui_item($o, calc(100 + $i * 6 + 5), calc($ox + 1), calc($y + $j / $per * 42 + 3), parseint(~tob_part($opt, ",", 0)), 0);
+        $i = calc($i + 1);
+        $j = calc($j + 1);
+    }
+    $y = calc($y + ($no + $per - 1) / $per * 42 + 4);
+    $g = calc($g + 1);
+}
+~tob_ui_stone($o, 900, calc($px + ($pw - 80) / 2), calc($py + $ph - 30), 80, 20, "Cancel", 0xff981f, 0x4a4036, "Cancel");

@@ -1,0 +1,19 @@
+[proc,tob_board_body](int $sidew, int $top, int $bottom)
+// the body between $top and $bottom (from the window's foot): an optional side panel with its scrollbar, the main area with its own
+def_int $w = if_getwidth(tob_board:border);
+def_int $h = if_getheight(tob_board:border);
+def_int $bh = calc($h - $top - $bottom);
+def_int $x = 12;
+if_setposition(12, $top, ^setpos_abs_left, ^setpos_abs_top, tob_board:side);
+if_setsize($sidew, $bh, ^setsize_abs, ^setsize_abs, tob_board:side);
+if ($sidew > 0) {
+    if_setposition(calc(12 + $sidew), $top, ^setpos_abs_left, ^setpos_abs_top, tob_board:sidebar);
+    if_setsize(16, $bh, ^setsize_abs, ^setsize_abs, tob_board:sidebar);
+    $x = calc(12 + $sidew + 16 + 10);
+} else {
+    if_setsize(0, 0, ^setsize_abs, ^setsize_abs, tob_board:sidebar);
+}
+if_setposition($x, $top, ^setpos_abs_left, ^setpos_abs_top, tob_board:main);
+if_setsize(calc($w - $x - 12 - 18), $bh, ^setsize_abs, ^setsize_abs, tob_board:main);
+if_setposition(calc($w - 12 - 16), $top, ^setpos_abs_left, ^setpos_abs_top, tob_board:mainbar);
+if_setsize(16, $bh, ^setsize_abs, ^setsize_abs, tob_board:mainbar);

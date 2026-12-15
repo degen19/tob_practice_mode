@@ -1,10 +1,11 @@
 package org.rsmod.content.other.consumables.food
 
-import org.rsmod.api.player.PracticeSettings
 import dev.openrune.types.ItemServerType
 import jakarta.inject.Inject
+import jakarta.inject.Singleton
 import org.rsmod.api.area.checker.AreaChecker
 import org.rsmod.api.area.checker.isInWilderness
+import org.rsmod.api.player.PracticeSettings
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.stat.baseHitpointsLvl
 import org.rsmod.api.player.stat.hitpoints
@@ -22,6 +23,7 @@ import org.rsmod.game.inv.Inventory
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
+@Singleton
 class ConsumeFoodScript
 @Inject
 constructor(
@@ -178,12 +180,12 @@ constructor(
         }
     }
 
-    private fun ProtectedAccess.consume(
+    internal fun ProtectedAccess.consume(
         food: FoodRow,
         slot: Int,
         type: ItemServerType,
         inventory: Inventory,
-    ) {
+    ): Boolean {
         val consumableType =
             food.consumableType()
 
@@ -193,7 +195,7 @@ constructor(
                 type = consumableType,
             )
         ) {
-            return
+            return false
         }
 
         val refusal =
@@ -208,7 +210,7 @@ constructor(
 
         if (refusal != null) {
             mes(refusal)
-            return
+            return false
         }
 
         val stage =
@@ -217,7 +219,7 @@ constructor(
             }
 
         if (stage == -1) {
-            return
+            return false
         }
 
         val inWilderness =
@@ -234,7 +236,7 @@ constructor(
                 "The ${type.name.lowercase()} can only be " +
                     "consumed in the Wilderness.",
             )
-            return
+            return false
         }
 
         val sweets =
@@ -266,7 +268,7 @@ constructor(
                 inventory = inventory,
             )
         ) {
-            return
+            return false
         }
 
         val oldHitpoints =
@@ -307,6 +309,7 @@ constructor(
             food = food,
             outcome = outcome,
         )
+        return true
     }
 
     private fun ProtectedAccess.replaceConsumedStage(
