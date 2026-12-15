@@ -281,6 +281,7 @@ class BloatRoom(
             if (t == 0) replay.start?.let { (x, y, d) -> start(x, y, d) }
             replay.bar(t - 1)?.let { bar -> npc.hitpoints = ((max * bar + 159) / 160).coerceIn(1, max) }
             repeat(replay.splats(t - 1)) {
+                if (fullDamage) attackedInDown = true
                 if (npc.hitpoints * 100 < max * 40) {
                     if (!below40) {
                         below40 = true

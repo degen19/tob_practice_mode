@@ -23,6 +23,9 @@ object NyloReplayHooks {
         /** Whether a hitsplat showed on nylo [key] after the one that killed it, on the real room's tick [b]. */
         fun hitAfterKill(key: String, b: Int): Boolean = false
 
+        /** Where big nylo [key] stood (room-local) at the end of the real room's tick [b], dying too. */
+        fun bigAt(key: String, b: Int): Pair<Int, Int>? = null
+
         /** The nylos an Ice Barrage froze on the real room's tick [b]. */
         fun freezes(b: Int): List<String> = emptyList()
 
@@ -35,5 +38,11 @@ object NyloReplayHooks {
 
         /** The player an aggressive nylo went for. */
         fun chase(key: String): Player?
+
+        /** The player aggressive nylo [key] had picked as of the real room's tick [b] (it picks one every tick). */
+        fun chaseAt(key: String, b: Int): Player? = null
+
+        /** Where [player] stood (room-local) at the end of the real room's tick [b]. */
+        fun playerAt(player: Player, b: Int): Pair<Int, Int>? = null
     }
 }

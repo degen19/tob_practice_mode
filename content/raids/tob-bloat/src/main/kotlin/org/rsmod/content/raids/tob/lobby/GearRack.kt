@@ -148,7 +148,8 @@ constructor(
         for (row in beforeHeart) potions.apply(access, row.effect)
         hearts.activate(access, HeartType.Saturated)
         for (row in afterHeart) potions.apply(access, row.effect)
-        setHitpoints(player)
+        // the divines' damage lands after the tick's interactions, so the top-up queues in behind it
+        player.afterInteraction += { setHitpoints(player) }
         player.statRestore(PRAYER)
         player.mes("You're pre-potted: 121 Hitpoints, full prayer, and a menaphite remedy, divine ranging, divine super combat, saturated heart, stamina and extended anti-venom+.")
     }
