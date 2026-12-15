@@ -116,9 +116,10 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         /** The lane a split came up in: it walks out of it first, as the lane's own nylocas do. */
         var splitLane: String? = null
 
-        /** The last tick hits landed on it, and whether one landed after the hit that killed it. */
+        /** The last tick hits landed on it, whether one landed after the hit that killed it, and the hits still on their way. */
         var hitTick = -1
         var hitAfterKill = false
+        var queuedHits = 0
         var hidden = false
         var labelAt = Int.MIN_VALUE
         val size: Int
@@ -245,6 +246,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             n.hitAfterKill = false
         }
         if (npc.hitpoints <= 0) n.hitAfterKill = true
+        n.queuedHits = (n.queuedHits - 1).coerceAtLeast(0)
         if (HIT_TRACE && wave >= 28) println("nylohit t$t w${n.wave}${if (n.big) "B" else ""}${n.style} ${hit.type} ${hit.damage} by ${attacker(hit)?.username} nulled ${n.nulledBy.map { it.username }}")
         if (hit.queueTag > 0) n.inbound.firstOrNull { it[1] == hit.queueTag - 1 }?.let { n.inbound.remove(it) }
         if (hit.type == HitType.Typeless) return hit.damage.also { overkill(n, it) }
@@ -263,6 +265,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
      */
     override fun queued(npc: Npc, hit: org.rsmod.game.hit.HitBuilder) {
         nylos.firstOrNull { it.npc === npc }?.let { n ->
+            n.queuedHits++
             val p = attacker(hit)
             val right = hit.type == HitType.Typeless || hit.type == styleType(n.style)
             val dealt = if (right && p !in n.nulledBy) hit.damage else 0
@@ -638,6 +641,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             return
         }
         lastStep(n, here, pillar)?.let { to ->
+            if (STEP_TRACE) println("nylolast t$t ${n.key} ${here.x - OX},${here.z - OY} -> ${to.x - OX},${to.z - OY}")
             n.stop = to
             npc.walk(at(to))
             heading[n] = to
@@ -659,6 +663,15 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             }
         }
         if (!beside(here, n.size, pillar)) {
+            if (n.size == 1 && BLOCK_ORDER) {
+                val next = blockedStep(n, here, pillar)
+                if (STEP_TRACE) println("nylostep t$t ${n.key} ${here.x - OX},${here.z - OY} -> ${next.x - OX},${next.z - OY}")
+                if (next != here) {
+                    npc.walk(at(next))
+                    heading[n] = next
+                }
+                return
+            }
             val next = stepToward(here, CoordGrid(pillar.cx, pillar.cy, 0), n.size)
             if (!jostled(n, here, next, pillar)) {
                 npc.walk(at(next))
@@ -820,12 +833,13 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
     /**
      * A nylocas killed mid-walk walks on one more tick, the step its own path takes (not always the one it was on),
-     * unless another hit lands on it after the one that killed it that tick (tob-recorder, nine rooms 12/5-12/14,
-     * killed while walking: 52 of 52 with a hit after the killing one stopped, 512 of 606 killed by a lone hit walked
-     * on; 122 of 513 that walked on turned); one already where it was going (beside its pillar, at its player) stays.
+     * unless it's overkilled: another hit lands on it after the one that killed it that tick, or an attack (a player's,
+     * a thrall's) is still on its way to it (tob-recorder, nine rooms 12/5-12/14, killed while walking: 53 of 53 with a
+     * hit after the killing one stopped, bigs with an attack still coming 18 of 18; with neither, 548 of 601 walked on,
+     * 122 of 513 turning); one already where it was going (beside its pillar, at its player) stays.
      */
     private fun deathStep(n: Nylo, here: CoordGrid, party: List<Player>) {
-        if (n.hitTick >= t - 1 && n.hitAfterKill) return
+        if (n.hitTick >= t - 1 && n.hitAfterKill || n.queuedHits > 0) return
         val from = n.tickStart ?: return
         if (from == here) return
         act(n, here, party, dying = true)
@@ -870,8 +884,40 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val inward =
             if (dx != 0) CoordGrid(straight.x, straight.z + sign(2 * (OY + ROOM_MID_Z) + 1 - 2 * here.z), 0)
             else CoordGrid(straight.x + sign(2 * (OX + ROOM_MID_X) + 1 - 2 * here.x), straight.z, 0)
-        return listOf(straight, inward).firstOrNull { beside(it, 1, pillar) && free(it, 1) && !takenAtStart(it, n) }
+        return listOf(straight, inward).firstOrNull { beside(it, 1, pillar) && free(it, 1) && !takenAtStart(it, n) && !(BLOCK_ORDER && takenNow(it, n)) }
     }
+
+    /**
+     * A small nylocas's step towards its pillar's middle when another stands in the way: they move one at a time, so
+     * one that has already stepped this tick holds the tile it stepped to and one still to go holds the tile it stands
+     * on. Blocked going diagonally it goes along z, else along x; blocked going straight it slides in towards the middle
+     * of the room - ahead, beside, then back (tob-recorder, nine rooms 12/5-12/14: 287 of 567 diagonal blocks along z;
+     * 222 of 243 straight blocks with the inward tile ahead clear took it); with nowhere to go it waits.
+     */
+    private fun blockedStep(n: Nylo, here: CoordGrid, pillar: Pillar): CoordGrid {
+        val dx = sign(pillar.cx - here.x)
+        val dz = sign(pillar.cy - here.z)
+        val open = { c: CoordGrid -> c != here && free(c, 1) && !takenNow(c, n) }
+        val straight = CoordGrid(here.x + dx, here.z + dz, 0)
+        if (open(straight)) return straight
+        val inX = sign(2 * (OX + ROOM_MID_X) + 1 - 2 * here.x).let { if (it == 0) 1 else it }
+        val inZ = sign(2 * (OY + ROOM_MID_Z) + 1 - 2 * here.z).let { if (it == 0) 1 else it }
+        val options =
+            when {
+                dx != 0 && dz != 0 -> listOf(CoordGrid(here.x, here.z + dz, 0), CoordGrid(here.x + dx, here.z, 0))
+                dx != 0 -> listOf(CoordGrid(here.x + dx, here.z + inZ, 0), CoordGrid(here.x, here.z + inZ, 0), CoordGrid(here.x - dx, here.z + inZ, 0))
+                else -> listOf(CoordGrid(here.x + inX, here.z + dz, 0), CoordGrid(here.x + inX, here.z, 0), CoordGrid(here.x + inX, here.z - dz, 0))
+            }
+        return options.firstOrNull(open) ?: here
+    }
+
+    /** Another live nylocas holds [c] now: the tile it stepped to if it has moved this tick, else the one it stands on. */
+    private fun takenNow(c: CoordGrid, n: Nylo): Boolean =
+        nylos.any { o ->
+            if (o === n || !o.npc.isSlotAssigned || o.npc.hitpoints <= 0 || o.exploding >= 0) return@any false
+            val at = (if (o.tickStartAt == t) heading[o] else null) ?: real(o.npc.coords)
+            c.x in at.x until at.x + o.size && c.z in at.z until at.z + o.size
+        }
 
     /** Another live nylocas stood on [c] as this tick began. */
     private fun takenAtStart(c: CoordGrid, n: Nylo): Boolean =
@@ -1307,6 +1353,8 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val LANE_TICKS = 14
         val LANES = listOf("W", "S", "E")
         const val REPLAY_FREEZE = 32
+        val BLOCK_ORDER = System.getenv("TOB_NYLO_BLOCK_ORDER") == "1"
+        val STEP_TRACE = System.getenv("TOB_NYLO_STEP_TRACE") != null
         const val ROOM_MID_X = 31
         const val ROOM_MID_Z = 24
         const val PILLAR_NPC = "npc.tob_nylocas_support"
@@ -1315,8 +1363,12 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val PILLAR_DEAD = "loc.tob_nylocas_support_dead"
         const val PILLAR_COLLAPSE_TICKS = 4
 
-        /** The cache's pillar hitpoints (normal, Entry); how they scale with the party isn't known yet. */
-        const val PILLAR_HP = 130
+        /**
+         * A pillar's hitpoints in a party of five, and what each missing player adds. A bite takes one: the raid
+         * recordings' health bars over their bites (tob-recorder, eight 4-man rooms 12/5-12/14, 32 pillars: median 198,
+         * so 200 in 4s; two solos 12/9, pillars bitten to nothing: at least 337, so 350).
+         */
+        const val PILLAR_HP = 150
         const val PILLAR_HP_PER_MISSING = 50
 
         /** A blocked big still gets through this often (Blert: 34% onto a small's SW, 56% onto a big's). */
