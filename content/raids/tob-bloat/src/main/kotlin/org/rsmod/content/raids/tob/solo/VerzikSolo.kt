@@ -681,10 +681,11 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     /**
      * Her lightning, as it reaches each player (the owner): it jumps on to another player within [ZAP_BOUNCE_RANGE]
-     * tiles, 7 to whoever it jumps from, back to the one it just came from only if there's no one else; back there, or
-     * once it has jumped one fewer times than there are players (a duo: A, B, and B takes it), it hits whoever it reaches
-     * for full (the owner); with nobody to jump
-     * to, full on the one it's on. A jump whose line crosses her hurts her 20-25 as it lands.
+     * tiles, 3-7 to whoever it jumps from, back to the one it just came from only if there's no one else; players stacked
+     * on one tile count as one, so it never jumps between them. Back there, or once it has jumped one fewer times than
+     * there are players (a duo: A to B, and B takes it), it hits whoever it reaches for full; with nobody to jump to, full on the one it's
+     * on. A jump whose line crosses her stops on her and hurts her 15-20 (tob-recorder: 28 of 28 team chains ended in
+     * her, each player it touched taking 3-7).
      */
     private fun sparksTick(v: Npc) {
         val due = sparks.filter { it.at <= t }
@@ -696,7 +697,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             q.spotanim(ZAP_SHOCK)
             sound(ZAP_SOUND, real(q.coords), P2_SOUND_RADIUS)
             val at = real(q.coords)
-            val near = here.filter { it !== q && real(it.coords).let { c -> max(abs(c.x - at.x), abs(c.z - at.z)) <= ZAP_BOUNCE_RANGE } }
+            val near = here.filter { it !== q && real(it.coords).let { c -> c != at && max(abs(c.x - at.x), abs(c.z - at.z)) <= ZAP_BOUNCE_RANGE } }
             val next = near.filter { it !== s.from }.randomOrNull() ?: near.randomOrNull()
             if (s.back || s.hops >= here.size - 1 || next == null) {
                 val roll = if (here.size <= 1) rand(ZAP_SOLO_MIN, ZAP_SOLO_MAX) else rand(0, ZAP_MAX)
@@ -704,7 +705,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
                 hurt(q, if (boots) roll * (100 - ZAP_BOOTS_PERCENT) / 100 else roll, source = v, overhit = true, recoil = false)
                 continue
             }
-            hurt(q, ZAP_BOUNCE_HIT, source = v, overhit = true, recoil = false)
+            hurt(q, rand(ZAP_BOUNCE_MIN, ZAP_BOUNCE_MAX), source = v, overhit = true, recoil = false)
             val to = real(next.coords)
             // a jump whose line passes over her stops on her: it hits her and jumps no further (the owner)
             if (crosses(v, at, to)) {
@@ -1870,9 +1871,10 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
          */
         const val ZAP_MAX = 48
         const val ZAP_BOUNCE_RANGE = 10
-        const val ZAP_BOUNCE_HIT = 7
-        const val ZAP_THROUGH_MIN = 20
-        const val ZAP_THROUGH_MAX = 25
+        const val ZAP_BOUNCE_MIN = 3
+        const val ZAP_BOUNCE_MAX = 7
+        const val ZAP_THROUGH_MIN = 15
+        const val ZAP_THROUGH_MAX = 20
         const val ZAP_SOLO_MIN = 11
         const val ZAP_SOLO_MAX = 14
         const val ZAP_BOOTS_PERCENT = 40
@@ -1955,8 +1957,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
         /** Her heal rolls 0-47 and she takes half of it, halved again through Protect from Magic. */
         const val BLOOD_HEAL_MAX = 47
-        const val T23_AT = 1
-        const val T23_TICKS = 5
+        /** P2's death to her rise and to P3 standing (tob-recorder, 6 of 6: the rise form 2 ticks on, P3 6). */
+        const val T23_AT = 2
+        const val T23_TICKS = 6
         const val P3_FIRST = 6
         const val P3_EVERY = 7
         const val P3_EVERY_ENRAGED = 5

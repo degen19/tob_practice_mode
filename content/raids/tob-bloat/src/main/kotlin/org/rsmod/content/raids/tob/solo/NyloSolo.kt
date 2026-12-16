@@ -1116,12 +1116,15 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         fun reach(q: Player) = real(q.coords).let { c -> boxDist(c.x, c.z, here.x, here.z, here.x + BOSS_SIZE - 1, here.z + BOSS_SIZE - 1) }
         // his melee reaches a side, never a corner (tob-recorder: 103 of 103 swings)
         fun beside(q: Player) = real(q.coords).let { c -> reach(q) == 1 && (c.x in here.x until here.x + BOSS_SIZE || c.z in here.z until here.z + BOSS_SIZE) }
-        // his melee form stays put on whoever is beside him (Blert: he holds his tile in most rooms) and only steps for
-        // the nearest one when nobody is
-        if (bossStyle == 'M' && bossTarget?.let { it !in party || !beside(it) } != false) {
-            bossTarget = party.filter { beside(it) }.let { if (it.isEmpty()) null else it[rand(it.size)] } ?: party.minByOrNull { reach(it) }
+        fun inReach(q: Player) = if (bossStyle == 'M') beside(q) else reach(q) in 1..AGGRO_RANGE
+        // each attack goes to one of the players he can reach, picked at random, never one under him while anyone else
+        // is in reach; with nobody in reach he goes for the nearest (tob-recorder, 15 rooms: 395 of 399 attacks at a
+        // player a tile away, the target the same as the last one 32% of the time)
+        if (bossTarget?.let { it !in party || !inReach(it) } != false) {
+            bossTarget = party.filter { inReach(it) }.let { if (it.isEmpty()) null else it[rand(it.size)] }
+                ?: party.minByOrNull { reach(it).let { r -> if (r == 0) Int.MAX_VALUE else r } }
         }
-        val p = bossTarget?.takeIf { it in party } ?: (if (party.isEmpty()) null else party[rand(party.size)])?.also { bossTarget = it } ?: return
+        val p = bossTarget?.takeIf { it in party } ?: return
         val pc = real(p.coords)
         val dist = reach(p)
         val due = t >= bossNext
@@ -1141,16 +1144,14 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         b.facePlayer(p)
         b.anim(NyloLooks.attack(bossStyle))
         recordAttack(b, when (bossStyle) { 'M' -> 4; 'R' -> 5; else -> 6 })
-        val delay = if (bossStyle == 'M') 1 else shot(if (bossStyle == 'R') "spotanim.tob_nylocas_rangedprojectile_size2" else BOSS_MAGE_PROJ, b, p, magic = bossStyle != 'R', fromTile = true)
+        // his melee lands the tick he swings (tob-recorder: 137 of 137)
+        val delay = if (bossStyle == 'M') 0 else shot(if (bossStyle == 'R') "spotanim.tob_nylocas_rangedprojectile_size2" else BOSS_MAGE_PROJ, b, p, magic = bossStyle != 'R', fromTile = true)
         val roll = rand(0, BOSS_MAX)
         val prayer = prayerFor(bossStyle)
         val melee = bossStyle == 'M'
-        later(delay) {
-            if (p !in party()) return@later
-            hurt(p, if (!prays(p, prayer)) roll else if (melee) 0 else roll / 4, source = b)
-        }
-        // he can turn to anyone for his next attack (the owner)
-        bossTarget = party.randomOrNull()
+        val land = { if (p in party()) hurt(p, if (!prays(p, prayer)) roll else if (melee) 0 else roll / 4, source = b) }
+        if (delay == 0) land() else later(delay) { land() }
+        bossTarget = null
     }
 
     private fun form(s: Char) {
@@ -1446,39 +1447,40 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val BOSS_MAX = 70
         const val BOSS_DEATH_SEQ_TICKS = 5
 
+        /** Each wave's spawns in the order the game makes them, which is the order they move in (tob-recorder: the same in 13 of 13 rooms). */
         val WAVES =
             listOf(
-            W(4, S("E", 46, 25, false, "M", "NW"), S("S", 32, 9, false, "G", "NE"), S("W", 17, 24, false, "R", "A")),
-            W(4, S("E", 46, 24, false, "R", "SE"), S("S", 31, 9, false, "M", "A"), S("W", 17, 25, false, "G", "NE")),
-            W(4, S("E", 46, 25, false, "G", "A"), S("S", 32, 9, false, "R", "SE"), S("W", 17, 24, false, "M", "NE")),
-            W(4, S("E", 46, 24, false, "M", "NE"), S("S", 31, 9, true, "G", "SW"), S("W", 17, 25, false, "R", "NW")),
-            W(16, S("E", 46, 25, false, "G", "NE"), S("S", 32, 9, false, "M", "SE"), S("W", 17, 24, true, "R", "SW")),
-            W(4, S("E", 45, 24, true, "M", "SE"), S("S", 31, 9, false, "R", "NW"), S("W", 17, 25, false, "G", "NE")),
-            W(12, S("E", 46, 25, false, "M", "NW"), S("S", 32, 9, false, "G", "NE"), S("S", 31, 9, true, "R", "A")),
-            W(4, S("E", 46, 24, false, "R", "SE"), S("S", 31, 9, false, "M", "NW"), S("W", 17, 24, true, "G", "A")),
-            W(12, S("E", 46, 25, false, "G", "NW"), S("W", 17, 24, true, "R", "A"), S("W", 17, 24, false, "M", "NE")),
-            W(8, S("E", 46, 25, false, "R", "A"), S("E", 45, 24, true, "R", "NE"), S("S", 32, 9, false, "R", "SE"), S("S", 31, 9, false, "R", "SW"), S("W", 17, 25, false, "R", "NW"), S("W", 17, 24, false, "R", "A")),
-            W(8, S("E", 46, 25, false, "G", "A"), S("E", 46, 24, false, "G", "NE"), S("S", 32, 9, false, "G", "SE"), S("S", 31, 9, false, "G", "SW"), S("W", 17, 24, true, "G", "A")),
-            W(8, S("E", 46, 25, false, "M", "A"), S("E", 46, 24, false, "M", "NE"), S("S", 31, 9, true, "M", "SW"), S("W", 17, 25, false, "M", "NW"), S("W", 17, 24, false, "M", "A")),
-            W(8, S("E", 45, 24, true, "M", "A"), S("S", 32, 9, false, "R", "SE"), S("S", 31, 9, false, "M", "SW"), S("W", 17, 25, false, "R", "NW"), S("W", 17, 24, false, "G", "A")),
-            W(8, S("E", 45, 24, true, "R", "A"), S("S", 32, 9, false, "G", "SE"), S("S", 31, 9, false, "R", "SW"), S("W", 17, 25, false, "G", "NW"), S("W", 17, 24, false, "M", "A")),
-            W(8, S("E", 46, 25, false, "G", "A"), S("E", 46, 24, false, "R", "NE"), S("S", 31, 9, true, "G", "SW"), S("W", 17, 25, false, "M", "NW"), S("W", 17, 24, false, "R", "A")),
-            W(4, S("E", 46, 24, false, "GMRG", "NE"), S("S", 31, 9, false, "MGRG", "SW"), S("W", 17, 25, false, "RGRG", "NW")),
-            W(12, S("E", 45, 24, true, "GMGM", "NE"), S("S", 31, 9, true, "GMGM", "SE"), S("W", 17, 24, true, "GMGM", "SW")),
-            W(8, S("E", 45, 24, true, "RGRG", "NW"), S("S", 31, 9, true, "RGRG", "SW"), S("W", 17, 24, true, "RGRG", "A")),
-            W(12, S("E", 45, 24, true, "GMG", "A"), S("S", 31, 9, true, "GMGM", "SE"), S("W", 17, 24, true, "GMGM", "NE")),
-            W(16, S("E", 45, 24, true, "MRMR", "NE"), S("S", 31, 9, true, "GRM", "A"), S("W", 17, 24, true, "MRMR", "NW")),
-            W(8, S("E", 46, 25, false, "RMRM", "NE"), S("E", 46, 24, false, "RMR", "A"), S("S", 32, 9, false, "MGMR", "SE"), S("S", 31, 9, false, "MRMR", "A"), S("W", 17, 25, false, "GRGM", "NW"), S("W", 17, 24, false, "GMRG", "SW")),
-            W(12, S("E", 45, 24, true, "GRM", "A"), S("S", 32, 9, false, "RGMG", "SE"), S("S", 31, 9, false, "GRMG", "SW"), S("W", 17, 24, true, "MRMR", "SW")),
-            W(8, S("E", 45, 24, true, "GRMR", "NE"), S("S", 31, 9, true, "RGM", "A"), S("W", 17, 25, false, "GRMR", "NW"), S("W", 17, 24, false, "RGRM", "SW")),
-            W(8, S("E", 45, 24, true, "M", "A"), S("S", 31, 9, true, "G", "A"), S("W", 17, 24, true, "RGM", "A")),
-            W(8, S("E", 45, 24, true, "GMGM", "SE"), S("S", 31, 9, true, "R", "SW"), S("W", 17, 24, true, "M", "A")),
-            W(4, S("E", 45, 24, true, "G", "NE"), S("S", 31, 9, true, "MGMR", "SW"), S("W", 17, 24, true, "G", "A")),
-            W(8, S("E", 45, 24, true, "GMGM", "SE"), S("S", 31, 9, true, "MGRG", "A"), S("W", 17, 24, true, "G", "NW")),
-            W(4, S("E", 46, 25, false, "GMGM", "NE"), S("E", 46, 24, false, "RGMR", "SE"), S("S", 32, 9, false, "MRMG", "SE"), S("S", 31, 9, false, "GMRG", "SW"), S("W", 17, 25, false, "MGMR", "NW"), S("W", 17, 24, false, "RMGM", "A")),
-            W(4, S("E", 46, 25, false, "GRMG", "NE"), S("E", 46, 24, false, "RMGM", "A"), S("S", 31, 9, true, "M", "SE"), S("W", 17, 25, false, "MRGR", "A"), S("W", 17, 24, false, "RMRM", "SW")),
-            W(4, S("E", 46, 24, true, "G", "A"), S("S", 32, 9, false, "MRMG", "SE"), S("S", 31, 9, false, "GRMG", "SW"), S("W", 17, 24, true, "RMRM", "SW")),
-            W(0, S("E", 46, 25, false, "GRGR", "NE"), S("E", 46, 24, false, "RMRM", "SE"), S("S", 32, 9, false, "MGRM", "SE"), S("S", 31, 9, false, "GMRM", "SW"), S("W", 17, 25, false, "MRGR", "NW"), S("W", 17, 24, false, "RMRG", "SW")),
+            W(4, S("W", 17, 24, false, "R", "A"), S("S", 32, 9, false, "G", "NE"), S("E", 46, 25, false, "M", "NW")),
+            W(4, S("W", 17, 25, false, "G", "NE"), S("S", 31, 9, false, "M", "A"), S("E", 46, 24, false, "R", "SE")),
+            W(4, S("W", 17, 24, false, "M", "NE"), S("S", 32, 9, false, "R", "SE"), S("E", 46, 25, false, "G", "A")),
+            W(4, S("W", 17, 25, false, "R", "NW"), S("S", 31, 9, true, "G", "SW"), S("E", 46, 24, false, "M", "NE")),
+            W(16, S("W", 17, 24, true, "R", "SW"), S("S", 32, 9, false, "M", "SE"), S("E", 46, 25, false, "G", "NE")),
+            W(4, S("W", 17, 25, false, "G", "NE"), S("S", 31, 9, false, "R", "NW"), S("E", 45, 24, true, "M", "SE")),
+            W(12, S("S", 31, 9, true, "R", "A"), S("S", 32, 9, false, "G", "NE"), S("E", 46, 25, false, "M", "NW")),
+            W(4, S("W", 17, 24, true, "G", "A"), S("S", 31, 9, false, "M", "NW"), S("E", 46, 24, false, "R", "SE")),
+            W(12, S("W", 17, 24, false, "M", "NE"), S("W", 17, 24, true, "R", "A"), S("E", 46, 25, false, "G", "NW")),
+            W(8, S("W", 17, 25, false, "R", "NW"), S("W", 17, 24, false, "R", "A"), S("S", 31, 9, false, "R", "SW"), S("S", 32, 9, false, "R", "SE"), S("E", 45, 24, true, "R", "NE"), S("E", 46, 25, false, "R", "A")),
+            W(8, S("W", 17, 24, true, "G", "A"), S("S", 31, 9, false, "G", "SW"), S("S", 32, 9, false, "G", "SE"), S("E", 46, 24, false, "G", "NE"), S("E", 46, 25, false, "G", "A")),
+            W(8, S("W", 17, 25, false, "M", "NW"), S("W", 17, 24, false, "M", "A"), S("S", 31, 9, true, "M", "SW"), S("E", 46, 24, false, "M", "NE"), S("E", 46, 25, false, "M", "A")),
+            W(8, S("W", 17, 25, false, "R", "NW"), S("W", 17, 24, false, "G", "A"), S("S", 31, 9, false, "M", "SW"), S("S", 32, 9, false, "R", "SE"), S("E", 45, 24, true, "M", "A")),
+            W(8, S("W", 17, 25, false, "G", "NW"), S("W", 17, 24, false, "M", "A"), S("S", 31, 9, false, "R", "SW"), S("S", 32, 9, false, "G", "SE"), S("E", 45, 24, true, "R", "A")),
+            W(8, S("W", 17, 25, false, "M", "NW"), S("W", 17, 24, false, "R", "A"), S("S", 31, 9, true, "G", "SW"), S("E", 46, 24, false, "R", "NE"), S("E", 46, 25, false, "G", "A")),
+            W(4, S("W", 17, 25, false, "RGRG", "NW"), S("S", 31, 9, false, "MGRG", "SW"), S("E", 46, 24, false, "GMRG", "NE")),
+            W(12, S("W", 17, 24, true, "GMGM", "SW"), S("S", 31, 9, true, "GMGM", "SE"), S("E", 45, 24, true, "GMGM", "NE")),
+            W(8, S("E", 45, 24, true, "RGRG", "NW"), S("W", 17, 24, true, "RGRG", "A"), S("S", 31, 9, true, "RGRG", "SW")),
+            W(12, S("S", 31, 9, true, "GMGM", "SE"), S("W", 17, 24, true, "GMGM", "NE"), S("E", 45, 24, true, "GMG", "A")),
+            W(16, S("W", 17, 24, true, "MRMR", "NW"), S("S", 31, 9, true, "GRM", "A"), S("E", 45, 24, true, "MRMR", "NE")),
+            W(8, S("W", 17, 24, false, "GMRG", "SW"), S("W", 17, 25, false, "GRGM", "NW"), S("E", 46, 24, false, "RMR", "A"), S("E", 46, 25, false, "RMRM", "NE"), S("S", 31, 9, false, "MRMR", "A"), S("S", 32, 9, false, "MGMR", "SE")),
+            W(12, S("E", 45, 24, true, "GRM", "A"), S("W", 17, 24, true, "MRMR", "SW"), S("S", 31, 9, false, "GRMG", "SW"), S("S", 32, 9, false, "RGMG", "SE")),
+            W(8, S("E", 45, 24, true, "GRMR", "NE"), S("W", 17, 25, false, "GRMR", "NW"), S("W", 17, 24, false, "RGRM", "SW"), S("S", 31, 9, true, "RGM", "A")),
+            W(8, S("S", 31, 9, true, "G", "A"), S("W", 17, 24, true, "RGM", "A"), S("E", 45, 24, true, "M", "A")),
+            W(8, S("S", 31, 9, true, "R", "SW"), S("W", 17, 24, true, "M", "A"), S("E", 45, 24, true, "GMGM", "SE")),
+            W(4, S("S", 31, 9, true, "MGMR", "SW"), S("W", 17, 24, true, "G", "A"), S("E", 45, 24, true, "G", "NE")),
+            W(8, S("S", 31, 9, true, "MGRG", "A"), S("W", 17, 24, true, "G", "NW"), S("E", 45, 24, true, "GMGM", "SE")),
+            W(4, S("W", 17, 25, false, "MGMR", "NW"), S("W", 17, 24, false, "RMGM", "A"), S("S", 31, 9, false, "GMRG", "SW"), S("S", 32, 9, false, "MRMG", "SE"), S("E", 46, 24, false, "RGMR", "SE"), S("E", 46, 25, false, "GMGM", "NE")),
+            W(4, S("W", 17, 25, false, "MRGR", "A"), S("W", 17, 24, false, "RMRM", "SW"), S("S", 31, 9, true, "M", "SE"), S("E", 46, 24, false, "RMGM", "A"), S("E", 46, 25, false, "GRMG", "NE")),
+            W(4, S("W", 17, 24, true, "RMRM", "SW"), S("S", 31, 9, false, "GRMG", "SW"), S("S", 32, 9, false, "MRMG", "SE"), S("E", 46, 24, true, "G", "A")),
+            W(0, S("W", 17, 25, false, "MRGR", "NW"), S("W", 17, 24, false, "RMRG", "SW"), S("S", 31, 9, false, "GMRM", "SW"), S("S", 32, 9, false, "MGRM", "SE"), S("E", 46, 24, false, "RMRM", "SE"), S("E", 46, 25, false, "GRGR", "NE")),
             )
 
         @Suppress("FunctionName")

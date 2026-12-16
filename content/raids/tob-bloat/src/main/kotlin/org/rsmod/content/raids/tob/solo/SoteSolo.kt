@@ -415,9 +415,11 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             }
         }
         tornadoTick(everyone.filter { it.coords.level == 0 }, pastRow)
-        // she wakes at the start of the next 4-tick cycle (instance tick 1) once the maze above is done - someone off the
-        // top and nobody on it as the cycle ends - even with the chosen one still below (the owner)
-        if (crossed >= 0 && !anyOnMaze && now - crossed >= WAKE && instanceTick == WAKE_TICK) endMaze(quiet = false)
+        // she wakes as a 4-tick cycle ends once every player above is off the far side of the maze at that moment, even
+        // with the chosen one still below, and attacks as the next cycle starts (the owner; tob-recorder: her first
+        // attack the tick after she wakes, 14 of 14)
+        val allOver = everyone.filter { it.coords.level == 0 }.all { real(it.coords).z >= OVER_Y + H }
+        if (crossed >= 0 && !anyOnMaze && allOver && now - crossed >= WAKE && instanceTick == WAKE_TICK) endMaze(quiet = false)
     }
 
     /**
@@ -515,7 +517,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         epoch++
         transmog(sote, COMBAT)
         sote.defenceLvl = sote.baseDefenceLvl
-        nextAttack = t
+        nextAttack = t + AFTER_MAZE_FIRST
     }
 
     override fun progress(): TobHud.Bar? {
@@ -562,6 +564,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val COMBAT = "npc.tob_sotetseg_combat"
         const val FIRST_ATTACK = 6
         const val ATTACK_EVERY = 5
+        const val AFTER_MAZE_FIRST = 1
         const val ORB_TICKS = 7
 
         /** Her hits are rolled on her tick, and a room queue started then fires a tick early (the world queue runs after it). */
@@ -620,7 +623,8 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val MAZE_HOLD = 5
         const val REALM_EVERY = 7
         const val WAKE = 0
-        const val WAKE_TICK = 1
+        /** The last tick of her 4-tick cycle (instance tick 4, counted 0). */
+        const val WAKE_TICK = 0
         const val WAKE_CYCLE = 4
         const val TORNADO = "npc.tob_sotetseg_creeper"
         const val TORNADO_ROW = 3

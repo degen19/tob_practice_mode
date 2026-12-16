@@ -31,7 +31,7 @@ import kotlin.math.abs
  *   him he tramples you every tick (7-13 a tick over two hits of 3-7; not on his corner tiles, nor while he screeches). Acid is
  *   poison (the raid recordings; Blert): a spit landing on or beside you is a 4-9 poison splat, each tick in a pool 4-8 two ticks
  *   on, and either poisons you (severity 10: 2 every 30 ticks).
- * - At 25% of his hitpoints after the heals (wiki; Blert), on his next 4-tick cycle, he screeches: no more spitting. 8 ticks later he starts staring at one quarter of
+ * - At 34% of his hitpoints after the heals (tob-recorder, 6 rooms), on his next 4-tick cycle, he screeches: no more spitting. 8 ticks later he starts staring at one quarter of
  *   the room and turns to another every 8 ticks (never the same one twice; Blert: none of it before the first turn);
  *   attack him from the quarter he's looking at and he spits back for 50-80.
  */
@@ -704,7 +704,8 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val POOL_MIN = 4
         const val POOL_MAX = 8
         const val POISON_SEVERITY = 10
-        const val SCREECH_PCT = 25
+        /** He screeches on his first cycle at or under 34% of his hitpoints after the heals (tob-recorder: 6 of 6 rooms on the real tick; at 25% all 6 were 2-5 cycles late). */
+        const val SCREECH_PCT = 34
         val P3_PRACTICE_TILES = listOf(CoordGrid(3170, 4383, 1), CoordGrid(3168, 4383, 1), CoordGrid(3172, 4383, 1), CoordGrid(3166, 4387, 1), CoordGrid(3174, 4387, 1))
         const val THROW_AFTER = 2
 

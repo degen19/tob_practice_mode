@@ -172,6 +172,9 @@ def write_xarpus(s, name, out):
 if __name__ == '__main__':
     src, room, out = sys.argv[1], sys.argv[2], sys.argv[3]
     ticks = room_ticks(src, room)
+    # a solo recording's owner is the player, not a spectator
+    if not {p['name'] for d in ticks for p in d.get('players', [])} - {SPECTATOR}:
+        SPECTATOR = None
     name = src.split('/')[-1].replace('.jsonl', '') + '_' + room
     if room == 'Xarpus':
         write_xarpus(xarpus(ticks), name, out)
