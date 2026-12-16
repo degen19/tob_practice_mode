@@ -102,3 +102,6 @@ must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/Xa
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	const val T23_TICKS = 6	Verzik P2 death to P3: rise form at +2, P3 at +6 (6 of 6)
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	const val STUN_SPOT_HEIGHT = 124	Verzik P2 bounce: stun stars at height 124 (4 of 4 recorded bounces)
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	0, 30, face, d.collision	Verzik P2 bounce: the player faces the way they fly (4 of 4)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/NyloSolo.kt	const val UNDER_STEP = 3	Nylo boss: under him from a form change he steps on the 3rd tick (two solos 12/16, 51 of 54)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/NyloSolo.kt	const val AFTER_STEP = 2	Nylo boss: next swing no sooner than 2 ticks after stepping off (51 of 52)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/NyloSolo.kt	n\.big && n\.aggro && \(n\.lane \?: n\.splitLane\)	Nylo: killed aggro big out of its lane takes no death step (17 rooms: 0 of 55)
