@@ -79,7 +79,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private val pillars = PILLARS.map { (x, y) -> Pillar(x, y) }
 
     /* P2 */
-    private var zaps = 0
+    /** Her urns and lightning so far this phase: every fifth is a lightning bolt (a crab throw or a bounce doesn't count). */
+    private var volleys = 0
     private var sincePurple = 0
     private var reds = false
 
@@ -160,8 +161,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         practiceHold = false
         dead = -1
         attacks = 0
-        zaps = 0
-        sincePurple = 0
+        volleys = 0
+        sincePurple = PURPLE_COOLDOWN
         reds = false
         redsArmed = false
         redsAt = -1
@@ -568,8 +569,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             phase = 2
             phaseAt = t
             attacks = 0
-            zaps = 0
-            sincePurple = 0
+            volleys = 0
+            sincePurple = PURPLE_COOLDOWN
             nextAttack = t + P2_FIRST
         }
     }
@@ -616,6 +617,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         // out on the far east or west of the room she can't reach you: her cycle runs on, the attack is lost
         if (d > P2_RANGE) return
         attacks++
+        sincePurple++
         if (d <= 1) {
             bounce(v, p, under = d == 0)
             return
@@ -626,13 +628,13 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             if (chance(0.75)) bloodBlast(v, p) else if (chance(0.5)) urn(v, p) else zap(v, p)
             return
         }
-        sincePurple++
-        if (attacks == 5 || (sincePurple >= MIN_PURPLE && zaps % 3 == 0 && zaps > 0 && chance(0.25) && athanatos == null)) {
+        if (sincePurple > PURPLE_COOLDOWN && athanatos == null && chance(PURPLE_CHANCE)) {
             purple(v, p)
             sincePurple = 0
             return
         }
-        if ((attacks - if (attacks > 5) 1 else 0) % 5 == 0) zap(v, p) else urn(v, p)
+        volleys++
+        if (volleys % 5 == 0) zap(v, p) else urn(v, p)
     }
 
     /** Her ranged: she faces the one she's attacking, and an urn goes out at every player's tile (the owner). */
@@ -667,7 +669,6 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     private fun zap(v: Npc, p: Player) {
         recordAttack(v, 15)
-        zaps++
         v.facePlayer(p)
         v.anim("seq.verzik_phase2_attack_magic")
         sound(P2_CAST_SOUND, center(v), P2_SOUND_RADIUS)
@@ -1934,7 +1935,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val STUN_SPOT_HEIGHT = 124
         val KNOCK_DX = intArrayOf(1, 1, 0, -1, -1, -1, 0, 1)
         val KNOCK_DY = intArrayOf(0, 1, 1, 1, 0, -1, -1, -1)
-        const val MIN_PURPLE = 16
+        /** A crab throw: 1 in 3 an attack once 20 attacks have passed since the last, with no purple alive (the sim). */
+        const val PURPLE_COOLDOWN = 20
+        const val PURPLE_CHANCE = 1.0 / 3
         const val ATHANATOS_HP = 50
         const val ATHANATOS_FLIGHT = 6
         const val PURPLE_FIRST_HEAL = 8

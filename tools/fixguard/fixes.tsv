@@ -105,3 +105,5 @@ must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/Ve
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/NyloSolo.kt	const val UNDER_STEP = 3	Nylo boss: under him from a form change he steps on the 3rd tick (two solos 12/16, 51 of 54)
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/NyloSolo.kt	const val AFTER_STEP = 2	Nylo boss: next swing no sooner than 2 ticks after stepping off (51 of 52)
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/NyloSolo.kt	n\.big && n\.aggro && \(n\.lane \?: n\.splitLane\)	Nylo: killed aggro big out of its lane takes no death step (17 rooms: 0 of 55)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	sincePurple > PURPLE_COOLDOWN && athanatos == null && chance\(PURPLE_CHANCE\)	Verzik P2: crab throw 1 in 3 once off its 20-attack cooldown and no purple alive (the sim; owner 12/16)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	if \(volleys % 5 == 0\) zap	Verzik P2: lightning every 5th urn/bolt, crab throws and bounces not counted
