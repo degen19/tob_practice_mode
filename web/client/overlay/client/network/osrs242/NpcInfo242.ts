@@ -6,6 +6,7 @@ import type {
     NpcUpdateBlock,
 } from "../../game/sync/NpcUpdateDecoder";
 import type { HealthBarUpdate, HitsplatUpdate } from "../../game/sync/PlayerSyncTypes";
+import { PLAYER_INDEX_OFFSET } from "../../rs/interaction/InteractionIndex";
 import { Buf } from "./Buf";
 
 const NPC_TURN_ANGLES = [768, 1024, 1280, 512, 1536, 256, 0, 1792];
@@ -47,7 +48,7 @@ const BODY_CUSTOMISATION_V3 = 0x2000000;
 
 const ENTITY_NPC = 1;
 const ENTITY_PLAYER = 2;
-const PLAYER_TARGET_OFFSET = 0x8000;
+const PLAYER_TARGET_OFFSET = PLAYER_INDEX_OFFSET;
 
 export type NpcTypeSizes = (typeId: number) => { recolours: number; retextures: number };
 
@@ -329,8 +330,8 @@ function readFacing(buf: Buf, block: NpcUpdateBlock): void {
     } else if (kind === 1) {
         const x = buf.gSmart1or2();
         const z = buf.gSmart1or2();
-        buf.gSmart1or2();
-        block.faceTile = { x, y: z };
+        const sizes = buf.gSmart1or2();
+        block.faceTile = { x, y: z, sizeX: sizes & 0xf, sizeY: (sizes >> 4) & 0xf };
     } else if (kind === 2) {
         block.faceAngle = { angle: buf.gSmart1or2() & 2047, instant };
     } else {

@@ -2,7 +2,9 @@ package org.rsmod.content.raids.tob.solo
 
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.max
 import kotlin.math.sign
 import org.rsmod.api.instances.InstanceSession
@@ -770,17 +772,22 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         later(BOUNCE_KNOCK) {
             if (p !in party()) return@later
             knock(v, p, BOUNCE_TILES, slide = true)
-            p.spotanim("spotanim.stunned_thieving")
+            p.spotanim("spotanim.stunned_thieving", height = STUN_SPOT_HEIGHT)
             p.stunInPlace(STUN)
         }
     }
 
-    /** Pushes [p] away from [v] by up to [tiles] free tiles. */
+    /**
+     * Pushes [p] away from [v] by up to [tiles] free tiles, along the nearest of the 8 directions from her centre to
+     * the corner of [p]'s tile (the raid recordings, 4 bounces: beside her east edge's lower tile goes south-east, its
+     * upper tile straight east, her north-west corner north-west). The player faces the way they fly.
+     */
     private fun knock(v: Npc, p: Player, tiles: Int, slide: Boolean = false) {
-        val c = center(v)
+        val vr = real(v.coords)
         val here = real(p.coords)
-        val dx = sign(here.x - c.x).let { if (it == 0 && here.z == c.z) 1 else it }
-        val dy = sign(here.z - c.z)
+        val octant = Math.floorMod(Math.round(atan2((2.0 * (here.z - vr.z) - v.size), (2.0 * (here.x - vr.x) - v.size)) / (PI / 4)).toInt(), 8)
+        val dx = KNOCK_DX[octant]
+        val dy = KNOCK_DY[octant]
         var to = here
         for (i in 1..tiles) {
             val n = CoordGrid(to.x + dx, to.z + dy, 0)
@@ -792,15 +799,14 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             PathingEntityCommon.telejump(p, d.collision, at(to))
             return
         }
-        // thrown back: the player flies over the tiles (a forced move), then shows the stun once landed
         p.anim("seq.human_troll_flyback")
         val face = when {
             dx > 0 -> 1536
             dx < 0 -> 512
-            dy > 0 -> 0
-            else -> 1024
+            dy > 0 -> 1024
+            else -> 0
         }
-        PathingEntityCommon.exactMove(p, at(here), at(to), 0, 30, (face + 1024) % 2048, d.collision)
+        PathingEntityCommon.exactMove(p, at(here), at(to), 0, 30, face, d.collision)
     }
 
     private fun purple(v: Npc, p: Player) {
@@ -1925,6 +1931,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val BOUNCE_TILES = 3
         const val STUN = 6
         const val BOUNCE_KNOCK = 1
+        const val STUN_SPOT_HEIGHT = 124
+        val KNOCK_DX = intArrayOf(1, 1, 0, -1, -1, -1, 0, 1)
+        val KNOCK_DY = intArrayOf(0, 1, 1, 1, 0, -1, -1, -1)
         const val MIN_PURPLE = 16
         const val ATHANATOS_HP = 50
         const val ATHANATOS_FLIGHT = 6
