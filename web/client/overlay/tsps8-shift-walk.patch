@@ -1,0 +1,79 @@
+diff --git a/client/game/plugins/menuswapper/MenuSwapperPanel.tsx b/client/game/plugins/menuswapper/MenuSwapperPanel.tsx
+index f1455923..4e68494f 100644
+--- a/client/game/plugins/menuswapper/MenuSwapperPanel.tsx
++++ b/client/game/plugins/menuswapper/MenuSwapperPanel.tsx
+@@ -10,6 +10,7 @@ const PRESET_LABELS: ReadonlyArray<[keyof MenuSwapperPresets, string]> = [
+     ["trade", "Trade: shopkeepers"],
+     ["pickpocket", "Pickpocket"],
+     ["shiftDrop", "Shift-click drop, every item"],
++    ["shiftWalkHere", "Shift-click Walk here"],
+ ];
+ 
+ type SwapRow = { kind: MenuSwapKind; key: string; swap: MenuSwap };
+diff --git a/client/game/plugins/menuswapper/MenuSwapperPlugin.ts b/client/game/plugins/menuswapper/MenuSwapperPlugin.ts
+index 7a1e8ba5..ec1be1ca 100644
+--- a/client/game/plugins/menuswapper/MenuSwapperPlugin.ts
++++ b/client/game/plugins/menuswapper/MenuSwapperPlugin.ts
+@@ -19,7 +19,7 @@ type MenuSwapperPluginListener = () => void;
+ 
+ const DEFAULT_CONFIG: MenuSwapperPluginConfig = Object.freeze({
+     enabled: true,
+-    presets: { bank: false, trade: false, pickpocket: false, shiftDrop: false },
++    presets: { bank: false, trade: false, pickpocket: false, shiftDrop: false, shiftWalkHere: false },
+     swaps: {},
+     shiftSwaps: {},
+ });
+diff --git a/client/game/plugins/menuswapper/menuSwaps.ts b/client/game/plugins/menuswapper/menuSwaps.ts
+index 07bd9d63..0722f62d 100644
+--- a/client/game/plugins/menuswapper/menuSwaps.ts
++++ b/client/game/plugins/menuswapper/menuSwaps.ts
+@@ -152,6 +152,14 @@ export function applyMenuSwaps(
+     save: SaveSwap,
+ ): SimpleMenuEntry[] {
+     if (!config.enabled) return entries;
++    if (config.presets.shiftWalkHere && context.isShiftHeld && context.surface === "world") {
++        const at = entries.findIndex((e) => String(e.option ?? "").toLowerCase() === "walk here");
++        if (at >= 0) {
++            const walk = { ...entries[at], deprioritized: false, swapPinned: true };
++            const rest = entries.filter((_, i) => i !== at);
++            return context.menu ? [walk, ...applyMenuSwaps(rest, context, config, save)] : [walk, ...rest];
++        }
++    }
+     const out = entries.slice();
+     const groups = groupTargets(out, context);
+     for (const group of groups) {
+diff --git a/client/game/plugins/menuswapper/types.ts b/client/game/plugins/menuswapper/types.ts
+index e424089b..5d42a74e 100644
+--- a/client/game/plugins/menuswapper/types.ts
++++ b/client/game/plugins/menuswapper/types.ts
+@@ -7,6 +7,8 @@ export interface MenuSwapperPresets {
+     pickpocket: boolean;
+     /** Every inventory item: "Drop" as the shift-click. */
+     shiftDrop: boolean;
++    /** The world: "Walk here" as the shift-click, over any npc, object or player. */
++    shiftWalkHere: boolean;
+ }
+ 
+ /** A saved swap: the option, and the target's name as it was when saved (for the panel). */
+diff --git a/client/ui/menu/MenuEngine.ts b/client/ui/menu/MenuEngine.ts
+index 56ec56bb..6c5f33e1 100644
+--- a/client/ui/menu/MenuEngine.ts
++++ b/client/ui/menu/MenuEngine.ts
+@@ -294,7 +294,16 @@ export function normalizeMenuEntries(entries: SimpleMenuEntry[]): SimpleMenuEntr
+  * "Walk here", so that option is in the menu but a left click walks.
+  */
+ function sortsBelowWalkHere(e: SimpleMenuEntry): boolean {
+-    return e.targetType === MenuTargetType.LOC && e.actionIndex === 4;
++    return (e.targetType === MenuTargetType.LOC && e.actionIndex === 4) || isPluginEntry(e);
++}
++
++/**
++ * A client plugin's own entry (Mark Tile, Tag, Mark object): RuneLite's MenuAction.RUNELITE (1500), which sorts
++ * under Walk here and is never the left click.
++ */
++function isPluginEntry(e: SimpleMenuEntry): boolean {
++    return e.targetType === MenuTargetType.NONE && e.actionIndex === undefined && e.opcode === undefined &&
++        !e.swapPinned && String(e.option || "").toLowerCase() !== "walk here";
+ }
+ 
+ export type DefaultChoiceState = {

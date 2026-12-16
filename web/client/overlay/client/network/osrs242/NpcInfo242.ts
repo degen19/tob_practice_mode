@@ -7,6 +7,7 @@ import type {
 } from "../../game/sync/NpcUpdateDecoder";
 import type { HealthBarUpdate, HitsplatUpdate } from "../../game/sync/PlayerSyncTypes";
 import { PLAYER_INDEX_OFFSET } from "../../rs/interaction/InteractionIndex";
+import { npcOpMasks } from "../../game/NpcOpMasks";
 import { Buf } from "./Buf";
 
 const NPC_TURN_ANGLES = [768, 1024, 1280, 512, 1536, 256, 0, 1792];
@@ -132,6 +133,7 @@ export class NpcInfo242 {
             const z = origin.z + deltaZ;
             this.types.set(index, typeId);
             this.tiles.set(index, { x, z });
+            npcOpMasks.delete(index);
             spawns.push({ npcId: index, typeId, tileX: x, tileY: z, level: origin.level, rot: angle, teleport: jump, worldViewId: -1 });
             next.push(index);
             if (hasExtended) extended.push(index);
@@ -249,7 +251,7 @@ export class NpcInfo242 {
             buf.g1();
         }
         if (flags & LEGACY_3) buf.skip(3);
-        if (flags & OPS) buf.g1Alt1();
+        if (flags & OPS) npcOpMasks.set(index, buf.g1Alt1());
         if (flags & TRANSFORMATION) {
             typeId = buf.g2Alt2();
             this.types.set(index, typeId);
