@@ -43,13 +43,31 @@ class MagicTabFilterScript @Inject constructor(private val spells: MagicSpellReg
             val static = spell.component.events.toLong()
             if (static and ANY_TARGET == 0L || static and TARGETS == TARGETS) continue
             val name = RSCM.getReverseMapping(RSCMType.COMPONENT, spell.component.packed)
-            val events = IfEvent.entries.filter { static and it.bitmask != 0L } + IfEvent.TgtNpc + IfEvent.TgtPlayer
+            val events = IfEvent.entries.filter { static and it.bitmask != 0L }.map { V1_OPS[it] ?: it } +
+                IfEvent.TgtNpc + IfEvent.TgtPlayer
             ifSetEvents(name, -1..-1, *events.toTypedArray())
         }
     }
 
     private companion object {
         val TARGETS = IfEvent.TgtNpc.bitmask or IfEvent.TgtPlayer.bitmask
+
+        /**
+         * The cache's events carry a spell's ops in the old low bits; the client only sends an op set in the new ones,
+         * so overriding with the old bits left Humidify's Cast doing nothing.
+         */
+        val V1_OPS = mapOf(
+            IfEvent.DeprecatedOp1 to IfEvent.Op1,
+            IfEvent.DeprecatedOp2 to IfEvent.Op2,
+            IfEvent.DeprecatedOp3 to IfEvent.Op3,
+            IfEvent.DeprecatedOp4 to IfEvent.Op4,
+            IfEvent.DeprecatedOp5 to IfEvent.Op5,
+            IfEvent.DeprecatedOp6 to IfEvent.Op6,
+            IfEvent.DeprecatedOp7 to IfEvent.Op7,
+            IfEvent.DeprecatedOp8 to IfEvent.Op8,
+            IfEvent.DeprecatedOp9 to IfEvent.Op9,
+            IfEvent.DeprecatedOp10 to IfEvent.Op10,
+        )
         val ANY_TARGET = IfEvent.TgtObj.bitmask or IfEvent.TgtNpc.bitmask or IfEvent.TgtLoc.bitmask or
             IfEvent.TgtPlayer.bitmask or IfEvent.TgtInv.bitmask or IfEvent.TgtCom.bitmask
     }
