@@ -100,3 +100,5 @@ must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/Ny
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/NyloSolo.kt	const val PILLAR_HP = 130	Nylo pillars 130 in 5s +50 per missing player (180/230/280/330), from 17 rooms of clean bites over health bars
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/XarpusSolo.kt	const val SCREECH_PCT = 34	Xarpus screeches at 34% (6 of 6 recorded rooms on the real tick)
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	const val T23_TICKS = 6	Verzik P2 death to P3: rise form at +2, P3 at +6 (6 of 6)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	const val STUN_SPOT_HEIGHT = 124	Verzik P2 bounce: stun stars at height 124 (4 of 4 recorded bounces)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	0, 30, face, d.collision	Verzik P2 bounce: the player faces the way they fly (4 of 4)
