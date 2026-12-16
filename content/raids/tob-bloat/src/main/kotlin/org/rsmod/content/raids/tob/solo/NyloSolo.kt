@@ -166,6 +166,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     private var bossStyle = 'M'
     private var formAt = 0
     private var bossNext = 0
+    private var bossStepped = Int.MIN_VALUE
     private var bossDead = -1
     private var allDown = false
     private var lastGoneAt = -1
@@ -736,15 +737,19 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
      * The game's NPC step: diagonally toward the target, else along whichever axis is free; failing those, the free step
      * that gets it closest (a big one leaving a lane, whose straight step would clip the lane wall, slides off it).
      */
-    /** Standing under it: it steps the shortest way off the player, so it can see them to attack. */
-    private fun stepOff(from: CoordGrid, under: CoordGrid, size: Int): CoordGrid {
-        val ways = listOf(
-            CoordGrid(from.x + 1, from.z, 0) to under.x - from.x + 1,
-            CoordGrid(from.x - 1, from.z, 0) to from.x + size - under.x,
-            CoordGrid(from.x, from.z + 1, 0) to under.z - from.z + 1,
-            CoordGrid(from.x, from.z - 1, 0) to from.z + size - under.z,
-        )
-        return ways.filter { free(it.first, size) }.minByOrNull { it.second }?.first ?: from
+    /**
+     * Standing under it: one step a random straight way, often still on top of the player, and none at all when that
+     * way is blocked (tob-recorder, two solos 12/16: 51 of 54 stepped, every way about as often whichever tile the
+     * player stood on, 41 left them under; the 3 that held stood against a wall).
+     */
+    private fun stepOff(from: CoordGrid, size: Int): CoordGrid {
+        val way = when (rand(4)) {
+            0 -> CoordGrid(from.x + 1, from.z, 0)
+            1 -> CoordGrid(from.x - 1, from.z, 0)
+            2 -> CoordGrid(from.x, from.z + 1, 0)
+            else -> CoordGrid(from.x, from.z - 1, 0)
+        }
+        return if (free(way, size)) way else from
     }
 
     /** Where each nylo is stepping this tick, so two don't take the same free tile in one tick. */
@@ -771,8 +776,10 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     private fun deathStep(n: Nylo, here: CoordGrid, party: List<Player>) {
         if (n.hitTick >= t - 1 && n.hitAfterKill || n.queuedHits > 0 || n.overkilled) return
         // one chasing a player gets no step after it dies: its last is the one on the tick it's killed (tob-recorder,
-        // 21 rooms: 0 of 115 moved twice, where 135 of 444 walking to a pillar did)
+        // 21 rooms: 0 of 115 moved twice, where 135 of 444 walking to a pillar did); a big one out of its lane neither,
+        // the tick it would turn on a player included (17 rooms 12/9-12/16: 0 of 55, down the lane 48 of 56)
         if (n.aggro && n.fighting) return
+        if (n.big && n.aggro && (n.lane ?: n.splitLane)?.let { inLane(it, here) } != true) return
         if (SNAP_BIGS && n.big && NyloReplayHooks.active != null) return
         val from = n.tickStart ?: return
         if (from == here) {
@@ -1129,15 +1136,25 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val dist = reach(p)
         val due = t >= bossNext
         if (!frozen(b)) {
-            // with them under him he holds still until his attack is due, then steps off - the tell to click (the owner;
-            // tob-recorder: he barely moves while players stand under him); a red click under him keeps him there
-            if (dist == 0) { if (due && !redClicking(p)) b.walk(at(stepOff(here, pc, BOSS_SIZE))) }
+            // under him from a form change he holds two ticks and steps on the third, then holds the tick after; later
+            // in the form he steps whenever no swing is due (tob-recorder, two solos 12/16: 105 of 105 held at +1 and +2,
+            // 51 of 54 stepped at +3, 41 of 42 still under held at +4, 28 of 28 under on a due swing held); his next swing comes
+            // two ticks after the step at the earliest (51 of 52 swung at +5, a blocked step too); a red click under him keeps him there
+            val sinceForm = t - formAt
+            val stepNow = sinceForm == UNDER_STEP || (sinceForm > UNDER_STEP && !due && t - bossStepped > 1)
+            if (dist == 0) {
+                if (stepNow && !redClicking(p)) {
+                    b.walk(at(stepOff(here, BOSS_SIZE)))
+                    bossStepped = t
+                    bossNext = maxOf(bossNext, t + AFTER_STEP)
+                }
+            }
             else if (bossStyle == 'M' && !beside(p) || bossStyle != 'M' && dist > AGGRO_RANGE) b.walk(at(stepToward(here, pc, BOSS_SIZE)))
         }
         if (!due) return
         // his ranged and magic reach as far as a big nylocas's (the owner): two tiles
         if (dist == 0 || (bossStyle == 'M' && !beside(p)) || dist > AGGRO_RANGE) {
-            bossNext = t + 1
+            bossNext = maxOf(bossNext, t + 1)
             return
         }
         bossNext = if (t - formAt < FORM_TICKS - BOSS_GAP) t + BOSS_GAP else Int.MAX_VALUE
@@ -1443,6 +1460,10 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val BOSS_FIRST = 2
         const val BOSS_FIRST_LATE = 0.36
         const val BOSS_GAP = 4
+        /** Ticks into a form at which he steps off a player under him (tob-recorder, two solos 12/16: 51 of 54). */
+        const val UNDER_STEP = 3
+        /** His next swing comes no sooner than this many ticks after a step off a player under him (51 of 52). */
+        const val AFTER_STEP = 2
         const val SPAWN_MELEE_FIRST = 1
         const val BOSS_MAX = 70
         const val BOSS_DEATH_SEQ_TICKS = 5
