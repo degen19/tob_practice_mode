@@ -315,8 +315,8 @@ class BloatRoom(
             // a whitelisted player's set turn: none before it, then on it whatever the cooldown, and as rolled after it
             val turnNow =
                 if (replay != null) {
-                    (replay.turns(t) && turnCd > BloatRules.TURN_CD).also { if (replay.turns(t) && !it) println("bloatrule t$t turn refused: cooldown $turnCd") }
-                } else if (turnAt > 0 && walkT <= turnAt) walkT == turnAt else turnCd > BloatRules.TURN_CD && random.of(1000) < BloatRules.TURN_PER_MILLE
+                    (replay.turns(t) && turnCd >= BloatRules.TURN_CD).also { if (replay.turns(t) && !it) println("bloatrule t$t turn refused: cooldown $turnCd") }
+                } else if (turnAt > 0 && walkT <= turnAt) walkT == turnAt else turnCd >= BloatRules.TURN_CD && random.of(1000) < BloatRules.TURN_PER_MILLE
             if (turnNow) {
                 dir = -dir
                 turnCd = 0

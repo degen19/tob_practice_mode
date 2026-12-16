@@ -28,6 +28,7 @@ object BloatRules {
      */
     const val STOMP_HIT = 30
     const val STOMP_HIT_DELAY = 2
+    /** He can turn once he's walked this long since the last turn or the room's start (tob-recorder: three rooms turned on the 32nd). */
     const val TURN_CD = 32
     const val TURN_PER_MILLE = 50
     const val BLOCK = 5
