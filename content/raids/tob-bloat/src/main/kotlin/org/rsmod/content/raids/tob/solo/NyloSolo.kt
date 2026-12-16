@@ -1129,10 +1129,11 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             // with them under him he holds still until his attack is due, then steps off - the tell to click (the owner;
             // tob-recorder: he barely moves while players stand under him); a red click under him keeps him there
             if (dist == 0) { if (due && !redClicking(p)) b.walk(at(stepOff(here, pc, BOSS_SIZE))) }
-            else if (bossStyle == 'M' && !beside(p)) b.walk(at(stepToward(here, pc, BOSS_SIZE)))
+            else if (bossStyle == 'M' && !beside(p) || bossStyle != 'M' && dist > AGGRO_RANGE) b.walk(at(stepToward(here, pc, BOSS_SIZE)))
         }
         if (!due) return
-        if (dist == 0 || (bossStyle == 'M' && !beside(p))) {
+        // his ranged and magic reach as far as a big nylocas's (the owner): two tiles
+        if (dist == 0 || (bossStyle == 'M' && !beside(p)) || dist > AGGRO_RANGE) {
             bossNext = t + 1
             return
         }
