@@ -75,24 +75,3 @@ constructor(private val hooks: Set<@JvmSuppressWildcards PlayerObjTakeValidateHo
         return null
     }
 }
-
-/**
- * Somewhere other than the inventory a picked-up obj goes, the game's "picking behaviour" settings: ammo onto a quiver
- * holding the same ammo, runes into a rune pouch holding the same rune. [accepts] must not change anything; the obj
- * is taken off the ground before [commit] runs, so [commit] must store all of it.
- */
-public interface ObjTakeRoute {
-    public fun accepts(player: Player, obj: Obj, objType: ItemServerType): Boolean
-
-    public fun commit(player: Player, obj: Obj, objType: ItemServerType)
-}
-
-public object ObjTakeRoutes {
-    private val routes = java.util.concurrent.CopyOnWriteArrayList<ObjTakeRoute>()
-
-    public fun add(route: ObjTakeRoute) {
-        routes += route
-    }
-
-    public fun find(player: Player, obj: Obj, objType: ItemServerType): ObjTakeRoute? = routes.firstOrNull { it.accepts(player, obj, objType) }
-}

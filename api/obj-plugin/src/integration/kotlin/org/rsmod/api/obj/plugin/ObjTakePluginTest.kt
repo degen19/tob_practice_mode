@@ -76,35 +76,6 @@ class ObjTakePluginTest {
             assertEquals(7, deps.onGround(stack))
         }
 
-    @Test
-    fun GameTestState.`ammo matching the quiver goes onto it, even with a full inv`() =
-        runTakeTest { deps ->
-            player.worn[dev.openrune.util.Wearpos.Quiver.slot] = InvObj(stack, 10)
-            player.fillInv(InvObj(filler, 1))
-            val obj = deps.repo.add(stack, GROUND, duration = 100, receiver = player, count = 7)
-
-            deps.opTake(player, obj)
-            advance(ticks = 3)
-
-            assertEquals(17, player.worn[dev.openrune.util.Wearpos.Quiver.slot]?.count)
-            assertEquals(0, player.count(stack))
-            assertEquals(0, deps.onGround(stack))
-        }
-
-    @Test
-    fun GameTestState.`with the setting off, ammo goes to the inv`() =
-        runTakeTest { deps ->
-            player.worn[dev.openrune.util.Wearpos.Quiver.slot] = InvObj(stack, 10)
-            org.rsmod.api.player.vars.VarPlayerIntMapSetter.set(player, "varbit.take_ammo_toggle", 1)
-            val obj = deps.repo.add(stack, GROUND, duration = 100, receiver = player, count = 7)
-
-            deps.opTake(player, obj)
-            advance(ticks = 3)
-
-            assertEquals(10, player.worn[dev.openrune.util.Wearpos.Quiver.slot]?.count)
-            assertEquals(7, player.count(stack))
-        }
-
     class Deps
     @Inject
     constructor(

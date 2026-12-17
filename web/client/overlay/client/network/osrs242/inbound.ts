@@ -66,8 +66,6 @@ export class Inbound {
     private readonly ground = new Map<number, GroundStack>();
     private groundSerial = 0;
     private nextGroundId = 1;
-    /** Locs the server added, by tile, level and shape: LOC_ANIM names only the tile and shape. */
-    private readonly addedLocs = new Map<string, number>();
     private readonly stats = Array.from({ length: STAT_COUNT }, () => ({ xp: 0, level: 1 }));
     private runEnergy = 10000;
     private weight = 0;
@@ -88,12 +86,10 @@ export class Inbound {
                 return one({ type: "tick", payload: { tick: ++this.tick, time: Date.now() } });
             case "REBUILD_NORMAL_V2": {
                 const built = this.rebuild(b);
-                this.addedLocs.clear();
                 return { ...built, messages: [...this.clearGround(() => true), ...built.messages] };
             }
             case "REBUILD_REGION_V2": {
                 const built = this.rebuildRegion(b);
-                this.addedLocs.clear();
                 return { ...built, messages: [...this.clearGround(() => true), ...built.messages] };
             }
 
@@ -101,10 +97,6 @@ export class Inbound {
                 const x = b.g1Alt3();
                 const level = b.g1Alt2();
                 this.zone = { x, z: b.g1Alt1(), level };
-                for (const key of [...this.addedLocs.keys()]) {
-                    const [lx, ly, ll] = key.split(",").map(Number);
-                    if (this.inZone({ x: lx, y: ly, level: ll })) this.addedLocs.delete(key);
-                }
                 return { messages: this.clearGround((t) => this.inZone(t)) };
             }
             case "UPDATE_ZONE_PARTIAL_FOLLOWS": {
@@ -159,30 +151,6 @@ export class Inbound {
                 const z = (((packed >> 8) & 0xff) & ~7) | (packed & 7);
                 const tile = { x: this.world.baseX + x, y: this.world.baseY + z, level: this.world.level };
                 return one({ type: "spot", payload: { spotId, delay, height, tile } });
-            }
-            case "LOC_ANIM_SPECIFIC": {
-                const seq = b.g2Alt2();
-                const props = b.g1Alt1();
-                const packed = b.g3();
-                const x = (((packed >> 16) & 0xff) & ~7) | ((packed >> 4) & 7);
-                const z = (((packed >> 8) & 0xff) & ~7) | (packed & 7);
-                const message = this.locAnim({ x: this.world.baseX + x, y: this.world.baseY + z }, this.world.level, props, seq);
-                return { messages: message ? [message] : [] };
-            }
-            case "MIDI_SONG_V2": {
-                const fadeInDuration = b.g2Alt2();
-                const fadeOutDelay = b.g2Alt3();
-                const trackId = b.g2Alt2();
-                const fadeOutDuration = b.g2Alt2();
-                const fadeInDelay = b.g2Alt1();
-                if (trackId === 0xffff) return { messages: [] };
-                return one({ type: "play_song", payload: { trackId, fadeOutDelay, fadeOutDuration, fadeInDelay, fadeInDuration } });
-            }
-            case "MIDI_JINGLE": {
-                const jingleId = b.g2();
-                b.g3Alt1();
-                if (jingleId === 0xffff) return { messages: [] };
-                return one({ type: "play_jingle", payload: { jingleId, delay: 0 } });
             }
             case "SYNTH_SOUND": {
                 const soundId = b.g2();
@@ -447,7 +415,7 @@ export class Inbound {
                     b.gjstr();
                 }
                 const opFlags = b.g1Alt3();
-                return this.locAdded({ type: "loc_add_change", payload: { locId, tile: tile(coord), level, shape: props >> 2, rotation: props & 3, opFlags } });
+                return { type: "loc_add_change", payload: { locId, tile: tile(coord), level, shape: props >> 2, rotation: props & 3, opFlags } };
             }
             case "LOC_ADD_CHANGE_V3": {
                 const coord = b.g1Alt2();
@@ -458,7 +426,7 @@ export class Inbound {
                 }
                 const locId = b.g3Alt2();
                 const props = b.g1Alt3();
-                return this.locAdded({ type: "loc_add_change", payload: { locId, tile: tile(coord), level, shape: props >> 2, rotation: props & 3, opFlags } });
+                return { type: "loc_add_change", payload: { locId, tile: tile(coord), level, shape: props >> 2, rotation: props & 3, opFlags } };
             }
             case "MAP_PROJANIM_V2": {
                 const sourceIndex = b.g3sAlt2();
@@ -495,15 +463,7 @@ export class Inbound {
             case "LOC_DEL": {
                 const coord = b.g1Alt3();
                 const props = b.g1Alt2();
-                const at = tile(coord);
-                this.addedLocs.delete(`${at.x},${at.y},${level},${props >> 2}`);
-                return { type: "loc_del", payload: { tile: at, level, shape: props >> 2, rotation: props & 3 } };
-            }
-            case "LOC_ANIM": {
-                const coord = b.g1Alt1();
-                const props = b.g1Alt3();
-                const seq = b.g2();
-                return this.locAnim(tile(coord), level, props, seq);
+                return { type: "loc_del", payload: { tile: tile(coord), level, shape: props >> 2, rotation: props & 3 } };
             }
             case "OBJ_ADD": {
                 const itemId = b.g2Alt1();
@@ -544,20 +504,6 @@ export class Inbound {
                 return undefined;
             }
         }
-    }
-
-    private locAdded(message: any): any {
-        const { locId, tile, level, shape } = message.payload;
-        this.addedLocs.set(`${tile.x},${tile.y},${level},${shape}`, locId);
-        return message;
-    }
-
-    /** TSPS animates a loc by its id; the packet gives the tile and shape, so the id comes from the loc there. */
-    private locAnim(tile: { x: number; y: number }, level: number, props: number, seq: number): any {
-        const shape = props >> 2;
-        const locId = this.addedLocs.get(`${tile.x},${tile.y},${level},${shape}`) ?? sceneLocId(tile, level, shape);
-        if (locId === undefined) return undefined;
-        return { type: "loc_anim", payload: { locId, tile, level, shape, rotation: props & 3, animId: seq === 0xffff ? -1 : seq } };
     }
 
     private resync(b: Buf): Translated {
@@ -763,11 +709,4 @@ function readScript(b: Buf): { scriptId: number; args: Array<number | string> } 
         else args.unshift(b.g4());
     }
     return { scriptId: b.g4(), args };
-}
-
-function sceneLocId(tile: { x: number; y: number }, level: number, shape: number): number | undefined {
-    const renderer = (globalThis as any).__osrsClient?.renderer;
-    const locs: { id: number; level: number; typeRot?: number }[] = renderer?.getLocIdsAtTileAllLevels?.(tile.x, tile.y) ?? [];
-    const shaped = locs.filter((l) => l.typeRot === undefined || (l.typeRot & 0x3f) === shape);
-    return (shaped.find((l) => l.level === level) ?? shaped[0])?.id;
 }

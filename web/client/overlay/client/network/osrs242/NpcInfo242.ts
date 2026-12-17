@@ -6,8 +6,6 @@ import type {
     NpcUpdateBlock,
 } from "../../game/sync/NpcUpdateDecoder";
 import type { HealthBarUpdate, HitsplatUpdate } from "../../game/sync/PlayerSyncTypes";
-import { PLAYER_INDEX_OFFSET } from "../../rs/interaction/InteractionIndex";
-import { npcOpMasks } from "../../game/NpcOpMasks";
 import { Buf } from "./Buf";
 
 const NPC_TURN_ANGLES = [768, 1024, 1280, 512, 1536, 256, 0, 1792];
@@ -49,7 +47,7 @@ const BODY_CUSTOMISATION_V3 = 0x2000000;
 
 const ENTITY_NPC = 1;
 const ENTITY_PLAYER = 2;
-const PLAYER_TARGET_OFFSET = PLAYER_INDEX_OFFSET;
+const PLAYER_TARGET_OFFSET = 0x8000;
 
 export type NpcTypeSizes = (typeId: number) => { recolours: number; retextures: number };
 
@@ -133,7 +131,6 @@ export class NpcInfo242 {
             const z = origin.z + deltaZ;
             this.types.set(index, typeId);
             this.tiles.set(index, { x, z });
-            npcOpMasks.delete(index);
             spawns.push({ npcId: index, typeId, tileX: x, tileY: z, level: origin.level, rot: angle, teleport: jump, worldViewId: -1 });
             next.push(index);
             if (hasExtended) extended.push(index);
@@ -251,7 +248,7 @@ export class NpcInfo242 {
             buf.g1();
         }
         if (flags & LEGACY_3) buf.skip(3);
-        if (flags & OPS) npcOpMasks.set(index, buf.g1Alt1());
+        if (flags & OPS) buf.g1Alt1();
         if (flags & TRANSFORMATION) {
             typeId = buf.g2Alt2();
             this.types.set(index, typeId);
@@ -332,8 +329,8 @@ function readFacing(buf: Buf, block: NpcUpdateBlock): void {
     } else if (kind === 1) {
         const x = buf.gSmart1or2();
         const z = buf.gSmart1or2();
-        const sizes = buf.gSmart1or2();
-        block.faceTile = { x, y: z, sizeX: sizes & 0xf, sizeY: (sizes >> 4) & 0xf };
+        buf.gSmart1or2();
+        block.faceTile = { x, y: z };
     } else if (kind === 2) {
         block.faceAngle = { angle: buf.gSmart1or2() & 2047, instant };
     } else {

@@ -24,8 +24,6 @@ class TobParty(var leader: String) {
     var allowSpectators = true
     /** The leader's team setup loaded for this party: members can Load Set from its seats at the gear rack. */
     var teamSetup: TeamSetup? = null
-    /** The saved slot [teamSetup] was loaded from or last saved to (-1: none), for Save team's overwrite. */
-    var teamSlot = -1
     var group: TobGroup = defaultGroup(leader, listOf(leader))
 
     /** Re-seats everyone after the party changes: people keep their seat where they can, newcomers take the first bot seats. */

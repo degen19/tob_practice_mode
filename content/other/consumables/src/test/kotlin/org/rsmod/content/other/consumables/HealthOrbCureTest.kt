@@ -302,7 +302,7 @@ class HealthOrbCureTest {
             )
         val hitProcessor = DamageOnlyPlayerHitProcessor(EventBus(), NpcList(), PlayerList())
         val potionEffects = PotionEffectService(potionSpecial, clock, hitProcessor)
-        val consumePotion = ConsumePotionScript(areaChecker, potionEffects, activityAccess, PlayerList(), org.rsmod.api.player.protect.ProtectedAccessLauncher(io.mockk.mockk<ProtectedAccessContextFactory> { io.mockk.every { create() } returns ProtectedAccessContextFactory.empty() }))
+        val consumePotion = ConsumePotionScript(areaChecker, potionEffects, activityAccess)
         val foodSpecial = FoodSpecialEffectService(SpicyStewEffect(), KebabEffect())
         val consumeFood = ConsumeFoodScript(areaChecker, FoodEffectService(), foodSpecial, activityAccess)
         return HealthOrbCureScript(consumePotion, consumeFood, fallbacks)

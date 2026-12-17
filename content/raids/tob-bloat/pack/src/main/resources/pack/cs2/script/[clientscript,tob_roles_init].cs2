@@ -1,2 +1,0 @@
-[clientscript,tob_roles_init](component $border, component $list, component $scrollbar)
-~stoneborder($border, "Assign Roles", 0);

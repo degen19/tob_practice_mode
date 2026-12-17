@@ -92,7 +92,10 @@ constructor(
         }
 
         if (!interacted) {
-            val reroute = interaction != null && player.routeDestination.size <= 1
+            // a route worked out while a stall held the path is stale by the time it can be walked (Bloat moves on):
+            // the game paths afresh, so a red click comes out of the stall running at where the target is now
+            val heldPath = player.currentMapClock <= player.pathHeldUntil
+            val reroute = interaction != null && (player.routeDestination.size <= 1 || heldPath)
             if (reroute) {
                 if (followOp) {
                     player.follow(interaction)
