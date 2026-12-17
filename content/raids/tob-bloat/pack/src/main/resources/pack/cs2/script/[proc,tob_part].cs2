@@ -1,0 +1,17 @@
+[proc,tob_part](string $s, string $sep, int $n)(string)
+def_int $start = 0;
+def_int $end = 0;
+def_int $i = 0;
+while ($i < $n) {
+    $end = string_indexof_string($s, $sep, $start);
+    if ($end < 0) {
+        return("");
+    }
+    $start = calc($end + 1);
+    $i = calc($i + 1);
+}
+$end = string_indexof_string($s, $sep, $start);
+if ($end < 0) {
+    $end = string_length($s);
+}
+return(substring($s, $start, $end));

@@ -1,0 +1,38 @@
+[clientscript,tob_board_proc](string $seats, string $picker)
+// Build Procedure: a panel a seat (role and settings, spec energy, then each phase's lines), and the attack picker over it
+// $seats: kind;name;stones (~);energy (text`percent`colour`why);phases (title`note`chips, ^) split by |; a chip: icon,name,target,distance,colour
+~tob_board_body(0, 82, 12);
+def_component $main = tob_board:main;
+cc_deleteall($main);
+cc_deleteall(tob_board:overlay);
+def_int $mw = if_getwidth($main);
+def_int $n = ~tob_count($seats, "|");
+def_int $colw = calc(($mw - ($n - 1) * 6) / $n);
+def_int $k = 0;
+def_int $tallest = if_getheight($main);
+def_int $h = 0;
+while ($k < $n) {
+    $h = ~tob_board_procseat($main, $k, calc($k * ($colw + 6)), $colw, ~tob_part($seats, "|", $k));
+    if ($h > $tallest) {
+        $tallest = $h;
+    }
+    $k = calc($k + 1);
+}
+$k = 0;
+while ($k < $n) {
+    if (cc_find($main, calc($k * 1100)) = ^true) {
+        cc_setsize($colw, $tallest, ^setsize_abs, ^setsize_abs);
+    }
+    if (cc_find($main, calc($k * 1100 + 1)) = ^true) {
+        cc_setsize(calc($colw - 2), calc($tallest - 2), ^setsize_abs, ^setsize_abs);
+    }
+    if (cc_find($main, calc($k * 1100 + 2)) = ^true) {
+        cc_setsize(calc($colw - 3), calc($tallest - 3), ^setsize_abs, ^setsize_abs);
+    }
+    $k = calc($k + 1);
+}
+if_setscrollsize(0, $tallest, $main);
+~tob_board_scroll(tob_board:mainbar, $main, $tallest);
+if (string_length($picker) > 0) {
+    ~tob_board_picker($picker);
+}

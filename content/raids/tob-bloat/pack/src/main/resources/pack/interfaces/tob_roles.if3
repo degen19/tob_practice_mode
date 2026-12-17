@@ -1,0 +1,41 @@
+[[interface]]
+name = "interface.tob_roles"
+width = 512
+height = 334
+on_load = ["clientscript.tob_roles_init", "component.tob_roles:border", "component.tob_roles:list", "component.tob_roles:scrollbar"]
+
+[[component]]
+name = "border"
+type = "layer"
+width = 512
+height = 334
+no_click_through = true
+
+[[component]]
+name = "heading"
+type = "text"
+x = 10
+y = 40
+width = 474
+height = 20
+text = "Seat order is the orb order. Take a seat, or move a seat up or down."
+font = "regular"
+h_align = "center"
+v_align = "center"
+color = "#FF981F"
+
+[[component]]
+name = "list"
+type = "layer"
+x = 10
+y = 64
+width = 474
+height = 260
+
+[[component]]
+name = "scrollbar"
+type = "layer"
+x = 486
+y = 64
+width = 16
+height = 260

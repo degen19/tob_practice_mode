@@ -1,0 +1,10 @@
+[proc,tob_board_itemw](string $item)(int)
+def_int $type = parseint(~tob_part($item, "`", 0));
+def_string $label = ~tob_part($item, "`", 5);
+if ($type = 0) {
+    return(calc(parawidth($label, 2000, p11_full) + 18));
+}
+if ($type = 3) {
+    return(120);
+}
+return(calc(parawidth($label, 2000, p11_full) + 2));

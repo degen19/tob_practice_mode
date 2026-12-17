@@ -1,0 +1,16 @@
+[proc,tob_ui_panel](component $layer, int $id, int $x, int $y, int $w, int $h, int $bg, int $hi)
+cc_create($layer, ^iftype_rectangle, $id);
+cc_setposition($x, $y, ^setpos_abs_left, ^setpos_abs_top);
+cc_setsize($w, $h, ^setsize_abs, ^setsize_abs);
+cc_setcolour(0x14110d);
+cc_setfill(true);
+cc_create($layer, ^iftype_rectangle, calc($id + 1));
+cc_setposition(calc($x + 1), calc($y + 1), ^setpos_abs_left, ^setpos_abs_top);
+cc_setsize(calc($w - 2), calc($h - 2), ^setsize_abs, ^setsize_abs);
+cc_setcolour($hi);
+cc_setfill(true);
+cc_create($layer, ^iftype_rectangle, calc($id + 2));
+cc_setposition(calc($x + 2), calc($y + 2), ^setpos_abs_left, ^setpos_abs_top);
+cc_setsize(calc($w - 3), calc($h - 3), ^setsize_abs, ^setsize_abs);
+cc_setcolour($bg);
+cc_setfill(true);

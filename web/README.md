@@ -194,6 +194,17 @@ TSPS's scene, widgets, CS2 and plugins run unchanged; only its connection is rep
   `NpcEcs.setSize` when the size changes), so Maiden's, Verzik's, Xarpus's and the nylocas' forms show.
   The ToB plugins are registered by one spread, `...TOB_PLUGINS`, in `CORE_PLUGINS`
   (`game/plugins/tobplugins/TobPlugins.ts`).
+- `overlay/tsps6-npc-face-square.patch`: an NPC's face square carries the area's size, and the NPC
+  faces that area's centre, as the real client does (TSPS offset it by the NPC's own size).
+- `overlay/tsps7-npc-op-masks.patch` and `game/NpcOpMasks.ts`: NPC info's ops block hides an npc's options one by
+  one (`hideAllOps` / `showAllOps` on the server); TSPS had only the whole-client hidenpcops switch.
+- `overlay/tsps8-shift-walk.patch`: a plugin's own menu entry (Mark Tile, Tag, Mark object) is never the left
+  click, as RuneLite's MenuAction.RUNELITE entries sort under Walk here (TSPS took the first non-walk entry, so
+  Shift + left-click marked tiles). The Menu Entry Swapper gets a "Shift-click Walk here" preset.
+- Facing targets: a player target is its index plus `PLAYER_INDEX_OFFSET` (0x10000), TSPS's own
+  marker; anything else reads as an NPC index and the NPC faces nobody.
+- `LOC_ANIM` names only the tile and shape, so `inbound.ts` finds the loc's id from the locs the
+  server added there, else from the map's loc on that tile and shape.
 
 `scripts/fetch-upstream.mjs` checks TSPS out at the pinned commit, applies `overlay/*.patch`, lays
 the overlay over it and copies `src/` to `client/network/osrs242/lib`.

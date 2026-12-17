@@ -370,8 +370,8 @@ Found the same way `settings.gradle.kts` finds them: any dir with a `build.gradl
 | `other/server-notices` | 1 | 100 | 0 | 0 | 2026-12-01 |
 | `other/spawn` | 1 | 333 | 0 | 0 | 2026-11-22 |
 | `other/spawn/pack` | 1 | 6 | 0 | 0 | 2026-11-22 |
-| `other/special-attacks` | 13 | 2,392 | 0 | 0 | 2026-11-30 |
-| `other/special-weapons` | 33 | 3,907 | 2 | 1 | 2026-12-04 |
+| `other/special-attacks` | 13 | 2,430 | 0 | 0 | 2026-12-05 |
+| `other/special-weapons` | 33 | 3,927 | 2 | 1 | 2026-12-05 |
 | `other/trading` | 2 | 459 | 1 | 0 | 2026-12-04 |
 | `other/travel-coverage` | 9 | 922 | 2 | 0 | 2026-11-22 |
 | `other/windmill` | 2 | 133 | 0 | 0 | 2026-11-22 |
@@ -380,9 +380,9 @@ Found the same way `settings.gradle.kts` finds them: any dir with a `build.gradl
 | `quest/pack` | 5 | 475 | 0 | 0 | 2026-11-22 |
 | `raids/toa` | 159 | 22,808 | 3 | 1 | 2026-11-22 |
 | `raids/toa/pack` | 8 | 1,629 | 0 | 0 | 2026-11-22 |
-| `raids/tob-bloat` | 82 | 18,159 | 4 | 0 | 2026-12-05 |
-| `raids/tob-bloat/pack` | 2 | 52 | 0 | 0 | 2026-12-04 |
-| `raids/tob-bots` | 34 | 12,231 | 0 | 0 | 2026-12-05 |
+| `raids/tob-bloat` | 84 | 18,361 | 4 | 0 | 2026-12-06 |
+| `raids/tob-bloat/pack` | 3 | 123 | 0 | 0 | 2026-12-05 |
+| `raids/tob-bots` | 36 | 12,330 | 1 | 0 | 2026-12-06 |
 | `skills/cooking` | 13 | 1,412 | 0 | 0 | 2026-11-22 |
 | `skills/cooking/pack` | 1 | 6 | 0 | 0 | 2026-11-22 |
 | `skills/crafting` | 29 | 3,373 | 1 | 0 | 2026-11-30 |

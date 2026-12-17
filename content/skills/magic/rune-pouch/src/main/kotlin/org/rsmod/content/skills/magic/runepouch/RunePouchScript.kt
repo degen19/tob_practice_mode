@@ -6,6 +6,8 @@ import dev.openrune.rscm.RSCM
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import dev.openrune.types.aconverted.interf.IfButtonOp
+import org.rsmod.api.player.hook.ObjTakeRoute
+import org.rsmod.api.player.hook.ObjTakeRoutes
 import org.rsmod.api.player.output.objExamine
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.script.onIfModalButton
@@ -18,6 +20,7 @@ import org.rsmod.plugin.scripts.ScriptContext
 
 class RunePouchScript : PluginScript() {
     override fun ScriptContext.startup() {
+        ObjTakeRoutes.add(PouchRoute)
         for (pouch in RunePouch.pouches) {
             onOpHeld1(pouch) { openPouch() }
             onOpHeld4(pouch) { emptyPouch() }
@@ -200,5 +203,21 @@ class RunePouchScript : PluginScript() {
                 IfEvent.Depth1,
                 IfEvent.DragTarget,
             )
+    }
+}
+
+/** Rune-picking behaviour: a rune the pouch already holds goes into it, all of it or none (the setting is on by default). */
+private object PouchRoute : ObjTakeRoute {
+    override fun accepts(player: org.rsmod.game.entity.Player, obj: org.rsmod.game.obj.Obj, objType: dev.openrune.types.ItemServerType): Boolean {
+        if (player.vars["varbit.take_runes_toggle"] != 0) return false
+        val rune = RSCM.getReverseMapping(RSCMType.OBJ, obj.type)
+        if (!RunePouch.isRune(rune)) return false
+        val slots = RunePouch.slotCount(player)
+        val held = (0 until slots).firstOrNull { RunePouch.slot(player, it)?.first == rune } ?: return false
+        return (RunePouch.slot(player, held)?.second ?: 0).toLong() + obj.count <= RunePouch.CAPACITY
+    }
+
+    override fun commit(player: org.rsmod.game.entity.Player, obj: org.rsmod.game.obj.Obj, objType: dev.openrune.types.ItemServerType) {
+        RunePouch.add(player, RSCM.getReverseMapping(RSCMType.OBJ, obj.type), obj.count)
     }
 }

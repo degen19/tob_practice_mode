@@ -1,0 +1,11 @@
+[proc,tob_count](string $s, string $sep)(int)
+if (string_length($s) = 0) {
+    return(0);
+}
+def_int $count = 1;
+def_int $at = string_indexof_string($s, $sep, 0);
+while ($at >= 0) {
+    $count = calc($count + 1);
+    $at = string_indexof_string($s, $sep, calc($at + 1));
+}
+return($count);

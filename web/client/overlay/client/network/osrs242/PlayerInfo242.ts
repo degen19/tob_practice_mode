@@ -12,6 +12,7 @@ import type {
     PlayerUpdateBlock,
     SpotAnimationUpdate,
 } from "../../game/sync/PlayerSyncTypes";
+import { PLAYER_INDEX_OFFSET } from "../../rs/interaction/InteractionIndex";
 import { Buf } from "./Buf";
 import { encodeTspsAppearance } from "./appearance";
 
@@ -41,7 +42,7 @@ const HITMARKS = 0x100000;
 
 const ENTITY_NPC = 1;
 const ENTITY_PLAYER = 2;
-const PLAYER_TARGET_OFFSET = 0x8000;
+const PLAYER_TARGET_OFFSET = PLAYER_INDEX_OFFSET;
 
 const sub = (tile: number) => (tile << 7) + 64;
 

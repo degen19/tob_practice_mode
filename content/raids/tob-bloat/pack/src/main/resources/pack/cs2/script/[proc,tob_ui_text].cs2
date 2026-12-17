@@ -1,0 +1,23 @@
+[proc,tob_ui_text](component $layer, int $id, int $x, int $y, int $w, int $h, string $text, int $colour, int $font, int $align)
+cc_create($layer, ^iftype_text, $id);
+cc_setposition($x, $y, ^setpos_abs_left, ^setpos_abs_top);
+cc_setsize($w, $h, ^setsize_abs, ^setsize_abs);
+if ($font = 2) {
+    cc_settextfont(b12_full);
+} else if ($font = 1) {
+    cc_settextfont(p12_full);
+} else {
+    cc_settextfont(p11_full);
+}
+if ($align = 1) {
+    cc_settextalign(^settextalign_centre, ^settextalign_centre, 0);
+} else if ($align = 2) {
+    cc_settextalign(^settextalign_right, ^settextalign_centre, 0);
+} else if ($align = 3) {
+    cc_settextalign(^settextalign_left, ^settextalign_top, 0);
+} else {
+    cc_settextalign(^settextalign_left, ^settextalign_centre, 0);
+}
+cc_settextshadow(true);
+cc_setcolour($colour);
+cc_settext($text);

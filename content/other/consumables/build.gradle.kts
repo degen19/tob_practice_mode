@@ -9,4 +9,5 @@ dependencies {
     implementation(projects.api.specials)
     testImplementation(projects.api.invStorage)
     testImplementation(projects.api.registry)
+    testImplementation(libs.mockk)
 }

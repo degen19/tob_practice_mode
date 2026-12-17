@@ -989,6 +989,108 @@ internal enum class PotionData(
         category = "tea",
     ),
 
+    // Hunter jars (released) and hunter's mixes: sipped like potions, no attack delay.
+    RUBY_HARVEST(
+        key = "ruby_harvest",
+        displayName = "Ruby harvest",
+        items = listOf("obj.butterfly_jar_ruby"),
+        empty = "obj.butterfly_jar",
+        effect = "dbrow.effect_ruby_harvest",
+        category = HUNTER_JAR,
+    ),
+    SAPPHIRE_GLACIALIS(
+        key = "sapphire_glacialis",
+        displayName = "Sapphire glacialis",
+        items = listOf("obj.butterfly_jar_glacialis"),
+        empty = "obj.butterfly_jar",
+        effect = "dbrow.effect_sapphire_glacialis",
+        category = HUNTER_JAR,
+    ),
+    SNOWY_KNIGHT(
+        key = "snowy_knight",
+        displayName = "Snowy knight",
+        items = listOf("obj.butterfly_jar_snowy"),
+        empty = "obj.butterfly_jar",
+        effect = "dbrow.effect_snowy_knight",
+        category = HUNTER_JAR,
+        heal = 15,
+    ),
+    BLACK_WARLOCK(
+        key = "black_warlock",
+        displayName = "Black warlock",
+        items = listOf("obj.butterfly_jar_warlock"),
+        empty = "obj.butterfly_jar",
+        effect = "dbrow.effect_black_warlock",
+        category = HUNTER_JAR,
+    ),
+    SUNLIGHT_MOTH(
+        key = "sunlight_moth",
+        displayName = "Sunlight moth",
+        items = listOf("obj.butterfly_jar_sunmoth"),
+        empty = "obj.butterfly_jar",
+        effect = "dbrow.effect_sunlight_moth",
+        category = HUNTER_JAR,
+        heal = 8,
+    ),
+    MOONLIGHT_MOTH(
+        key = "moonlight_moth",
+        displayName = "Moonlight moth",
+        items = listOf("obj.butterfly_jar_moonmoth"),
+        empty = "obj.butterfly_jar",
+        effect = "dbrow.effect_moonlight_moth",
+        category = HUNTER_JAR,
+    ),
+    RUBY_HARVEST_MIX(
+        key = "ruby_harvest_mix",
+        displayName = "Ruby harvest mix",
+        items = listOf("obj.hunter_mix_ruby_2dose", "obj.hunter_mix_ruby_1dose"),
+        empty = "obj.butterfly_jar",
+        effect = "dbrow.effect_ruby_harvest",
+        category = HUNTER_MIX,
+    ),
+    SAPPHIRE_GLACIALIS_MIX(
+        key = "sapphire_glacialis_mix",
+        displayName = "Sapphire glacialis mix",
+        items = listOf("obj.hunter_mix_glacialis_2dose", "obj.hunter_mix_glacialis_1dose"),
+        empty = "obj.butterfly_jar",
+        effect = "dbrow.effect_sapphire_glacialis",
+        category = HUNTER_MIX,
+    ),
+    SNOWY_KNIGHT_MIX(
+        key = "snowy_knight_mix",
+        displayName = "Snowy knight mix",
+        items = listOf("obj.hunter_mix_snowy_2dose", "obj.hunter_mix_snowy_1dose"),
+        empty = "obj.butterfly_jar",
+        effect = "dbrow.effect_snowy_knight",
+        category = HUNTER_MIX,
+        heal = 8,
+    ),
+    BLACK_WARLOCK_MIX(
+        key = "black_warlock_mix",
+        displayName = "Black warlock mix",
+        items = listOf("obj.hunter_mix_warlock_2dose", "obj.hunter_mix_warlock_1dose"),
+        empty = "obj.butterfly_jar",
+        effect = "dbrow.effect_black_warlock",
+        category = HUNTER_MIX,
+    ),
+    SUNLIGHT_MOTH_MIX(
+        key = "sunlight_moth_mix",
+        displayName = "Sunlight moth mix",
+        items = listOf("obj.hunter_mix_sunmoth_2dose", "obj.hunter_mix_sunmoth_1dose"),
+        empty = "obj.butterfly_jar",
+        effect = "dbrow.effect_sunlight_moth",
+        category = HUNTER_MIX,
+        heal = 8,
+    ),
+    MOONLIGHT_MOTH_MIX(
+        key = "moonlight_moth_mix",
+        displayName = "Moonlight moth mix",
+        items = listOf("obj.hunter_mix_moonmoth_2dose", "obj.hunter_mix_moonmoth_1dose"),
+        empty = "obj.butterfly_jar",
+        effect = "dbrow.effect_moonlight_moth",
+        category = HUNTER_MIX,
+    ),
+
     // Nightmare Zone potions.
     NZONE_OVERLOAD(
         key = "nzone_overload",
@@ -1573,3 +1675,5 @@ internal enum class PotionData(
 }
 
 private const val FOOD_ATTACK_DELAY: Int = 3
+private const val HUNTER_JAR: String = "hunter_jar"
+private const val HUNTER_MIX: String = "hunter_mix"
