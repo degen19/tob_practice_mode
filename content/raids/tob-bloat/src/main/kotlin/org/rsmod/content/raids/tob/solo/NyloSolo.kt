@@ -912,9 +912,15 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         nyloTile(x, z) && LANES.none { inLane(it, CoordGrid(x, z, 0)) } && pillars.none { p -> p.up && x in p.x..p.x + 2 && z in p.y..p.y + 2 }
 
     /** Another live nylocas walking to a pillar stands on [c]: where it stepped to if it has moved this tick, else where it stands. */
+    /**
+     * Another live nylocas stands on (or steps onto) [c]. A small one on its last tick before it blows (age 51) no longer
+     * holds its tile against another small one: that's when the real ones stack onto a biting nylo (tob-recorder, 20
+     * rooms: smalls stepped on 21 of 27 times, onto a small with time left 44 of 1,637; a big one still waits, 1 of 19).
+     */
     private fun swTaken(c: CoordGrid, n: Nylo): Boolean =
         nylos.any { o ->
             if (o === n || o.aggro || !o.npc.isSlotAssigned || o.npc.hitpoints <= 0 || o.exploding >= 0) return@any false
+            if (!n.big && !o.big && t - o.born >= SMALL_LIFE - 1) return@any false
             ((if (o.tickStartAt == t) heading[o] else null) ?: real(o.npc.coords)) == c
         }
 
