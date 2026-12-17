@@ -27,6 +27,7 @@ import org.rsmod.api.player.stat.basePrayerLvl
 import org.rsmod.api.player.stat.hitpoints
 import org.rsmod.api.player.stat.prayerLvl
 import org.rsmod.api.repo.region.RegionTemplate
+import org.rsmod.api.script.onAiTimer
 import org.rsmod.api.script.onApNpc1
 import org.rsmod.api.script.onCommand
 import org.rsmod.api.script.onEvent
@@ -157,6 +158,7 @@ constructor(
             raids.teleportedOut.clear()
             tickRooms()
         }
+        onAiTimer("npc.verzik_phase3") { (raids.forNpc(npc) as? VerzikSolo)?.afterInput(npc) }
         onEvent<GameLifecycle.LateCycle> {
             for (room in raids.byOwner.values.toList()) runCatching { room.late() }.onFailure { e -> logger.error(e) { "tob room late tick" } }
             SoloBarrier.settle()

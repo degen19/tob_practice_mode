@@ -335,3 +335,37 @@ targets.
 The owner: all rooms must play to everyone in the party, as Verzik had to be fixed for. `SoloRoom.inside()` /
 `player()` / `present()` are the leader only; use `party()` (everyone standing in the arena) and pick targets the way
 the game does. When it's in, say so here: the Admin tests with 2+ players on the PC loop and folds.
+
+## From Verzik (17 Dec): the owner's clip (solo P3) and a sweep
+
+Scripts: `tools/blert/verzik_1217/` (its README). Data: the friend's raid recordings (14 Verzik rooms, `ext.py`) and
+Blert's top 50 rooms at 2-5 (`verzik-top.tgz`).
+
+1. **Crabs didn't turn** (fixed). Recorded (73 crabs, P2 and P3): a crab faces the player it chases the whole way
+   (361 of 410 steps carry its target), drops the target as it stops beside you (1 tick before the pop in 49, 2 in
+   23), and on its detonate tick turns to one fixed heading, 104, wherever it stands (69 of 73). Ours faced nothing:
+   it turned only with its steps. Now it faces its target while it chases, lets go as it locks, and detonates
+   turned to 104 (`NyloLooks.VERZIK_CRAWLER_POP_ANGLE`); the replay's crabs detonate turned the same way.
+2. **Stepping under her (after webs or any time)** (fixed). Blert, P3 outside webs and yellows: when her target
+   steps under her she steps out on the first tick she sees it - 54 of 54 step-outs on that tick, none a tick
+   later; in the other 82 she stays and the player red-clicked or left (`bunder.py`). Ours waited a tick first
+   (the room ticks before that tick's clicks are read, so it waited to see them). Now the room decides at its tick
+   and the step is taken from her AI timer (`npc.verzik_phase3`, every tick), which runs after the tick's clicks and
+   before she moves: a red click on the tick you arrive still holds her, anything else and she steps out at once.
+3. **Checked, already matching:**
+   - Webs: her tiles take the LOC flag on the spin and lose it 30 ticks on (recordings, 13 of 13, `rweb.py`); she
+     attacks 40 after the spin (Blert: 41-43 after the web attack, which is 0-3 ticks of walk + 1); her walk to
+     3165,4309 is the plain step from her south-west tile (222 of 222, `bwalk.py`).
+   - Chasing: her steps toward a target out of reach are the plain step from her south-west tile (634 of 647; the
+     rest the throne's edge or frozen), on her corner she steps along x (17 of 21) (`bmove.py`).
+   - Crabs walk straight through her body in the game too (recorded), as ours do.
+   - Rotation and gaps (`brot.py`): webs on her 10th attack, 7 ticks between attacks (5 enraged), yellows +21.
+4. **The player cutting her corners during webs** (fixed; the owner: the melee stepping from one corner of her to
+   the next goes straight across her corner where the game walks round it). The game puts an invisible blocking loc
+   (26209, `loc.invisible_type8_blocking`) on each of her 49 tiles on the spin and takes them away 30 ticks on (the
+   raid recordings, 13 of 13: 49 obj_spawn and the client's collision flag 256 on each tile). Ours set the same
+   collision server-side only, so the server walked you round her but the client never knew her tiles were solid:
+   a run tick that turns her corner (two steps, one tile diagonal net) goes out as one diagonal step and the client
+   draws it straight through her corner. With the locs down the client draws it round (the duo record's draw
+   positions: runs round her corners pass through the corner tile). Now the 49 locs go down on the spin and come up
+   when she's free; everyone under her as she spins is pushed out (was only the leader).

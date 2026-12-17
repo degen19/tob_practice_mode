@@ -21,6 +21,7 @@ import org.rsmod.content.raids.tob.GreenBallHits
 import org.rsmod.content.raids.tob.stunInPlace
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
+import org.rsmod.game.entity.util.EntityFaceAngle
 import org.rsmod.game.entity.util.PathingEntityCommon
 import org.rsmod.game.hit.Hit
 import org.rsmod.game.hit.HitType
@@ -117,8 +118,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private var yellowAt = -1
     private var webStart = -1
     private var webSpinAt = -1
-    private var webBlockAt: CoordGrid? = null
-    private var underSince = -1
+    private var outStepFor: Player? = null
     private var enragedAt = -1
     private var enraged = false
     private var tornado: Npc? = null
@@ -151,7 +151,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     }
 
     private val webs = ArrayList<Web>()
-    private var webBlock = 0
+    private val webBlockers = ArrayList<LocInfo>()
 
     override fun build() {
         throneTurning = null
@@ -175,7 +175,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         target = null
         throneNpc = null
         webSpinAt = -1
-        underSince = -1
+        outStepFor = null
         enragedAt = -1
         enraged = false
         tornado = null
@@ -1011,6 +1011,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (since == T23_TICKS) {
             verzik?.let { despawn(it) }
             val nv = spawn(P3, CoordGrid(P3_X, P3_Y, 0), hp(P3_HP, entryHp(1600)))
+            nv.aiTimer(1)
             verzik = nv
             phase = 3
             phaseAt = t
@@ -1052,7 +1053,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val p = p3Target() ?: return
         tornadoTick(v, p)
         if (specialUntil >= 0) {
-            underSince = -1
+            outStepFor = null
             specialTick(v, p)
             return
         }
@@ -1229,16 +1230,16 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     /**
      * Her step this tick, which never holds up her attack: toward you when you're out of reach - Blert: from her
-     * south-west tile, not her middle (173 of 190 chase steps; the rest blocked) - and, with you under her, a step
-     * out a random way unless your last click is a red one, on anything (it keeps her still; a walk-here doesn't). Clicks are read after this step, so she waits a tick from seeing you under her: a click on her on the
-     * tick you arrive still counts. Her step never waits on a click that isn't moving you: one that found no way out,
-     * or was dropped, lets her step out on her next tick.
+     * south-west tile, not her middle (173 of 190 chase steps; the rest blocked) - and, with you under her, a step out
+     * a random way on the first tick she sees you there (Blert: 54 of 54 steps out came on that tick, none a tick
+     * later) unless your last click is a red one, on anything (it keeps her still; a walk-here doesn't). The step out
+     * is taken in [afterInput], once this tick's clicks are in, so a red click on the tick you arrive still holds her.
      */
     private fun move(v: Npc, p: Player): Int {
         val here = real(p.coords)
         val vr = real(v.coords)
         val dist = boxDist(here.x, here.z, vr.x, vr.z, vr.x + v.size - 1, vr.z + v.size - 1)
-        if (dist != 0) underSince = -1 else if (underSince < 0) underSince = t
+        outStepFor = null
         val corner = dist == 1 && here.x !in vr.x until vr.x + v.size && here.z !in vr.z until vr.z + v.size
         if (v.vars["varn.freeze_end_clock"] > d.mapClock.cycle) return if (corner) 2 else dist
         if (dist > 1) stepToward(v, here.x, here.z)
@@ -1249,10 +1250,19 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             val dz = sign(here.z - vr.z)
             return if (stepToward(v, vr.x + dx, vr.z) || stepToward(v, vr.x, vr.z + dz)) 1 else 2
         }
-        if (dist == 0 && t > underSince && !redClicking(p)) {
-            for ((x, z) in OUT_STEPS.shuffled()) if (stepToward(v, vr.x + x, vr.z + z)) break
-        }
+        if (dist == 0 && !redClicking(p)) outStepFor = p
         return dist
+    }
+
+    /** Runs after this tick's clicks are read, before she moves: her step out from under [outStepFor]. */
+    fun afterInput(v: Npc) {
+        val p = outStepFor ?: return
+        outStepFor = null
+        if (v !== verzik || specialUntil >= 0 || redClicking(p) || v.routeDestination.isNotEmpty()) return
+        val vr = real(v.coords)
+        val here = real(p.coords)
+        if (boxDist(here.x, here.z, vr.x, vr.z, vr.x + v.size - 1, vr.z + v.size - 1) != 0) return
+        for ((x, z) in OUT_STEPS.shuffled()) if (stepToward(v, vr.x + x, vr.z + z)) break
     }
 
     /**
@@ -1292,13 +1302,16 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         specialUntil = t + WEB_LAST
         v.routeDestination.clear()
         v.anim("seq.verzik_phase3_attack_webspin")
-        webBlock = v.size
-        webBlockAt = vr
-        // as a wall, not BLOCK_PLAYERS: routes are found without that flag, so a click past her would run you into her
-        // and stop you; as a wall you're pathed round her like an object (the main game)
-        blockPlayers(vr, v.size, true, WEB_SPIN_BLOCK)
-        val here = real(p.coords)
-        if (boxDist(here.x, here.z, vr.x, vr.z, vr.x + v.size - 1, vr.z + v.size - 1) == 0) pushOut(v, p)
+        // an invisible blocking loc on each of her tiles, as the game puts down (the raid recordings: 49 of loc 26209 on
+        // the spin, gone 30 ticks on, 13 of 13): the client then knows her tiles are solid and draws a run round her
+        // corner as two steps, where server-side collision alone left it a straight diagonal through her
+        for (x in 0 until v.size) for (z in 0 until v.size) {
+            webBlockers += loc(WEB_SPIN_BLOCKER, CoordGrid(vr.x + x, vr.z + z, 0), shape = LocShape.CentrepieceStraight)
+        }
+        for (q in party()) {
+            val here = real(q.coords)
+            if (boxDist(here.x, here.z, vr.x, vr.z, vr.x + v.size - 1, vr.z + v.size - 1) == 0) pushOut(v, q)
+        }
     }
 
     /** Puts [p] on the nearest open tile just outside [v]. */
@@ -1331,9 +1344,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     /** While she spins webs in the middle no one can stand under her. */
     private fun unblockWebs() {
-        webBlockAt?.let { if (webBlock > 0) blockPlayers(it, webBlock, false, WEB_SPIN_BLOCK) }
-        webBlock = 0
-        webBlockAt = null
+        for (l in webBlockers) delLoc(l)
+        webBlockers.clear()
     }
 
     override fun onCleanup() {
@@ -1551,8 +1563,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      * The chasing crabs, as the owner's crab sim has them (frame for frame): they stand for 3 ticks, then step a tile a
      * tick (diagonally when that doesn't put them on your tile) toward the tile you stood on last tick, waiting beside
      * you rather than stepping on. From 5 ticks old, the tick one is right beside you (not diagonally) it locks and never
-     * moves again. It turns to you for a tick and goes off 2 ticks after locking - its own detonate animation, no extra
-     * spotanim (the raid recordings) - and the blast hurts you by where you stand once that tick has moved you. Gone 3
+     * moves again. It faces whoever it chases while it walks, lets go of them as it locks, and goes off 2 ticks after
+     * locking - its own detonate animation, turned to one fixed heading, no extra spotanim (the raid recordings, 73
+     * crabs) - and the blast hurts you by where you stand once that tick has moved you. Gone 3
      * ticks after.
      */
     private fun crawlersTick() {
@@ -1577,6 +1590,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
                 if (age >= CRAWLER_FIRST_STEP) c.target = here0.randomOrNull()
             }
             val p = c.target
+            if (c.lockAt < 0 && p != null && (!n.faceEntity.isPlayer || n.faceEntity.playerSlot != p.slotId)) n.facePlayer(p)
             if (c.lockAt < 0) {
                 val pc = p?.let { real(it.coords) }
                 if (pc != null && age >= CRAWLER_FIRST_STEP && !besideCrab(here, pc) && n.vars["varn.freeze_end_clock"] <= d.mapClock.cycle) {
@@ -1590,11 +1604,13 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
                 val other = here0.any { it !== p && popsFromSouthWest(here, real(it.coords)) }
                 if ((age >= CRAWLER_LOCK_AGE && ((pc != null && besideCrab(here, pc)) || other)) || age >= CRAWLER_LIFE) {
                     c.lockAt = t
+                    n.resetFaceEntity()
                     logger.info { "verzik crab t$t lock at $here (age $age, born t${c.born}), player $pc" }
                 }
             }
             if (c.lockAt >= 0 && t - c.lockAt == CRAWLER_POP) {
                 n.anim(NyloLooks.detonateSeq(c.style))
+                n.pendingFaceAngle = EntityFaceAngle(NyloLooks.VERZIK_CRAWLER_POP_ANGLE)
                 val at = here
                 logger.info { "verzik crab t$t pop at $here, player ${p?.let { real(it.coords) }}" }
                 // the blast is rolled where everyone stands on the pop tick and shows the tick after (the owner; the raid recordings
@@ -1801,7 +1817,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val RED = "npc.tob_verzik_phase2_bloodnylocas"
         const val WEB = "npc.verzik_web_npc"
         const val WEB_LOOK = "loc.verzik_webspin_loc"
-        const val WEB_SPIN_BLOCK = org.rsmod.routefinder.flag.CollisionFlag.LOC
+        const val WEB_SPIN_BLOCKER = "loc.invisible_type8_blocking"
         const val TORNADO = "npc.tob_verzik_creeper"
         const val THRONE = "loc.tob_dungeon_verzik_throne_empty"
 
