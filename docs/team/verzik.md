@@ -392,3 +392,5 @@ Blert's top 50 rooms at 2-5 (`verzik-top.tgz`).
      melee of 38 such attacks, the recordings 12 of 34 (the rest her ranged or magic); never on her first attack of
      the phase (Blert 200, the recordings 14). Her first attack after webs had the target beside her only twice
      (both ranged/magic) - too few to say.
+   - She stands where she came in until her first P3 attack, wherever her target is: Blert's top rooms, still on all
+     927 ticks before it (12 with her target out of reach); the replay of the recording 13 Nov 05:49 had ours chase.

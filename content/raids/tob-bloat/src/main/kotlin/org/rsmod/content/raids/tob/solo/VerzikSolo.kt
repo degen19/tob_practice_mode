@@ -1246,6 +1246,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         outStepFor = null
         val corner = dist == 1 && here.x !in vr.x until vr.x + v.size && here.z !in vr.z until vr.z + v.size
         if (v.vars["varn.freeze_end_clock"] > d.mapClock.cycle) return if (corner) 2 else dist
+        // she stands where she came in until her first attack, wherever her target is (Blert: still on 927 of 927 such
+        // ticks, 12 with her target out of reach)
+        if (attacks == 0) return if (corner) 2 else dist
         if (dist > 1) stepToward(v, here.x, here.z)
         if (corner) {
             // on her corner: she steps to have you beside her, east or west first (the owner; recorded twice) - and
