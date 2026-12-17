@@ -1073,8 +1073,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             if (which != 0) return
         }
         v.facePlayer(p)
-        // her first attack of the phase is never her melee, beside her or not
-        if (dist == 1 && attacks > 1) {
+        // her first attack of the phase is never her melee, beside her or not; beside her it's her melee about half the
+        // time (Blert 20 of 38, the recordings 12 of 34)
+        if (dist == 1 && attacks > 1 && chance(P3_MELEE_CHANCE)) {
             v.anim("seq.verzik_phase3_attack_melee")
             recordAttack(v, 19)
             // everyone beside or under her as she swings (the owner); it shows 2 ticks on (the raid recordings: 11 of 11)
@@ -2013,6 +2014,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val HEAL_SOUND_RADIUS = 7
         const val HEAL_SOUND_DELAY = 10
         const val P3_MELEE_HITS = 2
+        const val P3_MELEE_CHANCE = 0.5
         const val GREEN_BALL_LEAVES = 62
         const val GREEN_BALL_FLIGHT = 180
         const val GREEN_PASS_HIT = 7

@@ -388,3 +388,7 @@ Blert's top 50 rooms at 2-5 (`verzik-top.tgz`).
    - Webs: her last volley is 30 ticks after the spin, not 29 (the recordings: 27 volleys a web phase; we threw 26).
    - A web holds you until it vanishes, 14 ticks after it lands, however long ago it caught you (the recordings: 3 of
      3 snaps on the web's 14th tick; one hold 13 ticks long). It used to let go 6 ticks after catching you.
+   - Beside her (not on her corner), her attack is her melee about half the time, not always: Blert's top rooms 20
+     melee of 38 such attacks, the recordings 12 of 34 (the rest her ranged or magic); never on her first attack of
+     the phase (Blert 200, the recordings 14). Her first attack after webs had the target beside her only twice
+     (both ranged/magic) - too few to say.
