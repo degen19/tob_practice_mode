@@ -369,3 +369,22 @@ Blert's top 50 rooms at 2-5 (`verzik-top.tgz`).
    draws it straight through her corner. With the locs down the client draws it round (the duo record's draw
    positions: runs round her corners pass through the corner tile). Now the 49 locs go down on the spin and come up
    when she's free; everyone under her as she spins is pushed out (was only the leader).
+5. **Replays (the owner, 16:26: "check for any inconsistencies using replays, same rolls/actions").** Done so far
+   offline (`rep.py`): our P3 rules run on each recorded room's player tiles, targets and attack choices (14 rooms,
+   P3 outside webs and yellows):
+   - her attack gaps: 7 (magic 101, ranged 108, melee 10), 5 enraged, 12 after the green ball (6), 21 after yellows
+     (6), the first attack after webs exactly spin+40 (11 of 11) - all as ours;
+   - her steps: beside her target she stays (1,680 of 1,699), chasing she takes our step (122 of 162), on her corner
+     our x-first step (6 of 6), under her: out when there's no red click (25 of 28), still with one (205 of 205). The
+     disagreements are all ticks where her target isn't known (the recordings show it only on her attack ticks: a
+     switch between attacks, a dead player's tile outside the room) - none points at a rule.
+   Still to do: the server-side replay as the Nylo one (`tools/nylo-sim/replay`): the recorded players puppeted on a
+   test server (TOB_VERZIK_REPLAY), her rolls forced from the recording (attack style, targets, web and yellow
+   tiles, crab styles and targets), logged and diffed tick by tick (her tile, facing, anims, projectiles, crabs,
+   webs, player steps the server allowed, hitpoints).
+6. **From the server-side replay of the recorded rooms** (fixed):
+   - She never steps out from under you on a tick she attacks (Blert: still on 1,704 of 1,724 such ticks; the
+     recordings' tank walks under with no red click and she stays). The first-sight step-out (item 2) had let her.
+   - Webs: her last volley is 30 ticks after the spin, not 29 (the recordings: 27 volleys a web phase; we threw 26).
+   - A web holds you until it vanishes, 14 ticks after it lands, however long ago it caught you (the recordings: 3 of
+     3 snaps on the web's 14th tick; one hold 13 ticks long). It used to let go 6 ticks after catching you.

@@ -144,7 +144,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     /** A web: the NPC you're held by (it has no model of its own) and the web you see on its tile. */
     private inner class Web(val npc: Npc, val born: Int, val look: LocInfo) {
-        /** When it first caught someone (-1: no one yet); it snaps on everyone it holds [WEB_SNAP] ticks on. */
+        /** When it first caught someone (-1: no one yet). */
         var heldAt = -1
         val holders = LinkedHashSet<Player>()
         val holding: Boolean get() = heldAt >= 0
@@ -1061,6 +1061,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (t < nextAttack) return
         nextAttack = t + if (enraged) P3_EVERY_ENRAGED else P3_EVERY
         attacks++
+        // she never steps out from under you on a tick she attacks (Blert: 1,704 of 1,724; the recordings' tank walks
+        // under with no red click and she stays)
+        outStepFor = null
         if (attacks % 5 == 0) {
             // the nylocas come with an ordinary attack; webs, yellows and the green ball take its place (Blert; the
             // raid recordings: her ranged cast is the green ball's own, and her next attack is 12 ticks on, 6 of 7)
@@ -1293,7 +1296,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      * Webs: she walks to the middle first (Blert: always to 3165,4309, 0-4 steps from the attack tick; no player hits
      * her on the way) and can't be attacked until she's there. Then she spins and her tiles block players: whoever is
      * under her is pushed out, no one beside her. She spins the tick after she gets there (the recordings: 19 of 20),
-     * throws from 4 ticks in to 29, moves again 30 ticks in and attacks 40 ticks in (16 of 22 whole web phases).
+     * throws from 4 ticks in to 30 (the recordings: 27 volleys), moves again 30 ticks in and attacks 40 ticks in (16 of 22 whole web phases).
      */
     private fun spinWhenThere(v: Npc, p: Player) {
         val vr = real(v.coords)
@@ -1401,9 +1404,10 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             val w = it.next()
             val n = w.npc
             val gone = !n.isSlotAssigned || n.hitpoints <= 0
-            // the web you see goes at 14 ticks, its NPC at 16 (the raid recordings: 940 of 1,581 webs; 1,134 of 1,584)
+            // the web you see goes at 14 ticks, its NPC at 16 (the raid recordings: 940 of 1,581 webs; 1,134 of 1,584), and
+            // whoever it holds is let go as it goes, however long ago it caught them (the recordings: 3 of 3 snaps)
             if (t - w.born == WEB_LOOK_LIFE) delLoc(w.look)
-            if (gone || t - w.born >= WEB_LIFE || (w.holding && t - w.heldAt >= WEB_SNAP)) {
+            if (gone || t - w.born >= WEB_LOOK_LIFE) {
                 for (held in w.holders) {
                     held.frozen = false
                     if (!gone && held.isSlotAssigned && contains(held.coords)) {
@@ -1413,6 +1417,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
                         held.mes("The webs grate against your skin as they snap against your ankles.")
                     }
                 }
+                w.holders.clear()
+            }
+            if (gone || t - w.born >= WEB_LIFE) {
                 if (n.isSlotAssigned) despawn(n)
                 delLoc(w.look)
                 it.remove()
@@ -2035,7 +2042,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         /** She's free to move again 30 ticks after the spin (the raid recordings) and attacks 10 after that. */
         const val WEB_LAST = 30
         const val WEB_FIRST_VOLLEY = 4
-        const val WEB_LAST_VOLLEY = 29
+        const val WEB_LAST_VOLLEY = 30
         private val WEB_TURNS = listOf(3, 5, 8, 10, 13, 15, 18, 20, 23, 25, 28)
         const val WEB_TURN_REACH = 8
 
@@ -2052,7 +2059,6 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val WEB_HP = 10
         const val WEB_LIFE = 16
         const val WEB_LOOK_LIFE = 14
-        const val WEB_SNAP = 6
         const val WEB_SNAP_MIN = 40
         const val WEB_SNAP_MAX = 60
 
