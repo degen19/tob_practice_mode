@@ -144,6 +144,10 @@ constructor(
         npc.defaultMoveSpeed = MoveSpeed.Walk
         (if (imp) kind.style.impSpawnAnim else kind.spawnAnim)?.let { npc.anim(it) }
         val now = clock.cycle
+        if (imp) {
+            npc.spotanim(kind.style.impSpawnSpot)
+            for (synth in kind.style.impSpawnSounds) lateSounds += LateSound(now + 1, npc, synth)
+        }
         val thrall = Live(owner, npc, kind, now + max(1, owner.magicLvl), imp)
         thrall.nextAttack = now + FIRST_ATTACK
         live[owner] = thrall
@@ -302,21 +306,38 @@ constructor(
         if (expired) thrall.owner.mes("Your thrall returns to the grave.")
     }
 
-    internal enum class Style(val impAttackAnim: String, val impSpawnAnim: String, val impSounds: List<String>) {
+    /**
+     * An imp rises with its spawn spotanim on it and its spawn sounds the tick after (tob-recorder: 70 magic imps, the
+     * spotanim on all and both sounds on 62; 5 melee, the spotanim and the one sound on all; no ranged imp was seen
+     * rising, so its sounds are left out). No imp was seen or heard leaving (65 of 65 go without an animation or sound).
+     */
+    internal enum class Style(
+        val impAttackAnim: String,
+        val impSpawnAnim: String,
+        val impSounds: List<String>,
+        val impSpawnSpot: String,
+        val impSpawnSounds: List<String>,
+    ) {
         Melee(
             "seq.leagues_6_thrall_imp_melee_attack",
             "seq.leagues_6_thrall_imp_melee_spawn",
             listOf("synth.l6_imp_melee_attack_axe_impact_01", "synth.l6_imp_melee_attack_axe_whoosh_01", "synth.l6_imp_melee_attack_jump_01"),
+            "spotanim.leagues_6_thrall_imp_melee_spawn_vfx_spotanim",
+            listOf("synth.l6_imp_melee_fire_rock_fall_impact_03"),
         ),
         Ranged(
             "seq.leagues_6_thrall_imp_ranged_attack",
             "seq.leagues_6_thrall_imp_ranged_spawn",
             listOf("synth.l6_imp_ranged_attack_arrow_throw_01", "synth.l6_imp_ranged_attack_jump_01"),
+            "spotanim.leagues_6_thrall_imp_ranged_spawn_vfx_spotanim",
+            emptyList(),
         ),
         Magic(
             "seq.leagues_6_thrall_imp_magic_attack_02",
             "seq.leagues_6_thrall_imp_magic_spawn",
             listOf("synth.l6_imp_magic_attack_jump_01", "synth.l6_imp_magic_attack_projectile_01"),
+            "spotanim.leagues_6_thrall_imp_magic_spawn_vfx_spotanim",
+            listOf("synth.l6_imp_mage_spawn_01", "synth.l6_imp_mage_fly_down_spawn_01"),
         ),
     }
 
