@@ -79,6 +79,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         throwCooldown = 0
         dead = -1
         killedOn = -1
+        emptiedOn = -1
         healed = 0
         bled = 0
         crabs.clear()
@@ -111,6 +112,10 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val replayed = replay?.let { replayed(npc, hit, it) }
         if (npc !== maiden) return replayed
         if (dead >= 0) return 0
+        if (emptiedOn >= 0 || killedOn >= 0) {
+            if (emptiedOn == t && killedOn < 0) killed()
+            return 0
+        }
         val damage = replayed ?: hit.damage
         if (freezeArmed && phase < PROC_PCT.size && attacker(hit) != null) {
             freezeArmed = false
@@ -125,13 +130,15 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         // the crabs come on the tick the hit that takes her past 70 / 50 / 30% lands (Blert: same tick, and she
         // takes the whole hit)
         phases(maiden.hitpoints - damage)
-        if (maiden.hitpoints - damage <= 1) killed()
+        if (maiden.hitpoints - damage <= 1) emptiedOn = t
         return replayed
     }
 
     /**
-     * The hit that kills her, on its tick (raid recordings, 23 of 25): she turns into her dying form and the crabs still
-     * up melt; her death animation is the next tick ([die]).
+     * Her end starts on the tick the killing hit lands when she's overkilled (another hit lands on her emptied bar that
+     * tick, showing 0), else the tick after (tob-recorder: a 0 after the kill, death animation the next tick 132 of 133
+     * rooms; none, two ticks on 33 of 34): she turns into her dying form and the crabs still up melt; her death animation
+     * is the tick after that ([die]).
      */
     private fun killed() {
         if (killedOn >= 0) return
@@ -145,6 +152,9 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     }
 
     private var killedOn = -1
+
+    /** The tick the hit that emptied her bar landed on (-1 until then). */
+    private var emptiedOn = -1
 
     /** A sim hit to play back (`TOB_MAIDEN_REPLAY`, a run with no blood throws, as the sim has none): its landing tick, whose, on what, and its hitsplats in order. */
     private class SimHit(val t: Int, val who: String, val on: String, val kind: String, val splats: ArrayDeque<Int>)
@@ -184,8 +194,12 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             dying()
             return
         }
-        if (maiden.hitpoints <= 1 || killedOn >= 0) {
+        if (killedOn >= 0) {
             die()
+            return
+        }
+        if (emptiedOn >= 0 || maiden.hitpoints <= 1) {
+            killed()
             return
         }
         val party = party()

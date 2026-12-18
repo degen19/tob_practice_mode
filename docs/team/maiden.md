@@ -100,3 +100,48 @@ practice keeping everyone's hitpoints.
 The owner: all rooms must play to everyone in the party, as Verzik had to be fixed for. `SoloRoom.inside()` /
 `player()` / `present()` are the leader only; use `party()` (everyone standing in the arena) and pick targets the way
 the game does. When it's in, say so here: the Admin tests with 2+ players on the PC loop and folds.
+
+## From replay (17 Dec): the raid recordings replayed through the room
+
+Script: `tools/room-replay/rooms_run.sh Maiden <recordings>` (or `maiden_run.sh`): every raid recording's Maiden room
+(the friend's, `.runelite/tob-recorder`, 28 rooms whose start was recorded: 21 fours, 2 trios, 1 duo, 5 solos) replayed
+on a test server in one boot, one bot team per room standing where the players stood each tick, with her health bar,
+crab sets and spots, blood throws and their extra splats, blood spawn rises and walks, crab kills and freezes forced
+from the recording; `maiden_compare.py` then diffs the room tick by tick.
+1. **Her auto's hit tick** (fixed). Every recorded shadow ends 109 + 10 cycles a tile from her middle, and the hit
+   shows on the tick it arrives, rounded down (202 of 210 hits). Ours was 4 + (tiles from her edge - 1) / 3, a tick
+   early at 5 and 11-12 tiles from her middle (replay: 25 + 3 hits a tick early). Now it's the arrival tick.
+2. **Her death** (fixed). Recorded (23 of 25 rooms; the other two all a tick later): the killing hit's tick she turns
+   into her dying form (`npc.tob_maiden_dying_a`) and every crab still up plays its melt; her death animation the next
+   tick; the crabs gone a tick after that, as her blood spawns play their death (gone 3 ticks on); her second form and
+   animation 3 ticks after the first; she's gone and the wave's complete message comes 7 ticks after the first
+   (duration = kill tick + 8, 25 of 25 chat lines). Ours: no dying form, crabs and spawns gone at once, second animation
+   at +5, gone at +9 and complete at +8 (a tick long on the room time). Replay after: 20 of 22 deaths on every tick (the
+   two a tick late in the recording).
+   18 Dec sweep, 167 rooms: the above is the overkilled case (another hit lands on her emptied bar on the killing
+   tick and shows 0: dying form that tick, death animation +1, second +4, gone +8; 132 of 133). Not overkilled,
+   all of it comes a tick later (form +1, animation +2, second +5, gone +9; 33 of 34; a hit landing on that extra
+   tick shows 0). `MaidenSolo.land` / `step` (`emptiedOn`). Replays force the recorded death tick, so this rests on
+   the counts (`md_death2.py`, `md_death4.py` in the sweep notes).
+3. **Crabs first seen a tile out** (fixed). In 4 of 28 rooms every crab of a set is first seen a tile further out than
+   its spot (+1 x, and +1 / -1 z north / south), on the spot a tick later and a tick behind all the way in (64 of 64
+   such crabs have a lower npc index than her; none of 656 with a higher one: the game spawns them out there and an
+   npc after her in its list takes its first step on the spawn tick). Ours always came in on the spot. Now a crab whose
+   slot is below hers starts a tile out. Replay: crab tiles 16,194 / 17,433 crab-ticks before, 17,713 / 17,713 after
+   (with the crabs' kills and freeze holds forced; every step they take is the plain diagonal-first step at her
+   south-west tile, 6,864 of 6,864 offline).
+4. **Her blood aims at everyone** (checked, no change). The replay's open question was why she seemed to aim at only
+   82% of players (most of the misses directly north, south or west of her). It's the recordings, not her: in the 10
+   rooms whose recording has the blood projectiles in it, every player in the arena on the tick before a throw got
+   an aimed splat on their tile, 128 of 128 (50 of 50 north, south or west of her). The 27 rooms recorded without the
+   projectiles have only the splat graphics, and there none shows on a tile west of her east edge (0 of 53) while
+   east of it 159 of 167 do. Ours aims at every player, as she does. Script: `maiden_facts.py` over the recordings,
+   throws (anim 8091) against the players' tiles on the tick before, split by whether the room has blood projectiles.
+5. **Her auto's hit a tick early** (fixed, corrects item 1). The replay's `roomreplay hurt` lines and our own room
+   recordings (`.data/recordings`) read the players' hitpoints at the start of the next tick, before that tick's hits
+   land, so every hit showed a tick after it landed: a hit queued in a room's turn lands in that tick's player turn,
+   and a room action held `later(n)` runs n - 1 ticks on. Item 1 was checked on those stamps, so her auto (`later(lands)`
+   then a hit) really landed a tick before her shadow arrives. Both stamps are now taken at the tick's end (`266f7ce7`;
+   the replay crew's in the harness), and the hit is held to the arrival tick (`later(lands + 1)`; the bots' `autos`
+   cycle is the landing tick). Replay, 28 rooms, the players' damage ticks against the recordings' 570: on the same tick
+   105 and a tick early 373 before, 416 and 62 after; her 513 attacks still on the real tick and target.
