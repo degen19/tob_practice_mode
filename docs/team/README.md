@@ -232,5 +232,7 @@ sbs ... they MES and left click swap-to-SpecificBook"; `sbs_cast.py`, 371 record
   tick after the attack animation, the magic bolt's flight a tick later). tob-recorder: 1,769 magic, 258 ranged and
   352 melee imp attacks; an imp's projectile has the ghost's/skeleton's delay and flight (1,663 of 1,663 on the
   animation's tick). They are thralls to Bloat (no speed flip). The toggle is `varbit.tob_practice_imp_thralls`
-  (bit 6 of `varp.tob_practice`): rebuild the cache. Not done: the imps' spawn/despawn sounds and despawn animation.
+  (bit 6 of `varp.tob_practice`): rebuild the cache. An imp rises with its spawn spotanim (3727 magic, 3735 melee, 3731 ranged) and its spawn sounds the tick
+  after (magic 11373 + 11372 on 62 of 70, melee 11387 on 5 of 5, radius 5; no ranged imp was recorded rising, so it has
+  none). None of the 65 imps recorded leaving a room showed a despawn animation or sound, so ours leave quietly too.
 
