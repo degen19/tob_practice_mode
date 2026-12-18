@@ -400,3 +400,69 @@ Blert's top 50 rooms at 2-5 (`verzik-top.tgz`).
 7. **Tornadoes stuck behind her during webs** (the owner, 17 Dec, fixed). The game's tornadoes walk straight over her
    tiles while she spins (the raid recordings: 289 tornado ticks on her 7x7 during webs, 9 rooms). Ours walked with
    normal collision, so the 49 web blockers on her tiles (item 4) held them behind her. Tornadoes now ignore collision.
+
+### Her death in her webs, and the first volley after a walk (replay, 17 Dec)
+
+From the raid recordings (`tools/verzik-replay`, branch `replay/xarpus-sote`):
+- Dying in her webs she still throws that tick's volley (3 of 3), the webs already down stay till their own time and all go
+  8 ticks after her death (6 of 6 rooms with webs up), and her blocking locs come up 30 ticks after the spin as usual
+  (3 of 3). Ours cleared all three on the death tick.
+- Walked to the middle first, she spins the tick after she gets there and throws from 3 ticks after the spin (2 of 2);
+  already there, 4 (12 of 12). The last volley is 30 after the spin either way (28 volleys after a walk, 27 otherwise).
+- Replay after both: webs thrown on the real ticks in every room with whole web phases (04-16 72/72, 06-18 69/69, 12-15
+  84/84; the rest 81/81 as before).
+
+### P3 step out on her attack tick (replay, 18 Dec, replay/xsv-fixes3)
+
+- She steps out from under her target on her attack tick too; only her target attacking her (interacting with her on
+  that tick) keeps her still. The raid recordings (31 rooms), her target newly under her: on her attack tick, not on
+  her 16 stepped out of 17, on her 0 of 265; on other ticks, not on her 25 of 26, on her 0 of 23. Ours never stepped
+  out on an attack tick (Blert's 1,704 of 1,724 were players attacking her as they walked in).
+- Replay, her tile on the recorded tile: 12-05 09:33 86 -> 158 of 183, 11:47 116 -> 133 of 191, 11:18 110 -> 118 of
+  186. Check: /home/claude/work/xsv3/vzout.py (recordings), tools/verzik-replay/run.sh (replay).
+
+### P3 her step on the web phase's last tick (replay, 18 Dec)
+
+- On the web phase's last tick (30 after the spin) she takes her target back and steps that same tick when they're
+  out of reach or on her corner: the raid recordings 4 of 4 (2 far, 2 corner), none of 22 with the target beside her,
+  and a target under her is stepped out from a tick later (1 of 1). Ours stood still that tick, a tile behind from
+  there (12-05 11:18: her tile 118 -> 155 of 186 in the replay).
+
+### P3 web spin when she's already in the middle (replay, 18 Dec)
+
+- Already standing in the middle as she starts her webs, she spins the tick after the web attack, not on it, and
+  throws from 4 ticks after the spin as before (walked there: still 3). Recorded 12-14 10:10 spin 6153 and 12:29
+  19943; ours spun a tick early (6152, 19942). Replay after: both on the real tick, webs 81 of 81 (was 78) and 57 of
+  57; spins on the real tick in all 8 rooms replayed.
+
+### Crab life, and the replay's puppets (replay, 18 Dec)
+
+- A P3 crab that never gets beside its target (ice-frozen) detonates 26 ticks after it came (the raid recordings: 2 of 2,
+  12-05 09:33 and 11:18; every other detonate of 44 rooms' crabs came 7-18 ticks in, beside someone). Ours locked at 25
+  and popped at 27. Now 24 and 26.
+- The 12-05 drift was the harness's: puppets of ranged/mage players were routed in to melee by their Attack click,
+  webs broken by teammates held our puppets to their full 14 ticks, and crabs frozen or killed by the players' ice
+  spells walked on. replay/xarpus-sote now keeps a ranged attacker on their recorded tile, breaks a web on the tick the
+  recording's died, and freezes (spotanims 361/363/367/369) and kills crabs as recorded. Replay after: players' tiles
+  09:33 735 of 739, 11:18 721-740 of 744, 11:47 746-756 of 768; crab tiles all match (6 crabs), detonates on the real
+  tick 4 of 4 (2 kills forced). Her tile still 156-167 of 183-191, and varies run to run: some step choice of hers isn't
+  forced from the recording yet.
+
+## Sweep 18 Dec: P1/P2 from the raid recordings (19 Normal rooms)
+
+- P2 among the reds: an attack that isn't blood is the next of her volleys, and every fifth volley is still the
+  lightning, counted on from before the reds (bloods, bounces and crab throws don't count). tob-recorder: 14 of 14
+  lightnings thrown among the reds were a fifth volley, and no fifth volley was an urn (101 lightnings in all, every one
+  a fifth). Ours rolled urn or lightning 50/50 there. Blood is 195 of 247 attacks among the reds (ours 75%, kept).
+- Checked and left as they are: her first P2 attack 3 ticks after the form (19 of 19), every 4; the crab throw's first
+  chance on her first attack (first throw on attack 1-4 in 17 of 19 rooms, 1 in 3), then no sooner than 21 attacks on
+  (12 of 12 gaps 21-28), never among the reds; the purple lands 6 ticks after its projectile (30 of 30); reds' cycle 44
+  ticks with seven attacks from 12 to 36; P1 clap every 14 (93 of 93); her climb-down form 13 ticks (19 of 19), the
+  P2-to-P3 form 4 (19 of 19).
+- P2 bounce (the owner, 18 Dec; his sim): if the whole team stands beside her as her attack comes she always bounces
+  one of them; if only part of it does, half the time; the one bounced is picked evenly from those beside her. Ours
+  bounced only when her random pick happened to be beside her. Who counts as beside her is taken as the tick begins
+  (she acts before the players): tob-recorder, 20 of 20 bounces had someone beside her at the end of the tick before,
+  and none of 600+ attacks with someone beside her only on the attack tick itself. Recorded: whole team beside her 1
+  of 1 bounced; part of it 19 of 34.
+
