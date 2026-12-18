@@ -15,8 +15,8 @@ import org.rsmod.plugin.scripts.ScriptContext
 
 /**
  * Phoenix necklace: a hit that leaves you alive below 20% of your Hitpoints heals you 30% of them and
- * destroys the necklace. The hits still queued on you are cleared with it (verzikSim's rule, as in
- * every room: one proc clears the lot - why stalls bunch the flies up for one necklace).
+ * destroys the necklace. The hits still queued on you are cleared with it, a stall's held ones and those in flight
+ * (the owner; Bloat's raid recordings: a swarm sent on a proc's tick lands nothing, 44 of 44).
  */
 class PhoenixNecklace : PluginScript() {
     override fun ScriptContext.startup() {

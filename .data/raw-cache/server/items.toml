@@ -23435,6 +23435,29 @@ weaponCategory="Axe"
 
 
 [[item]]
+id = "obj.soulreaper_axe_orn"
+inherit = "obj.soulreaper_axe_orn"
+weaponCategory="Axe"
+[item.params]
+"param.bas_walk_l"="seq.ancient_axe_walk"
+"param.bas_walk_r"="seq.ancient_axe_walk"
+"param.equipment_sound"=2232
+"param.attackrate"=5
+"param.attack_anim_stance1"="seq.ancient_axe_crush"
+"param.attack_sound_stance1"=1321
+"param.attack_anim_stance2"="seq.ancient_axe_crush"
+"param.attack_sound_stance2"=1321
+"param.attack_anim_stance3"="seq.ancient_axe_slash"
+"param.attack_sound_stance3"=1316
+"param.attack_anim_stance4"="seq.ancient_axe_crush"
+"param.attack_sound_stance4"=1321
+"param.bas_readyanim"="seq.ancient_axe_idle"
+"param.defend_anim"="seq.human_unarmedblock"
+"param.bas_walk_f"="seq.ancient_axe_walk"
+"param.bas_walk_b"="seq.ancient_axe_walk"
+
+
+[[item]]
 id = "obj.toxic_blowpipe_loaded_ornament"
 inherit = "obj.toxic_blowpipe_loaded_ornament"
 weaponCategory="Thrown"

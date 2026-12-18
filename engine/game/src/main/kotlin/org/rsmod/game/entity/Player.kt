@@ -112,6 +112,9 @@ public class Player(
     /** A stall's lock on queued scripts (hits included), from the tick it's cast: they wait until this cycle. */
     public var queuesHeldUntil: Int = -1
 
+    /** The cycle a stall lets go; on the cycle before it gear can already be worn (Humidify, Spellbook Swap). */
+    public var stallEndsAt: Int = -1
+
     /** This cycle's client input waits for the delay ending this cycle: read after the delayed script resumes. */
     public var inputHeld: Boolean = false
     public val queueList: PlayerQueueList = PlayerQueueList()
@@ -554,8 +557,12 @@ public class Player(
         pendingStatUpdates.set(stat.asRSCM(RSCMType.STAT))
     }
 
+    /**
+     * A player's later animation in a tick replaces an earlier one of the same priority (tob-recorder: a thrall cast and
+     * a scythe swing on one tick, both priority 6, show the swing 74 of 74).
+     */
     override fun anim(seq: String, delay: Int, priority: Int) {
-        PathingEntityCommon.anim(this, seq, delay, priority)
+        PathingEntityCommon.anim(this, seq, delay, priority, replaceEqual = true)
     }
 
     override fun resetAnim() {

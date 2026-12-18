@@ -160,7 +160,6 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
             hud()
             return
         }
-        snapshot()
         step()
         if (cleared && !announced) announce()
         t++
@@ -259,18 +258,27 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
         get() = 10 + id.ordinal
 
     /** Everyone's tile and hitpoints at the start of this tick (where the last tick left them). */
-    private fun snapshot() {
+    /**
+     * The tick's end, after the players' and NPCs' turns (hits queued this tick have landed, everyone has moved): the
+     * recording's snapshot of the tick just played, then the room's own [late].
+     */
+    fun lateTick() {
+        if (t >= 1) snapshot(t - 1)
+        late()
+    }
+
+    private fun snapshot(tick: Int) {
         if (recording.length > MAX_RECORDING) return
         for (p in listOf(owner) + helpers) {
             if (!p.isSlotAssigned || p.hitpoints <= 0 || !contains(p.coords)) continue
             val r = real(p.coords)
-            recording.append("{\"type\":4,\"stage\":$stage,\"tick\":$t,\"xCoord\":${r.x},\"yCoord\":${r.z},\"plane\":${r.level},")
+            recording.append("{\"type\":4,\"stage\":$stage,\"tick\":$tick,\"xCoord\":${r.x},\"yCoord\":${r.z},\"plane\":${r.level},")
                 .append("\"player\":{\"name\":\"${p.username}\",\"hitpoints\":${(p.hitpoints shl 16) or p.baseHitpointsLvl}}}\n")
         }
         for (n in npcs) {
             if (!n.isSlotAssigned) continue
             val r = real(n.coords)
-            recording.append("{\"type\":8,\"stage\":$stage,\"tick\":$t,\"xCoord\":${r.x},\"yCoord\":${r.z},\"plane\":${r.level},")
+            recording.append("{\"type\":8,\"stage\":$stage,\"tick\":$tick,\"xCoord\":${r.x},\"yCoord\":${r.z},\"plane\":${r.level},")
                 .append("\"npc\":{\"id\":${n.visType.id},\"roomId\":${n.slotId},\"hitpoints\":${(n.hitpoints.coerceAtLeast(0) shl 16) or n.baseHitpointsLvl}}}\n")
         }
     }
@@ -376,6 +384,9 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
 
     /** A hit landing on one of this room's NPCs: the damage it does (null: not ours, leave it). */
     open fun land(npc: Npc, hit: Hit): Int? = null
+
+    /** [by]'s spell splashed on one of this room's NPCs this tick; [attackSpeed] is their attack delay for it. */
+    open fun splashed(npc: Npc, by: Player, attackSpeed: Int) {}
 
     /** Whether one of this room's NPCs can be attacked right now. */
     open fun attackable(npc: Npc): Boolean = true

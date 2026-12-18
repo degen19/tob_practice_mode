@@ -1,6 +1,7 @@
 package org.rsmod.api.inv
 
 import dev.openrune.types.aconverted.interf.IfButtonOp
+import dev.openrune.ServerCacheManager
 import jakarta.inject.Inject
 import org.rsmod.api.player.interact.HeldInteractions
 import org.rsmod.api.player.output.UpdateInventory.resendSlot
@@ -40,6 +41,10 @@ private constructor(
 
     private fun Player.opHeld(invSlot: Int, op: HeldOp) {
         ifClose(eventBus)
+        if (isAccessProtected && wornOnStallsLastTick(invSlot, op)) {
+            protectedAccess.launchBeside(this) { interactions.interact(this, inv, invSlot, op) }
+            return
+        }
         if (isAccessProtected) {
             resendSlot(inv, 0)
             return
@@ -48,6 +53,12 @@ private constructor(
             clearPendingAction()
             interactions.interact(this, inv, invSlot, op)
         }
+    }
+
+    private fun Player.wornOnStallsLastTick(invSlot: Int, op: HeldOp): Boolean {
+        if (op != HeldOp.Op2 || currentMapClock != stallEndsAt - 1) return false
+        val obj = inv[invSlot] ?: return false
+        return (ServerCacheManager.getItem(obj.id)?.wearpos1 ?: -1) != -1
     }
 
     private fun IfOverlayDrag.dragHeldButton() {

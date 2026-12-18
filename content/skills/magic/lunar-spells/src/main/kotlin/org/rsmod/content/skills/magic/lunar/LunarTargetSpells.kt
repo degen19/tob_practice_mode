@@ -147,8 +147,8 @@ class LunarTargetSpells @Inject constructor(private val caster: LunarCaster) : S
 
     /**
      * Heal Other (92): moves up to 75% of the caster's current hitpoints to the target, never more
-     * than the target is missing. The caster needs at least 11% of their hitpoints. The target
-     * needs Accept Aid on.
+     * than the target is missing, and never taking the caster below 10 hitpoints (the owner). The
+     * caster needs at least 11% of their hitpoints. The target needs Accept Aid on.
      */
     private fun ProtectedAccess.healOther(target: Player) {
         if (player.hitpoints * 100 < player.baseHitpointsLvl * HEAL_OTHER_MIN_PERCENT) {
@@ -160,7 +160,7 @@ class LunarTargetSpells @Inject constructor(private val caster: LunarCaster) : S
             mes("${target.displayName} doesn't need healing.")
             return
         }
-        val amount = min(player.hitpoints * 3 / 4, missing)
+        val amount = minOf(player.hitpoints * 3 / 4, missing, player.hitpoints - HEAL_OTHER_FLOOR)
         if (amount <= 0) {
             mes("You don't have enough hitpoints to cast this spell.")
             return
@@ -267,6 +267,7 @@ class LunarTargetSpells @Inject constructor(private val caster: LunarCaster) : S
         const val FULL_SPECIAL = 1000
         const val ENERGY_TRANSFER_HP = 10
         const val HEAL_OTHER_MIN_PERCENT = 11
+        const val HEAL_OTHER_FLOOR = 10
 
         const val CURE_OTHER_SPOT = "spotanim.quest_lunar_spellbook_energy_cure_spot_anim"
         const val ENERGY_TRANSFER_SPOT = "spotanim.quest_lunar_spellbook_energy_exchange_spot_anim"

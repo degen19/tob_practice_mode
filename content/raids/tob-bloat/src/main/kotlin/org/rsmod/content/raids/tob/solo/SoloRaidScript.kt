@@ -54,6 +54,7 @@ class SoloRaidModule : PluginModule() {
         addSetBinding<org.rsmod.api.npc.hit.NpcHitLandHook>(SoloLand::class.java)
         addSetBinding<org.rsmod.api.player.hook.PlayerGroundItemDropHook>(LobbyDrops::class.java)
         addSetBinding<org.rsmod.api.npc.hit.NpcHitQueueHook>(PartyHits::class.java)
+        addSetBinding<org.rsmod.api.npc.hit.NpcSplashHook>(SoloSplash::class.java)
         addSetBinding<org.rsmod.api.npc.hit.NpcHitpointsFloorHook>(SoloFloor::class.java)
         addSetBinding<org.rsmod.api.death.PlayerDeathOverrideHook>(SoloDeath::class.java)
         addSetBinding<org.rsmod.api.death.NpcAttackValidateHook>(SoloAttackable::class.java)
@@ -87,9 +88,9 @@ constructor(
 
     override fun ScriptContext.startup() {
         TobBotsSwitch.enabled = config.gameplay.tobBots
-        // a stall holds a walk-here path only while a long queue is pending (Preserve turned on, even flicked, queues one
-        // for 25 ticks: the owner's clip, 12/14), and always at Bloat (the raid recordings, 12/14: 112 of 112 Spellbook
-        // Swaps and Humidifies cast mid-walk there held; at Maiden 29 of 55 Swaps dragged on)
+        // NPC Contact and the commorb (the other Lunar stalls hold everywhere) hold a walk-here path only while a long
+        // queue is pending (Preserve turned on, even flicked, queues one for 25 ticks: the owner's clip, 12/14), and
+        // always at Bloat
         org.rsmod.game.entity.StallRules.holdIn { p ->
             org.rsmod.game.queue.QueueCategory.LongDiscard in p.queueList || org.rsmod.game.queue.QueueCategory.LongAccelerate in p.queueList ||
                 raids.byOwner.values.any { it is BloatSolo && it.contains(p.coords) }
@@ -160,7 +161,7 @@ constructor(
         }
         onAiTimer("npc.verzik_phase3") { (raids.forNpc(npc) as? VerzikSolo)?.afterInput(npc) }
         onEvent<GameLifecycle.LateCycle> {
-            for (room in raids.byOwner.values.toList()) runCatching { room.late() }.onFailure { e -> logger.error(e) { "tob room late tick" } }
+            for (room in raids.byOwner.values.toList()) runCatching { room.lateTick() }.onFailure { e -> logger.error(e) { "tob room late tick" } }
             SoloBarrier.settle()
             for (p in stallWatchers) if (p.isSlotAssigned) p.mes("stall c=${d.mapClock.cycle} seq=${p.pendingSequence.id} delayed=${p.isDelayed}")
         }

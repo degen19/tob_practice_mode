@@ -96,6 +96,9 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private val exhumedsUp = ArrayList<Exhumed>()
     private val pools = HashMap<CoordGrid, LocInfo>()
 
+    /** Tiles that burn underfoot: a splash's tile from when its hits are settled, the tick before its pool shows. */
+    private val burning = HashSet<CoordGrid>()
+
     val exhumedsNow: List<Exhumed>
         get() = exhumedsUp
 
@@ -104,7 +107,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     /** The room tick he rises on, once the first exhumed is up (-1 before). */
     val riseAt: Int
-        get() = if (practiceRiseAt >= 0) practiceRiseAt else if (firstExhumed < 0) -1 else firstExhumed + (scale.exhumeds - 1) * scale.exhumedGap + RISE_AFTER_LAST
+        get() = if (practiceRiseAt >= 0) practiceRiseAt else if (firstExhumed < 0) -1 else FIRST_EXHUMED + (scale.exhumeds - 1) * scale.exhumedGap + RISE_AFTER_LAST
 
     private var practiceRiseAt = -1
 
@@ -133,9 +136,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      */
     fun screechDue(): Int {
         if (phase != 2 || xarpus.hitpoints > hp * SCREECH_PCT / 100) return -1
-        var s = t
-        while (Math.floorMod(instanceTick + s - (t - 1), CYCLE) != CYCLE_TICK) s++
-        return s
+        return maxOf(t, nextSpit)
     }
 
     /** Who his next spit goes at. */
@@ -161,6 +162,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         taken.clear()
         exhumedsUp.clear()
         pools.clear()
+        burning.clear()
         xarpus = spawn(COMBAT, CoordGrid(X + 1, Y + 1, 1), hp)
         transmog(xarpus, STATIC)
         blockPlayers(CENTRE, 1, true)
@@ -392,6 +394,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             gfx(POOL_END[rand(POOL_END.size)], c)
         }
         pools.clear()
+        burning.clear()
         mes("Xarpus is dead.")
     }
 
@@ -401,7 +404,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             return
         }
         // the screech, on his next cycle at or under 25% (of his hitpoints after the heals)
-        if (phase == 2 && xarpus.hitpoints <= hp * SCREECH_PCT / 100 && instanceTick == CYCLE_TICK) {
+        if (phase == 2 && xarpus.hitpoints <= hp * SCREECH_PCT / 100 && t >= nextSpit && !practiceHold) {
             phase = 3
             screechAt = t
             recordEvent(140, "\"xarpusPhase\":2")
@@ -454,29 +457,44 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         // his throw, once a spit, on the tick you see it sent (the queue runs a tick sooner than it's told); its sound is
         // the animation's, a tick in, the tick before the next read (432 recorded spit sounds; the owner's)
         later(THROW_AFTER) { if (phase == 2 && xarpus.isSlotAssigned) xarpus.anim("seq.tob_xarpus_attack_ranged") }
-        val next = (1 until order.size).map { real(order[(k + it) % order.size].coords) }
+        // the next players in turn, but none stood on the spit's own tile: a stacked duo's bounce goes to a random tile
+        // (the raid recordings: 43 of 43), and in 4s it skips the stacked one for the next (8 of 8)
+        val next = (1 until order.size).map { real(order[(k + it) % order.size].coords) }.filter { it != tile }
         val bounces = replay?.bounces(spits) ?: rand(1, MAX_BOUNCES)
         spits++
         // the raid recordings (417 spits): aimed at the tile you stood on 2 ticks before you see it, it leaves the tick
-        // after his throw (with its sound) and arrives with the acid, a tick per tile from his centre (the tile is read
-        // before this tick's movement, so sent now it shows on the game's ticks)
-        val lands = projTiles("spotanim.tob_xarpus_acidspit", CoordGrid(X + 2, Y + 2, 1), tile, delay = 0, speed = 30, startHeight = 400, endHeight = 0, start = SPIT_START, progress = SPIT_START_OFFSET, angle = 16) + 1
+        // after his throw (with its sound) and arrives a tick per tile from his centre. It splashes as it arrives, but a
+        // tick later in a solo and on his first spit (the recordings: first spits 18 of 21 late, solos after it 145 of
+        // 170 late, trios and 4s 325 of 348 on arrival; duos 56 of 103 on arrival)
+        val late = if (spits == 1 || scale.party == 1) 1 else 0
+        val lands = projTiles("spotanim.tob_xarpus_acidspit", CoordGrid(X + 2, Y + 2, 1), tile, delay = 0, speed = 30, startHeight = 400, endHeight = 0, start = SPIT_START, progress = SPIT_START_OFFSET, angle = 16) + late
         val from = t + SPIT_LEAVES
         later(lands) { splat(tile, bounceTo(next, bounces), from) }
     }
 
-    /**
-     * The next players' tiles in turn, then random tiles. One stood on the spit's own tile still takes its bounce, back
-     * onto that tile: a duo stacked together gets one random splat at most.
-     */
+    /** The next players' tiles in turn, then random tiles. */
     private fun bounceTo(next: List<CoordGrid>, n: Int): List<CoordGrid?> = (0 until n).map { next.getOrNull(it) }
 
     /** The acid lands on [tile], hurting whoever stands there, and bounces on ([to]: a tile, or null for a random one). */
     private fun splat(tile: CoordGrid, to: List<CoordGrid?> = emptyList(), from: Int = t, bounced: CoordGrid? = null) {
-        if (phase != 2) return
+        // acid in flight as he screeches still lands and bounces (the raid recordings: 98 splashes after it, 19 of 19 rooms)
+        if (phase < 2 || dead >= 0) return
+        // the tile burns from the tick before it shows (pools: see [poison])
+        burning += tile
+        later(1) { splash(tile, to, from, bounced) }
+    }
+
+    private fun splash(tile: CoordGrid, to: List<CoordGrid?>, from: Int, bounced: CoordGrid?) {
+        if (dead >= 0) return
         val origin = bounced?.let { "{\"x\":${it.x},\"y\":${it.z}}" } ?: "null"
         recordEvent(142, "\"xarpusSplat\":{\"source\":${if (bounced == null) 1 else 2},\"startTick\":$from,\"bounceFrom\":$origin}", tile)
         trace("splat ${local(tile)}")
+        // its hits land as it shows, on whoever stood within a tile of it the tick before (the raid recordings: 112 of
+        // 112 players within a tile the tick before were hit on the splash's tick)
+        for (p in party()) {
+            val at = real(p.coords)
+            if (maxOf(abs(at.x - tile.x), abs(at.z - tile.z)) <= 1) acid(p, rand(SPLAT_MIN, SPLAT_MAX))
+        }
         gfx("spotanim.tob_xarpus_acidsplash", tile)
         sound(ACID_FLOOR_SOUND, tile, SOUND_RADIUS)
         if (tile !in pools) {
@@ -484,11 +502,6 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             pools[tile] = pool
             d.worldRepo.locAnim(pool, "seq.tob_xarpus_acid_splat_start")
             later(1) { if (pools[tile] === pool) d.worldRepo.locAnim(pool, "seq.tob_xarpus_acid_splat_loop") }
-        }
-        // the 3x3 around where it lands (the raid recordings: 10 of 10 on the tile, 50 of 50 beside it)
-        for (p in party()) {
-            val at = real(p.coords)
-            if (maxOf(abs(at.x - tile.x), abs(at.z - tile.z)) <= 1) acid(p, rand(SPLAT_MIN, SPLAT_MAX))
         }
         val targets = ArrayList<CoordGrid>(to.size)
         for (c in to) {
@@ -505,11 +518,12 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             }
         }
         for (c in targets) {
-            // a bounce goes out on its spit's splash and splashes as it arrives, a tick per tile plus one later
-            // (recordings: 314 of 386 sent on the splash; 263 timed)
-            val lands = projTiles("spotanim.tob_xarpus_acidspit", tile, c, delay = BOUNCE_FLIGHT_BASE, speed = 30, startHeight = 0, endHeight = 0, angle = BOUNCE_SLOPE, start = BOUNCE_START, progress = SPIT_START_OFFSET) + 1
+            // a bounce goes out on its spit's splash and splashes on the tick it arrives, a tick per tile plus one
+            // (recordings: 314 of 386 sent on the splash; 380 of 398 splash as the projectile ends)
+            val lands = projTiles("spotanim.tob_xarpus_acidspit", tile, c, delay = BOUNCE_FLIGHT_BASE, speed = 30, startHeight = 0, endHeight = 0, angle = BOUNCE_SLOPE, start = BOUNCE_START, progress = SPIT_START_OFFSET)
             val leaves = t
-            later(lands) { splat(c, from = leaves, bounced = tile) }
+            // its hits are settled the tick before it shows, as the spit's are
+            later(lands - 1) { splat(c, from = leaves, bounced = tile) }
         }
     }
 
@@ -542,11 +556,14 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         taken.merge(p, hurt(p, damage, source = xarpus, delay = delay, veng = false, entryHalves = entryHalves), Int::plus)
     }
 
-    /** Standing in a pool: 4-8 a tick, two ticks on (the recordings: 48 of 48), and poisoned. */
+    /**
+     * Standing in a pool: 4-8 a tick, two ticks on (the recordings: 48 of 48), and poisoned. The hit shows a tick after
+     * the tile you stood on (the raid recordings: pool hits on tick T from where you stood on T-2).
+     */
     private fun poison(p: Player) {
-        if (real(p.coords) !in pools) return
+        if (real(p.coords) !in burning) return
         p.soundSynth(ACID_BURN_SOUND)
-        acid(p, rand(POOL_MIN, POOL_MAX))
+        acid(p, rand(POOL_MIN, POOL_MAX), delay = 2)
     }
 
     /**
@@ -554,8 +571,8 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      * [POISON_SEVERITY] (the recordings: the poison varp to 10, then 2 every 30 ticks; acid again puts it back to 10
      * on the same timer).
      */
-    private fun acid(p: Player, damage: Int) {
-        taken.merge(p, hurt(p, damage, source = xarpus, hitmark = hitmark_groups.poison_damage, veng = false), Int::plus)
+    private fun acid(p: Player, damage: Int, delay: Int = 1) {
+        taken.merge(p, hurt(p, damage, source = xarpus, delay = delay, hitmark = hitmark_groups.poison_damage, veng = false), Int::plus)
         PlayerPoison.raiseSeverity(p, POISON_SEVERITY)
     }
 

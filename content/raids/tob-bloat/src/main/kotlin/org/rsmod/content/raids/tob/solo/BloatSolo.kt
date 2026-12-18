@@ -72,7 +72,7 @@ class BloatSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Co
         if (npc !== bloat) return null
         if (dead >= 0) return 0
         attacker(hit)?.let { p -> pending.remove(p)?.let { swing(p, it, hit.righthandType()?.let { w -> RSCM.getReverseMapping(RSCMType.OBJ, w.id) }) } }
-        val dealt = room.land(hit.damage)
+        val dealt = room.land(hit.damage, byPlayer = hit.isFromPlayer)
         if (HIT_TRACE) println("bloathit t${room.t} down ${room.down} dmg ${hit.damage} dealt $dealt by ${attacker(hit)?.username}")
         return dealt
     }
@@ -85,6 +85,7 @@ class BloatSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Co
     override fun step() {
         if (dead >= 0) {
             if (t - dead == DEATH_TICKS) {
+                despawn(bloat)
                 cleared = true
                 mes("The way on is open: leave by the west barrier for the Nylocas.")
             }
@@ -96,7 +97,6 @@ class BloatSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Co
             bloat.routeDestination.clear()
             bloat.anim(DEATH_SEQ)
             sound(DEATH_SOUND, real(bloat.coords), DEATH_SOUND_RADIUS)
-            later(DEATH_SEQ_TICKS) { despawn(bloat) }
             mes("The Pestilent Bloat is dead.")
             return
         }
@@ -180,8 +180,8 @@ class BloatSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Co
         const val DEATH_SEQ = "seq.tob_bloat_death"
         const val DEATH_SOUND = "synth.tob_bloat_death"
         const val DEATH_SOUND_RADIUS = 15
-        const val DEATH_TICKS = 6
-        const val DEATH_SEQ_TICKS = 3
+        /** His death animation to the room's complete message, the tick he's gone (raid recordings: 21 of 21). */
+        const val DEATH_TICKS = 3
         const val ENTRY_HP = 1600
         const val HANDS_DROP = 112
         val HIT_TRACE = System.getenv("TOB_HIT_TRACE") != null

@@ -117,7 +117,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     /** The tick her last yellows started (-1 until then). */
     private var yellowAt = -1
     private var webStart = -1
+    private var webWalked = false
     private var webSpinAt = -1
+    private var webFirst = WEB_FIRST_VOLLEY
     private var outStepFor: Player? = null
     private var enragedAt = -1
     private var enraged = false
@@ -389,10 +391,19 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     override fun step() {
         val v = verzik ?: return
         if (dead >= 0) {
+            if (phase == 3) {
+                websTick()
+                if (webBlockers.isNotEmpty() && t - webSpinAt >= WEB_LAST) unblockWebs()
+            }
             when (t - dead) {
                 DEATH_B_AT -> transmog(v, DEATH_BAT)
                 DEATH_TICKS + THRONE_TRANSFORM_TICKS -> throneDoor()
                 DEATH_TICKS -> {
+                    for (w in webs) {
+                        if (w.npc.isSlotAssigned) despawn(w.npc)
+                        delLoc(w.look)
+                    }
+                    webs.clear()
                     despawn(v)
                     openThrone()
                     cleared = true
@@ -1032,21 +1043,25 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     private fun p3(v: Npc) {
         if (v.hitpoints <= 1) {
+            // dying in her webs she still throws that tick's volley, and the webs down and her blockers stay till they'd
+            // go anyway (the raid recordings: a volley on her death tick 3 of 3, webs left to their time 6 of 6 and all
+            // gone 8 ticks on, the blockers 30 after the spin 3 of 3)
+            val spinning = specialUntil >= 0 && webSpinAt >= webStart && webStart >= 0
+            if (spinning) webVolley(v)
             dead = t
             v.hitpoints = 0
             v.routeDestination.clear()
             v.anim("seq.verzik_phase3_death_a")
             sound(P3_DEATH_SOUND, center(v), SOUND_RADIUS)
-            unblockWebs()
+            if (!spinning) unblockWebs()
             tornado?.let { vanish(it) }
             tornado = null
             for (c in crawlers) despawn(c.npc)
             crawlers.clear()
             for (w in webs) {
-                despawn(w.npc)
-                delLoc(w.look)
+                for (held in w.holders) held.frozen = false
+                w.holders.clear()
             }
-            webs.clear()
             return
         }
         if (!enraged && v.hitpoints * 100 <= v.baseHitpointsLvl * ENRAGE_PCT) enrage(v)
@@ -1061,9 +1076,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (t < nextAttack) return
         nextAttack = t + if (enraged) P3_EVERY_ENRAGED else P3_EVERY
         attacks++
-        // she never steps out from under you on a tick she attacks (Blert: 1,704 of 1,724; the recordings' tank walks
-        // under with no red click and she stays)
-        outStepFor = null
+        // she steps out from under you on a tick she attacks too, unless you're attacking her (the raid recordings: her
+        // target newly under her on her attack tick, not on her: stepped out 16 of 17; on her: stayed 265 of 265)
         if (attacks % 5 == 0) {
             // the nylocas come with an ordinary attack; webs, yellows and the green ball take its place (Blert; the
             // raid recordings: her ranged cast is the green ball's own, and her next attack is 12 ticks on, 6 of 7)
@@ -1139,12 +1153,12 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             1 -> {
                 webStart = t
                 webSpinAt = -1
+                webWalked = real(v.coords) != CoordGrid(WEB_X, WEB_Y, 0)
                 specialUntil = t + WEB_WALK_MAX + WEB_LAST
                 v.routeDestination.clear()
                 v.resetFaceEntity()
                 v.walk(at(WEB_X, WEB_Y))
                 recordAttack(v, 22)
-                spinWhenThere(v, p)
             }
             2 -> {
                 yellowAt = t
@@ -1220,17 +1234,17 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             return
         }
         if (webSpinAt < 0) spinWhenThere(v, p)
-        // each volley at the next player in the party's order (the owner)
-        if (webSpinAt >= 0 && t - webSpinAt in WEB_FIRST_VOLLEY..WEB_LAST_VOLLEY) {
-            val order = party()
-            if (order.isNotEmpty()) volley(v, order[(t - webSpinAt - WEB_FIRST_VOLLEY) % order.size])
-        }
+        webVolley(v)
         if (webSpinAt >= 0) WEB_TURNS.indexOf(t - webSpinAt).takeIf { it >= 0 }?.let { webTurn(v, it + 1) }
         // her last web tick: she takes you back as her target (the raid recordings: 30 ticks from the spin, 13 of 13),
         // moves again from here, and attacks 10 ticks on - 5 if the 20% procs on this tick
         if (left <= 0) {
             v.facePlayer(p)
             endSpecial(if (enragedAt == t) P3_EVERY_ENRAGED else POST_WEBS_GAP)
+            // and steps on this same tick toward a target out of reach or on her corner (the raid recordings: 4 of 4),
+            // not out from under one (1 of 1 a tick later)
+            move(v, p)
+            outStepFor = null
         }
     }
 
@@ -1308,6 +1322,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val vr = real(v.coords)
         if (vr != CoordGrid(WEB_X, WEB_Y, 0) && t - webStart < WEB_WALK_MAX) return
         webSpinAt = t
+        // walked to the middle first, she spins the tick after she gets there but throws from 3 ticks after the spin, not
+        // 4 (the raid recordings: 2 of 2 walked, 12 of 12 already there at +4); the last volley is +30 either way
+        webFirst = if (webWalked) WEB_FIRST_VOLLEY - 1 else WEB_FIRST_VOLLEY
         specialUntil = t + WEB_LAST
         v.routeDestination.clear()
         v.anim("seq.verzik_phase3_attack_webspin")
@@ -1321,6 +1338,13 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             val here = real(q.coords)
             if (boxDist(here.x, here.z, vr.x, vr.z, vr.x + v.size - 1, vr.z + v.size - 1) == 0) pushOut(v, q)
         }
+    }
+
+    /** Each volley at the next player in the party's order (the owner). */
+    private fun webVolley(v: Npc) {
+        if (webSpinAt < 0 || t - webSpinAt !in webFirst..WEB_LAST_VOLLEY) return
+        val order = party()
+        if (order.isNotEmpty()) volley(v, order[(t - webSpinAt - webFirst) % order.size])
     }
 
     /** Puts [p] on the nearest open tile just outside [v]. */
@@ -1376,7 +1400,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         at(tile).let { d.collision.remove(it.x, it.z, it.level, org.rsmod.routefinder.flag.CollisionFlag.LOC) }
         webs += w
         later(2) {
-            if (!n.isSlotAssigned || n.hitpoints <= 0) return@later
+            if (!n.isSlotAssigned || n.hitpoints <= 0 || dead >= 0) return@later
             for (q in party()) if (!q.frozen && real(q.coords) == tile) grip(w, q)
         }
     }
@@ -2110,7 +2134,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             CoordGrid(3157, 4311, 0),
             CoordGrid(3166, 4308, 0),
         )
-        const val CRAWLER_LIFE = 25
+        // never beside its target (frozen) a crab detonates 26 ticks after it came (the raid recordings: 2 of 2)
+        const val CRAWLER_LIFE = 24
 
         /** Her death (the raid recordings, 14 kills): the bat 2 ticks after she falls (9 of 14), gone 6 ticks after it
          *  (14 of 14), and the throne opens as it goes. */
