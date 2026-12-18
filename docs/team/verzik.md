@@ -394,3 +394,6 @@ Blert's top 50 rooms at 2-5 (`verzik-top.tgz`).
      (both ranged/magic) - too few to say.
    - She stands where she came in until her first P3 attack, wherever her target is: Blert's top rooms, still on all
      927 ticks before it (12 with her target out of reach); the replay of the recording 13 Nov 05:49 had ours chase.
+   - After yellows she can step again on their last tick (14 on), not the tick after: Blert's top rooms, her first
+     step after yellows 14 ticks on in 46 of 47 (44 of 44 with her target out of reach then); the replay of the
+     recording 14 Nov 22:36 had ours a tick late.

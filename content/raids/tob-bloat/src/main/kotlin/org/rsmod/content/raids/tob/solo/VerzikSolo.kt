@@ -1214,6 +1214,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
                 // she takes her target back as the blast ends and tracks them till her next attack (the raid recordings)
                 v.facePlayer(p)
                 endSpecial(YELLOW_AFTER)
+                // and moves on this same tick (Blert: her first step after yellows 14 ticks on, 46 of 47)
+                move(v, p)
             }
             return
         }
