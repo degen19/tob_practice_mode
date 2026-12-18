@@ -497,3 +497,10 @@ id = "varbit.tob_practice_all_verzik_crabs"
 varp = "varp.tob_practice"
 startBit = 10
 endBit = 10
+
+# The Impish whistle (Blow): the player's thralls rise as the League VI imps.
+[[varbit]]
+id = "varbit.tob_practice_imp_thralls"
+varp = "varp.tob_practice"
+startBit = 6
+endBit = 6

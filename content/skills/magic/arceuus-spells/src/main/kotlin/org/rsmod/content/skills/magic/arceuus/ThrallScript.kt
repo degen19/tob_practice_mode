@@ -14,6 +14,7 @@ import org.rsmod.api.combat.manager.MagicRuneManager.Companion.isFailure
 import org.rsmod.api.game.process.GameLifecycle
 import org.rsmod.api.npc.hit.modifier.NpcHitModifier
 import org.rsmod.api.npc.hit.queueHit
+import org.rsmod.api.player.PracticeSettings
 import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.stat.magicLvl
@@ -25,6 +26,7 @@ import org.rsmod.api.repo.npc.NpcRepository
 import org.rsmod.api.repo.world.WorldRepository
 import org.rsmod.api.script.onEvent
 import org.rsmod.api.script.onIfOverlayButton
+import org.rsmod.api.script.onOpHeld1
 import org.rsmod.api.script.onPlayerLogin
 import org.rsmod.api.spells.MagicSpellRegistry
 import org.rsmod.game.MapClock
@@ -56,6 +58,9 @@ private val NoopNpcHitModifier = NpcHitModifier {}
  * ranged, zombies in melee. It stays for 0.6 seconds per Magic level (a tick per level), one
  * thrall at a time (casting again replaces it), raising one costs 2, 4 or 6 prayer points, and
  * the spell can't be cast again for 10 seconds. Ghosts and skeletons attack from 6 tiles.
+ *
+ * The Impish whistle's override (League VI) turns them into imps: the same thralls and hits with the imps' looks,
+ * projectiles and sounds (tob-recorder: 1,769 magic, 258 ranged and 352 melee imp attacks, cast with the same spell).
  */
 class ThrallScript
 @Inject
@@ -68,7 +73,7 @@ constructor(
     private val random: GameRandom,
     private val clock: MapClock,
 ) : PluginScript() {
-    private class Live(val owner: Player, val npc: Npc, val kind: Thrall, val until: Int) {
+    private class Live(val owner: Player, val npc: Npc, val kind: Thrall, val until: Int, val imp: Boolean) {
         var nextAttack = 0
         var target: Npc? = null
     }
@@ -76,11 +81,19 @@ constructor(
     private val live = HashMap<Player, Live>()
     private val cooldownUntil = HashMap<Player, Int>()
 
+    private class LateSound(val at: Int, val npc: Npc, val synth: String)
+
+    private val lateSounds = ArrayList<LateSound>()
+
     override fun ScriptContext.startup() {
         for (kind in Thrall.entries) {
             onIfOverlayButton("component.magic_spellbook:${kind.component}") { cast(kind) }
         }
         onEvent<GameLifecycle.StartCycle> { tick() }
+        onOpHeld1(IMP_WHISTLE) {
+            PracticeSettings.toggleImpThralls(player)
+            mes(if (PracticeSettings.impThralls(player)) "Your thralls will rise as imps." else "Your thralls will rise as themselves.")
+        }
         org.rsmod.api.player.SpellResets.register { player ->
             live[player]?.let { dismiss(it, expired = false) }
             cooldownUntil.remove(player)
@@ -121,16 +134,17 @@ constructor(
 
     private fun summon(owner: Player, kind: Thrall) {
         val tile = spawnTile(owner)
-        val npc = Npc(kind.npc, tile)
+        val imp = PracticeSettings.impThralls(owner)
+        val npc = Npc(if (imp) kind.impNpc else kind.npc, tile)
         npcRepo.add(npc, Int.MAX_VALUE)
         npc.respawns = false
         npc.mode = NpcMode.None
         npc.ignoreCombatInteractions = true
         npc.moveRestrict = MoveRestrict.PassThru
         npc.defaultMoveSpeed = MoveSpeed.Walk
-        kind.spawnAnim?.let { npc.anim(it) }
+        (if (imp) kind.style.impSpawnAnim else kind.spawnAnim)?.let { npc.anim(it) }
         val now = clock.cycle
-        val thrall = Live(owner, npc, kind, now + max(1, owner.magicLvl))
+        val thrall = Live(owner, npc, kind, now + max(1, owner.magicLvl), imp)
         thrall.nextAttack = now + FIRST_ATTACK
         live[owner] = thrall
         cooldownUntil[owner] = now + COOLDOWN_TICKS
@@ -149,6 +163,11 @@ constructor(
 
     private fun tick() {
         val now = clock.cycle
+        lateSounds.removeAll { late ->
+            if (late.at > now) return@removeAll false
+            if (late.npc.isSlotAssigned) worldRepo.soundArea(late.npc, late.synth, radius = IMP_SOUND_RADIUS)
+            true
+        }
         for ((player, until) in cooldownUntil.entries.toList()) {
             if (until <= now) {
                 cooldownUntil.remove(player)
@@ -207,18 +226,28 @@ constructor(
         }
         thrall.nextAttack = now + ATTACK_SPEED
         npc.faceNpc(target)
-        npc.anim(thrall.kind.attackAnim)
-        when (thrall.kind.style) {
-            Style.Magic -> worldRepo.soundArea(npc, GHOST_ATTACK_SOUND, radius = GHOST_ATTACK_RADIUS)
-            Style.Melee -> worldRepo.soundArea(npc, ZOMBIE_ATTACK_SOUND, radius = ZOMBIE_ATTACK_RADIUS)
-            Style.Ranged -> {}
+        val style = thrall.kind.style
+        npc.anim(if (thrall.imp) style.impAttackAnim else thrall.kind.attackAnim)
+        if (thrall.imp) {
+            // an imp's sounds come the tick after its attack animation, its bolt's flight a tick after those
+            // (tob-recorder: 1,551 of 1,551 jumps, 1,540 of 1,554 throws, 1,303 of 1,551 flights; melee 188 of 188)
+            for (synth in style.impSounds) lateSounds += LateSound(now + 1, npc, synth)
+            if (style == Style.Magic) lateSounds += LateSound(now + 2, npc, IMP_MAGIC_FLY_SOUND)
+        } else {
+            when (style) {
+                Style.Magic -> worldRepo.soundArea(npc, GHOST_ATTACK_SOUND, radius = GHOST_ATTACK_RADIUS)
+                Style.Melee -> worldRepo.soundArea(npc, ZOMBIE_ATTACK_SOUND, radius = ZOMBIE_ATTACK_RADIUS)
+                Style.Ranged -> {}
+            }
         }
         val damage = random.of(0, thrall.kind.maxHit)
         val delay =
-            when (thrall.kind.style) {
+            when (style) {
                 Style.Melee -> 1
-                Style.Ranged -> projectile(npc, target, "spotanim.thrall_ranged_travel", RANGED_DELAY, RANGED_HEIGHT)
-                Style.Magic -> projectile(npc, target, "spotanim.thrall_magic_travel", MAGIC_DELAY, MAGIC_HEIGHT)
+                Style.Ranged ->
+                    if (thrall.imp) projectile(npc, target, IMP_RANGED_TRAVEL, RANGED_DELAY, IMP_RANGED_HEIGHT)
+                    else projectile(npc, target, "spotanim.thrall_ranged_travel", RANGED_DELAY, RANGED_HEIGHT)
+                Style.Magic -> projectile(npc, target, if (thrall.imp) IMP_MAGIC_TRAVEL else "spotanim.thrall_magic_travel", MAGIC_DELAY, MAGIC_HEIGHT)
             }
         target.queueHit(npc, delay, HitType.Typeless, damage, NoopNpcHitModifier)
     }
@@ -273,10 +302,22 @@ constructor(
         if (expired) thrall.owner.mes("Your thrall returns to the grave.")
     }
 
-    internal enum class Style {
-        Melee,
-        Ranged,
-        Magic,
+    internal enum class Style(val impAttackAnim: String, val impSpawnAnim: String, val impSounds: List<String>) {
+        Melee(
+            "seq.leagues_6_thrall_imp_melee_attack",
+            "seq.leagues_6_thrall_imp_melee_spawn",
+            listOf("synth.l6_imp_melee_attack_axe_impact_01", "synth.l6_imp_melee_attack_axe_whoosh_01", "synth.l6_imp_melee_attack_jump_01"),
+        ),
+        Ranged(
+            "seq.leagues_6_thrall_imp_ranged_attack",
+            "seq.leagues_6_thrall_imp_ranged_spawn",
+            listOf("synth.l6_imp_ranged_attack_arrow_throw_01", "synth.l6_imp_ranged_attack_jump_01"),
+        ),
+        Magic(
+            "seq.leagues_6_thrall_imp_magic_attack_02",
+            "seq.leagues_6_thrall_imp_magic_spawn",
+            listOf("synth.l6_imp_magic_attack_jump_01", "synth.l6_imp_magic_attack_projectile_01"),
+        ),
     }
 
     internal enum class Thrall(
@@ -297,6 +338,20 @@ constructor(
         GreaterGhost("resurrect_greater_ghost", "obj.osb8_monkey_trap", "npc.arceuus_thrall_ghost_greater", Style.Magic, 3, GHOST_CAST, "synth.resurrect_greater_ghost_cast_and_fire"),
         GreaterSkeleton("resurrect_greater_skeleton", "obj.osb8_monkey_aereck", "npc.arceuus_thrall_skeleton_greater", Style.Ranged, 3, SKELETON_CAST, "synth.resurrect_greater_skele_cast_and_fire"),
         GreaterZombie("resurrect_greater_zombie", "obj.osb8_unicorn_horn", "npc.arceuus_thrall_zombie_greater", Style.Melee, 3, ZOMBIE_CAST, "synth.resurrect_greater_zombie_cast_and_fire");
+
+        val impNpc: String
+            get() =
+                when (this) {
+                    LesserGhost -> "npc.thrall_imp_magic_lesser"
+                    SuperiorGhost -> "npc.thrall_imp_magic_superior"
+                    GreaterGhost -> "npc.thrall_imp_magic_greater"
+                    LesserSkeleton -> "npc.thrall_imp_ranged_lesser"
+                    SuperiorSkeleton -> "npc.thrall_imp_ranged_superior"
+                    GreaterSkeleton -> "npc.thrall_imp_ranged_greater"
+                    LesserZombie -> "npc.thrall_imp_melee_lesser"
+                    SuperiorZombie -> "npc.thrall_imp_melee_superior"
+                    GreaterZombie -> "npc.thrall_imp_melee_greater"
+                }
 
         /** Lesser, superior and greater thralls cost 2, 4 and 6 prayer points to raise. */
         val prayerCost: Int
@@ -346,5 +401,13 @@ constructor(
         const val PROJ_START_OFFSET = 32
         const val PROJ_FLIGHT_BASE = 10
         const val PROJ_SPEED = 5
+        const val IMP_WHISTLE = "obj.league_6_thrall_contract"
+        const val IMP_MAGIC_TRAVEL = "spotanim.leagues_6_thrall_imp_magic_attack_vfx_projanim"
+        const val IMP_RANGED_TRAVEL = "spotanim.leagues_6_thrall_imp_ranged_attack_vfx_projanim"
+        const val IMP_MAGIC_FLY_SOUND = "synth.l6_imp_magic_attack_projectile_fly_01"
+        const val IMP_SOUND_RADIUS = 5
+
+        /** The ranged imp's arrow leaves from 110 (tob-recorder, 244 of 244), the skeleton's from 100. */
+        const val IMP_RANGED_HEIGHT = 110
     }
 }
