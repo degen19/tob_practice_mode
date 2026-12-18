@@ -41,6 +41,11 @@ public object PracticeSettings {
 
     public fun allVerzikCrabs(player: Player): Boolean = player.flag("varbit.tob_practice_all_verzik_crabs")
 
+    /** The Impish whistle's override: their thralls rise as imps (looks and sounds only). */
+    public fun impThralls(player: Player): Boolean = player.flag("varbit.tob_practice_imp_thralls")
+
+    public fun toggleImpThralls(player: Player) { player.toggle("varbit.tob_practice_imp_thralls") }
+
     public fun toggleNoDeaths(player: Player) { player.toggle("varbit.tob_practice_no_deaths") }
 
     public fun toggleInfiniteHp(player: Player) { player.toggle("varbit.tob_practice_infinite_hp") }

@@ -175,3 +175,62 @@ If OpenRS2 is unreachable from your workspace, tell the owner. The Admin has a w
 - **Before going live:**
   - delete `.data/dev-any-password.flag` on the owner's PC (Admin);
   - remove scratch trace code.
+
+## Before calling anything a mismatch (replays, recordings, Blert)
+
+The owner, 17 Dec: "If you're not catching that sort of thing without my input, then I'd presume you're not being thorough
+enough" (stacked players at Bloat looked like the flies hit too rarely; they were casting Lunar stalls, which hold hits).
+
+1. Check every player-side cause around the ticks in question: spell casts (Lunar stalls, Vengeance, thralls, Death
+   Charge, freezes), prayer switches, gear and weapon swaps (last-tick equips included), eating and potions, specs and
+   chins, red clicks vs walk clicks, deaths and teleports.
+2. Confirm the replay reproduces every one of those recorded actions; if it doesn't, extend the puppet before judging
+   the room.
+3. Only then call it a server mismatch, and write down which causes were ruled out.
+
+## Lunar stalls and movement (18 Dec, the owner: "can move while stalled")
+
+Spellbook Swap, Humidify and Hunter Kit now hold the path from the cast tick to the stall's end everywhere, whatever is
+clicked meanwhile (before: only at Bloat or with a long queue pending, so only a Preserve flick stopped you). Raid
+recordings (318 files, `tools/tob-recorder/analysis/stall_movement.py` then `stall_summary.py`): casts made mid-walk
+with no step on the cast tick never stepped inside the stall (walk-here 224/224, red-clicked NPC 235/235);
+the recorder's own walk clicks during a stall moved nobody inside it 108/117 and the old or new route goes on at the end.
+Unchanged, by the data: a red click on something standing still carries on (Maiden, Sotetseg's shark), NPC Contact keeps
+the `StallRules` places (33/33 walks went straight through Contacts at Sotetseg's maze), the commorb, gear on a stall's
+last tick, held hits.
+
+Spellbook Swap by cast method and destination (18 Dec, the owner: "players don't use the left click menu for casting
+sbs ... they MES and left click swap-to-SpecificBook"; `sbs_cast.py`, 371 recordings, 476 Swaps cast mid-walk):
+- Cast method is only visible for the recording player. None of the 1,629 own casts had the book-choice dialog open:
+  TM 19's 8 are the direct book option (`Arceuus`, op 4), T O O K I E's 1,621 carry no menu click at all. The direct
+  option holds a walk-here path (TM 19 2/2; own walk-here casts held 61, a step on the cast tick then held 23, ran on
+  4 - 2 of them in Sotetseg's shadow realm). Our server already routes it like NPC Contact's direct option (op 2-4 cast
+  at once, op 1 asks); its hold matches the data, so nothing changed. Teammates' cast method can't be seen.
+- The ones that never stopped are paths to a loc, not a cast method: walks ending on a Formidable passage (Enter /
+  Quick-Enter) ran through 19/20; walks ending on a room Barrier ran through 20/92 (most of the rest are walk-here
+  stacks beside it); red clicks on an NPC 2/172 (Maiden, standing still). Walk-here: held 146, cast-tick step then held
+  23, other 16, ran through 7. Loc paths (and red clicks on a still target) already carry on in `Player`.
+- By place: Bloat held 119, ran 13 (one teammate running the lobby round to the west barrier, 13/13); elsewhere held
+  247, ran 33. No Preserve on any own mid-walk cast (held 88, ran 3). Open: Sotetseg's shadow realm, walk-here ran
+  through 2/2 (as NPC Contact there) - too few to change.
+
+## Replay findings (18 Dec, branch fixes/replay-findings)
+
+- NPC Contact's cast spotanim is 728 (`quest_lunar_magic_flax_strim`, height 92), not 730: tob-recorder, 41 of 41 casts
+  (anim 4413) at Maiden and Sotetseg showed 728; the 24 other 4413 casts (spotanim 733) were teammates' other Lunar
+  spells at Bloat.
+- Soulreaper axe (ornament), obj 33335: it had none of the base axe's params in `.data/raw-cache/server/items.toml`, so
+  its swings fell back to the unarmed punch (422). tob-recorder: swings with the ornament axe show 10172 (300), its
+  block 424 (98) and spec 10173 (12), as the base axe (262/62/6). It now carries the base axe's params (attack, walk, idle and block anims, sounds, speed); rebuild the cache.
+- A player's two animations on one tick: the later one replaces an earlier one of the same priority (cache forced
+  priority). A thrall cast (8973) and a scythe swing (8056) are both 6; the cast goes first in the tick, so ours showed the
+  cast, the game the swing: tob-recorder, thrall cast spotanims (1873, 1852) on a tick showing 8056 124 times. NPCs keep
+  the old rule (first stays on a tie). Timing is unchanged; only which animation shows.
+- Imp thralls (the owner, 18 Dec): the Impish whistle (obj 33365, `::item 33365`; Blow) turns your thralls into the
+  League VI imps (npcs 15701-15709), as the main game's cosmetic override does: same spells, hits, timing and reach, with
+  the imps' looks, attack and spawn animations, projectiles (3730 magic, 3734 ranged leaving from 110) and sounds (the
+  tick after the attack animation, the magic bolt's flight a tick later). tob-recorder: 1,769 magic, 258 ranged and
+  352 melee imp attacks; an imp's projectile has the ghost's/skeleton's delay and flight (1,663 of 1,663 on the
+  animation's tick). They are thralls to Bloat (no speed flip). The toggle is `varbit.tob_practice_imp_thralls`
+  (bit 6 of `varp.tob_practice`): rebuild the cache. Not done: the imps' spawn/despawn sounds and despawn animation.
+
