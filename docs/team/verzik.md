@@ -465,4 +465,9 @@ From the raid recordings (`tools/verzik-replay`, branch `replay/xarpus-sote`):
   (she acts before the players): tob-recorder, 20 of 20 bounces had someone beside her at the end of the tick before,
   and none of 600+ attacks with someone beside her only on the attack tick itself. Recorded: whole team beside her 1
   of 1 bounced; part of it 19 of 34.
+  Blert (200 P2 rooms, its own bounce events, positions the tick before her attack): whole team beside her 25 of 25
+  bounced; part of it 66 of 138; nobody beside her the tick before, 0 of about 3,600 (stepping in on her attack tick is
+  safe). Her diagonal corners count as beside her (the owner, 18 Dec): a lone player on a corner was bounced 2 of 4 in
+  Blert and 1 of 1 in tob-recorder (12-15 12:04, on her north-west corner for four ticks, thrown north-west); a lone
+  player under her 2 of 2. Ours already counts corners and under (box distance 0 or 1).
 
