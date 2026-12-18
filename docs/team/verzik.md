@@ -397,3 +397,6 @@ Blert's top 50 rooms at 2-5 (`verzik-top.tgz`).
    - After yellows she can step again on their last tick (14 on), not the tick after: Blert's top rooms, her first
      step after yellows 14 ticks on in 46 of 47 (44 of 44 with her target out of reach then); the replay of the
      recording 14 Nov 22:36 had ours a tick late.
+7. **Tornadoes stuck behind her during webs** (the owner, 17 Dec, fixed). The game's tornadoes walk straight over her
+   tiles while she spins (the raid recordings: 289 tornado ticks on her 7x7 during webs, 9 rooms). Ours walked with
+   normal collision, so the 49 web blockers on her tiles (item 4) held them behind her. Tornadoes now ignore collision.

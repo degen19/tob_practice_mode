@@ -1497,7 +1497,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         enraged = true
         enragedAt = t
         v.say("I'm not finished with you just yet!")
-        if (tornado == null) tornado = spawn(TORNADO, tornadoTile(v), null)
+        if (tornado == null) tornado = spawnTornado(v)
         tornadoAt = -1
         if (specialUntil < 0 && nextAttack > t) nextAttack = t + P3_EVERY_ENRAGED
     }
@@ -1507,7 +1507,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val tor = tornado
         if (tor == null) {
             if (tornadoAt in 0..t) {
-                tornado = spawn(TORNADO, tornadoTile(v), null)
+                tornado = spawnTornado(v)
                 tornadoAt = -1
             }
             return
@@ -1532,6 +1532,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         // (598 of 645 steps)
         tor.walk(at(tr.x + if (2 * abs(dx) > m) sign(dx) else 0, tr.z + if (2 * abs(dz) > m) sign(dz) else 0))
     }
+
+    /** A tornado walks over anything, her body and her web blockers too (the raid recordings: 289 tornado ticks on her tiles during webs, 9 rooms). */
+    private fun spawnTornado(v: Npc): Npc = spawn(TORNADO, tornadoTile(v), null).also { it.moveRestrict = dev.openrune.types.MoveRestrict.NoClip }
 
     /**
      * Where a tornado comes up: Blert's solos put it beside her, outside her body, anywhere from her edge to six tiles
