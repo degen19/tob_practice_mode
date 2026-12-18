@@ -79,6 +79,10 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     var dead = -1
         private set
 
+    /** His bar was emptied this tick or last and he hasn't died yet; [overkilled]: a hit has landed on it since. */
+    private var emptied = false
+    private var overkilled = false
+
     /** His last spit: the tick and who it went at. */
     var lastSpitAt = -1
         private set
@@ -154,6 +158,8 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         gaze = -1
         nextGaze = -1
         dead = -1
+        emptied = false
+        overkilled = false
         spitTurn = 0
         spits = 0
         gazes = 0
@@ -199,6 +205,10 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     override fun land(npc: Npc, hit: Hit): Int? {
         if (npc !== xarpus) return null
         if (phase == 0 || dead >= 0) return 0
+        if (phase >= 2 && xarpus.hitpoints <= 1) {
+            overkilled = true
+            return 0
+        }
         if (practiceHold && attacker(hit) != null) {
             practiceHold = false
             nextSpit = t + SPIT_EVERY
@@ -374,13 +384,17 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     /* ---- the fight */
 
     /**
-     * He dies on the tick the killing hit lands (the raid recordings: his death animation with the hit that empties his
-     * bar), so the check runs once the tick's hits are in, not on the room's next step.
+     * He dies on the tick the killing hit lands when he's overkilled (another hit lands on his emptied bar that tick,
+     * showing 0), else the tick after; his form change, despawn and the room's end follow from there (tob-recorder, 19
+     * rooms: a 0 after the kill, death animation with it 13 of 13; no 0, a tick later 5 of 6). The check runs once the
+     * tick's hits are in, not on the room's next step.
      */
     override fun late() {
         if (t <= 0 || phase < 2 || dead >= 0) return
-        replay?.xarpusBar(t - 1)?.let { bar -> xarpus.hitpoints = ((hp * bar + 99) / 100).coerceIn(0, hp) }
-        if (xarpus.hitpoints <= 1) die(t - 1)
+        val bar = replay?.xarpusBar(t - 1)
+        if (bar != null) xarpus.hitpoints = ((hp * bar + 99) / 100).coerceIn(0, hp)
+        if (xarpus.hitpoints > 1) return
+        if (bar != null || overkilled || emptied) die(t - 1) else emptied = true
     }
 
     private fun die(at: Int) {
@@ -399,7 +413,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     }
 
     private fun fight() {
-        if (xarpus.hitpoints <= 1) {
+        if (xarpus.hitpoints <= 1 && !emptied) {
             die(t)
             return
         }
