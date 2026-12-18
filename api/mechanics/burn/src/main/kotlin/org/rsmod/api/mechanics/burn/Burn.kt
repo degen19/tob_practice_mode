@@ -25,6 +25,9 @@ public class Burn @Inject constructor(private val npcModifier: NpcHitModifier) {
         if (target is Npc && (target.visType.paramOrNull(params.burn_immunity) ?: 0) > 0) {
             return false
         }
+        if (target is Player && org.rsmod.api.player.StatusImmunity.player(target)) {
+            return false
+        }
         val stacks = read(target)
         val slot = (0 until MAX_STACKS).firstOrNull { remainingTicks(stacks, it) == 0 } ?: return false
         write(target, stacks or (STACK_TICKS shl (slot * BITS_PER_STACK)))

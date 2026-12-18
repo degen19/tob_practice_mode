@@ -78,6 +78,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         leaks = 0
         throwCooldown = 0
         dead = -1
+        killedOn = -1
         healed = 0
         bled = 0
         crabs.clear()
@@ -124,8 +125,26 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         // the crabs come on the tick the hit that takes her past 70 / 50 / 30% lands (Blert: same tick, and she
         // takes the whole hit)
         phases(maiden.hitpoints - damage)
+        if (maiden.hitpoints - damage <= 1) killed()
         return replayed
     }
+
+    /**
+     * The hit that kills her, on its tick (raid recordings, 23 of 25): she turns into her dying form and the crabs still
+     * up melt; her death animation is the next tick ([die]).
+     */
+    private fun killed() {
+        if (killedOn >= 0) return
+        killedOn = t
+        transmog(maiden, DYING_A)
+        for (c in crabs) {
+            if (!c.npc.isSlotAssigned || c.npc.hitpoints <= 0 || c.leakedAt >= 0) continue
+            deathAnim(c.npc)
+            c.npc.hitpoints = 0
+        }
+    }
+
+    private var killedOn = -1
 
     /** A sim hit to play back (`TOB_MAIDEN_REPLAY`, a run with no blood throws, as the sim has none): its landing tick, whose, on what, and its hitsplats in order. */
     private class SimHit(val t: Int, val who: String, val on: String, val kind: String, val splats: ArrayDeque<Int>)
@@ -165,7 +184,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             dying()
             return
         }
-        if (maiden.hitpoints <= 1) {
+        if (maiden.hitpoints <= 1 || killedOn >= 0) {
             die()
             return
         }
@@ -272,6 +291,9 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             left -= spot
             val (x, y) = CRAB_SPOTS[spot]
             val crab = spawn(CRAB, CoordGrid(x, y, 0), hp(crabHp, ENTRY_CRAB_HP))
+            // the game spawns them a tile further out and an npc after her in its list takes its first step the same
+            // tick; one before her (a lower index) is seen out there and a tick behind (raid recordings: 64 of 64)
+            if (crab.slotId < maiden.slotId) crab.telejump(d.collision, at(CoordGrid(x + 1, if (y > CENTRE_Z) y + 1 else y - 1, 0)))
             // the Nylocas Matomenos wiki: a freeze can't miss them from an accurate enough caster
             crab.vars["varn.freeze_guaranteed"] = FREEZE_SURE_ON_ROLL
             val c = Crab(crab, spot, t, PROC_PCT[phase - 1])
@@ -370,19 +392,17 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (throwCooldown > 0) throwCooldown--
         maiden.anim(AUTO_SEQ)
         recordAttack(maiden, 1)
-        val dist = boxDist(real(p.coords).x, real(p.coords).z, X, Y, X + SIZE - 1, Y + SIZE - 1)
-        // Blert, real solos: the hit shows 4 ticks after her attack next to her, a tick later every ~3 tiles further
-        val hitDelay = AUTO_DELAY + (dist - 1).coerceAtLeast(0) / 3
         // her shadow slides across the floor upright from her middle, 109 cycles on and 10 a tile (3,573 recorded); the
-        // hit shows on the tick it's due to arrive, rounded down, which is [hitDelay]
+        // hit shows on the tick it arrives, rounded down (raid recordings: 202 of 210 hits)
         proj(SHADOW_PROJ, maiden, p, delay = SHADOW_START, speed = SHADOW_SPEED, startHeight = 0, endHeight = 0, angle = 0, progress = PROJ_START_OFFSET)
-        val lands = hitDelay
+        val lands = (SHADOW_START + SHADOW_SPEED * centreDist(real(p.coords))) / TICK_CYCLES
         val max = floor(BASE_MAX + PER_LEAK * leaks).toInt()
         val roll = rand(0, max)
         // the drain is set on her attack tick, by the gear worn then (players flick a crossbow and quiver on for it)
         val drained = if (tomatoPractice || !chance(0.5)) emptyList() else if (p in flicks) FLICKED_DRAIN else drainStats(p)
-        autos[p] = d.mapClock.cycle + lands - 1 to (if (entryMode) max / 2 else max)
-        later(lands) {
+        autos[p] = d.mapClock.cycle + lands to (if (entryMode) max / 2 else max)
+        // later(n) runs n - 1 ticks on and the hit it queues lands that tick: this one lands on the arrival tick
+        later(lands + 1) {
             val q = p.takeIf { it in party() } ?: return@later
             val dmg = if (prays(q, "magic")) roll / 2 else roll
             hurt(q, dmg, source = maiden, overhit = true)
@@ -401,7 +421,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     /** Who has a crossbow and quiver flicked on for her attack this tick, swapped back for their own swing: her drain goes on Ranged. */
     val flicks = HashSet<Player>()
 
-    /** Her autos on their way: the cycle each lands on its target (the queue it's held in takes it a tick early) and the most it can hit. */
+    /** Her autos on their way: the cycle each lands on its target and the most it can hit. */
     val autos = HashMap<Player, Pair<Int, Int>>()
 
     /** Her drain goes on the combat stats of the target's highest accuracy bonus. */
@@ -532,26 +552,36 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     private fun die() {
         dead = t
         maiden.hitpoints = 0
+        if (killedOn < 0) killed()
         maiden.anim(DEATH_A)
-        for (c in crabs) if (c.npc.isSlotAssigned) despawn(c.npc)
-        for (s in spawns) if (s.npc.isSlotAssigned) despawn(s.npc)
-        crabs.clear()
-        spawns.clear()
         splats.clear()
         mes("The Maiden of Sugadinti is dead.")
     }
 
+    /**
+     * After her death animation (raid recordings, 23 of 25 rooms): the crabs that melted are gone a tick on, her blood
+     * spawns die a tick later and are gone 3 after that, her second death animation (and form) 3 ticks on, and she's
+     * gone and the room complete 7 ticks on.
+     */
     private fun dying() {
-        when (t - dead) {
-            DEATH_B_AT -> {
-                transmog(maiden, DYING_B)
-                maiden.anim(DEATH_B)
-            }
-            DEATH_B_AT + DEATH_B_TICKS -> despawn(maiden)
-            DEATH_END -> {
-                cleared = true
-                mes("The way on is open: pass the barrier to go on to the Pestilent Bloat.")
-            }
+        val k = t - dead
+        if (k == CRABS_GONE) {
+            for (c in crabs) if (c.npc.isSlotAssigned) despawn(c.npc)
+            crabs.clear()
+        }
+        if (k == SPAWNS_DIE) for (s in spawns) if (s.npc.isSlotAssigned) s.npc.anim(SPAWN_DEATH)
+        if (k == SPAWNS_GONE) {
+            for (s in spawns) if (s.npc.isSlotAssigned) despawn(s.npc)
+            spawns.clear()
+        }
+        if (k == DEATH_B_AT) {
+            transmog(maiden, DYING_B)
+            maiden.anim(DEATH_B)
+        }
+        if (k == DEATH_END) {
+            despawn(maiden)
+            cleared = true
+            mes("The way on is open: pass the barrier to go on to the Pestilent Bloat.")
         }
     }
 
@@ -633,6 +663,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val Y = 4444
         const val SIZE = 6
         const val CENTRE = 3
+        const val CENTRE_Z = Y + CENTRE
         val PROC_PCT = listOf(70, 50, 30)
 
         /** Room ticks after a set comes in until a freeze can no longer stop its 4s (the 17th step reaches her): P16. */
@@ -693,9 +724,13 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val THROW_SEQ = "seq.maiden_attack_blood"
         const val DEATH_A = "seq.maiden_death_a"
         const val DEATH_B = "seq.maiden_death_b"
-        const val DEATH_B_AT = 5
-        const val DEATH_END = 8
-        const val DEATH_B_TICKS = 4
+        const val CRABS_GONE = 1
+        const val SPAWNS_DIE = 1
+        const val SPAWNS_GONE = 4
+        const val DEATH_B_AT = 3
+        const val DEATH_END = 7
+        const val SPAWN_DEATH = "seq.tob_blood_spawn_death"
+        const val DYING_A = "npc.tob_maiden_dying_a"
         const val SHADOW_PROJ = "spotanim.maiden_shadow_proj"
         const val BLOOD_PROJ = "spotanim.maiden_blood_proj"
         const val SHADOW_START = 109
@@ -705,7 +740,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val BLOOD_SLOPE = 15
         const val BLOOD_START_AIMED = 20
         const val BLOOD_START_EXTRA = 45
-        const val AUTO_DELAY = 4
+        const val TICK_CYCLES = 30
         const val BLOOD_FLIGHT = 15
         const val CRAB_DEATH = "seq.elemental_death"
         const val SPLAT_SOUND = "synth.tob_maiden_blood_impact"

@@ -122,6 +122,7 @@ public object PathingEntityCommon {
         seq: String,
         delay: Int,
         priority: Int,
+        replaceEqual: Boolean = false,
     ): Boolean {
         require(delay in 0..254) { "`delay` must be within range [0..254]." }
         require(priority in 0..254) { "`priority` must be within range [0..254]." }
@@ -130,7 +131,7 @@ public object PathingEntityCommon {
             return false
         }
 
-        val hasPriority = entity.pendingSequence.isLowerPriorityThan(priority)
+        val hasPriority = entity.pendingSequence.isLowerPriorityThan(priority, replaceEqual)
         if (!hasPriority) {
             return false
         }
@@ -139,11 +140,11 @@ public object PathingEntityCommon {
         return true
     }
 
-    private fun EntitySeq.isLowerPriorityThan(otherPriority: Int): Boolean =
+    private fun EntitySeq.isLowerPriorityThan(otherPriority: Int, replaceEqual: Boolean): Boolean =
         when (this) {
             EntitySeq.NULL -> true
             EntitySeq.ZERO -> true
-            else -> otherPriority > priority
+            else -> otherPriority > priority || replaceEqual && otherPriority == priority
         }
 
     public fun setAnimProtect(entity: PathingEntity, animProtect: Boolean) {

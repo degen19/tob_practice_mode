@@ -9,6 +9,7 @@ import org.rsmod.api.player.clearInteractionRoute
 import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.output.soundSynth
 import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.player.stat.hitpoints
 import org.rsmod.content.raids.tob.stunInPlace
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
@@ -89,6 +90,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         /** Overkilled: it died with another hit of the party's still on its way (a scythe's later splats, a second
          * attacker's), so a big one splits a tick sooner. */
         var overkilled = false
+        var splitOut = false
         var exploding = -1
         val nulledBy = HashSet<Player>()
 
@@ -176,6 +178,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     override fun build() {
         nylos.clear()
         dying.clear()
+        goneAt.clear()
         wave = 0
         nextWaveAt = FIRST_WAVE
         stalls = 0
@@ -334,7 +337,8 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
      * killed small one is gone 2 ticks after its hitpoints hit 0, as Blert logs it, not when its death animation ends.
      */
     private fun cleanupEnd() {
-        if (wave < WAVES.size || bossAt >= 0 || roomCount() > 0 || Int.MAX_VALUE in dying) return
+        if (wave < WAVES.size || bossAt >= 0 || Int.MAX_VALUE in dying) return
+        if (nylos.count { it.npc.isSlotAssigned && it.npc.hitpoints > 0 && t - it.born < (if (it.big) BIG_LIFE + BIG_BOOM_TICKS - 1 else SMALL_LIFE) } + goneAt.count { it > t } > 0) return
         recordEvent(122, "\"nyloWave\":{\"wave\":$wave,\"nylosAlive\":0,\"roomCap\":$CAP_LATE}")
         bossAt = t + Math.floorMod(WAVE_TICK - instanceTick, CYCLE) + CYCLE * (BOSS_CYCLES - 1 - if (quickBoss) PRACTICE_BOSS_CYCLES_SAVED else 0)
         lastGoneAt = t
@@ -354,6 +358,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val cap = capFor(wave + 1)
         val alive = roomCount()
         val forced = replayWave?.let { t - replayOffset >= it }
+        if (wave + 1 >= TRACE_CHECKS_FROM && System.getenv("TOB_TRIO_TRACE") != null) println("nylocheck ${owner.username} w${wave + 1} t$t count $alive cap $cap alive " + nylos.filter { it.npc.isSlotAssigned && it.npc.hitpoints > 0 }.joinToString(" ") { "w${it.wave}${if (it.big) "B" else if (it.lane == null) "p" else "s"}${t - it.born}" } + " dying ${dying.count { it > t }}")
         if (forced == false || (forced == null && alive >= cap)) {
             stalls++
             mes("Wave ${wave + 1} - Stall | Total Stalls $stalls")
@@ -381,10 +386,16 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
      * through 0). Blert: a wave stalls when this is at the cap on the wave's tick. One whose time runs out on that tick
      * doesn't count: it explodes before the check (Blert's solo rooms spawn on time past two expiring wave 1 smalls).
      */
-    private fun roomCount(): Int = nylos.count { it.npc.isSlotAssigned && it.npc.hitpoints > 0 && t - it.born < (if (it.big) BIG_LIFE + BIG_BOOM_TICKS else SMALL_LIFE) } + dying.count { it > t }
+    private fun roomCount(): Int = nylos.count { it.npc.isSlotAssigned && it.npc.hitpoints > 0 && t - it.born < (if (it.big) BIG_LIFE + BIG_BOOM_TICKS - 1 else SMALL_LIFE) } + dying.count { it > t }
 
     /** The tick each dead nylocas stops counting (Int.MAX_VALUE: a big one waiting to split). */
     private val dying = ArrayList<Int>()
+
+    /**
+     * When each killed small one leaves the room: 2 ticks after the hit that killed it, which landed in the tick before
+     * the room sees it (tob-recorder: Vasilias 16-19 ticks after the last nylocas despawns, 28 of 28 rooms).
+     */
+    private val goneAt = ArrayList<Int>()
 
     private fun partyIndex(): Int = (party().size - 1).coerceIn(0, SMALL_HP.size - 1)
 
@@ -414,7 +425,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
      * comes up in the west or east lane has already taken its first step down it (tob-recorder, nine rooms 12/5-12/14,
      * 438 splits: 438 of 438 on these tiles; the south lane's take no step).
      */
-    private fun split(here: CoordGrid, parent: String) {
+    private fun split(here: CoordGrid, parent: String, bornAt: Int = t) {
         for (i in 0 until 2) {
             val style = NyloReplayHooks.active?.splitStyle("$parent:$i") ?: "MRG"[rand(3)]
             splitStyles[STYLES.indexOf(style)]++
@@ -428,7 +439,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             val npc = spawn(typeOf(false, false, style), c, hp(SMALL_HP[partyIndex()], ENTRY_SMALL_HP))
             npc.moveRestrict = dev.openrune.types.MoveRestrict.NoClip
             val pillar = NyloReplayHooks.active?.splitPillar("$parent:$i")?.let { name -> pillars.firstOrNull { it.name == name && it.up } } ?: splitPillar(c)
-            val n = Nylo(npc, t, false, null, style.toString(), !pillar.up, pillar.takeIf { it.up }, wave, "$parent:$i")
+            val n = Nylo(npc, bornAt, false, null, style.toString(), !pillar.up, pillar.takeIf { it.up }, wave, "$parent:$i")
             n.style = style
             n.splitLane = LANES.firstOrNull { inLane(it, c) }
             shield(n)
@@ -540,8 +551,10 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
                     }
                 } else {
                     dying += t + SMALL_DEATH
+                    goneAt += t - 1 + SMALL_DEATH
                 }
                 dying.removeAll { it <= t }
+                goneAt.removeAll { it <= t }
             }
             return
         }
@@ -558,10 +571,13 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
                 val (min, max) = if (n.big) BIG_BOOM_MIN to BIG_BOOM else SMALL_BOOM_MIN to SMALL_BOOM
                 for (q in party) if (inBoom(real(q.coords), here, n.big)) hurt(q, rand(min, max), source = npc).also { if (FATE_TRACE) println("nyloboom ${q.username} t$t w${n.wave} $it") }
             }
-            if (t - n.exploding >= (if (n.big) BIG_BOOM_TICKS else DETONATE_TICKS)) {
-                despawn(npc)
-                if (n.big) split(here, n.key)
+            // its splits come up the tick before it goes, their clocks starting the tick after (tob-recorder, 10 rooms:
+            // 245 of 246 splits of bigs that ran out came up a tick sooner than ours, and still ran out on our tick)
+            if (n.big && t - n.exploding >= BIG_BOOM_TICKS - 1 && !n.splitOut) {
+                n.splitOut = true
+                split(here, n.key, t + 1)
             }
+            if (t - n.exploding >= (if (n.big) BIG_BOOM_TICKS else DETONATE_TICKS)) despawn(npc)
             return
         }
         n.prevTile = n.tickStart
@@ -726,6 +742,9 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             else -> here.x > OX + 37
         }
 
+    private fun laneTile(x: Int, z: Int): Boolean =
+        (z in WEST_EAST_LANE_Z && (x < OX + 26 || x > OX + 37)) || (x in SOUTH_LANE_X && z < OY + 19)
+
     private fun laneEnd(lane: String, here: CoordGrid): CoordGrid =
         when (lane) {
             "W" -> CoordGrid(OX + 26, here.z, 0)
@@ -822,10 +841,12 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     /**
      * A nylocas's step towards its pillar, as the tob-recorder rooms show it (eighteen rooms 12/5-12/14, 7,146 steps
      * walking to a pillar): straight at the pillar's middle (a big one from the middle of its own four tiles), diagonally
-     * when it's off both ways; held up, a diagonal goes along z, else along x; a straight step takes the diagonal beside
-     * it; with those shut a small one steps to any open tile at random and a big one turns square or waits. Only the lane
-     * and room walls clip a diagonal, not a pillar's corner. Out of its lane it never steps back into one. Nylocas block each other only by the
-     * tile they stand on (a big one's south-west tile), the room moving them one at a time in the order they came in.
+     * when it's off both ways; held up, a diagonal goes along z, else along x, but a big one's held by a wall goes along
+     * x first (20 rooms: 1,073 of 1,145 big steps, 1,064 z first); a straight step takes the diagonal beside it; with
+     * those shut a small one steps to any open tile at random and a big one turns square, else shuffles or waits. Only
+     * the lane and room walls clip a diagonal, not a pillar's corner. Out of its lane it never steps back into one.
+     * Nylocas block each other only by the tile they stand on (a big one's south-west tile), the room moving them one at
+     * a time in the order they came in.
      */
     private fun pillarStep(n: Nylo, here: CoordGrid, pillar: Pillar): CoordGrid {
         val s = n.size
@@ -834,15 +855,20 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val open = { ox: Int, oz: Int -> (ox != 0 || oz != 0) && canStep(n, here, ox, oz) }
         if (open(dx, dz)) return here.translate(dx, dz)
         val tries =
-            if (dx != 0 && dz != 0) listOf(0 to dz, dx to 0)
+            if (dx != 0 && dz != 0) (if (s == 2 && !swTaken(here.translate(dx, dz), n)) listOf(dx to 0, 0 to dz) else listOf(0 to dz, dx to 0))
             else if (dx != 0) listOf(dx to 1, dx to -1)
             else listOf(1 to dz, -1 to dz)
         tries.firstOrNull { (ox, oz) -> open(ox, oz) }?.let { (ox, oz) -> return here.translate(ox, oz) }
         if (s == 2) {
             val square = if (dx != 0 && dz != 0) listOf(-dx to dz, dx to -dz) else listOf(-dz to dx, dz to -dx)
-            return square.filter { (ox, oz) -> open(ox, oz) }
+            square.filter { (ox, oz) -> open(ox, oz) }
                 .minByOrNull { (ox, oz) -> (2 * pillar.cx - 2 * (here.x + ox) - 1).let { it * it } + (2 * pillar.cy - 2 * (here.z + oz) - 1).let { it * it } }
-                ?.let { (ox, oz) -> here.translate(ox, oz) } ?: here
+                ?.let { (ox, oz) -> return here.translate(ox, oz) }
+            // shut in, a big one shuffles a tile whatever stands there a third of the time (tob-recorder, 20 rooms: 46 of
+            // 144 blocked ticks, each to one of the floor tiles round it)
+            if (!BIG_SHUFFLE || rand(BLOCKED_BIG_OF) >= BLOCKED_BIG_STEPS) return here
+            val shuffle = AROUND.filter { (ox, oz) -> (here.x + ox until here.x + ox + s).all { x -> (here.z + oz until here.z + oz + s).all { z -> (x in here.x until here.x + s && z in here.z until here.z + s) || floorTile(x, z) } } }
+            return if (shuffle.isEmpty()) here else shuffle[rand(shuffle.size)].let { (ox, oz) -> here.translate(ox, oz) }
         }
         val any = AROUND.filter { (ox, oz) -> open(ox, oz) }
         return if (any.isEmpty()) here else any[rand(any.size)].let { (ox, oz) -> here.translate(ox, oz) }
@@ -909,7 +935,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     private fun cornerOpen(x: Int, z: Int): Boolean = nyloTile(x, z) || pillars.any { p -> x in p.x..p.x + 2 && z in p.y..p.y + 2 }
 
     private fun floorTile(x: Int, z: Int): Boolean =
-        nyloTile(x, z) && LANES.none { inLane(it, CoordGrid(x, z, 0)) } && pillars.none { p -> p.up && x in p.x..p.x + 2 && z in p.y..p.y + 2 }
+        nyloTile(x, z) && !laneTile(x, z) && pillars.none { p -> p.up && x in p.x..p.x + 2 && z in p.y..p.y + 2 }
 
     /** Another live nylocas walking to a pillar stands on [c]: where it stepped to if it has moved this tick, else where it stands. */
     /**
@@ -944,7 +970,8 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         (z in WEST_EAST_LANE_Z && (x in WEST_LANE_X || x in EAST_LANE_X)) ||
             (x in SOUTH_LANE_X && z in SOUTH_LANE_Z) ||
             (x in FLOOR_WIDE_X && z in FLOOR_WIDE_Z) ||
-            (x in FLOOR_NARROW_X && z in FLOOR_NARROW_Z)
+            (x in FLOOR_NARROW_X && z in FLOOR_NARROW_Z) ||
+            (x in FLOOR_NORTH_X && z == FLOOR_NORTH_Z)
 
     private fun frozen(n: Npc): Boolean = n.vars["varn.freeze_end_clock"] > d.mapClock.cycle
 
@@ -1104,6 +1131,8 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             return
         }
         if (b.hitpoints <= 1) {
+            // a form falling due on the tick he dies still comes (tob-recorder, 12/16 13:36: the new form and the death together)
+            if (bossStyle != '-' && t - formAt == formTicks()) form("MRG".filter { it != bossStyle }[rand(2)])
             bossDead = t
             b.hitpoints = 0
             b.routeDestination.clear()
@@ -1118,14 +1147,14 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             bossNext = t + SPAWN_MELEE_FIRST
             val bc = real(b.coords)
             bossTarget = party.minByOrNull { q -> real(q.coords).let { boxDist(it.x, it.z, bc.x, bc.z, bc.x + BOSS_SIZE - 1, bc.z + BOSS_SIZE - 1) } }
-        } else if (bossStyle != '-' && t - formAt == FORM_TICKS) {
+        } else if (bossStyle != '-' && t - formAt == formTicks()) {
             form("MRG".filter { it != bossStyle }[rand(2)])
             // every form swings first 2 or 3 ticks in, then every 4 (tob-recorder, 15 rooms: 89 at +2, 51 at +3; 146 of
             // 147 gaps 4 ticks, ranged and magic as much as melee)
             bossNext = t + BOSS_FIRST + if (chance(BOSS_FIRST_LATE)) 1 else 0
         }
         if (bossStyle == '-') return
-        val here = real(b.coords)
+        var here = real(b.coords)
         fun reach(q: Player) = real(q.coords).let { c -> boxDist(c.x, c.z, here.x, here.z, here.x + BOSS_SIZE - 1, here.z + BOSS_SIZE - 1) }
         // his melee reaches a side, never a corner (tob-recorder: 103 of 103 swings)
         fun beside(q: Player) = real(q.coords).let { c -> reach(q) == 1 && (c.x in here.x until here.x + BOSS_SIZE || c.z in here.z until here.z + BOSS_SIZE) }
@@ -1139,13 +1168,14 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         }
         val p = bossTarget?.takeIf { it in party } ?: return
         val pc = real(p.coords)
-        val dist = reach(p)
+        var dist = reach(p)
         val due = t >= bossNext
         if (!frozen(b)) {
             // under him from a form change he holds two ticks and steps on the third, then holds the tick after; later
             // in the form he steps whenever no swing is due (tob-recorder, two solos 12/16: 105 of 105 held at +1 and +2,
             // 51 of 54 stepped at +3, 41 of 42 still under held at +4, 28 of 28 under on a due swing held); his next swing comes
-            // two ticks after the step at the earliest (51 of 52 swung at +5, a blocked step too); a red click under him keeps him there
+            // the tick after the step at the earliest (six solos replayed with his steps forced: 138 of 140 swings on the real
+            // tick); a red click under him keeps him there
             val sinceForm = t - formAt
             val stepNow = sinceForm == UNDER_STEP || (sinceForm > UNDER_STEP && !due && t - bossStepped > 1)
             if (dist == 0) {
@@ -1155,15 +1185,25 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
                     bossNext = maxOf(bossNext, t + AFTER_STEP)
                 }
             }
-            else if (bossStyle == 'M' && !beside(p) || bossStyle != 'M' && dist > AGGRO_RANGE) b.walk(at(stepToward(here, pc, BOSS_SIZE)))
+            // none on the tick a form comes in (tob-recorder, 28 rooms: 352 of 353 held on it, the drop-in's chase a tick later); he
+            // swings from the tile he steps to, the same tick (12/16 13:18 and 11/13 03:02)
+            else if (t > formAt && (bossStyle == 'M' && !beside(p) || bossStyle != 'M' && dist > AGGRO_RANGE)) {
+                val to = stepToward(here, pc, BOSS_SIZE)
+                b.walk(at(to))
+                here = to
+                dist = reach(p)
+            }
         }
         if (!due) return
         // his ranged and magic reach as far as a big nylocas's (the owner): two tiles
-        if (dist == 0 || (bossStyle == 'M' && !beside(p)) || dist > AGGRO_RANGE) {
-            bossNext = maxOf(bossNext, t + 1)
+        // none at a player whose death has started
+        if (dist == 0 || (bossStyle == 'M' && !beside(p)) || dist > AGGRO_RANGE || p.hitpoints <= 0) {
+            // a missed first swing of the drop-in (nobody beside him) comes 3 ticks later, then any tick (tob-recorder:
+            // 5 of 5 rooms at +4)
+            bossNext = maxOf(bossNext, t + if (bossForms.sum() == 1 && t - formAt == SPAWN_MELEE_FIRST) DROP_RETRY else 1)
             return
         }
-        bossNext = if (t - formAt < FORM_TICKS - BOSS_GAP) t + BOSS_GAP else Int.MAX_VALUE
+        bossNext = if (t - formAt < formTicks() - BOSS_GAP) t + BOSS_GAP else Int.MAX_VALUE
         b.facePlayer(p)
         b.anim(NyloLooks.attack(bossStyle))
         recordAttack(b, when (bossStyle) { 'M' -> 4; 'R' -> 5; else -> 6 })
@@ -1173,9 +1213,13 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val prayer = prayerFor(bossStyle)
         val melee = bossStyle == 'M'
         val land = { if (p in party()) hurt(p, if (!prays(p, prayer)) roll else if (melee) 0 else roll / 4, source = b) }
-        if (delay == 0) land() else later(delay) { land() }
+        // his ranged and magic land the tick after the projectile's arrival tick (tob-recorder, six solos: every one)
+        if (delay == 0) land() else later(delay + 1) { land() }
         bossTarget = null
     }
+
+    /** How long his current form lasts: the melee one he drops in as a tick less than the rest (tob-recorder: 22 of 22 rooms). */
+    private fun formTicks(): Int = if (bossForms.sum() == 1) FORM_TICKS - 1 else FORM_TICKS
 
     private fun form(s: Char) {
         val b = boss ?: return
@@ -1353,6 +1397,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         /** A big starts to blow up at 52 like every nylocas (Blert's guide) and is gone, its splits out, 3 later (Blert: 40 of 40 expired bigs leave at 55; smalls at 52). */
         const val BIG_LIFE = 52
         const val BIG_BOOM_TICKS = 3
+        private const val TRACE_CHECKS_FROM = 26
         /** A small one that runs out of time is gone the tick it blows (tob-recorder, 12/9: 98 unhit smalls in two real solos, every one gone at 52, none animating first). */
         const val DETONATE_TICKS = 0
         const val BIG_DEATH = 7
@@ -1390,6 +1435,10 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val SNAP_BIGS = System.getenv("TOB_NYLO_SNAP_BIGS") == "1"
         val AROUND = listOf(-1 to -1, -1 to 0, -1 to 1, 0 to -1, 0 to 1, 1 to -1, 1 to 0, 1 to 1)
         val SPLIT_PILLAR_WEIGHTS = listOf(35, 30, 17, 18)
+        const val BLOCKED_BIG_STEPS = 46
+        const val BLOCKED_BIG_OF = 144
+        /** Tests: TOB_NYLO_BIG_SHUFFLE=0 keeps a shut-in big one waiting (replays: its shuffles are random). */
+        val BIG_SHUFFLE = System.getenv("TOB_NYLO_BIG_SHUFFLE") != "0"
         const val PILLAR_NPC = "npc.tob_nylocas_support"
         const val PILLAR_PRISTINE = "loc.tob_nylocas_support_pristine"
         const val PILLAR_COLLAPSING = "loc.tob_nylocas_support_collapsing"
@@ -1433,6 +1482,9 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val FLOOR_WIDE_Z = 4245..4252
         val FLOOR_NARROW_X = 3292..3299
         val FLOOR_NARROW_Z = 4243..4254
+        /** The way in at the floor's north edge, where only a big one's far side reaches (tob-recorder, 20 rooms: 17 bigs). */
+        val FLOOR_NORTH_X = 3295..3296
+        const val FLOOR_NORTH_Z = 4255
         const val ENTRY_PILLAR_HP = 155
 
         /**
@@ -1468,9 +1520,10 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val BOSS_GAP = 4
         /** Ticks into a form at which he steps off a player under him (tob-recorder, two solos 12/16: 51 of 54). */
         const val UNDER_STEP = 3
-        /** His next swing comes no sooner than this many ticks after a step off a player under him (51 of 52). */
-        const val AFTER_STEP = 2
+        /** His next swing comes no sooner than this many ticks after a step off a player under him (six solos, steps forced). */
+        const val AFTER_STEP = 1
         const val SPAWN_MELEE_FIRST = 1
+        const val DROP_RETRY = 3
         const val BOSS_MAX = 70
         const val BOSS_DEATH_SEQ_TICKS = 5
 

@@ -146,7 +146,7 @@ constructor(
         // only the items themselves drag: with the panels under them draggable too, the client picked up the panel (12/9)
         access.ifSetEvents(SIDE, 0 until QUICK_IDS, IfEvent.Op1, IfEvent.Op2, IfEvent.Op3, IfEvent.Op4, IfEvent.Op5, IfEvent.Op6, IfEvent.DragTarget)
         access.ifSetEvents(SIDE, QUICK_IDS until SIDE_SUBS, IfEvent.Op1, IfEvent.Op2, IfEvent.Op3, IfEvent.Op4, IfEvent.Op5, IfEvent.Op6, IfEvent.Depth2, IfEvent.DragTarget)
-        access.ifSetEvents(SIDE, SIDE_SUBS until SIDE_SUBS + SIDE_EXTRA, IfEvent.Op1, IfEvent.DragTarget)
+        access.ifSetEvents(SIDE, SIDE_SUBS until SIDE_SUBS + SIDE_EXTRA, IfEvent.Op1, IfEvent.Op2, IfEvent.DragTarget)
         access.ifSetEvents(MAIN, 0 until MAIN_SUBS, IfEvent.Op1, IfEvent.Op2, IfEvent.Op3, IfEvent.Op4, IfEvent.Op5, IfEvent.Op6, IfEvent.Op7, IfEvent.DragTarget)
         if (screen == Screen.BuildTeam) {
             for (k in 0 until TobGroup.MAX_SIZE) {
@@ -155,20 +155,37 @@ constructor(
             }
         }
         access.ifSetEvents(OVERLAY, 0 until OVERLAY_SUBS, IfEvent.Op1)
-        val name = working(party).name.ifEmpty { "New team" }
-        val title =
-            when (screen) {
-                Screen.BuildTeam -> name
-                Screen.Roles -> "Seats: $name"
-                Screen.BuildProcedure -> "Procedure: $name"
-                else -> screen.title
-            }
-        access.runClientScript(OPEN.asRSCM(RSCMType.CLIENTSCRIPT), if (screen.side) 1 else 0, title)
+        access.ifSetEvents(SPLIT, 0..0, IfEvent.Depth1)
+        access.runClientScript(OPEN.asRSCM(RSCMType.CLIENTSCRIPT), if (screen.side) 1 else 0, title(party, screen))
         access.invTransmit(boardInv(player))
+        draw(access)
+        opened(player)
+    }
+
+    /** Set by [TobPartyScript]: a refit a tick after opening. */
+    var opened: (Player) -> Unit = {}
+
+    private fun title(party: TobParty, screen: Screen): String {
+        val name = working(party).name.ifEmpty { "New team" }
+        return when (screen) {
+            Screen.BuildTeam -> name
+            Screen.Roles -> "Seats: $name"
+            Screen.BuildProcedure -> "Procedure: $name"
+            else -> screen.title
+        }
+    }
+
+    /** The window changed size (or the modal had yet to settle on opening): the frame and the screen laid out again. */
+    fun refit(access: ProtectedAccess) {
+        val player = access.player
+        val s = state(player)
+        if (s.screen == Screen.None || !player.ui.containsModal(BOARD_IF)) return
+        access.runClientScript(OPEN.asRSCM(RSCMType.CLIENTSCRIPT), if (s.screen.side) 1 else 0, title(party(player), s.screen))
         draw(access)
     }
 
     fun closed(player: Player) {
+        if (state(player).screen != Screen.BuildTeam) previews.remove(player.username)   // closing mid-preview keeps what's loaded
         boardInv(player).fillNulls()
         player.stopInvTransmit(boardInv(player))
         setState(player, State(Screen.None, 0, -1, 0, 0))
@@ -266,6 +283,23 @@ constructor(
 
     private fun roomName(room: TobRoom): String = GEAR_TABS[room.ordinal + 1]
 
+    /** Where a stage's floor is: coming out of the room before [room] is still that room. */
+    private fun floorName(room: TobRoom): String = TobRoom.entries.getOrNull(room.ordinal - 1)?.let { roomName(it) } ?: roomName(room)
+
+    /**
+     * What was dropped going into the room before [room] and is still there when the team comes out of it: each drop
+     * not yet matched by a pick-up planned on [room]'s walk-in. A drop's [TeamMove.from] is who dropped it.
+     */
+    private fun leftOnFloor(plan: TeamSetup, room: TobRoom): List<TeamMove> {
+        val before = TobRoom.entries.getOrNull(room.ordinal - 1) ?: return emptyList()
+        val picked = plan.moves.filter { it.room == room && it.from == TeamMove.DROP }.toMutableList()
+        return plan.moves.filter { it.room == before && it.to == TeamMove.DROP }.filter { d ->
+            val p = picked.firstOrNull { it.obj == d.obj && it.count == d.count }
+            if (p != null) picked.remove(p)
+            p == null
+        }
+    }
+
     private fun stageTitle(tab: Int): String = stageWhere(tab).replaceFirstChar(Char::titlecase)
 
     private fun isBot(seat: TobSeat): Boolean = seat.person == null
@@ -276,7 +310,7 @@ constructor(
 
     private fun bookName(book: Spellbook): String = when (book) { Spellbook.Standard -> "Standard"; Spellbook.Ancients -> "Ancients"; Spellbook.Lunars -> "Lunars"; Spellbook.Arceuus -> "Arceuus" }
 
-    private fun quickItems(): List<Pair<String, List<Int>>> = QUICK.map { (cat, objs) -> cat to objs.mapNotNull { runCatching { icon(it) }.getOrNull() } }
+    private fun quickItems(): List<Pair<String, List<Int>>> = quickLists()
 
     /** Seat [k]'s gear on [room]'s tab, as it stands (planned, carried over, or the bots' kit), editable from here. */
     private fun seatGear(plan: TeamSetup, party: TobParty, k: Int, room: TobRoom?): GearSetup =
@@ -319,7 +353,7 @@ constructor(
         val gears = (0 until size).map { seatGear(plan, party, it, room) }
         val pouches = (0 until size).map { pouchAt(plan, party, it, room) }
         val query = itemSearches[player.username].orEmpty()
-        val quick = (if (query.isNotEmpty()) listOf("Search: $query" to searchItems(query)) else emptyList()) + quickItems()
+        val quick = if (query.isNotEmpty()) listOf("Search: $query" to searchItems(query)) else quickItems()
         val flat = quick.flatMap { it.second }
         val selected = flat.getOrNull(s.sel)
         val inv = boardInv(player)
@@ -355,6 +389,8 @@ constructor(
         val moves = if (room == null) emptyList() else plan.moves.filter { it.room == room }
         val drops = moves.filter { it.to == TeamMove.DROP }
         val trades = moves.filter { it.to != TeamMove.DROP }.take(LOG_ROWS)
+        val leftovers = if (room == null) emptyList() else leftOnFloor(plan, room)
+        val floor = (drops.map { InvObj(it.obj, it.count) } + leftovers.map { InvObj(it.obj, it.count) }).take(FLOOR_MAX)
         fun objName(obj: Int): String = ServerCacheManager.getItem(obj)?.name ?: "item"
         fun many(m: TeamMove): String = if (m.count > 1) "${m.count} x ${objName(m.obj)}" else objName(m.obj)
         val draw = {
@@ -366,9 +402,9 @@ constructor(
                 for (i in 0 until POUCH) inv[k * SEAT_SLOTS + POUCH_AT + i] = pouches[k].getOrNull(i)
             }
             if (room == null) {
-                for ((i, obj) in flat.withIndex()) inv[QUICK_AT + i] = InvObj(obj, 1)
+                for ((i, obj) in flat.take(TOTALS_AT - QUICK_AT).withIndex()) inv[QUICK_AT + i] = InvObj(obj, 1)
             } else {
-                for ((i, m) in drops.take(FLOOR_MAX).withIndex()) inv[QUICK_AT + i] = InvObj(m.obj, m.count)
+                for ((i, o) in floor.withIndex()) inv[QUICK_AT + i] = o
                 for ((i, m) in trades.withIndex()) inv[LOG_AT + i] = InvObj(m.obj, m.count)
                 for (k in 0 until size) for ((i, m) in moves.filter { it.from == k }.take(LOST_MAX).withIndex()) inv[LOST_AT + k * LOST_STRIDE + i] = InvObj(m.obj, m.count)
             }
@@ -387,14 +423,16 @@ constructor(
             val left =
                 if (room == null) ""
                 else {
-                    val log = trades.joinToString("~") { m -> "Player ${m.from + 1} gives Player ${m.to + 1} ${many(m)}``${0x1f1a14}" }
+                    val log = trades.joinToString("~") { m -> (if (m.from == TeamMove.DROP) "Player ${m.to + 1} picks up ${many(m)}" else "Player ${m.from + 1} gives Player ${m.to + 1} ${many(m)}") + "``${0x1f1a14}" }
+                    val ops = (drops.map { "Pick back up" } + leftovers.map { m -> (listOf(m.from) + (0 until size).filter { it != m.from }).joinToString(";") { "Player ${it + 1} picks up" } }).take(FLOOR_MAX)
                     listOf(
                         stageTitle(s.tab),
-                        "On the floor in ${roomName(room)}",
-                        drops.size.coerceAtMost(FLOOR_MAX).toString(),
+                        "On the floor in ${floorName(room)}",
+                        floor.size.toString(),
                         "",
-                        "Drag an item onto another player to trade it to them before ${roomName(room)}; dropping it on a filled slot swaps the two. Right-click an item to drop it on the floor here. The bots make these trades themselves.",
+                        "Drag an item onto another player to trade it to them before ${roomName(room)}; dropping it on a filled slot swaps the two. Right-click an item to drop it on the floor here; what was left on the floor in the room before can be picked up. The bots make these trades themselves.",
                         log,
+                        ops.joinToString("~"),
                     ).joinToString("^")
                 }
             access.runClientScript(PARTY.asRSCM(RSCMType.CLIENTSCRIPT), size, cols, quick.joinToString("|") { (cat, items) -> "${clean(cat)};${items.size}" }, if (selected != null) s.sel else -1, if (room != null) 1 else 0, left, clean(query))
@@ -402,19 +440,30 @@ constructor(
         }
 
         /** Seat [k]'s [slot] item to seat [to]: moved in the lobby (onto [toSlot] if given), a planned trade before a room. */
-        fun hand(k: Int, slot: Int, to: Int, toSlot: Int?) {
-            val item = slotObj(k, slot) ?: return
+        suspend fun hand(k: Int, slot: Int, to: Int, toSlot: Int?) {
+            val whole = slotObj(k, slot) ?: return
             if (to !in 0 until size) return
+            val part = to != k && whole.count > 1 && stackable(whole.id)
+            val item = if (!part) whole else InvObj(whole.id, (testAmount ?: access.countDialog("How many?")).coerceIn(0, whole.count))
+            if (item.count == 0) return
+            val left = if (item.count < whole.count) InvObj(whole.id, whole.count - item.count) else null
             if (room != null && to != k) return plan(party, working(party), room, k, to, item)
             if (toSlot == null) {
                 if (slot >= POUCH_AT) return
                 val moved = add(gears[to], item) ?: return access.mes("Player ${to + 1} has no room for it.")
-                if (setSlot(k, slot, null)) setGear(party, working(party), to, room, moved)
+                if (setSlot(k, slot, left)) setGear(party, working(party), to, room, moved)
                 return
             }
             if (to == k && toSlot == slot) return
             val there = slotObj(to, toSlot)
-            // a swap: what was there goes back where this came from
+            if (left != null) {
+                if (there != null && there.id != item.id) return access.mes("Part of a stack goes onto an empty slot or the same item.")
+                val total = (there?.count ?: 0).toLong() + item.count
+                if (total > Int.MAX_VALUE) return access.mes("That stack can't hold any more.")
+                if (!setSlot(to, toSlot, InvObj(item.id, total.toInt()))) return
+                if (!setSlot(k, slot, left)) setSlot(to, toSlot, there)
+                return
+            }
             if (!setSlot(to, toSlot, item)) return
             if (!setSlot(k, slot, there)) setSlot(to, toSlot, there)
         }
@@ -465,10 +514,19 @@ constructor(
                         stone("Save team", GREEN, right = true) { saveTeam(access, party, s.tab) },
                     ),
             tabs = roomTabs + phaseTabs + text(if (room == null) "What each player brings into the Theatre." else "Gear ${stageWhere(s.tab)}. Green = just received.", GREY),
+            footer = previewFoot(access, party),
             draw = draw,
             side = side@{ sub, op ->
                 if (room != null) {
-                    if (sub - QUICK_IDS in 0 until FLOOR_MAX) drops.getOrNull(sub - QUICK_IDS)?.let { party.teamSetup = working(party).copy(moves = working(party).moves - it) }
+                    val at = sub - QUICK_IDS
+                    if (at in 0 until FLOOR_MAX) {
+                        drops.getOrNull(at)?.let { party.teamSetup = working(party).copy(moves = working(party).moves - it) }
+                        leftovers.getOrNull(at - drops.size)?.takeIf { at >= drops.size }?.let { m ->
+                            val picker = (listOf(m.from) + (0 until size).filter { it != m.from }).getOrNull(op - 1) ?: return@side
+                            val now = working(party)
+                            if (now.moves.size < TeamSetups.MAX_MOVES) party.teamSetup = now.copy(moves = now.moves + TeamMove(room, TeamMove.DROP, picker, m.obj, m.count))
+                        }
+                    }
                     if (sub >= LOG_IDS && (sub - LOG_IDS) % LOG_STRIDE == LOG_UNDO) trades.getOrNull((sub - LOG_IDS) / LOG_STRIDE)?.let { party.teamSetup = working(party).copy(moves = working(party).moves - it) }
                     return@side
                 }
@@ -502,7 +560,8 @@ constructor(
                         in ITEM_IDS until ITEM_IDS + SEAT_SLOTS -> slotClick(k, local - ITEM_IDS, true, op)
                         in BOOK_IDS -> {
                             val g = gears[k]
-                            setGear(party, plan, k, room, g.copy(book = Spellbook.entries[(g.book.ordinal + 1) % Spellbook.entries.size]))
+                            val book = Spellbook.entries.getOrNull(op - 2) ?: Spellbook.entries[(g.book.ordinal + 1) % Spellbook.entries.size]
+                            if (book != g.book) setGear(party, plan, k, room, g.copy(book = book))
                         }
                         in KIND_IDS -> open(access, Screen.Roles)
                         in REMOVE_IDS -> if (isBot(seats[k]) && size > party.members.size) removeSeat(party, k)
@@ -557,7 +616,7 @@ constructor(
         party.reseat()
         val plan = party.teamSetup
         if (plan != null) {
-            party.teamSetup = TeamSetup(party.group.seats.mapIndexed { i, s -> plan.seats.getOrNull(i)?.copy(role = s.role) ?: TeamSeat(s.role, s.book, null) }, party.group.settings, plan.rooms.mapValues { (_, l) -> List(size) { l.getOrNull(it) } }, plan.moves.filter { it.from < size && (it.to < size || it.to == TeamMove.DROP) }, plan.pouches.mapValues { (_, l) -> List(size) { l.getOrNull(it) ?: emptyList() } }, plan.name, plan.desc, plan.kind)
+            party.teamSetup = TeamSetup(party.group.seats.mapIndexed { i, s -> plan.seats.getOrNull(i)?.copy(role = s.role) ?: TeamSeat(s.role, s.book, null) }, party.group.settings, plan.rooms.mapValues { (_, l) -> List(size) { l.getOrNull(it) } }, plan.moves.filter { (it.from < size || it.from == TeamMove.DROP) && (it.to < size || it.to == TeamMove.DROP) && !(it.from == TeamMove.DROP && it.to == TeamMove.DROP) }, plan.pouches.mapValues { (_, l) -> List(size) { l.getOrNull(it) ?: emptyList() } }, plan.name, plan.desc, plan.kind)
         }
         regear(party)
     }
@@ -650,7 +709,7 @@ constructor(
 
     private fun clean(s: String): String = s.replace("|", "/").replace(";", ",").replace("~", "-")
 
-    private fun libraryDraw(access: ProtectedAccess, rows: List<Entry>, sel: Int, empty: String) {
+    private fun libraryDraw(access: ProtectedAccess, rows: List<Entry>, sel: Int, empty: String, ops: String = "") {
         val inv = boardInv(access.player)
         inv.fillNulls()
         val text =
@@ -664,7 +723,7 @@ constructor(
                 val fav = when (e.fav) { null -> "-"; true -> "1"; false -> "0" }
                 "$fav;${clean(e.name)};${clean(e.desc)};${e.scale};${e.kind};${e.kindColour};${clean(e.whenText)};$icons"
             }
-        access.runClientScript(LIBRARY.asRSCM(RSCMType.CLIENTSCRIPT), text, sel, empty)
+        access.runClientScript(LIBRARY.asRSCM(RSCMType.CLIENTSCRIPT), text, sel, empty, ops)
     }
 
     private fun teamIcons(team: TeamSetup, party: TobParty): List<Pair<InvObj?, Boolean>> =
@@ -758,6 +817,7 @@ constructor(
                 }
             }
             foot += stone("Export code", right = true) { exportCode(access, sel.team.copy(name = sel.name)) }
+            foot += stone("Preview", right = true) { preview(access, party, sel.team.copy(name = sel.name), sel.index) }
             foot += stone("Edit team", YELLOW, right = true) {
                 if (load(access, party, sel.team)) {
                     party.teamSlot = sel.index
@@ -791,13 +851,62 @@ constructor(
                     stone("Import code", right = true) { importCode(access, party) },
                 ),
             footer = foot,
-            draw = { libraryDraw(access, rows, s.sel, if (all.isEmpty()) "No saved teams yet: build one, then Save team." else "No saved teams match.") },
-            main = main@{ sub, _ ->
+            draw = { libraryDraw(access, rows, s.sel, if (all.isEmpty()) "No saved teams yet: build one, then Save team." else "No saved teams match.", "Preview;Edit") },
+            main = main@{ sub, op ->
                 val r = sub / LIB_IDS - 1
                 val row = slots.getOrNull(r) ?: return@main
                 if (sub % LIB_IDS in STAR_IDS && row.index >= 0) return@main TeamSetups.setFav(player, row.index, !row.team.fav)
                 if (sub % LIB_IDS == KIND_ID && row.index >= 0) return@main TeamSetups.setKind(player, row.index, (row.team.kind + 1) % TeamSetup.KINDS.size)
+                if (op == 2) return@main preview(access, party, row.team.copy(name = row.name), row.index)
+                if (op == 3) {
+                    if (load(access, party, row.team)) {
+                        party.teamSlot = row.index
+                        open(access, Screen.BuildTeam)
+                    }
+                    return@main
+                }
                 update(player) { State(it.screen, it.tab, r, it.pick, 0) }
+            },
+        )
+    }
+
+    /** A library team shown in Build Team without losing the party's own: what was loaded before, to go back to. */
+    private class Previewing(val setup: TeamSetup?, val group: TobGroup, val slot: Int, val shown: TeamSetup?)
+
+    private val previews = HashMap<String, Previewing>()
+
+    /** Preview: [team] loads into Build Team (every seat's gear, room by room); Back puts the party's own team back unless it was changed. */
+    private fun preview(access: ProtectedAccess, party: TobParty, team: TeamSetup, slot: Int) {
+        val player = access.player
+        if (party.members.size > team.size) return access.mes("Your party has more people than that team has seats.")
+        val before = previews[player.username] ?: Previewing(party.teamSetup, party.group, party.teamSlot, null)   // previewing another: back still goes to the party's own
+        loadTeam(player, party, team, quiet = true)
+        previews[player.username] = Previewing(before.setup, before.group, before.slot, party.teamSetup)
+        party.teamSlot = slot
+        open(access, Screen.BuildTeam)
+    }
+
+    /** Build Team's foot while previewing a library team: back to the library (the party's own team back, unless this one was changed) or keep it. */
+    private fun previewFoot(access: ProtectedAccess, party: TobParty): List<Item> {
+        val player = access.player
+        val p = previews[player.username] ?: return emptyList()
+        val changed = party.teamSetup !== p.shown
+        return listOf(
+            text(if (changed) "Previewing: changed, so it stays loaded." else "Previewing: your own team comes back when you go back.", if (changed) YELLOW else WHITE),
+            stone("Back to library", right = true) {
+                previews.remove(player.username)
+                if (party.teamSetup === p.shown) {
+                    party.group = p.group.copy(seats = p.group.seats.map { s -> s.copy(person = s.person?.takeIf { it in party.members }) })
+                    party.teamSetup = p.setup
+                    party.teamSlot = p.slot
+                    party.reseat()
+                    regear(party)
+                }
+                open(access, Screen.SavedTeams)
+            },
+            stone("Keep and edit", GREEN, right = true) {
+                previews.remove(player.username)
+                access.mes("${working(party).name.ifEmpty { "That team" }} is now your party's team.")
             },
         )
     }
@@ -1108,10 +1217,11 @@ constructor(
             seats.mapIndexed { k, seat ->
                 val sitting = seat.person
                 val seated = sitting == picked
-                val button = if (seated) "Seated" else if (picked == player.username) "Sit here" else "Sit ${shown(picked)}"
+                val canStand = seated && (leader || picked == player.username)
+                val button = if (canStand) "Stand up" else if (seated) "Seated" else if (picked == player.username) "Sit here" else "Sit ${shown(picked)}"
                 val whoText = when (sitting) { null -> "Bot"; party.leader -> "${shown(sitting)}, leading"; else -> shown(sitting) }
                 val book = plan.seats.getOrNull(k)?.gear?.book?.ordinal ?: 0
-                "${ORBS[k % ORBS.size]};Player ${k + 1};$whoText;${if (sitting == null) CYAN else GREEN};$button;${if (seated) GREY else YELLOW};${if (seated) YELLOW else 0x14110d};${if (inv[k] != null || plan.seats.getOrNull(k)?.gear?.weapon != null || kit(party, k, TobRoom.MAIDEN)?.weapon != null) k else -1};$book"
+                "${ORBS[k % ORBS.size]};Player ${k + 1};$whoText;${if (sitting == null) CYAN else GREEN};$button;${if (seated && !canStand) GREY else if (canStand) ORANGE else YELLOW};${if (seated) YELLOW else 0x14110d};${if (inv[k] != null || plan.seats.getOrNull(k)?.gear?.weapon != null || kit(party, k, TobRoom.MAIDEN)?.weapon != null) k else -1};$book"
             }
         val peopleText =
             people.joinToString("|") { name ->
@@ -1119,19 +1229,20 @@ constructor(
                 val on = name == picked
                 "${shown(name)}${if (name == party.leader) " (leader)" else ""};${if (at < 0) "no seat" else "orb ${at + 1}"};${if (on) YELLOW else ORANGE};${if (on) TAB_ON else STONE_BG}"
             }
-        val help = if (people.size == 1) "Pick a seat for yourself. You stay the leader in any seat." else if (leader) "Click a person, then Sit here on a seat. You start the rooms from any seat." else "Take a free seat. ${party.leader} starts the rooms."
+        val allBots = seats.all { it.person == null }
+        val help = if (allBots) "Every seat is a bot: Use team, then walk into the Theatre and you watch them from outside the barrier. Sit here to take a seat again." else if (people.size == 1) "Pick a seat for yourself (or Stand up to fill every seat with bots and watch). You stay the leader in any seat." else if (leader) "Click a person, then Sit here on a seat. You start the rooms from any seat." else "Take a free seat. ${party.leader} starts the rooms."
         val unseated = people.filter { name -> seats.none { it.person == name } }
-        val note = if (unseated.isNotEmpty()) "${unseated.joinToString(", ") { shown(it) }} still need${if (unseated.size == 1) "s" else ""} a seat." else "Orb order: ${seats.joinToString(", ") { it.person?.let(::shown) ?: "bot" }}. ${if (leader) "You start" else "${party.leader} starts"} the rooms."
+        val note = if (allBots) "All bots: ${if (leader) "you watch" else "${party.leader} and the party watch"} from outside the barrier." else if (unseated.isNotEmpty()) "${unseated.joinToString(", ") { shown(it) }} still need${if (unseated.size == 1) "s" else ""} a seat." else "Orb order: ${seats.joinToString(", ") { it.person?.let(::shown) ?: "bot" }}. ${if (leader) "You start" else "${party.leader} starts"} the rooms."
         return View(
             footer =
                 listOf(
-                    text(note, if (unseated.isEmpty()) GREEN else RED),
+                    text(note, if (unseated.isEmpty() || allBots) GREEN else RED),
                     stone("Back", right = true) { open(access, Screen.SavedTeams) },
                     stone("Use team", GREEN, right = true) {
                         if (!leader) return@stone access.mes("Only the party leader can use a team.")
-                        if (unseated.isNotEmpty()) return@stone access.mes("Everyone needs a seat first.")
+                        if (unseated.isNotEmpty() && !allBots) return@stone access.mes("Everyone needs a seat first (or everyone stands up, to watch the bots).")
                         access.ifClose()
-                        access.mes(gearUp(party, player) ?: "Your team falls in behind you, geared from its plan.")
+                        access.mes(gearUp(party, player) ?: if (allBots) "Your bots fall in behind you, geared from the plan: walk into the Theatre and you watch them from outside the barrier." else "Your team falls in behind you, geared from its plan.")
                     },
                 ),
             draw = {
@@ -1149,8 +1260,16 @@ constructor(
                 if (k !in seats.indices || sub % CARD_IDS !in CARD_BUTTON until CARD_BUTTON + 5) return@main
                 val who = picked
                 val sitting = seats[k].person
-                if (sitting == who) return@main
+                if (sitting == who) {                          // Stand up: the seat goes to a bot (all bots: the party watches)
+                    if (!leader && who != player.username) return@main
+                    party.group = party.group.copy(seats = seats.toMutableList().also { it[k] = seats[k].copy(person = null) })
+                    party.watching = party.group.seats.all { it.person == null }
+                    regear(party)
+                    for (name in party.members) online(name)?.takeIf { it !== player }?.mes("${player.displayName} stands ${if (who == player.username) "up" else who + " up"} from orb ${k + 1}.")
+                    return@main
+                }
                 if (!leader && sitting != null) return@main access.mes("$sitting sits there.")
+                party.watching = false
                 val updated = seats.toMutableList()
                 val from = seats.indexOfFirst { it.person == who }
                 if (from >= 0) updated[from] = updated[from].copy(person = sitting)
@@ -1245,12 +1364,13 @@ constructor(
         return TeamSetup(seats, party.group.settings, plan.rooms, plan.moves, plan.pouches, plan.name, plan.desc, plan.kind)
     }
 
-    fun loadTeam(player: Player, party: TobParty, team: TeamSetup) {
+    fun loadTeam(player: Player, party: TobParty, team: TeamSetup, quiet: Boolean = false) {
         val old = party.group.seats
         party.group = party.group.copy(seats = team.seats.mapIndexed { i, s -> TobSeat(s.role, old.getOrNull(i)?.person, s.book) }, settings = team.settings)
         party.reseat()
         party.teamSetup = team
         regear(party)
+        if (quiet) return
         for (name in party.members) online(name)?.mes("${player.displayName} loads a team setup: ${summary(team)}. Load Set from any seat at the gear rack.")
     }
 
@@ -1279,8 +1399,22 @@ constructor(
      * Before [room] starts: each planned trade and drop. A bot hands its item over (into the taker's pack, or at their
      * feet when it's full) or drops it; a person is told what their plan has them do. [team] is in seat order.
      */
-    fun runMoves(plan: TeamSetup?, room: TobRoom, team: List<Player>, isBot: (Player) -> Boolean, drop: (Player, InvObj) -> Unit) {
+    fun runMoves(plan: TeamSetup?, room: TobRoom, team: List<Player>, isBot: (Player) -> Boolean, pickUp: (Player, InvObj) -> Unit = { _, _ -> }, drop: (Player, InvObj) -> Unit) {
         for (m in plan?.moves.orEmpty().filter { it.room == room }) {
+            if (m.from == TeamMove.DROP) {
+                val taker = team.getOrNull(m.to) ?: continue
+                val item = InvObj(m.obj, m.count)
+                if (!isBot(taker)) {
+                    taker.mes("Your plan: pick up ${ServerCacheManager.getItem(m.obj)?.name ?: "item ${m.obj}"}.")
+                    continue
+                }
+                pickUp(taker, item)
+                val into = taker.inv.objs.copyOf()
+                val rest = TeamMoves.put(into, item, stackable(item.id))
+                write(taker.inv, into)
+                if (rest != null) drop(taker, rest)
+                continue
+            }
             val giver = team.getOrNull(m.from) ?: continue
             val taker = if (m.to == TeamMove.DROP) null else team.getOrNull(m.to) ?: continue
             val name = ServerCacheManager.getItem(m.obj)?.name ?: "item ${m.obj}"
@@ -1318,11 +1452,16 @@ constructor(
         const val MAIN = "component.tob_board:main"
         const val FOOTER = "component.tob_board:footer"
         const val OVERLAY = "component.tob_board:overlay"
+        const val SPLIT = "component.tob_board:split"
         val LAYERS = listOf(HEADER, TABS, SIDE, MAIN, FOOTER, OVERLAY)
         val DRAGS = listOf(SIDE to MAIN, MAIN to MAIN, MAIN to SIDE)
 
         /** Where [obj] sits in the quick list (with nothing searched). */
-        fun quickIndex(obj: Int): Int = QUICK_IDS + QUICK.flatMap { it.second }.indexOfFirst { it.asRSCM(RSCMType.OBJ) == obj }
+        fun quickIndex(obj: Int): Int = QUICK_IDS + quickLists().flatMap { it.second }.indexOfFirst { it == obj }
+
+        /** The quick list: the supply chest's tabs, each item where the chest has it (its grid is 10 across). */
+        fun quickLists(): List<Pair<String, List<Int>>> =
+            org.rsmod.content.raids.tob.bloat.SupplyCatalog.Tab.entries.map { tab -> tab.label to org.rsmod.content.raids.tob.bloat.SupplyCatalog.items(tab).map { it.id } }
         private const val OPEN = "clientscript.tob_board_open"
         private const val BAR = "clientscript.tob_board_bar"
         private const val PARTY = "clientscript.tob_board_party"
@@ -1355,7 +1494,7 @@ constructor(
 
         /** Build Team's tabs: Entry, going into each room (1 to 6), coming out of Maiden to Xarpus (7 to 11). */
         private const val GEAR_STAGES = 12
-        private const val SIDE_SUBS = 160
+        private const val SIDE_SUBS = 180
         private const val SIDE_EXTRA = 300
         private const val SEARCH_MAX = 40
         private const val MAIN_SUBS = 6000
@@ -1430,37 +1569,5 @@ constructor(
                 'g' to "obj.bgs", 'l' to "obj.crystal_halberd",
             )
 
-        /** The quick list, as on the team builder canvas. */
-        private val QUICK =
-            listOf(
-                "Melee gear" to listOf(
-                    "obj.torva_helm", "obj.torva_chest", "obj.torva_legs", "obj.infernal_cape", "obj.zenyte_amulet_enchanted", "obj.jewl_necklace_of_phoenix",
-                    "obj.zeah_blessing_elite", "obj.scythe_of_vitur", "obj.sulphur_blades", "obj.abyssal_tentacle", "obj.crystal_halberd", "obj.infernal_defender",
-                    "obj.ferocious_gloves", "obj.primordial_boots", "obj.ultor_ring",
-                ),
-                "Range gear" to listOf(
-                    "obj.masori_mask_fortified", "obj.masori_body_fortified", "obj.masori_chaps_fortified", "obj.avas_assembler", "obj.zenyte_necklace_enchanted",
-                    "obj.dragon_arrow", "obj.twisted_bow", "obj.bow_of_faerdhinen", "obj.zaryte_vambraces", "obj.pegasian_boots", "obj.venator_ring",
-                ),
-                "Mage gear" to listOf(
-                    "obj.ancestral_hat", "obj.ancestral_robe_top", "obj.ancestral_robe_bottom", "obj.ma2_zamorak_cape", "obj.occult_necklace", "obj.sanguinesti_staff",
-                    "obj.tumekens_shadow", "obj.eye_of_ayak", "obj.kodai_wand", "obj.zoryas_tome", "obj.zenyte_bracelet_enchanted", "obj.eternal_boots",
-                    "obj.magus_ring", "obj.lightbearer",
-                ),
-                "Spec weapons" to listOf(
-                    "obj.dragon_warhammer", "obj.bgs", "obj.elder_maul", "obj.dragon_claws", "obj.tonalztics_of_ralos_charged", "obj.voidwaker",
-                    "obj.zaryte_xbow", "obj.ascension_crossbows", "obj.toxic_blowpipe_loaded", "obj.venator_bow", "obj.verzik_special_weapon", "obj.dinhs_bulwark",
-                    "obj.chinchompa_black",
-                ),
-                "Supplies" to listOf(
-                    "obj.4dosepotionofsaradomin", "obj.4dose2restore", "obj.4doserangerspotion", "obj.4dose2combat", "obj.4dosedivinecombat", "obj.4dosestamina",
-                    "obj.4dosesurge", "obj.anglerfish", "obj.shark", "obj.4doseprayerrestore", "obj.seaturtle", "obj.mantaray", "obj.tbwt_cooked_karambwan",
-                    "obj.bh_rune_pouch",
-                ),
-                "Runes" to listOf(
-                    "obj.bloodrune", "obj.deathrune", "obj.soulrune", "obj.waterrune", "obj.firerune", "obj.earthrune", "obj.astralrune", "obj.cosmicrune",
-                    "obj.chaosrune", "obj.wrathrune",
-                ),
-            )
     }
 }

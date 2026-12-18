@@ -1,0 +1,8 @@
+[proc,tob_board_area]()(int)
+// the area the board may use, as one number (width * 10000 + height)
+def_enum $top = ~toplevel_getcomponents;
+def_component $hud = enum(component, component, $top, toplevel_osrs_stretch:hud_container_front);
+if ($hud = null) {
+    return(0);
+}
+return(calc(if_getwidth($hud) * 10000 + if_getheight($hud)));

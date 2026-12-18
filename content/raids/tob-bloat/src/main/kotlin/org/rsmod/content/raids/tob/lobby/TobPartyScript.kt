@@ -53,7 +53,20 @@ constructor(
     private val spellbooks: MagicSpellbookManager,
     private val board: TeamBoard,
     private val launcher: org.rsmod.api.player.protect.ProtectedAccessLauncher,
+    private val queues: org.rsmod.game.queue.WorldQueueList,
 ) : PluginScript() {
+    /** The last window resize by player: the board's refit waits for it to settle (a drag of the window sends many). */
+    private val resizedAt = java.util.WeakHashMap<Player, Int>()
+
+    private fun refitSoon(player: Player, ticks: Int = REFIT_TICKS) {
+        val at = clock.cycle
+        resizedAt[player] = at
+        queues.add(ticks) {
+            if (resizedAt[player] != at || !player.isSlotAssigned || !player.ui.containsModal(TeamBoard.BOARD_IF)) return@add
+            launcher.launch(player) { board.refit(this) }
+        }
+    }
+
     private var Player.friendsFilter by intVarBit("varbit.tob_lobby_friends_filter")
     override fun ScriptContext.startup() {
         onOpNpc1(TobLobby.BOARD) { board() }
@@ -74,6 +87,8 @@ constructor(
         for (layer in TeamBoard.LAYERS) onIfModalButton(layer) { board.click(this, layer, it.comsub, it.op) }
         for ((from, to) in TeamBoard.DRAGS) onIfModalDrag(from, to) { board.drag(this, from, it.selectedSlot ?: return@onIfModalDrag, to, it.targetSlot ?: return@onIfModalDrag) }
         onIfClose(TeamBoard.BOARD_IF) { board.closed(player) }
+        org.rsmod.api.player.WindowResize.listen { p -> if (p.ui.containsModal(TeamBoard.BOARD_IF)) refitSoon(p) }
+        board.opened = { p -> refitSoon(p, 1) }   // the modal takes its size a moment after it opens
         onOpNpc2(TobLobby.BOARD) { spectateMenu() }
         onOpNpc3(TobLobby.BOARD) { spectatorSwitch() }
         raids.allowsSpectators = { room -> parties[room.owner.username]?.allowSpectators ?: true }
@@ -372,6 +387,7 @@ constructor(
     }
 
     companion object {
+        private const val REFIT_TICKS = 2
         private const val LIST = "tob_partylist:list"
         private const val CONTENTS = "tob_partylist:contents"
         private const val UNIVERSE = "tob_partydetails:universe"

@@ -22,6 +22,7 @@ import org.rsmod.content.raids.tob.bloat.BloatRules.LOOP
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.util.PathingEntityCommon
+import org.rsmod.game.hit.Hit
 import org.rsmod.game.hit.HitType
 import org.rsmod.game.movement.MoveSpeed
 import org.rsmod.map.CoordGrid
@@ -180,12 +181,12 @@ class BloatRoom(
 
     fun tile(x: Int, y: Int): CoordGrid = base.translate(x, y)
 
-    /** Where he stands on tick 0, and which way he walks. */
+    /** Where he stood on tick 0 (the party's crossing), and which way he walks. */
     fun start(x: Int, y: Int, dir: Int) {
         val k = LOOP.indexOf(x to y)
         if (k < 0) return
         this.dir = dir
-        li = Math.floorMod(k - dir, LOOP.size)
+        li = k
         npc.telejump(collision, tile(LOOP[li].first, LOOP[li].second))
     }
 
@@ -209,6 +210,7 @@ class BloatRoom(
     fun aliveInside(): Int = lastInside.count { it.hitpoints > 0 && contains(it.coords) && local(it.coords).let { (x, y) -> BloatRules.inRoom(x, y) } }
 
     private var lastInside = emptyList<Player>()
+    private val firstSeen = HashMap<Player, Int>()
 
     private val losWatch = HashSet<Player>()
     private val losSeen = HashMap<Player, Boolean>()
@@ -245,6 +247,8 @@ class BloatRoom(
         handGap = 0
         hands.clear()
         inSight.clear()
+        firstSeen.clear()
+        PASSING.values.removeIf { it === this }
         defenceClock = 0
         if (npc.isSlotAssigned) {
             npc.defenceLvl = npc.baseDefenceLvl
@@ -267,18 +271,26 @@ class BloatRoom(
         val inside = entrants(players)
         lastInside = inside
         // before anyone comes in he patrols the loop at a walk, the same way round; the room (its tick
-        // counters: walk length, turns, downs, hands, flies) starts on the first tick someone is inside,
-        // from wherever he has got to
-        if (t < 0 && inside.isEmpty()) {
-            val from = LOOP[li]
-            li = Math.floorMod(li + dir, LOOP.size)
-            walkTo(from, LOOP[li])
-            return
+        // counters: walk length, turns, downs, hands, flies) starts from wherever he has got to. Its tick 0 is the
+        // party's crossing, the tick before he first sees them inside (he acts before the players move), and his step
+        // on it counts as his first (raid recordings: tick 0 the first a player stands inside)
+        if (t < 0) {
+            if (inside.isEmpty()) {
+                val from = LOOP[li]
+                li = Math.floorMod(li + dir, LOOP.size)
+                walkTo(from, LOOP[li])
+                return
+            }
+            t = 0
+            walkT = 1
+            turnCd = 1
         }
         t++
+        firstSeen.keys.retainAll(inside.toSet())
+        for (p in inside) firstSeen.putIfAbsent(p, t)
         val replay = org.rsmod.content.raids.tob.solo.RoomReplayHooks.bloat
         if (replay != null) {
-            if (t == 0) replay.start?.let { (x, y, d) -> start(x, y, d) }
+            if (t == 1) replay.start?.let { (x, y, d) -> start(x, y, d) }
             replay.bar(t - 1)?.let { bar -> npc.hitpoints = ((max * bar + 159) / 160).coerceIn(1, max) }
             repeat(replay.splats(t - 1)) {
                 if (fullDamage) attackedInDown = true
@@ -295,11 +307,12 @@ class BloatRoom(
 
         // ---- him
         if (++defenceClock % BloatRules.DEFENCE_REGEN_TICKS == 0 && npc.defenceLvl < npc.baseDefenceLvl) npc.defenceLvl++
+        // the hands' countdown holds through a down and runs on as he gets up (tob-recorder: the first fall after a down
+        // is the last before it plus its gap plus 32, 46 of 46)
         if (mode == Mode.Down && t - downAt >= DOWN_TICKS) {
             mode = Mode.Walk
             walkT = 0
             walkN++
-            handGap = 0
         }
         if (mode == Mode.Walk) {
             walkT++
@@ -325,7 +338,9 @@ class BloatRoom(
             }
             // he goes down on a tick he doesn't step (the real game: his last step, then the down animation on
             // the first tick he stands still), so the decision comes before the step
-            val window = if (walkN == 1) 39..46 else if (!attackedInDown) 38..45 else 34..41
+            // after a down he was hit in, never before his 35th step and at the latest on his 47th, as on his first walk
+            // (raid recordings 53 walks 35 to 47; Blert 168 later walks, none on 34, 22 past 41)
+            val window = if (walkN == 1) 39..46 else if (!attackedInDown) 38..45 else 35..46
             val walked = walkT - 1
             var goDown = false
             if (block == 0) {
@@ -395,7 +410,7 @@ class BloatRoom(
         twoBack = seenFrom
         for (p in players) {
             val (x, y) = local(p.coords)
-            val sees = mode == Mode.Walk && p in inside && fliesSee(bx, by, x, y)
+            val sees = (mode == Mode.Walk || t == downAt) && t >= FIRST_FLIES && p in inside && fliesSee(bx, by, x, y)
             if (sees) inSight[p] = (inSight[p] ?: 0) + 1 else inSight.remove(p)
             if (p in losWatch) {
                 val was = losSeen[p] ?: false
@@ -405,34 +420,55 @@ class BloatRoom(
                 }
             }
         }
-        if (mode == Mode.Walk) {
+        // the tick he goes down too (raid recordings: swarms on all 21 downs with swarms the tick before, none the tick
+        // after; 28 of 31 on players not stalling hit the next tick), but none on the tick he first sees the party in
+        // (the first swarm 2 ticks after the crossing in 20 rooms, never sooner)
+        if (inSight.isNotEmpty()) {
             // every tick he walks, flies at everyone he sees; as one lands, if another player is in that one's line of
             // sight it passes on to them too, else nothing more (the owner)
             for (p in inSight.keys.toList()) {
                 val (px, py) = local(p.coords)
                 logger.info { "bloat flies t$t on ${p.username} at $px,$py from B$bx,$by (sight ${inSight[p]} ticks)" }
-                fly(p, fliesFrom(npc.coords, p.coords), FLY_TICKS, swarm = !under(bx, by, px, py))
-                worldQueues?.add(FLY_TICKS + 2) { passFlies(p, lastInside) }
+                fly(p, fliesFrom(npc.coords, p.coords), FLY_TICKS, swarm = !under(bx, by, px, py), passes = true)
             }
         }
     }
 
-    /** A swarm from [from] onto [p], hitting [ticks] later. */
-    private fun fly(p: Player, from: CoordGrid, ticks: Int, swarm: Boolean = true) {
+    private fun flyDamage(p: Player): Int {
+        val roll = if (entry) random.of(1, ENTRY_MAX_FLIES) else random.of(BloatRules.MIN_FLIES, BloatRules.MAX_FLIES)
+        return if (p.overheadIcon == Constants.overhead_protect_from_missiles) roll * 3 / 4 else roll
+    }
+
+    /** A swarm from [from] onto [p], hitting [ticks] later; one of his own [passes] on from [p] as it lands. */
+    private fun fly(p: Player, from: CoordGrid, ticks: Int, swarm: Boolean = true, passes: Boolean = false) {
         // Normal: 10-20 (the raid recordings: 1,600 hits on Protect from Missiles land 7-15, 9 and 12 twice as often -
         // 3/4 of 10-20 rounded down)
-        val roll = if (entry) random.of(1, ENTRY_MAX_FLIES) else random.of(BloatRules.MIN_FLIES, BloatRules.MAX_FLIES)
-        val dmg = if (p.overheadIcon == Constants.overhead_protect_from_missiles) roll * 3 / 4 else roll
+        val dmg = flyDamage(p)
         // the swarm drifts across the floor upright from his side facing you, sent from that tile (recordings)
         if (swarm) worldRepo.projAnim(
             org.rsmod.game.proj.ProjAnim(FLIES_PROJ.asRSCM(RSCMType.SPOTANIM), 0, 0, 0, ticks * 30, 0, FLIES_START_OFFSET, 0, -(p.slotId + 1), from, p.coords),
         )
         p.spotanim(FLIES_SPOT, delay = ticks * 30)
         worldRepo.soundArea(p.coords, FLIES_SOUNDS[random.of(0, FLIES_SOUNDS.size - 1)], radius = FLIES_SOUND_RADIUS)
-        // vengeance-proof, as the stomp; rolled as they're sent and queued until the swarm lands a tick later (a hit queued
-        // this early in the tick would land on this one), so a phoenix necklace set off by one clears the next one already
-        // on its way (the owner, 12/12)
-        p.queueHit(ticks + 1, HitType.Typeless, minOf(dmg, p.hitpoints), hitModifier)
+        // one sent on the tick he first sees them in (they came through the barrier the tick before) lands nothing (raid
+        // recordings, 34 players coming in after the room started: no hit the tick after it in 34)
+        if (passes && firstSeen[p] == t) return
+        // vengeance-proof, as the stomp; rolled as they're sent and queued until the swarm lands a tick later, a stalled
+        // player's held with the rest of their queue until the stall ends. A phoenix necklace going off clears them all,
+        // held and in flight, this tick's swarm too (the owner; raid recordings: a swarm sent on a proc's tick lands
+        // nothing, 44 of 44; 250 of 254 stall releases with a necklace on set it off)
+        // a player whose turn this tick has gone by counts the queue down from next tick, so a pass lands a tick later on
+        // its own (raid recordings: a lone pass hits the tick after it's sent or the one after, 8 and 8 of 19)
+        val hit = p.queueHit(ticks + 1, HitType.Typeless, minOf(dmg, p.hitpoints), hitModifier)
+        if (passes) PASSING[hit] = this
+    }
+
+    /**
+     * His flies' hit on [p] has landed: they pass on from [p] on that tick (the raid recordings: 475 of 551 passes from
+     * a lone player go out on the tick that player's hit shows, a Lunar stall's held hits included).
+     */
+    internal fun landed(p: Player, hit: Hit) {
+        if (PASSING.remove(hit) === this) passFlies(p, lastInside)
     }
 
     /** The flies landing on [p] pass on to another player in [p]'s line of sight (one, at random), if there is one. */
@@ -517,9 +553,10 @@ class BloatRoom(
 
     /**
      * A hit landing on him: halved per hitsplat (rounded down) unless he's on a full-damage tick of a
-     * down. Counts the splats that flip his speed below 40%.
+     * down. Below 40% each player's hitsplat flips his speed; a thrall's doesn't (raid recordings, a lone splat on a
+     * walking tick: 7 of 7 players' flipped it, 1 of 26 thralls').
      */
-    fun land(damage: Int): Int {
+    fun land(damage: Int, byPlayer: Boolean = true): Int {
         val full = fullDamage
         if (full) attackedInDown = true
         val dealt = if (full) damage else damage / 2
@@ -529,7 +566,7 @@ class BloatRoom(
                 below40 = true
                 flipN = 0
             }
-            flipN++
+            if (byPlayer) flipN++
         }
         return dealt
     }
@@ -566,6 +603,7 @@ class BloatRoom(
         val TANK_CORNERS = listOf(13 to 13, 18 to 13, 13 to 18, 18 to 18)
         const val BLOAT_SIZE = 5
         const val FLY_TICKS = 1
+        const val FIRST_FLIES = 2
         const val PASS_TICKS = 1
         const val ENTRY_MAX_FLIES = 8
         const val SHAKE_RANDOM = 12
@@ -579,6 +617,14 @@ class BloatRoom(
                 "spotanim.tob_bloat_falling_flesh4",
             )
     }
+}
+
+/** His own swarms' hits still on their way, by the room that sent them (each passes on as it lands). */
+private val PASSING = java.util.IdentityHashMap<Hit, BloatRoom>()
+
+/** A hit has landed on [p]: if it was one of his swarms', its flies pass on. */
+fun bloatHitLanded(p: Player, hit: Hit) {
+    PASSING[hit]?.landed(p, hit)
 }
 
 /** A teammate in a Bloat room. */

@@ -8,6 +8,14 @@ cc_deleteall(tob_board:overlay);
 def_int $mw = if_getwidth($main);
 def_int $n = ~tob_count($seats, "|");
 def_int $colw = calc(($mw - ($n - 1) * 6) / $n);
+if ($colw < 300) {
+    $colw = 300;
+}
+def_int $wide = calc($n * $colw + ($n - 1) * 6);
+~tob_board_hscroll($main, tob_board:mainbar, $wide);
+if ($wide <= $mw) {
+    $wide = 0;
+}
 def_int $k = 0;
 def_int $tallest = if_getheight($main);
 def_int $h = 0;
@@ -31,7 +39,7 @@ while ($k < $n) {
     }
     $k = calc($k + 1);
 }
-if_setscrollsize(0, $tallest, $main);
+if_setscrollsize($wide, $tallest, $main);
 ~tob_board_scroll(tob_board:mainbar, $main, $tallest);
 if (string_length($picker) > 0) {
     ~tob_board_picker($picker);

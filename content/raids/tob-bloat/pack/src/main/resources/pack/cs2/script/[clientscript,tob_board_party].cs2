@@ -1,16 +1,56 @@
 [clientscript,tob_board_party](int $n, string $players, string $cats, int $sel, int $room, string $left, string $search)
-// Build Team: the quick list (or, on a room's tab, its trades and floor) on the left, a column a player on the right
+// Build Team: what the server sends is kept in tob_board:memo, so the quick list's edge can be dragged (and the
+// columns laid out again) without asking the server
+~tob_board_memoset(0, tostring($n));
+~tob_board_memoset(1, $players);
+~tob_board_memoset(2, $cats);
+~tob_board_memoset(3, tostring($sel));
+~tob_board_memoset(4, tostring($room));
+~tob_board_memoset(5, $left);
+~tob_board_memoset(6, $search);
+~tob_board_partydraw($n, $players, $cats, $sel, $room, $left, $search);
+[proc,tob_board_memo](int $id, string $text)
+cc_create(tob_board:memo, ^iftype_text, $id);
+cc_setsize(0, 0, ^setsize_abs, ^setsize_abs);
+cc_settext($text);
+[proc,tob_board_memotext](int $id)(string)
+if (cc_find(tob_board:memo, $id) = ^true) {
+    return(cc_gettext);
+}
+return("");
+[clientscript,tob_board_split](int $x)
+// the quick list's right edge, dragged: the list as wide as it was left, then everything laid out again
+def_int $w = calc(if_getwidth(tob_board:border) - 24);
+def_int $sidew = calc($x - 28);
+if ($sidew < 120) {
+    $sidew = 120;
+}
+if ($sidew > calc($w - 26 - 18 - 190)) {
+    $sidew = calc($w - 26 - 18 - 190);
+}
+if (cc_find(tob_board:memo, 9) = ^true) {
+    cc_settext(tostring($sidew));
+} else {
+    ~tob_board_memo(9, tostring($sidew));
+}
+~tob_board_partydraw(parseint(~tob_board_memotext(0)), ~tob_board_memotext(1), ~tob_board_memotext(2), parseint(~tob_board_memotext(3)), parseint(~tob_board_memotext(4)), ~tob_board_memotext(5), ~tob_board_memotext(6));
+[proc,tob_board_partydraw](int $n, string $players, string $cats, int $sel, int $room, string $left, string $search)
+// Build Team: the quick list (or, on a room's tab, its trades and floor) on the left, a column a player on the right.
+// The quick list starts as wide as the supply chest (10 items across) and its right edge drags wider or narrower.
 def_component $side = tob_board:side;
 def_component $main = tob_board:main;
 def_int $w = calc(if_getwidth(tob_board:border) - 24);
 def_int $colw = 173;
-def_int $colsw = calc($n * $colw + ($n - 1) * 8 + 16);
-def_int $sidew = calc($w - $colsw - 26 - 18);
-if ($sidew > calc($w / 2)) {
-    $sidew = calc($w / 2);
+def_int $sidew = calc(12 + 10 * 38);
+def_string $kept = ~tob_board_memotext(9);
+if (string_length($kept) > 0) {
+    $sidew = parseint($kept);
 }
-if ($sidew < 210) {
-    $sidew = 210;
+if ($sidew > calc($w - 26 - 18 - 190)) {
+    $sidew = calc($w - 26 - 18 - 190);
+}
+if ($sidew < 120) {
+    $sidew = 120;
 }
 ~tob_board_body($sidew, 82, 40);
 cc_deleteall($side);
@@ -38,17 +78,44 @@ if (cc_find($side, 2) = ^true) {
     cc_setsize(calc($sw - 3), calc($y - 3), ^setsize_abs, ^setsize_abs);
 }
 ~tob_board_scroll(tob_board:sidebar, $side, $y);
-// the players
+// the edge to drag: the gap between the list's scrollbar and the players
+def_int $bh = if_getheight($side);
+cc_deleteall(tob_board:split);
+if_setposition(0, 82, ^setpos_abs_left, ^setpos_abs_top, tob_board:split);
+if_setsize(if_getwidth(tob_board:border), $bh, ^setsize_abs, ^setsize_abs, tob_board:split);
+cc_create(tob_board:split, ^iftype_rectangle, 0);
+cc_setposition(calc(12 + $sidew + 16 + 2), 0, ^setpos_abs_left, ^setpos_abs_top);
+cc_setsize(6, $bh, ^setsize_abs, ^setsize_abs);
+cc_setcolour(0x3d342a);
+cc_setfill(true);
+cc_settrans(120);
+cc_setdraggable(tob_board:split, -1);
+cc_setdragdeadzone(0);
+cc_setdragdeadtime(0);
+cc_setondragcomplete("tob_board_split(event_mousex)");
+cc_setonmouseover("tob_board_grip(event_com, event_comsubid, 0)");
+cc_setonmouseleave("tob_board_grip(event_com, event_comsubid, 120)");
+// the players: as many as fit side by side; more scroll along
 def_int $mw = if_getwidth($main);
 def_int $gap = calc(($mw - $n * $colw) / ($n + 1));
 if ($gap < 8) {
     $gap = 8;
 }
+def_int $wide = calc($gap + $n * ($colw + $gap));
+~tob_board_hscroll($main, tob_board:mainbar, $wide);
 def_int $k = 0;
 def_int $bottom = 0;
 while ($k < $n) {
     $bottom = ~tob_board_column($main, $k, calc($gap + $k * ($colw + $gap)), $colw, ~tob_part($players, "|", $k), $n, $room, $sel);
     $k = calc($k + 1);
 }
-if_setscrollsize(0, $bottom, $main);
+if ($wide < $mw) {
+    $wide = 0;
+}
+if_setscrollsize($wide, $bottom, $main);
 ~tob_board_scroll(tob_board:mainbar, $main, $bottom);
+[clientscript,tob_board_grip](component $com, int $sub, int $trans)
+// the quick list's edge: shows itself under the mouse
+if (cc_find($com, $sub) = ^true) {
+    cc_settrans($trans);
+}

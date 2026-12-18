@@ -1,5 +1,6 @@
-[clientscript,tob_board_library](string $rows, int $sel, string $empty)
+[clientscript,tob_board_library](string $rows, int $sel, string $empty, string $ops)
 // Team Library and Saved Procedures: a row each (star, name and description, scale, kind, each seat's weapon, when saved)
+// $ops: a row's right-click options after Select, split by ; (Team Library: Preview;Edit)
 // $rows: fav (1, 0, or - for no star);name;desc;scale;kind;kind colour;when;icons (inv slot,bot~...) split by |
 ~tob_board_body(0, 82, 40);
 def_component $main = tob_board:main;
@@ -36,6 +37,12 @@ while ($r < $n) {
         ~tob_ui_rect($main, calc($base + 1), 6, calc($y + 1), calc($w - 12), calc($rh - 2), 0x3a3128);
     }
     cc_setop(1, "Select");
+    $i = 0;
+    $m = ~tob_count($ops, ";");
+    while ($i < $m) {
+        cc_setop(calc($i + 2), ~tob_part($ops, ";", $i));
+        $i = calc($i + 1);
+    }
     cc_setopbase(append(append("<col=ff9040>", ~tob_part($row, ";", 1)), "</col>"));
     $fav = ~tob_part($row, ";", 0);
     $x = 12;

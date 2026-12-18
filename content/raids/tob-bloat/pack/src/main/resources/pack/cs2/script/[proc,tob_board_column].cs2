@@ -84,6 +84,18 @@ $px = calc($x + ($colw - 38) / 2);
 ~tob_ui_rect($main, calc($base + 10), calc($px + 1), calc($y + 1), 36, 32, 0x4d4236);
 ~tob_ui_rect($main, calc($base + 149), calc($px + 2), calc($y + 2), 35, 31, 0x3a3128);
 cc_setop(1, "Change spellbook");
+if ($book ! 0) {
+    cc_setop(2, "Standard");
+}
+if ($book ! 1) {
+    cc_setop(3, "Ancient");
+}
+if ($book ! 2) {
+    cc_setop(4, "Lunar");
+}
+if ($book ! 3) {
+    cc_setop(5, "Arceuus");
+}
 cc_setopbase(append(append("<col=ff9040>", ~tob_part($pl, ";", 6)), " spellbook</col>"));
 cc_setonmouseover("tob_button_hover(event_com, event_comsubid, 0x4a4036)");
 cc_setonmouseleave("tob_button_hover(event_com, event_comsubid, 0x3a3128)");
@@ -91,11 +103,11 @@ cc_create($main, ^iftype_graphic, calc($base + 150));
 cc_setposition(calc($px + 6), calc($y + 4), ^setpos_abs_left, ^setpos_abs_top);
 cc_setsize(26, 26, ^setsize_abs, ^setsize_abs);
 if ($book = 1) {
-    cc_setgraphic("sideicons_interface,18");
-} else if ($book = 2) {
     cc_setgraphic("sideicons_interface,19");
-} else if ($book = 3) {
+} else if ($book = 2) {
     cc_setgraphic("sideicons_interface,20");
+} else if ($book = 3) {
+    cc_setgraphic("sideicons_interface,21");
 } else {
     cc_setgraphic("sideicons_interface,6");
 }

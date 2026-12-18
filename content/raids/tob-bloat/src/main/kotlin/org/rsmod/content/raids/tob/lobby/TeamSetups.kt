@@ -60,7 +60,10 @@ data class TeamSetup(
     }
 }
 
-/** Before [room] starts, seat [from] hands seat [to] [count] of [obj] ([to] is [DROP]: it drops them at its feet). */
+/**
+ * Before [room] starts, seat [from] hands seat [to] [count] of [obj] ([to] is [DROP]: it drops them at its feet; [from] is
+ * [DROP]: [to] picks them up from the floor of the room before, where they were dropped).
+ */
 data class TeamMove(val room: TobRoom, val from: Int, val to: Int, val obj: Int, val count: Int) {
     companion object {
         const val DROP = 7

@@ -27,6 +27,8 @@ class TobParty(var leader: String) {
     /** The saved slot [teamSetup] was loaded from or last saved to (-1: none), for Save team's overwrite. */
     var teamSlot = -1
     var group: TobGroup = defaultGroup(leader, listOf(leader))
+    /** Everyone stood up at Assign Roles: every seat a bot, the party watching them from outside the barrier. */
+    var watching = false
 
     /** Re-seats everyone after the party changes: people keep their seat where they can, newcomers take the first bot seats. */
     fun reseat() {
@@ -36,7 +38,7 @@ class TobParty(var leader: String) {
                 val old = group.seats.getOrNull(i)
                 TobSeat(role, old?.person?.takeIf { it in members }, old?.book ?: SeatBook.Standard)
             }.toMutableList()
-        val waiting = ArrayDeque(members.filter { name -> seats.none { it.person == name } })
+        val waiting = ArrayDeque(if (watching) emptyList() else members.filter { name -> seats.none { it.person == name } })
         for (i in seats.indices) if (seats[i].person == null && waiting.isNotEmpty()) seats[i] = seats[i].copy(person = waiting.removeFirst())
         group = group.copy(leader = leader, seats = seats)
     }

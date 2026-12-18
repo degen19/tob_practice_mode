@@ -68,6 +68,7 @@ public object PlayerPoison {
         player: Player,
         initialDamage: Int,
     ) {
+        if (org.rsmod.api.player.StatusImmunity.player(player)) return
         require(initialDamage > 0) {
             "`initialDamage` must be greater than 0."
         }
@@ -130,6 +131,7 @@ public object PlayerPoison {
     }
 
     public fun hasWornPoisonEnvenomImmunity(player: Player): Boolean {
+        if (org.rsmod.api.player.StatusImmunity.player(player)) return true
         for (obj in player.worn) {
             if (obj == null) continue
             val type = getInvObj(obj)

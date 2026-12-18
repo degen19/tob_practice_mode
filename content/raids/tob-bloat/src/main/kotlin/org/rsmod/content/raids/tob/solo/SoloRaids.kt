@@ -231,6 +231,14 @@ class SoloLand @Inject constructor(private val raids: SoloRaids) : NpcHitLandHoo
     override fun hidesSplats(npc: Npc): Boolean = raids.forNpc(npc)?.hidesSplats(npc) == true
 }
 
+/** A spell splashing on a solo room's NPC goes to the room (Sotetseg's flinch). */
+class SoloSplash @Inject constructor(private val raids: SoloRaids) : org.rsmod.api.npc.hit.NpcSplashHook {
+    override fun splashed(npc: Npc, source: Player, attackSpeed: Int) {
+        val room = raids.forNpc(npc) ?: return
+        if (source in room.party()) room.splashed(npc, source, attackSpeed)
+    }
+}
+
 /**
  * A room's NPC that can't be attacked right now isn't a target: no swing, no message. Where the room says so
  * ([SoloRoom.holdsApproach]) you don't walk up to it either: you stay put and face it. [stopsApproach] is read straight

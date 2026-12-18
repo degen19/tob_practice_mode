@@ -77,7 +77,7 @@ object TeamCodes {
             if (seat in list.indices) list[seat] = gear(l[3])
         }
         val moves = lines.filter { it[0] == "M" }.map { TeamMove(TobRoom.entries[it[1].toInt()], it[2].toInt(), it[3].toInt(), it[4].toInt(), it[5].toInt()) }
-            .filter { it.from in 0 until base.size && (it.to in 0 until base.size || it.to == TeamMove.DROP) && it.count > 0 }.take(TeamSetups.MAX_MOVES)
+            .filter { (it.from in 0 until base.size || it.from == TeamMove.DROP) && (it.to in 0 until base.size || it.to == TeamMove.DROP) && !(it.from == TeamMove.DROP && it.to == TeamMove.DROP) && it.count > 0 }.take(TeamSetups.MAX_MOVES)
         val pouches = HashMap<Int, MutableList<List<InvObj?>>>()
         for (l in lines.filter { it[0] == "P" }) {
             val list = pouches.getOrPut(l[1].toInt()) { MutableList(base.size) { emptyList() } }

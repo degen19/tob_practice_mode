@@ -35,6 +35,10 @@ import org.rsmod.map.CoordGrid
  *   third row a red tornado follows the path from its start at walking pace and hurts 30-40 in its 3x3 each tick.
  * - The maze procs on the landing of the hit that brings her to the threshold; you're held still until the
  *   teleport 3 ticks later. Every 11th orb (melees don't count, mazes don't reset it) is the death ball.
+ * - A spell splashing on her before her first attack of the room flinches her: that attack comes no sooner than the
+ *   caster's attack speed / 2 (rounded down) after the splash's retaliation, the tick after the cast: a barrage
+ *   splashed on tick 5 puts it on 8, not 6 (the owner, 18 Dec). Once she's in combat (mazes and wakes too) it doesn't
+ *   move her.
  */
 class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: CoordGrid, copyBase: CoordGrid) :
     SoloRoom(TobRoom.SOTETSEG, owner, session, d, origin, copyBase) {
@@ -46,6 +50,9 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
     private lateinit var sote: Npc
     private var nextAttack = FIRST_ATTACK
+    private var attacking = false
+    private var held: Player? = null
+    private val downSince = HashMap<Player, Int>()
     private var orbs = 0
     private var skip = false
     private var epoch = 0
@@ -78,6 +85,9 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         crossPractice = false
         clearShark()
         nextAttack = FIRST_ATTACK
+        attacking = false
+        held = null
+        downSince.clear()
         orbs = 0
         skip = false
         mazes = 0
@@ -148,6 +158,12 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         return null
     }
 
+    override fun splashed(npc: Npc, by: Player, attackSpeed: Int) {
+        if (npc !== sote || attacking || maze != null || dead >= 0) return
+        // cast on tick t - 1 (the room has stepped on): her retaliation is the tick after, the flinch's cooldown from it
+        nextAttack = maxOf(nextAttack, t + attackSpeed / 2)
+    }
+
     /** The world clock: the maze's timings run on it so a hit landing before or after the room's tick agrees. */
     private val now: Int
         get() = d.mapClock.cycle
@@ -155,6 +171,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     override fun step() {
         // he turns on room tick 0, as in the game: ToB QoL starts Sotetseg on it
         if (t == 0) transmog(sote, COMBAT)
+        for (p in listOf(owner) + helpers) if (down(p)) downSince.putIfAbsent(p, t) else downSince.remove(p)
         if (dead >= 0) {
             if (t - dead == DEATH_TICKS) {
                 cleared = true
@@ -181,15 +198,53 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             mes("Sotetseg is dead.")
             return
         }
+        // her pick fell on a player dying: she waits out their death and attacks as it ends (the raid recordings)
+        val waited = held?.also { h ->
+            if (dying(h)) return
+            held = null
+            nextAttack = t
+        }
         if (t >= nextAttack) {
             nextAttack = t + ATTACK_EVERY
-            // a random player in her reach (the sim): anyone above the maze, not back on the entrance platform
-            above().filter { real(it.coords).z >= OVER_Y }.randomOrNull()?.let { attack(it) }
+            // a random player in her reach (the sim): anyone above the maze, not back on the entrance platform, the
+            // dying too; just down (hit the tick before) they're still hers to throw at, their death not yet started
+            val reach = above().filter { real(it.coords).z >= OVER_Y }
+            val dying = (listOf(owner) + helpers).filter { dying(it) && real(it.coords).z >= OVER_Y }
+            val fresh = (listOf(owner) + helpers).filter { down(it) && downSince[it] == t && real(it.coords).z >= OVER_Y }
+            val pick = (reach + fresh + dying).randomOrNull()
+            // a pick more than 10 tiles off holds her swing and she picks again the next tick (tob-recorder: every first
+            // swing on tick 6 at a pick 10 tiles off as the tick began, 23 of 23; 12-14 21:24 held on picks 12 off on
+            // ticks 6 and 7, swung on 8 at one 8 off)
+            if (pick != null && pick !in dying && pick !in fresh && tooFar(pick)) {
+                nextAttack = t + 1
+                return
+            }
+            attacking = true
+            // a skip after her death ball takes the tick whoever she'd have picked
+            if (pick != null && pick in dying && !skip) {
+                held = pick
+                return
+            }
+            // with nobody else in reach as their death ends she throws at the one she waited on (the recordings, 5 of 5)
+            (pick ?: waited?.takeIf { it.isSlotAssigned && contains(it.coords) })?.let { attack(it) }
         }
     }
 
+    private fun tooFar(p: Player): Boolean = real(p.coords).let { c -> boxDist(c.x, c.z, X, Y, X + SIZE - 1, Y + SIZE - 1) > ATTACK_REACH }
+
+    /** Down in the arena above since an earlier tick and not yet out of it: their death playing out. */
+    private fun dying(p: Player): Boolean = down(p) && (downSince[p] ?: t) < t
+
+    private fun down(p: Player): Boolean =
+        p.isSlotAssigned && p !in fallen && p.hitpoints <= 0 && p.coords.level == 0 && contains(p.coords) && inArena(real(p.coords)) &&
+            !org.rsmod.api.player.PracticeSettings.noDeaths(p)
+
     /** The party in the room above (not in the Shadow Realm). */
     private fun above(): List<Player> = party().filter { it.coords.level == 0 }
+
+    /** Everyone in the fight during a maze: the arena's party and anyone still on the maze's start, south of its bounds. */
+    private fun mazeParty(): List<Player> =
+        (listOf(owner) + helpers).filter { it in party() || (it.isSlotAssigned && it !in fallen && it.hitpoints > 0 && contains(it.coords) && real(it.coords) == RETURN) }
 
     /* ---- her attacks */
 
@@ -235,11 +290,12 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             if (e != epoch) return@later
             orbHits(q, prayer, roll)
         }
-        // the tick before it lands it splits to up to two others at random, one ranged and one magic orb (the sim)
+        // the tick before it lands it splits to half the team's size of others at random (a duo or trio one, 4s and 5s
+        // two: one ranged and one magic orb)
         later(lands - 1 + HIT_LAG) {
             if (e != epoch || p !in party()) return@later
             val from = real(p.coords)
-            val others = above().filter { it !== p }.shuffled().take(2)
+            val others = above().filter { it !== p }.shuffled().take((1 + helpers.size).coerceIn(1, MAX_TEAM) / 2)
             val styles = if (chance(0.5)) listOf("missiles", "magic") else listOf("magic", "missiles")
             for ((j, q) in others.withIndex()) {
                 val style = styles[j]
@@ -307,6 +363,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     /* ---- the maze */
 
     private fun startMaze() {
+        held = null
         mazes++
         epoch++
         skip = false
@@ -316,6 +373,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         crossed = -1
         transmog(sote, IDLE)
         sote.resetFaceEntity()
+        sote.anim(ORB_SEQ)
         maze = roll()
         paintFloor(DARK)
         if (crossPractice) {
@@ -331,8 +389,8 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         for (q in above()) {
             q.frozen = true
             q.routeDestination.clear()
+            q.anim("seq.human_teleport_other_impact")
         }
-        chosen?.anim("seq.human_teleport_other_impact")
         chosen?.mes(SoteRules.CHOSEN)
     }
 
@@ -374,8 +432,10 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val c = chosen?.takeIf { it in party() }
         // the maze holds everyone for 5 ticks from its proc, the teleport 2 ticks inside that: no one moves the moment it
         // lands (the owner)
-        if (since == MAZE_HOLD) for (q in party()) q.frozen = false
+        // the maze's start is south of the arena's bounds, so the runners put on it aren't in party()
+        if (since == MAZE_HOLD) for (q in listOf(owner) + helpers) q.frozen = false
         if (since == TELEPORT) {
+            for (q in above()) if (q !== c) jump(q, at(RETURN))
             if (c != null) {
                 under = true
                 c.clearQueue("queue.hit")
@@ -388,7 +448,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         }
         // before the teleport everyone is still held where the maze caught them, which may be past the top
         if (since < TELEPORT) return
-        val everyone = party()
+        val everyone = mazeParty()
         val below = everyone.filter { it.coords.level == 3 }
         under = below.isNotEmpty()
         for (q in below) if (since > TELEPORT && (since - TELEPORT) % REALM_EVERY == 0) hurt(q, rand(1, 3))
@@ -459,10 +519,17 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     override suspend fun opLoc(name: String, at: CoordGrid, op: Int, access: ProtectedAccess): Boolean {
         if (name != "loc.tob_sotetseg_darkrealm_exit") return false
         // the way out stays open after she wakes: the maze above can finish with the chosen one still below
-        jump(access.player, this.at(RETURN))
+        jump(access.player, realmExit())
         under = false
         return true
     }
+
+    /**
+     * Out of the realm: beside her while anyone else is up in the fight (a runner still dying on the maze counts), else
+     * (alone) on the maze's start to run it.
+     */
+    private fun realmExit(): CoordGrid =
+        at(if (mazeParty().any { it.coords.level == 0 } || (listOf(owner) + helpers).any { down(it) }) BESIDE else RETURN)
 
     /** A wrong tile up top you're on, for this tick: the triggered tile, its blast and its sound (as the game's). */
     private fun trigger(x: Int, y: Int) {
@@ -534,7 +601,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val m = maze ?: return
         val here = real(p.coords)
         if (here.level == 3 && now - mazeAt > TELEPORT + 6) {
-            jump(p, at(RETURN))
+            jump(p, realmExit())
             under = false
         } else if (here.level == 0 && now - mazeAt > TELEPORT + 8 && crossed < 0) {
             // run straight up the path's first column
@@ -564,6 +631,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val COMBAT = "npc.tob_sotetseg_combat"
         const val FIRST_ATTACK = 6
         const val ATTACK_EVERY = 5
+        const val ATTACK_REACH = 10
         const val AFTER_MAZE_FIRST = 1
         const val ORB_TICKS = 7
 
@@ -573,6 +641,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val MELEE_MAX = 45
         const val PRAYER_OFF = 5
         const val DEATH_BALL_EVERY = 11
+        const val MAX_TEAM = 5
         const val DEATH_BALL_TICKS = 16
         const val DEATH_BALL_SOLO = 70
 
@@ -619,6 +688,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val UNDER_Y = 4311
         val UNDER_START = CoordGrid(3360, 4309, 3)
         val RETURN = CoordGrid(3274, 4307, 0)
+        val BESIDE = CoordGrid(3275, 4327, 0)
         const val TELEPORT = 3
         const val MAZE_HOLD = 5
         const val REALM_EVERY = 7

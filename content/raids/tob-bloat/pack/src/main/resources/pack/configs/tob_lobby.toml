@@ -330,6 +330,11 @@ wanderRange = 0
 actions = { ops = [{ text = "Talk-to" }, { text = "Return to lobby" }] }
 examine = "Return to lobby: back to the lobby to change your team, gear or room."
 
+[npc.params]
+"param.poison_immunity"=1
+"param.venom_immunity"=2
+"param.burn_immunity"=1
+
 # Behind the symbol, turned to face it: the party board and the gear stand (the potato's Gear opens the same list).
 # NPCs so they can face the middle at any angle; built on Mr. Mordaut's base, which has no transform (the orator's has).
 [[npc]]

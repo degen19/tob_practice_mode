@@ -90,6 +90,6 @@ constructor(
         const val LIST = "component.lunar_contact_npc:scrolllayer"
         const val CHILDREN_PER_CONTACT = 3
         const val CAST_ANIM = "seq.lunar_human_magic_summon2"
-        const val CAST_SPOTANIM = "spotanim.quest_lunar_spellbook_string_jewelery_spot_anim"
+        const val CAST_SPOTANIM = "spotanim.quest_lunar_magic_flax_strim"
     }
 }

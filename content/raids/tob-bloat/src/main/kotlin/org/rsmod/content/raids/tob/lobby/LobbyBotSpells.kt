@@ -51,6 +51,8 @@ constructor(
 
     override fun ScriptContext.startup() {
         PracticeSpellTargets.enabled = true
+        // the lobby's bots shrug off poison, venom and burns (the vyrewatch: its npc params)
+        org.rsmod.api.player.StatusImmunity.player = { p -> raids.bots?.isBot(p) == true && raids.inLobby(p) }
         PracticeSpellTargets.test = { caster, target -> raids.bots?.isBot(target) == true && raids.inLobby(caster) && raids.inLobby(target) }
         PracticeSpellTargets.testNpc = { _, target -> target.id == vyreId }
         PracticeSpellTargets.cast = { _, target, spell -> retort(target, spell) }

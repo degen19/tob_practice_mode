@@ -31,6 +31,7 @@ import org.rsmod.api.combat.formulas.MaxHitFormulae
 import org.rsmod.api.config.refs.params
 import org.rsmod.api.death.PvPPlayerHitHook
 import org.rsmod.api.npc.hit.NpcHitLandHook
+import org.rsmod.api.npc.hit.NpcSplashHook
 import org.rsmod.api.npc.hit.isStyleImmuneTo
 import org.rsmod.api.npc.hit.modifier.NpcHitModifier
 import org.rsmod.api.npc.hit.queueHit
@@ -78,6 +79,7 @@ constructor(
     private val playerTInteractions: PlayerTInteractions,
     private val pvpPlayerHitHooks: Set<PvPPlayerHitHook>,
     private val npcHitLandHooks: Set<NpcHitLandHook> = emptySet(),
+    private val npcSplashHooks: Set<NpcSplashHook> = emptySet(),
 ) {
     /**
      * Determines if the player is still under an active attack delay.
@@ -1651,16 +1653,23 @@ constructor(
         spell: ItemServerType?,
         clientDelay: Int,
         hitDelay: Int,
-    ): Hit =
-        queueMagicHit(
-            source = source,
-            target = target,
-            spell = spell,
-            damage = 0,
-            clientDelay = clientDelay,
-            hitDelay = hitDelay,
-            retaliationDelay = 1,
-        )
+    ): Hit {
+        val hit =
+            queueMagicHit(
+                source = source,
+                target = target,
+                spell = spell,
+                damage = 0,
+                clientDelay = clientDelay,
+                hitDelay = hitDelay,
+                retaliationDelay = 1,
+            )
+        if (target is Npc) {
+            val attackSpeed = (source.actionDelay - source.currentMapClock).coerceAtLeast(0)
+            for (hook in npcSplashHooks) hook.splashed(target, source, attackSpeed)
+        }
+        return hit
+    }
 
     /**
      * Plays the visual and sound effects for non-splash magic hits.

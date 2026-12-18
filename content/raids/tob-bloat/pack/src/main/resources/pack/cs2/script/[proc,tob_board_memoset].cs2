@@ -1,0 +1,6 @@
+[proc,tob_board_memoset](int $id, string $text)
+if (cc_find(tob_board:memo, $id) = ^true) {
+    cc_settext($text);
+    return;
+}
+~tob_board_memo($id, $text);

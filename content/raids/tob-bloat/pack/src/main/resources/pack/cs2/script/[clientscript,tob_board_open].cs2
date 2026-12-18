@@ -1,32 +1,11 @@
 [clientscript,tob_board_open](int $side, string $title)
-// as big as the part of the game area the main modal sits in (the hud container: left of the minimap, above the chat
-// and side stones); the main modal itself may not have been resized to it yet when this runs
-def_component $hud = enum(component, component, ~toplevel_getcomponents, toplevel_osrs_stretch:hud_container_front);
-def_int $fw = 512;
-def_int $fh = 334;
-if ($hud ! null) {
-    $fw = if_getwidth($hud);
-    $fh = if_getheight($hud);
-}
-if ($fw < 512) {
-    $fw = 512;
-}
-if ($fh < 334) {
-    $fh = 334;
-}
-if_setposition(0, 0, ^setpos_abs_centre, ^setpos_abs_centre, tob_board:universe);
-if_setsize($fw, $fh, ^setsize_abs, ^setsize_abs, tob_board:universe);
-if_setposition(0, 0, ^setpos_abs_left, ^setpos_abs_top, tob_board:border);
-if_setsize($fw, $fh, ^setsize_abs, ^setsize_abs, tob_board:border);
-~stoneborder(tob_board:border, $title, 0);
-def_int $w = if_getwidth(tob_board:border);
-def_int $h = if_getheight(tob_board:border);
-if_setposition(12, 34, ^setpos_abs_left, ^setpos_abs_top, tob_board:header);
-if_setsize(calc($w - 24), 20, ^setsize_abs, ^setsize_abs, tob_board:header);
-if_setposition(12, 58, ^setpos_abs_left, ^setpos_abs_top, tob_board:tabs);
-if_setsize(calc($w - 24), 20, ^setsize_abs, ^setsize_abs, tob_board:tabs);
-if_setposition(12, calc($h - 34), ^setpos_abs_left, ^setpos_abs_top, tob_board:footer);
-if_setsize(calc($w - 24), 24, ^setsize_abs, ^setsize_abs, tob_board:footer);
-~tob_board_body(0, 82, 40);
-if_setposition(0, 0, ^setpos_abs_left, ^setpos_abs_top, tob_board:overlay);
-if_setsize(0, 0, ^setsize_minus, ^setsize_minus, tob_board:overlay);
+// the frame for a screen; what the window gives it is checked every client cycle and the frame laid out again on a change
+def_string $keep = ~tob_board_memotext(9);
+cc_deleteall(tob_board:memo);
+if_setposition(0, 0, ^setpos_abs_left, ^setpos_abs_top, tob_board:memo);
+if_setsize(0, 0, ^setsize_abs, ^setsize_abs, tob_board:memo);
+~tob_board_memoset(9, $keep);
+~tob_board_memoset(10, $title);
+~tob_board_frame($title);
+def_int $area = ~tob_board_area;
+if_setontimer("tob_board_fit($area)", tob_board:memo);

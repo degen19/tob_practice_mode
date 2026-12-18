@@ -16,13 +16,21 @@ if ($rows < 1) {
 ~tob_ui_rect($side, 12, 6, $y, $tw, calc($rows * 34 + 6), 0x14110d);
 ~tob_ui_rect($side, 13, 7, calc($y + 1), calc($tw - 2), calc($rows * 34 + 4), 0x241e17);
 def_int $i = 0;
+def_string $allops = ~tob_part($left, "^", 6);
+def_string $ops = "";
+def_int $o = 0;
 if ($floor = 0) {
     ~tob_ui_text($side, 404, 12, calc($y + 3), calc($tw - 12), 34, "Nothing on the floor.", 0x9f9f9f, 0, 0);
 }
 while ($i < $floor) {
     ~tob_ui_item($side, calc(20 + $i), calc(9 + $i % $per * 38), calc($y + 3 + $i / $per * 34), calc(230 + $i), 1);
     if (cc_find($side, calc(20 + $i)) = ^true) {
-        cc_setop(1, "Pick back up");
+        $ops = ~tob_part($allops, "~", $i);
+        $o = 0;
+        while ($o < ~tob_count($ops, ";") & $o < 6) {
+            cc_setop(calc($o + 1), ~tob_part($ops, ";", $o));
+            $o = calc($o + 1);
+        }
     }
     $i = calc($i + 1);
 }

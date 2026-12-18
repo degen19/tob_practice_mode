@@ -1,0 +1,41 @@
+[proc,tob_board_frame](string $title)
+// fills the game view's own area (clear of the minimap, side stones and chatbox), never under 512x334, and lays out
+// the frame: the main modal is first made as large as that area, as toplevel_resize does for full-size modals
+def_enum $top = ~toplevel_getcomponents;
+def_component $modal = enum(component, component, $top, toplevel_osrs_stretch:mainmodal);
+def_component $hud = enum(component, component, $top, toplevel_osrs_stretch:hud_container_front);
+if ($modal ! null & $hud ! null) {
+    if_setposition(0, 0, ^setpos_abs_centre, ^setpos_abs_centre, $modal);
+    if_setsize(0, 0, ^setsize_minus, ^setsize_minus, $modal);
+}
+if_setposition(0, 0, ^setpos_abs_centre, ^setpos_abs_centre, tob_board:universe);
+if_setsize(0, 0, ^setsize_minus, ^setsize_minus, tob_board:universe);
+def_int $fw = if_getwidth(tob_board:universe);
+def_int $fh = if_getheight(tob_board:universe);
+if ($fw < 512) {
+    $fw = 512;
+}
+if ($fh < 334) {
+    $fh = 334;
+}
+if (if_getwidth(tob_board:universe) < 512 | if_getheight(tob_board:universe) < 334) {
+    if_setsize($fw, $fh, ^setsize_abs, ^setsize_abs, tob_board:universe);
+}
+if_setposition(0, 0, ^setpos_abs_left, ^setpos_abs_top, tob_board:border);
+if_setsize($fw, $fh, ^setsize_abs, ^setsize_abs, tob_board:border);
+~stoneborder(tob_board:border, $title, 0);
+def_int $w = if_getwidth(tob_board:border);
+def_int $h = if_getheight(tob_board:border);
+if_setposition(12, 34, ^setpos_abs_left, ^setpos_abs_top, tob_board:header);
+if_setsize(calc($w - 24), 20, ^setsize_abs, ^setsize_abs, tob_board:header);
+if_setposition(12, 58, ^setpos_abs_left, ^setpos_abs_top, tob_board:tabs);
+if_setsize(calc($w - 24), 20, ^setsize_abs, ^setsize_abs, tob_board:tabs);
+if_setposition(12, calc($h - 34), ^setpos_abs_left, ^setpos_abs_top, tob_board:footer);
+if_setsize(calc($w - 24), 24, ^setsize_abs, ^setsize_abs, tob_board:footer);
+cc_deleteall(tob_board:split);
+if_setsize(0, 0, ^setsize_abs, ^setsize_abs, tob_board:split);
+cc_deleteall(tob_board:mainhbar);
+if_setsize(0, 0, ^setsize_abs, ^setsize_abs, tob_board:mainhbar);
+~tob_board_body(0, 82, 40);
+if_setposition(0, 0, ^setpos_abs_left, ^setpos_abs_top, tob_board:overlay);
+if_setsize(0, 0, ^setsize_minus, ^setsize_minus, tob_board:overlay);

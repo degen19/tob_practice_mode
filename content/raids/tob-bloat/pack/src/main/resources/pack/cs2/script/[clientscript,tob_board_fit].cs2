@@ -1,0 +1,10 @@
+[clientscript,tob_board_fit](int $area)
+def_int $now = ~tob_board_area;
+if ($now = $area) {
+    return;
+}
+if_setontimer("tob_board_fit($now)", tob_board:memo);
+~tob_board_frame(~tob_board_memotext(10));
+if (string_length(~tob_board_memotext(0)) > 0) {
+    ~tob_board_partydraw(parseint(~tob_board_memotext(0)), ~tob_board_memotext(1), ~tob_board_memotext(2), parseint(~tob_board_memotext(3)), parseint(~tob_board_memotext(4)), ~tob_board_memotext(5), ~tob_board_memotext(6));
+}
