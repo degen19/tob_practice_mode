@@ -238,3 +238,30 @@ sbs ... they MES and left click swap-to-SpecificBook"; `sbs_cast.py`, 371 record
   after (magic 11373 + 11372 on 62 of 70, melee 11387 on 5 of 5, radius 5; no ranged imp was recorded rising, so it has
   none). None of the 65 imps recorded leaving a room showed a despawn animation or sound, so ours leave quietly too.
 
+
+## Boss deaths: the overkill rule (18 Dec sweep, branch fixes/sweep-1218)
+
+One rule covers when a boss's death starts after the hit that empties its bar, in every room checked:
+
+- **Overkilled**: the killing hit wasn't the last hit queued on the NPC - another lands on the emptied bar later that
+  tick (it shows 0), or one is still on its way (dragon claws' second pair, a thrall's hit, a ranged or magic hit in
+  flight). The death starts on the killing hit's tick.
+- **Not overkilled**: the death starts a tick later. A 0 that landed BEFORE the kill that tick (a miss) doesn't count,
+  and a hit landing on the extra tick shows 0.
+
+This is the game's own queue walk (`NpcQueueProcessor`, and the same quirk `PlayerQueueProcessorTest` documents for
+players): a death queued by the last entry in the list waits for the next tick, one queued by any other entry runs in
+the same pass. Counts from tob-recorder (death animation against the killing splat): Maiden 132 of 133 and 33 of 34
+(her dying form first, the animation a tick after it), Bloat 47 of 47 and 15 of 15, Sotetseg 15 of 15 and 7 of 7,
+Xarpus 13 of 13 and 5 of 6, Verzik P3 15 of 15 and 2 of 2, small nylos 544 of 546. The despawn and the room's end
+follow the death animation at the same distance either way.
+
+Code: `SoloRoom.noteHit` / `overkilled` (fed by `SoloLand`), used from `BloatSolo.late`, `SoteSolo.late`,
+`VerzikSolo.late`; `MaidenSolo.land` and `XarpusSolo.late` keep their own flags and also count a hit still queued.
+Replays force the recorded death tick, so they can't show this; it rests on the counts (`boss_death.py`,
+`md_death2.py`, `ok_ctx.py` in the sweep notes).
+
+**Not changed, open: Nylocas Vasilias.** His death animation comes with the killing splat when overkilled in 28 of 31
+rooms, but a tick or two later in 3 (12-14 21:24, 12-16 13:18, 12-15 12:04, each with a 0 after the kill), and with
+it in 5 of 16 not overkilled (hits in flight explain those). Ours: always the tick after. Left until the 3 are
+explained.
