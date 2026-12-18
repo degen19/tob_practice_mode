@@ -615,18 +615,26 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (summoning >= 0 && t - summoning < SUMMON_TICKS) return
         if (t < nextAttack) return
         nextAttack = t + P2_EVERY
-        val p = party().random()
-        val here = real(p.coords)
         val vr = real(v.coords)
-        val d = boxDist(here.x, here.z, vr.x, vr.z, vr.x + v.size - 1, vr.z + v.size - 1)
+        val reach = { q: Player -> real(q.coords).let { boxDist(it.x, it.z, vr.x, vr.z, vr.x + v.size - 1, vr.z + v.size - 1) } }
+        // the bounce (the owner, his sim): with the whole team beside her as her attack comes she always bounces one of
+        // them, with only some of them half the time, whoever it is picked evenly from those beside her. Beside her as the
+        // tick began: stepping in on her attack tick is safe (tob-recorder, 19 rooms: 20 of 20 bounces had someone beside
+        // her the tick before, none of 600 attacks with someone beside her only on the tick itself; whole team 1 of 1,
+        // part of it 19 of 34)
+        val team = party()
+        VerzikBounce.bounced(team.filter { reach(it) <= 1 }, team.size, { chance(VerzikBounce.PARTIAL_CHANCE) }) { it.random() }?.let { b ->
+            attacks++
+            sincePurple++
+            bounce(v, b, under = reach(b) == 0)
+            return
+        }
+        val p = team.random()
+        val d = reach(p)
         // out on the far east or west of the room she can't reach you: her cycle runs on, the attack is lost
         if (d > P2_RANGE) return
         attacks++
         sincePurple++
-        if (d <= 1) {
-            bounce(v, p, under = d == 0)
-            return
-        }
         if (reds) {
             // seven attacks a cycle (R12-R36), then nothing until the next summon
             if (t - redsAt > REDS_LAST_ATTACK) return
@@ -2148,3 +2156,16 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 }
 
 private var Player.throneVisible by boolVarBit("varbit.tob_verzik_throne_visible")
+
+/** Verzik's P2 bounce roll (the owner, his sim). */
+internal object VerzikBounce {
+    /** Her chance to bounce when only part of the team stands beside her. */
+    const val PARTIAL_CHANCE = 0.5
+
+    /**
+     * Who she bounces, if anyone: one of [beside] always when that's the whole [team], on [half] when it's part of it,
+     * never when nobody is.
+     */
+    fun <T> bounced(beside: List<T>, team: Int, half: () -> Boolean, pick: (List<T>) -> T): T? =
+        if (beside.isEmpty() || (beside.size < team && !half())) null else pick(beside)
+}

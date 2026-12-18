@@ -335,3 +335,134 @@ targets.
 The owner: all rooms must play to everyone in the party, as Verzik had to be fixed for. `SoloRoom.inside()` /
 `player()` / `present()` are the leader only; use `party()` (everyone standing in the arena) and pick targets the way
 the game does. When it's in, say so here: the Admin tests with 2+ players on the PC loop and folds.
+
+## From Verzik (17 Dec): the owner's clip (solo P3) and a sweep
+
+Scripts: `tools/blert/verzik_1217/` (its README). Data: the friend's raid recordings (14 Verzik rooms, `ext.py`) and
+Blert's top 50 rooms at 2-5 (`verzik-top.tgz`).
+
+1. **Crabs didn't turn** (fixed). Recorded (73 crabs, P2 and P3): a crab faces the player it chases the whole way
+   (361 of 410 steps carry its target), drops the target as it stops beside you (1 tick before the pop in 49, 2 in
+   23), and on its detonate tick turns to one fixed heading, 104, wherever it stands (69 of 73). Ours faced nothing:
+   it turned only with its steps. Now it faces its target while it chases, lets go as it locks, and detonates
+   turned to 104 (`NyloLooks.VERZIK_CRAWLER_POP_ANGLE`); the replay's crabs detonate turned the same way.
+2. **Stepping under her (after webs or any time)** (fixed). Blert, P3 outside webs and yellows: when her target
+   steps under her she steps out on the first tick she sees it - 54 of 54 step-outs on that tick, none a tick
+   later; in the other 82 she stays and the player red-clicked or left (`bunder.py`). Ours waited a tick first
+   (the room ticks before that tick's clicks are read, so it waited to see them). Now the room decides at its tick
+   and the step is taken from her AI timer (`npc.verzik_phase3`, every tick), which runs after the tick's clicks and
+   before she moves: a red click on the tick you arrive still holds her, anything else and she steps out at once.
+3. **Checked, already matching:**
+   - Webs: her tiles take the LOC flag on the spin and lose it 30 ticks on (recordings, 13 of 13, `rweb.py`); she
+     attacks 40 after the spin (Blert: 41-43 after the web attack, which is 0-3 ticks of walk + 1); her walk to
+     3165,4309 is the plain step from her south-west tile (222 of 222, `bwalk.py`).
+   - Chasing: her steps toward a target out of reach are the plain step from her south-west tile (634 of 647; the
+     rest the throne's edge or frozen), on her corner she steps along x (17 of 21) (`bmove.py`).
+   - Crabs walk straight through her body in the game too (recorded), as ours do.
+   - Rotation and gaps (`brot.py`): webs on her 10th attack, 7 ticks between attacks (5 enraged), yellows +21.
+4. **The player cutting her corners during webs** (fixed; the owner: the melee stepping from one corner of her to
+   the next goes straight across her corner where the game walks round it). The game puts an invisible blocking loc
+   (26209, `loc.invisible_type8_blocking`) on each of her 49 tiles on the spin and takes them away 30 ticks on (the
+   raid recordings, 13 of 13: 49 obj_spawn and the client's collision flag 256 on each tile). Ours set the same
+   collision server-side only, so the server walked you round her but the client never knew her tiles were solid:
+   a run tick that turns her corner (two steps, one tile diagonal net) goes out as one diagonal step and the client
+   draws it straight through her corner. With the locs down the client draws it round (the duo record's draw
+   positions: runs round her corners pass through the corner tile). Now the 49 locs go down on the spin and come up
+   when she's free; everyone under her as she spins is pushed out (was only the leader).
+5. **Replays (the owner, 16:26: "check for any inconsistencies using replays, same rolls/actions").** Done so far
+   offline (`rep.py`): our P3 rules run on each recorded room's player tiles, targets and attack choices (14 rooms,
+   P3 outside webs and yellows):
+   - her attack gaps: 7 (magic 101, ranged 108, melee 10), 5 enraged, 12 after the green ball (6), 21 after yellows
+     (6), the first attack after webs exactly spin+40 (11 of 11) - all as ours;
+   - her steps: beside her target she stays (1,680 of 1,699), chasing she takes our step (122 of 162), on her corner
+     our x-first step (6 of 6), under her: out when there's no red click (25 of 28), still with one (205 of 205). The
+     disagreements are all ticks where her target isn't known (the recordings show it only on her attack ticks: a
+     switch between attacks, a dead player's tile outside the room) - none points at a rule.
+   Still to do: the server-side replay as the Nylo one (`tools/nylo-sim/replay`): the recorded players puppeted on a
+   test server (TOB_VERZIK_REPLAY), her rolls forced from the recording (attack style, targets, web and yellow
+   tiles, crab styles and targets), logged and diffed tick by tick (her tile, facing, anims, projectiles, crabs,
+   webs, player steps the server allowed, hitpoints).
+6. **From the server-side replay of the recorded rooms** (fixed):
+   - She never steps out from under you on a tick she attacks (Blert: still on 1,704 of 1,724 such ticks; the
+     recordings' tank walks under with no red click and she stays). The first-sight step-out (item 2) had let her.
+   - Webs: her last volley is 30 ticks after the spin, not 29 (the recordings: 27 volleys a web phase; we threw 26).
+   - A web holds you until it vanishes, 14 ticks after it lands, however long ago it caught you (the recordings: 3 of
+     3 snaps on the web's 14th tick; one hold 13 ticks long). It used to let go 6 ticks after catching you.
+   - Beside her (not on her corner), her attack is her melee about half the time, not always: Blert's top rooms 20
+     melee of 38 such attacks, the recordings 12 of 34 (the rest her ranged or magic); never on her first attack of
+     the phase (Blert 200, the recordings 14). Her first attack after webs had the target beside her only twice
+     (both ranged/magic) - too few to say.
+   - She stands where she came in until her first P3 attack, wherever her target is: Blert's top rooms, still on all
+     927 ticks before it (12 with her target out of reach); the replay of the recording 13 Nov 05:49 had ours chase.
+   - After yellows she can step again on their last tick (14 on), not the tick after: Blert's top rooms, her first
+     step after yellows 14 ticks on in 46 of 47 (44 of 44 with her target out of reach then); the replay of the
+     recording 14 Nov 22:36 had ours a tick late.
+7. **Tornadoes stuck behind her during webs** (the owner, 17 Dec, fixed). The game's tornadoes walk straight over her
+   tiles while she spins (the raid recordings: 289 tornado ticks on her 7x7 during webs, 9 rooms). Ours walked with
+   normal collision, so the 49 web blockers on her tiles (item 4) held them behind her. Tornadoes now ignore collision.
+
+### Her death in her webs, and the first volley after a walk (replay, 17 Dec)
+
+From the raid recordings (`tools/verzik-replay`, branch `replay/xarpus-sote`):
+- Dying in her webs she still throws that tick's volley (3 of 3), the webs already down stay till their own time and all go
+  8 ticks after her death (6 of 6 rooms with webs up), and her blocking locs come up 30 ticks after the spin as usual
+  (3 of 3). Ours cleared all three on the death tick.
+- Walked to the middle first, she spins the tick after she gets there and throws from 3 ticks after the spin (2 of 2);
+  already there, 4 (12 of 12). The last volley is 30 after the spin either way (28 volleys after a walk, 27 otherwise).
+- Replay after both: webs thrown on the real ticks in every room with whole web phases (04-16 72/72, 06-18 69/69, 12-15
+  84/84; the rest 81/81 as before).
+
+### P3 step out on her attack tick (replay, 18 Dec, replay/xsv-fixes3)
+
+- She steps out from under her target on her attack tick too; only her target attacking her (interacting with her on
+  that tick) keeps her still. The raid recordings (31 rooms), her target newly under her: on her attack tick, not on
+  her 16 stepped out of 17, on her 0 of 265; on other ticks, not on her 25 of 26, on her 0 of 23. Ours never stepped
+  out on an attack tick (Blert's 1,704 of 1,724 were players attacking her as they walked in).
+- Replay, her tile on the recorded tile: 12-05 09:33 86 -> 158 of 183, 11:47 116 -> 133 of 191, 11:18 110 -> 118 of
+  186. Check: /home/claude/work/xsv3/vzout.py (recordings), tools/verzik-replay/run.sh (replay).
+
+### P3 her step on the web phase's last tick (replay, 18 Dec)
+
+- On the web phase's last tick (30 after the spin) she takes her target back and steps that same tick when they're
+  out of reach or on her corner: the raid recordings 4 of 4 (2 far, 2 corner), none of 22 with the target beside her,
+  and a target under her is stepped out from a tick later (1 of 1). Ours stood still that tick, a tile behind from
+  there (12-05 11:18: her tile 118 -> 155 of 186 in the replay).
+
+### P3 web spin when she's already in the middle (replay, 18 Dec)
+
+- Already standing in the middle as she starts her webs, she spins the tick after the web attack, not on it, and
+  throws from 4 ticks after the spin as before (walked there: still 3). Recorded 12-14 10:10 spin 6153 and 12:29
+  19943; ours spun a tick early (6152, 19942). Replay after: both on the real tick, webs 81 of 81 (was 78) and 57 of
+  57; spins on the real tick in all 8 rooms replayed.
+
+### Crab life, and the replay's puppets (replay, 18 Dec)
+
+- A P3 crab that never gets beside its target (ice-frozen) detonates 26 ticks after it came (the raid recordings: 2 of 2,
+  12-05 09:33 and 11:18; every other detonate of 44 rooms' crabs came 7-18 ticks in, beside someone). Ours locked at 25
+  and popped at 27. Now 24 and 26.
+- The 12-05 drift was the harness's: puppets of ranged/mage players were routed in to melee by their Attack click,
+  webs broken by teammates held our puppets to their full 14 ticks, and crabs frozen or killed by the players' ice
+  spells walked on. replay/xarpus-sote now keeps a ranged attacker on their recorded tile, breaks a web on the tick the
+  recording's died, and freezes (spotanims 361/363/367/369) and kills crabs as recorded. Replay after: players' tiles
+  09:33 735 of 739, 11:18 721-740 of 744, 11:47 746-756 of 768; crab tiles all match (6 crabs), detonates on the real
+  tick 4 of 4 (2 kills forced). Her tile still 156-167 of 183-191, and varies run to run: some step choice of hers isn't
+  forced from the recording yet.
+
+## Sweep 18 Dec: P1/P2 from the raid recordings (19 Normal rooms)
+
+- P2 among the reds: an attack that isn't blood is the next of her volleys, and every fifth volley is still the
+  lightning, counted on from before the reds (bloods, bounces and crab throws don't count). tob-recorder: 14 of 14
+  lightnings thrown among the reds were a fifth volley, and no fifth volley was an urn (101 lightnings in all, every one
+  a fifth). Ours rolled urn or lightning 50/50 there. Blood is 195 of 247 attacks among the reds (ours 75%, kept).
+- Checked and left as they are: her first P2 attack 3 ticks after the form (19 of 19), every 4; the crab throw's first
+  chance on her first attack (first throw on attack 1-4 in 17 of 19 rooms, 1 in 3), then no sooner than 21 attacks on
+  (12 of 12 gaps 21-28), never among the reds; the purple lands 6 ticks after its projectile (30 of 30); reds' cycle 44
+  ticks with seven attacks from 12 to 36; P1 clap every 14 (93 of 93); her climb-down form 13 ticks (19 of 19), the
+  P2-to-P3 form 4 (19 of 19).
+- P2 bounce (the owner, 18 Dec; his sim): if the whole team stands beside her as her attack comes she always bounces
+  one of them; if only part of it does, half the time; the one bounced is picked evenly from those beside her. Ours
+  bounced only when her random pick happened to be beside her. Who counts as beside her is taken as the tick begins
+  (she acts before the players): tob-recorder, 20 of 20 bounces had someone beside her at the end of the tick before,
+  and none of 600+ attacks with someone beside her only on the attack tick itself. Recorded: whole team beside her 1
+  of 1 bounced; part of it 19 of 34.
+
