@@ -217,7 +217,9 @@ class SoloLand @Inject constructor(private val raids: SoloRaids) : NpcHitLandHoo
     override fun land(npc: Npc, hit: Hit): Int {
         val room = raids.forNpc(npc) ?: return hit.damage
         room.recordHit(npc, hit)
-        return room.land(npc, hit) ?: hit.damage
+        val dealt = room.land(npc, hit) ?: hit.damage
+        room.noteHit(npc, dealt)
+        return dealt
     }
 
     override fun heals(npc: Npc, hit: Hit): Boolean = raids.forNpc(npc)?.healedByHits(npc, hit) == true

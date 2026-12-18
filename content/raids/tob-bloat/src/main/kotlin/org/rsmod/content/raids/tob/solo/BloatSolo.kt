@@ -92,12 +92,7 @@ class BloatSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Co
             return
         }
         if (bloat.hitpoints <= 1) {
-            dead = t
-            bloat.hitpoints = 0
-            bloat.routeDestination.clear()
-            bloat.anim(DEATH_SEQ)
-            sound(DEATH_SOUND, real(bloat.coords), DEATH_SOUND_RADIUS)
-            mes("The Pestilent Bloat is dead.")
+            die(t)
             return
         }
         val was = room.mode
@@ -105,6 +100,23 @@ class BloatSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Co
         room.tick((listOf(owner) + helpers).filter { it.isSlotAssigned })
         if (room.mode != was) recordEvent(if (room.mode == BloatRoom.Mode.Down) 110 else 111, "\"bloatDown\":{}")
         recordHands()
+    }
+
+    /**
+     * Overkilled he dies on the killing hit's tick, else on the room's next step ([overkilled]; tob-recorder, 62 rooms:
+     * death animation with the killing splat 47 of 47, a tick on 15 of 15; gone 3 ticks after it either way).
+     */
+    override fun late() {
+        if (t > 0 && dead < 0 && bloat.hitpoints <= 1 && overkilled(bloat)) die(t - 1)
+    }
+
+    private fun die(at: Int) {
+        dead = at
+        bloat.hitpoints = 0
+        bloat.routeDestination.clear()
+        bloat.anim(DEATH_SEQ)
+        sound(DEATH_SOUND, real(bloat.coords), DEATH_SOUND_RADIUS)
+        mes("The Pestilent Bloat is dead.")
     }
 
     private val handsFalling = HashMap<Int, String>()

@@ -915,6 +915,12 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      * dies (the sim's reds rules). [late] runs after the tick's npc and player processing, which is that order.
      */
     override fun late() {
+        // overkilled in P3 she dies on the killing hit's tick, else on the room's next step ([overkilled]; tob-recorder,
+        // 17 rooms: death animation with the killing splat 15 of 15, a tick on 2 of 2); that tick's step has been
+        val v3 = verzik
+        if (phase == 3 && dead < 0 && t > 0 && v3 != null && v3.hitpoints <= 1 && overkilled(v3)) {
+            p3Die(v3, t - 1, specialUntil >= 0 && webSpinAt >= webStart && webStart >= 0)
+        }
         if (phase == 3 && dead < 0) walkIntoWebs()
         urnsLand()
         if (bloodHeals > 0) {
@@ -1049,6 +1055,23 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         return here.randomOrNull().also { target = it }
     }
 
+    private fun p3Die(v: Npc, at: Int, spinning: Boolean) {
+        dead = at
+        v.hitpoints = 0
+        v.routeDestination.clear()
+        v.anim("seq.verzik_phase3_death_a")
+        sound(P3_DEATH_SOUND, center(v), SOUND_RADIUS)
+        if (!spinning) unblockWebs()
+        tornado?.let { vanish(it) }
+        tornado = null
+        for (c in crawlers) despawn(c.npc)
+        crawlers.clear()
+        for (w in webs) {
+            for (held in w.holders) held.frozen = false
+            w.holders.clear()
+        }
+    }
+
     private fun p3(v: Npc) {
         if (v.hitpoints <= 1) {
             // dying in her webs she still throws that tick's volley, and the webs down and her blockers stay till they'd
@@ -1056,20 +1079,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             // gone 8 ticks on, the blockers 30 after the spin 3 of 3)
             val spinning = specialUntil >= 0 && webSpinAt >= webStart && webStart >= 0
             if (spinning) webVolley(v)
-            dead = t
-            v.hitpoints = 0
-            v.routeDestination.clear()
-            v.anim("seq.verzik_phase3_death_a")
-            sound(P3_DEATH_SOUND, center(v), SOUND_RADIUS)
-            if (!spinning) unblockWebs()
-            tornado?.let { vanish(it) }
-            tornado = null
-            for (c in crawlers) despawn(c.npc)
-            crawlers.clear()
-            for (w in webs) {
-                for (held in w.holders) held.frozen = false
-                w.holders.clear()
-            }
+            p3Die(v, t, spinning)
             return
         }
         if (!enraged && v.hitpoints * 100 <= v.baseHitpointsLvl * ENRAGE_PCT) enrage(v)

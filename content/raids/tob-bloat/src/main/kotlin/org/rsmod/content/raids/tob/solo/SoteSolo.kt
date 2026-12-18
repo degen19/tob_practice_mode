@@ -168,11 +168,28 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     private val now: Int
         get() = d.mapClock.cycle
 
+    /**
+     * Overkilled she dies on the killing hit's tick, else on the room's next step ([overkilled]; tob-recorder, 22 rooms:
+     * death animation with the killing splat 15 of 15, a tick on 7 of 7; gone 3 ticks after it either way).
+     */
+    override fun late() {
+        if (t > 0 && dead < 0 && maze == null && sote.hitpoints <= 1 && overkilled(sote)) die(t - 1)
+    }
+
+    private fun die(at: Int) {
+        dead = at
+        sote.hitpoints = 0
+        sote.anim(DEATH_SEQ)
+        sound(DEATH_SOUND, real(sote.coords), DEATH_SOUND_RADIUS)
+        mes("Sotetseg is dead.")
+    }
+
     override fun step() {
         // he turns on room tick 0, as in the game: ToB QoL starts Sotetseg on it
         if (t == 0) transmog(sote, COMBAT)
         for (p in listOf(owner) + helpers) if (down(p)) downSince.putIfAbsent(p, t) else downSince.remove(p)
         if (dead >= 0) {
+            if (t - dead == DEATH_SEQ_TICKS) despawn(sote)
             if (t - dead == DEATH_TICKS) {
                 cleared = true
                 blockPlayers(CoordGrid(X, Y, 0), SIZE, false)
@@ -190,12 +207,7 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             return
         }
         if (hp <= 1) {
-            dead = t
-            sote.hitpoints = 0
-            sote.anim(DEATH_SEQ)
-            sound(DEATH_SOUND, real(sote.coords), DEATH_SOUND_RADIUS)
-            later(DEATH_SEQ_TICKS) { despawn(sote) }
-            mes("Sotetseg is dead.")
+            die(t)
             return
         }
         // her pick fell on a player dying: she waits out their death and attacks as it ends (the raid recordings)
