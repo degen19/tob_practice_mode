@@ -394,7 +394,7 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val bar = replay?.xarpusBar(t - 1)
         if (bar != null) xarpus.hitpoints = ((hp * bar + 99) / 100).coerceIn(0, hp)
         if (xarpus.hitpoints > 1) return
-        if (bar != null || overkilled || emptied) die(t - 1) else emptied = true
+        if (bar != null || overkilled || overkilled(xarpus) || emptied) die(t - 1) else emptied = true
     }
 
     private fun die(at: Int) {

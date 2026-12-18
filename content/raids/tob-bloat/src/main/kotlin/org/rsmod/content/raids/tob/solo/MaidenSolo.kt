@@ -130,7 +130,11 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         // the crabs come on the tick the hit that takes her past 70 / 50 / 30% lands (Blert: same tick, and she
         // takes the whole hit)
         phases(maiden.hitpoints - damage)
-        if (maiden.hitpoints - damage <= 1) emptiedOn = t
+        if (maiden.hitpoints - damage <= 1) {
+            emptiedOn = t
+            // another hit still queued on her (dragon claws' second pair, a thrall's on its way) is an overkill too
+            if (HIT_QUEUE in maiden.queueList) killed()
+        }
         return replayed
     }
 

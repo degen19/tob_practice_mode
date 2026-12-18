@@ -154,6 +154,8 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     }
 
     fun tick() {
+        emptied.clear()
+        overkills.clear()
         showLateHeals()
         if (t < 0) {
             idle()
@@ -381,6 +383,29 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
 
     /** After the tick's npc and player processing (hits have landed). */
     open fun late() {}
+
+    private val emptied = HashSet<Npc>()
+    private val overkills = HashSet<Npc>()
+
+    /**
+     * A hit of [dealt] is landing on [npc]. A boss whose bar it empties is overkilled when another hit is still queued
+     * on it, or one lands on the emptied bar later this tick: the game walks an NPC's queue once more when the killing
+     * hit wasn't all that was left in it, so the death it queued runs that tick and not the next (tob-recorder: Bloat's
+     * death animation with the killing splat 47 of 47 such kills and a tick on 15 of 15 others, Sotetseg's 15 of 15 and
+     * 7 of 7, Verzik's 15 of 15 and 2 of 2; dragon claws' second pair and a thrall's hit on its way count).
+     */
+    fun noteHit(npc: Npc, dealt: Int) {
+        val floor = floor(npc) ?: return
+        if (npc.hitpoints <= floor) {
+            if (npc in emptied) overkills += npc
+        } else if (npc.hitpoints - dealt <= floor) {
+            emptied += npc
+            if (HIT_QUEUE in npc.queueList) overkills += npc
+        }
+    }
+
+    /** [npc]'s bar was emptied this tick by a hit that wasn't the last queued on it ([noteHit]). */
+    protected fun overkilled(npc: Npc): Boolean = npc in overkills
 
     /** A hit landing on one of this room's NPCs: the damage it does (null: not ours, leave it). */
     open fun land(npc: Npc, hit: Hit): Int? = null
@@ -1049,6 +1074,7 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     }
 
     companion object {
+        const val HIT_QUEUE = "queue.hit"
         /** About 20,000 ticks of a busy room; a stuck room stops recording rather than filling memory. */
         const val MAX_RECORDING = 40_000_000
 
