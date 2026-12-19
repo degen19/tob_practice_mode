@@ -258,7 +258,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val here = crabs.filter { it.born == t }.map { SPOT_NAMES[it.spot] }.toSet()
         botCasts += botPlan("S1" in botSide, phase, here)
         practiceSets++
-        if (FREEZE_TRACE) println("freezebot ${owner.username} set $practiceSets t$t wave ${PROC_PCT[phase - 1]} here ${here.sorted().joinToString(",")} plan ${botCasts.joinToString { "+${it.at}:${it.spots.joinToString("/")}" }}")
+        if (FREEZE_TRACE) println("freezebot ${owner.username} set $practiceSets t$t wave ${PROC_PCT[phase - 1]} here ${here.sorted().joinToString(",")} plan ${botCasts.joinToString { "+${it.at}:${if (it.rush) "rush " else ""}${it.spots.joinToString("/")}" }}")
     }
 
     /**
@@ -275,9 +275,14 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (mine.isEmpty()) return
         val covers = { c: Crab -> mine.count { near(it.npc, c.npc) } }
         val target = mine.maxWith(compareBy<Crab> { covers(it) }.thenBy { -gap(it.npc) })
-        val held = live.filter { near(it.npc, target.npc) && org.rsmod.api.combat.commons.CombatEffects.freeze(it.npc, BARRAGE_FREEZE_TICKS) }
-        for (c in held) c.npc.spotanim("spotanim.ice_barrage_impact")
-        sound("synth.ice_barrage_impact", real(target.npc.coords), BOT_SOUND_RADIUS)
+        val held =
+            if (cast.rush) {
+                listOf(target).filter { org.rsmod.api.combat.commons.CombatEffects.freeze(it.npc, RUSH_FREEZE_TICKS) }
+            } else {
+                live.filter { near(it.npc, target.npc) && org.rsmod.api.combat.commons.CombatEffects.freeze(it.npc, BARRAGE_FREEZE_TICKS) }
+            }
+        for (c in held) c.npc.spotanim(if (cast.rush) "spotanim.ice_rush_impact" else "spotanim.ice_barrage_impact")
+        sound(if (cast.rush) "synth.ice_rush_impact" else "synth.ice_barrage_impact", real(target.npc.coords), BOT_SOUND_RADIUS)
         botReady = t + BARRAGE_SPEED
         if (FREEZE_TRACE) {
             println("freezebot ${owner.username} set $practiceSets t$t +${t - lastSetAt} cast ${SPOT_NAMES[target.spot]} held ${held.joinToString(",") { "${SPOT_NAMES[it.spot]}@${real(it.npc.coords).let { r -> "${r.x},${r.z}" }}gap${gap(it.npc)}" }} missed ${mine.filter { it !in held }.joinToString(",") { SPOT_NAMES[it.spot] }}")
@@ -720,7 +725,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val FREEZE_DEADLINE = 16
 
         /** One barrage of the 4s practice's bot: the spots it is for and the tick after its set comes in that it goes on. */
-        class BotCast(val spots: List<String>, val at: Int)
+        class BotCast(val spots: List<String>, val at: Int, val rush: Boolean = false)
 
         /**
          * The 4s freeze practice's bot for one set, as the four's bots freeze theirs (MaidenCrew.qPlan and q30Plan; 36
@@ -729,17 +734,17 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
          *
          * The melee freeze ([melee], you take N1 and S2): the S1 a tick after the set, the N2 at 6, the 3s together
          * at 11, the 4s together at 16. A missing S1 leaves its slot to a bow shot on the 70s and 50s; on the 30s the
-         * N2 goes at once. The mage (you take S1, N2, the 3s and the 4s): the N1 at 2, the S2 at 7. A missing N1 on
-         * the 50s leaves its slot to a barrage on the old clump; on the 70s and 30s the S2 goes at once.
+         * N2 goes at once. The mage (you take S1, N2, the 3s and the 4s): the N1 at 2, the S2 at 7. With no N1 it ice
+         * rushes the S2 at 2 (the owner, 18 Dec): the S2 thaws in time to walk into its set's 4s and be frozen with them.
          * [wave] is 1 to 3 (the 70s, 50s, 30s); [here] the spots that spawned.
          */
         fun botPlan(melee: Boolean, wave: Int, here: Set<String>): List<BotCast> {
             val (one, two) = if (melee) "S1" to "N2" else "N1" to "S2"
             val first = if (melee) 1 else 2
-            val keepsSlot = if (melee) wave != PROC_PCT.size else wave == 2
+            val keepsSlot = melee && wave != PROC_PCT.size
             val plan = ArrayList<BotCast>()
             if (one in here) plan += BotCast(listOf(one), first)
-            if (two in here) plan += BotCast(listOf(two), if (one in here || keepsSlot) first + BARRAGE_SPEED else first)
+            if (two in here) plan += BotCast(listOf(two), if (one in here || keepsSlot) first + BARRAGE_SPEED else first, rush = !melee && one !in here)
             if (melee) {
                 if (THREES.any { it in here }) plan += BotCast(THREES, THREES_AT)
                 if (FOURS.any { it in here }) plan += BotCast(FOURS, FOURS_AT)
@@ -759,6 +764,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val BOT_FREEZES_FOR_N1_S2 = setOf("S1", "N2", "N3", "S3", "N4a", "N4b", "S4a", "S4b")
         val BOT_FREEZES_FOR_S1_N2 = setOf("N1", "S2")
         const val BARRAGE_FREEZE_TICKS = 32
+        const val RUSH_FREEZE_TICKS = 8
         const val BOT_SOUND_RADIUS = 10
         const val THRALL_SLACK = 3
         const val REPLAY_SLACK = 2

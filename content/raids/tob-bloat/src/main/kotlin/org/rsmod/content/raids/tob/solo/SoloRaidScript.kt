@@ -96,6 +96,10 @@ constructor(
                 raids.byOwner.values.any { it is BloatSolo && it.contains(p.coords) }
         }
         org.rsmod.game.entity.StallRules.holdFromCastIn { p -> raids.byOwner.values.any { it is BloatSolo && it.contains(p.coords) } }
+        org.rsmod.game.entity.ThrallRules.blockWhen { thrall, target ->
+            val room = raids.byOwner.values.firstOrNull { it.contains(target.coords) && it.inArena(it.real(target.coords)) }
+            room != null && !(room.contains(thrall) && room.inArena(room.real(thrall)))
+        }
         org.rsmod.game.entity.StallRules.onStall { p, locked -> raids.byOwner.values.firstOrNull { it is BloatSolo && it.contains(p.coords) }?.let { (it as BloatSolo).stalled(p, locked) } }
         // Hide/Show on the nylocas counter and the instance timer is the client's own (tob_nylo_count_toggle); nothing to do here
         onIfOverlayButton("component.tob_nylo_count:box") {}

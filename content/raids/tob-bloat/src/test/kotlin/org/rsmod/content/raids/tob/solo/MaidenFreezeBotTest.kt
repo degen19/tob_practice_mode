@@ -35,9 +35,19 @@ class MaidenFreezeBotTest {
         assertEquals(listOf(6, 11, 16), MaidenSolo.botPlan(true, 1, noS1).map { it.at })
         assertEquals(listOf(6, 11, 16), MaidenSolo.botPlan(true, 2, noS1).map { it.at })
         assertEquals(listOf(1, 11, 16), MaidenSolo.botPlan(true, 3, noS1).map { it.at })
-        assertEquals(listOf(2), MaidenSolo.botPlan(false, 1, noS1).map { it.at })
-        assertEquals(listOf(7), MaidenSolo.botPlan(false, 2, noS1).map { it.at })
-        assertEquals(listOf(2), MaidenSolo.botPlan(false, 3, noS1).map { it.at })
+    }
+
+    @Test
+    fun `with no N1 the mage ice rushes the S2 two ticks after the set`() {
+        val noN1 = spots.toSet() - setOf("S1", "N1")
+        for (wave in 1..3) {
+            val plan = MaidenSolo.botPlan(false, wave, noN1)
+            assertEquals(listOf(2), plan.map { it.at })
+            assertEquals(listOf(listOf("S2")), plan.map { it.spots })
+            assertTrue(plan.single().rush)
+        }
+        assertTrue(MaidenSolo.botPlan(false, 1, spots.toSet() - setOf("N3", "S3")).none { it.rush })
+        assertTrue(sets().all { here -> (1..3).all { w -> MaidenSolo.botPlan(true, w, here).none { it.rush } } })
     }
 
     @Test
