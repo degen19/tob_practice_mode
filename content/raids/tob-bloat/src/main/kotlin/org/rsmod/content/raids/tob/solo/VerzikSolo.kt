@@ -1105,7 +1105,10 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             specialTick(v, p)
             return
         }
-        val dist = move(v, p)
+        // she doesn't step on the tick her yellows start (tob-recorder: still on it YELLOWCOUNT, walking the tick before or not)
+        val yellows = t >= nextAttack && (attacks + 1) % 5 == 0 && special % 4 == 2
+        if (yellows) outStepFor = null
+        val dist = if (yellows) 0 else move(v, p)
         if (t < nextAttack) return
         nextAttack = t + if (enraged) P3_EVERY_ENRAGED else P3_EVERY
         attacks++

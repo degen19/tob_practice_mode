@@ -388,11 +388,13 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     private val overkills = HashSet<Npc>()
 
     /**
-     * A hit of [dealt] is landing on [npc]. A boss whose bar it empties is overkilled when another hit is still queued
-     * on it, or one lands on the emptied bar later this tick: the game walks an NPC's queue once more when the killing
-     * hit wasn't all that was left in it, so the death it queued runs that tick and not the next (tob-recorder: Bloat's
-     * death animation with the killing splat 47 of 47 such kills and a tick on 15 of 15 others, Sotetseg's 15 of 15 and
-     * 7 of 7, Verzik's 15 of 15 and 2 of 2; dragon claws' second pair and a thrall's hit on its way count).
+     * A hit of [dealt] is landing on [npc]. A boss whose bar it empties is overkilled when a hit queued on it after the
+     * killing one is still to come: one landing on the emptied bar later this tick (it shows 0), or dragon claws' second
+     * pair. The death the kill queued then runs that tick and not the next. A hit queued BEFORE the killing one and
+     * still in flight (a thrall's, a projectile fired earlier) doesn't count: it has to land (the owner; tob-recorder,
+     * death animation against the killing splat: a 0 after the kill, with it - Maiden 132 of 133, Bloat 45 of 45,
+     * Sotetseg 15 of 15, Verzik 40 of 40; claws' first pair kills 6 of 6 with it, their second pair 3 of 3 a tick on;
+     * a thrall's hit landing the tick after the kill, a tick on 4 of 4).
      */
     fun noteHit(npc: Npc, dealt: Int) {
         val floor = floor(npc) ?: return
@@ -400,7 +402,7 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
             if (npc in emptied) overkills += npc
         } else if (npc.hitpoints - dealt <= floor) {
             emptied += npc
-            if (HIT_QUEUE in npc.queueList) overkills += npc
+            if (npc.queueList.queuedAfterCurrent(HIT_QUEUE)) overkills += npc
         }
     }
 

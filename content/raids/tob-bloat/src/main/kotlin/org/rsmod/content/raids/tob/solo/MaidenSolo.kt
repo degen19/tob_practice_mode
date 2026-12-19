@@ -132,8 +132,8 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         phases(maiden.hitpoints - damage)
         if (maiden.hitpoints - damage <= 1) {
             emptiedOn = t
-            // another hit still queued on her (dragon claws' second pair, a thrall's on its way) is an overkill too
-            if (HIT_QUEUE in maiden.queueList) killed()
+            // a hit queued after the killing one and still to come (dragon claws' second pair) is an overkill too
+            if (maiden.queueList.queuedAfterCurrent(HIT_QUEUE)) killed()
         }
         return replayed
     }

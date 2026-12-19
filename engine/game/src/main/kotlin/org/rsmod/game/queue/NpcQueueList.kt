@@ -91,6 +91,13 @@ public class NpcQueueList {
         return false
     }
 
+    /**
+     * While the list is being walked: whether an entry of [type] comes after the one being processed, due or not
+     * (queued later than it). False outside a walk.
+     */
+    public fun queuedAfterCurrent(type: String): Boolean =
+        iterator?.anyFromNext(type.asRSCM(RSCMType.QUEUE)) == true
+
     public fun clear() {
         iterator?.cleanUp()
         first = null
@@ -141,6 +148,15 @@ public class NpcQueueList {
         public fun cleanUp() {
             this.next = null
             this.curr = null
+        }
+
+        internal fun anyFromNext(id: Int): Boolean {
+            var node = next
+            while (node != null) {
+                if (node.queue.id == id) return true
+                node = node.next
+            }
+            return false
         }
 
         internal fun reset(first: Node?) {
