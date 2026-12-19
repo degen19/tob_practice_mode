@@ -471,3 +471,9 @@ From the raid recordings (`tools/verzik-replay`, branch `replay/xarpus-sote`):
   Blert and 1 of 1 in tob-recorder (12-15 12:04, on her north-west corner for four ticks, thrown north-west); a lone
   player under her 2 of 2. Ours already counts corners and under (box distance 0 or 1).
 
+## 18 Dec sweep
+
+- **Yellows start tick**: she doesn't step on the tick her yellows start (tob-recorder: still on it 19 of 19, 4 of them
+  walking the tick before). Ours stepped toward a target out of reach on it and then stood a tile off through the
+  yellows (replay: all the tile mismatches left in 12-05 09:33, 11:18, 11:47). `VerzikSolo.p3` (`yellows`).
+- **Phase ends and death**: the overkill rule, see README (`VerzikSolo.late`).
