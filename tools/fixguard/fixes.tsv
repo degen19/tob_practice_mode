@@ -24,7 +24,6 @@ must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/Xa
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/XarpusSolo.kt	const val TRAMPLE_HIT_MIN = 3\b	...
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/XarpusSolo.kt	const val TRAMPLE_HIT_MAX = 7\b	...
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/XarpusSolo.kt	entryHalves = false	...in Entry mode too
-must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/MaidenSolo.kt	"S4b" to 11\)	4s practice bot freezes every crab before it reaches her
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoloRoom.kt	q\.mes\(WIPE_LINE\)	Restart room sends the wipe line (ToB QoL resets on it)
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoloRoom.kt	TobHud\.clearBar\(p\)	Restart mid-room clears the boss bar (ToB QoL's timer ran before the start)
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoloRoom.kt	out first, the room starts over a tick later	Restart takes everyone out before the room starts over
@@ -109,3 +108,6 @@ must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/Ve
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	if \(volleys % 5 == 0\) zap	Verzik P2: lightning every 5th urn/bolt, crab throws and bounces not counted
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/NyloSolo.kt	if \(!n\.big && !o\.big && t - o\.born >= SMALL_LIFE - 1\) return@any false	Nylo: a small on its last tick (age 51) no longer blocks other smalls (20 rooms: 21 of 27 stacked)
 must	api/game-process/src/main/kotlin/org/rsmod/api/game/process/player/PlayerInteractionProcessor.kt	\(player\.routeDestination\.size <= 1 \|\| heldPath\)	Stall at Bloat: a held chase re-paths each held tick, so you run out of the stall at where he is now (owner clip 12/17)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/MaidenSolo.kt	if \(t < lastSetAt \+ cast\.at \|\| t < botReady\) return	4s freeze practice: the bot is one caster, a barrage no sooner than 5 ticks after its last (the owner 18 Dec)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/MaidenSolo.kt	plan \+= BotCast\(THREES, THREES_AT\)	4s freeze practice: the bot barrages the 3s together at +11 and the 4s together at +16, as ::maiden4 bots do (36 traced sets, 18 Dec)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/MaidenSolo.kt	t \+ botFirst\(\) < botReady	4s freeze practice: the next set isn't armed until the bot's first barrage of it is off cooldown
