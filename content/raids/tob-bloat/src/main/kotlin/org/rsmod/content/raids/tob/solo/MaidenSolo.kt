@@ -192,6 +192,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         phases()
         if (party.isNotEmpty() && t >= FIRST_ATTACK && (t - FIRST_ATTACK) % ATTACK_EVERY == 0) attack(target(party))
         flicks.clear()
+        botFreezes()
         crabs()
         rearmFreeze()
         splats(party)
@@ -237,19 +238,65 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         freezeArmed = true
         rearmedFor = -1
         lastSetAt = -1
+        botCasts.clear()
+        botReady = 0
+        practiceSets = 0
     }
 
-    /** The bot's barrage on one of its crabs, cast when Blert's 4s freezers most often cast on that spot: it holds on the cast. */
-    private fun botFreeze(c: Crab) {
-        val spot = SPOT_NAMES[c.spot]
-        val cast = BOT_FREEZE_TICKS[spot] ?: return
-        later(cast) {
-            val n = c.npc
-            if (!n.isSlotAssigned || n.hitpoints <= 0 || c.arrived || c.leakedAt >= 0) return@later
-            org.rsmod.api.combat.commons.CombatEffects.freeze(n, BARRAGE_FREEZE_TICKS)
-            n.spotanim("spotanim.ice_barrage_impact")
-            sound("synth.ice_barrage_impact", real(n.coords), BOT_SOUND_RADIUS)
+    /** The practice bot's barrages left for this set, in order. */
+    private val botCasts = ArrayDeque<BotCast>()
+
+    /** The room tick the practice bot's next barrage is off cooldown on. */
+    private var botReady = 0
+
+    /** The practice's sets so far, for `TOB_FREEZE_TRACE`. */
+    private var practiceSets = 0
+
+    private fun planBot() {
+        botCasts.clear()
+        if (botSide.isEmpty()) return
+        val here = crabs.filter { it.born == t }.map { SPOT_NAMES[it.spot] }.toSet()
+        botCasts += botPlan("S1" in botSide, phase, here)
+        practiceSets++
+        if (FREEZE_TRACE) println("freezebot ${owner.username} set $practiceSets t$t wave ${PROC_PCT[phase - 1]} here ${here.sorted().joinToString(",")} plan ${botCasts.joinToString { "+${it.at}:${it.spots.joinToString("/")}" }}")
+    }
+
+    /**
+     * The practice bot's barrage that's due, before the crabs step (where a four's bot's lands, see [botPlan]): on the
+     * crab of its spots that has the most of them within a tile, holding on the cast it and every crab within a tile
+     * of it, as a barrage does. Never sooner than [BARRAGE_SPEED] ticks after its last.
+     */
+    private fun botFreezes() {
+        val cast = botCasts.firstOrNull() ?: return
+        if (t < lastSetAt + cast.at || t < botReady) return
+        botCasts.removeFirst()
+        val live = crabs.filter { it.npc.isSlotAssigned && it.npc.hitpoints > 0 && !it.arrived && it.leakedAt < 0 }
+        val mine = live.filter { SPOT_NAMES[it.spot] in cast.spots && it.born == lastSetAt && !frozen(it.npc) }
+        if (mine.isEmpty()) return
+        val covers = { c: Crab -> mine.count { near(it.npc, c.npc) } }
+        val target = mine.maxWith(compareBy<Crab> { covers(it) }.thenBy { -gap(it.npc) })
+        val held = live.filter { near(it.npc, target.npc) && org.rsmod.api.combat.commons.CombatEffects.freeze(it.npc, BARRAGE_FREEZE_TICKS) }
+        for (c in held) c.npc.spotanim("spotanim.ice_barrage_impact")
+        sound("synth.ice_barrage_impact", real(target.npc.coords), BOT_SOUND_RADIUS)
+        botReady = t + BARRAGE_SPEED
+        if (FREEZE_TRACE) {
+            println("freezebot ${owner.username} set $practiceSets t$t +${t - lastSetAt} cast ${SPOT_NAMES[target.spot]} held ${held.joinToString(",") { "${SPOT_NAMES[it.spot]}@${real(it.npc.coords).let { r -> "${r.x},${r.z}" }}gap${gap(it.npc)}" }} missed ${mine.filter { it !in held }.joinToString(",") { SPOT_NAMES[it.spot] }}")
         }
+    }
+
+    private fun near(a: Npc, b: Npc): Boolean = kotlin.math.abs(a.coords.x - b.coords.x) <= 1 && kotlin.math.abs(a.coords.z - b.coords.z) <= 1
+
+    /** The practice bot's first barrage of a set: a tick after the set as the melee freeze, two as the mage. */
+    private fun botFirst(): Int = if ("S1" in botSide) 1 else 2
+
+    /** The freeze practice's next set now, as the party's hit would bring it (the practice self-test, `TOB_FREEZE_TEST`). */
+    fun practiceProc(): Boolean {
+        if (!freezeArmed || phase >= PROC_PCT.size || dead >= 0) return false
+        freezeArmed = false
+        val proc = maiden.baseHitpointsLvl * PROC_PCT[phase] / 100
+        maiden.hitpoints = proc
+        phases(proc)
+        return true
     }
 
     /**
@@ -265,6 +312,8 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             if (p.hitpoints < p.baseHitpointsLvl) p.statMap.setCurrentLevel("stat.hitpoints", p.baseHitpointsLvl.toByte())
         }
         if (freezeArmed || phase == 0 || rearmedFor == lastSetAt || t - lastSetAt < FREEZE_DEADLINE) return
+        // the bot's first barrage of the next set has to be off cooldown too (4 ticks more after a barrage on the 4s)
+        if (botSide.isNotEmpty() && t + botFirst() < botReady) return
         rearmedFor = lastSetAt
         // back to full each time, so she can't be killed here by accident
         maiden.hitpoints = maiden.baseHitpointsLvl
@@ -298,8 +347,8 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             crab.vars["varn.freeze_guaranteed"] = FREEZE_SURE_ON_ROLL
             val c = Crab(crab, spot, t, PROC_PCT[phase - 1])
             crabs += c
-            if (SPOT_NAMES[spot] in botSide) botFreeze(c)
         }
+        planBot()
     }
 
     private fun crabs() {
@@ -339,6 +388,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             if (!c.arrived || c.leakedAt >= 0 || !n.isSlotAssigned || n.hitpoints <= 0) continue
             c.leakedAt = t - 1
             leaks++
+            if (FREEZE_TRACE && freezeScale > 0) println("freezebot ${owner.username} leak ${SPOT_NAMES[c.spot]} t$t +${t - c.born} ${if (SPOT_NAMES[c.spot] in botSide) "bot" else "yours"} frozenBefore ${n.vars["varn.freeze_immunity_end_clock"] > 0}")
             healed += n.hitpoints * 2
             recordEvent(LEAK_EVENT, "\"npc\":{\"id\":${n.visType.id},\"roomId\":${n.slotId},\"hitpoints\":${(n.hitpoints shl 16) or n.baseHitpointsLvl}}")
             healNpc(maiden, n.hitpoints * 2)
@@ -669,11 +719,43 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         /** Room ticks after a set comes in until a freeze can no longer stop its 4s (the 17th step reaches her): P16. */
         const val FREEZE_DEADLINE = 16
 
+        /** One barrage of the 4s practice's bot: the spots it is for and the tick after its set comes in that it goes on. */
+        class BotCast(val spots: List<String>, val at: Int)
+
         /**
-         * 4s freeze practice: the tick after a set comes in that the bot barrages each spot, every one before that crab
-         * reaches her (1s by P5, 2s by P8, 3s by P12, 4s by P16 - the old S-side ticks came after they'd arrived).
+         * The 4s freeze practice's bot for one set, as the four's bots freeze theirs (MaidenCrew.qPlan and q30Plan; 36
+         * traced sets of `::maiden4 bots`, 18 Dec): one caster, a barrage every [BARRAGE_SPEED] ticks, each on the
+         * room tick a four's bot's lands (before the crabs step that tick).
+         *
+         * The melee freeze ([melee], you take N1 and S2): the S1 a tick after the set, the N2 at 6, the 3s together
+         * at 11, the 4s together at 16. A missing S1 leaves its slot to a bow shot on the 70s and 50s; on the 30s the
+         * N2 goes at once. The mage (you take S1, N2, the 3s and the 4s): the N1 at 2, the S2 at 7. A missing N1 on
+         * the 50s leaves its slot to a barrage on the old clump; on the 70s and 30s the S2 goes at once.
+         * [wave] is 1 to 3 (the 70s, 50s, 30s); [here] the spots that spawned.
          */
-        val BOT_FREEZE_TICKS = mapOf("N1" to 1, "S1" to 1, "N2" to 2, "S2" to 2, "N3" to 6, "N4a" to 6, "N4b" to 6, "S3" to 7, "S4a" to 11, "S4b" to 11)
+        fun botPlan(melee: Boolean, wave: Int, here: Set<String>): List<BotCast> {
+            val (one, two) = if (melee) "S1" to "N2" else "N1" to "S2"
+            val first = if (melee) 1 else 2
+            val keepsSlot = if (melee) wave != PROC_PCT.size else wave == 2
+            val plan = ArrayList<BotCast>()
+            if (one in here) plan += BotCast(listOf(one), first)
+            if (two in here) plan += BotCast(listOf(two), if (one in here || keepsSlot) first + BARRAGE_SPEED else first)
+            if (melee) {
+                if (THREES.any { it in here }) plan += BotCast(THREES, THREES_AT)
+                if (FOURS.any { it in here }) plan += BotCast(FOURS, FOURS_AT)
+            }
+            return plan
+        }
+
+        /** A barrage's attack speed: the practice bot casts no sooner than this after its last. */
+        const val BARRAGE_SPEED = 5
+
+        /** The room ticks after a set that the melee freeze's barrages on the 3s and the 4s land (the last one that still stops the 4s). */
+        const val THREES_AT = 11
+        const val FOURS_AT = 16
+        val THREES = listOf("N3", "S3")
+        val FOURS = listOf("N4a", "N4b", "S4a", "S4b")
+        val FREEZE_TRACE = System.getenv("TOB_FREEZE_TRACE") != null
         val BOT_FREEZES_FOR_N1_S2 = setOf("S1", "N2", "N3", "S3", "N4a", "N4b", "S4a", "S4b")
         val BOT_FREEZES_FOR_S1_N2 = setOf("N1", "S2")
         const val BARRAGE_FREEZE_TICKS = 32
