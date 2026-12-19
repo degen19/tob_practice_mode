@@ -422,15 +422,19 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     /* ---- P1 */
 
+    private fun p1End(v: Npc, at: Int) {
+        phase = 12
+        phaseAt = at
+        v.hitpoints = 0
+        v.anim("seq.verzik_phase1_death")
+        for (p in party()) takeDawnbringer(p)
+        clearDawnbringers()
+        mes("Verzik Vitur's shield breaks!")
+    }
+
     private fun p1(v: Npc) {
         if (v.hitpoints <= 1) {
-            phase = 12
-            phaseAt = t
-            v.hitpoints = 0
-            v.anim("seq.verzik_phase1_death")
-            for (p in party()) takeDawnbringer(p)
-            clearDawnbringers()
-            mes("Verzik Vitur's shield breaks!")
+            p1End(v, t)
             return
         }
         val p = inside() ?: return
@@ -582,19 +586,23 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     /* ---- P2 */
 
+    private fun p2End(v: Npc, at: Int) {
+        p2Killed = false
+        redHeals.clear()
+        phase = 23
+        phaseAt = at
+        v.hitpoints = 0
+        v.anim("seq.verzik_phase2_death")
+        athanatos?.let { despawn(it) }
+        athanatos = null
+        purplePopAt = -1
+        for (r in redCrabs) despawn(r)
+        redCrabs.clear()
+    }
+
     private fun p2(v: Npc) {
         if (v.hitpoints <= 1 || p2Killed) {
-            p2Killed = false
-            redHeals.clear()
-            phase = 23
-            phaseAt = t
-            v.hitpoints = 0
-            v.anim("seq.verzik_phase2_death")
-            athanatos?.let { despawn(it) }
-            athanatos = null
-            purplePopAt = -1
-            for (r in redCrabs) despawn(r)
-            redCrabs.clear()
+            p2End(v, t)
             return
         }
         if (practiceHold) return
@@ -915,12 +923,19 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      * dies (the sim's reds rules). [late] runs after the tick's npc and player processing, which is that order.
      */
     override fun late() {
-        // overkilled in P3 she dies on the killing hit's tick, else on the room's next step ([overkilled]; tob-recorder,
-        // 17 rooms: death animation with the killing splat 15 of 15, a tick on 2 of 2); that tick's step has been
+        // overkilled she ends a phase on the killing hit's tick, else on the room's next step ([overkilled]; tob-recorder:
+        // her P1 end with the killing splat 10 of 10 and a tick on 11 of 12, her P2 end 16 of 16 and 4 of 5, her P3 death
+        // 15 of 15 and 2 of 2); that tick's step has been
         val v3 = verzik
-        if (phase == 3 && dead < 0 && t > 0 && v3 != null && v3.hitpoints <= 1 && overkilled(v3)) {
-            p3Die(v3, t - 1, specialUntil >= 0 && webSpinAt >= webStart && webStart >= 0)
-        }
+        val over = dead < 0 && t > 0 && v3 != null && v3.hitpoints <= 1 && overkilled(v3)
+        if (over && phase == 1) p1End(v3!!, t - 1)
+        if (over && phase == 3) p3Die(v3!!, t - 1, specialUntil >= 0 && webSpinAt >= webStart && webStart >= 0)
+        lateRest()
+        // P2's end waits for the tick's heals: one landing with the kill still shows
+        if (over && phase == 2 && dead < 0) p2End(v3!!, t - 1)
+    }
+
+    private fun lateRest() {
         if (phase == 3 && dead < 0) walkIntoWebs()
         urnsLand()
         if (bloodHeals > 0) {
