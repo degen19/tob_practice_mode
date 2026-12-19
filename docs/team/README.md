@@ -261,7 +261,12 @@ Code: `SoloRoom.noteHit` / `overkilled` (fed by `SoloLand`), used from `BloatSol
 Replays force the recorded death tick, so they can't show this; it rests on the counts (`boss_death.py`,
 `md_death2.py`, `ok_ctx.py` in the sweep notes).
 
-**Not changed, open: Nylocas Vasilias.** His death animation comes with the killing splat when overkilled in 28 of 31
-rooms, but a tick or two later in 3 (12-14 21:24, 12-16 13:18, 12-15 12:04, each with a 0 after the kill), and with
-it in 5 of 16 not overkilled (hits in flight explain those). Ours: always the tick after. Left until the 3 are
-explained.
+**Nylocas Vasilias** follows it too, with one more condition the owner pointed to (dragging him): his death can't
+start sooner than 3 ticks after his last step. 42 boss rooms, death animation against the killing splat: overkilled
+and still, with it 20 of 20; stepped 2 ticks before the kill, a tick on 2 of 2 (12-14 21:24, 12-16 13:18); the tick
+before, 2 ticks on (12-15 12:04); not overkilled, a tick on 13 of 13 (two of them stepped 2 ticks before), and 3 on
+after a step on the killing tick 2 of 2. Stepping doesn't delay Bloat (2 of 2 overkilled while walking, with the
+splat) or Verzik in P3 (4 of 4). `NyloSolo.late` / `bossDie` (`bossMoved`, `BOSS_DEATH_AFTER_MOVE`).
+
+Verzik's P1 and P2 ends follow the rule as well: P1 10 of 10 and 11 of 12, P2 16 of 16 and 4 of 5
+(`VerzikSolo.late`: `p1End` / `p2End`).
