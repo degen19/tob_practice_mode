@@ -450,9 +450,16 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         nylos += n
     }
 
+    /**
+     * A nylocas is overkilled when a hit lands on its emptied bar, or when a hit queued after the killing one is still
+     * to come (a later attack's, claws' or the dual macuahuitl's second). One queued before it and still in flight
+     * doesn't count: it has to land (the owner). tob-recorder, 72 rooms, small ones gone a tick after the killing splat:
+     * a 0 after it that tick 415 of 415, a second hit of the same attack due 52 of 52, an attack made after the killing
+     * one still due 65 of 69.
+     */
     private fun overkill(n: Nylo, damage: Int) {
         val left = n.npc.hitpoints
-        if (left <= 0 || (damage >= left && n.pending(t) > 0)) n.overkilled = true
+        if (left <= 0 || (damage >= left && n.npc.queueList.queuedAfterCurrent(HIT_QUEUE))) n.overkilled = true
     }
 
     /**
@@ -589,9 +596,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
                         split(if (npc.isSlotAssigned) real(npc.coords) else here, n.key, due)
                     }
                 } else {
-                    // overkilled (hit again after the hit that killed it, or with another attack still on its way) it
-                    // leaves a tick sooner (tob-recorder, 72 rooms: 411 of 411 hit again that tick, 133 of 135 with an
-                    // attack still coming; with neither 3,624 of 3,953 stayed the two ticks)
+                    // overkilled ([overkill]) it leaves a tick sooner
                     val early = if (n.overkilled || n.hitTick >= t - 1 && n.hitAfterKill) 1 else 0
                     dying += t - 1 + SMALL_DEATH - early
                     goneAt += t - 1 + SMALL_DEATH - early
