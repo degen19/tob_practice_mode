@@ -45,16 +45,23 @@ constructor(
         return runes.canCastSpell(player, spell)
     }
 
-    /** Uses up the runes and gives the cast experience; false when the cast is refused. */
-    fun cast(player: Player, spell: MagicSpell): Boolean {
+    /**
+     * Uses up the runes and gives the cast experience; false when the cast is refused. A spell that stalls its caster
+     * passes [xp] false and gives it with [castXp] as the stall ends (in the game the drop shows at the stall's end).
+     */
+    fun cast(player: Player, spell: MagicSpell, xp: Boolean = true): Boolean {
         if (!meetsDefence(player, spell)) {
             return false
         }
         if (runes.attemptCast(player, spell).isFailure()) {
             return false
         }
-        player.statAdvance("stat.magic", spell.castXp)
+        if (xp) castXp(player, spell)
         return true
+    }
+
+    fun castXp(player: Player, spell: MagicSpell) {
+        player.statAdvance("stat.magic", spell.castXp)
     }
 
     /** Other players standing within [radius] tiles of [centre] (a radius of 1 is a 3x3 area). */

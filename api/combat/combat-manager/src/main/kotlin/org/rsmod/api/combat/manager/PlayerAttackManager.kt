@@ -647,7 +647,7 @@ constructor(
         if (source.adminMaxHit || forcesMaxHit(target, FORCED_MELEE)) {
             return maxHit
         }
-        return random.of(1..maxHit)
+        return if (maxHit < 1) 0 else random.of(1..maxHit)
     }
 
     /**
@@ -917,7 +917,7 @@ constructor(
         if (source.adminMaxHit || forcesMaxHit(target, FORCED_RANGED)) {
             return maxHit
         }
-        return random.of(1..maxHit)
+        return if (maxHit < 1) 0 else random.of(1..maxHit)
     }
 
     /**
@@ -1454,7 +1454,7 @@ constructor(
         if (source.adminMaxHit || forcesMaxHit(target, FORCED_MAGIC)) {
             return maxHit
         }
-        return random.of(1..maxHit)
+        return if (maxHit < 1) 0 else random.of(1..maxHit)
     }
 
     /**

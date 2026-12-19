@@ -21,6 +21,7 @@ import org.rsmod.api.script.onOpHeld1
 import org.rsmod.api.script.onPlayerQueue
 import org.rsmod.api.script.onPlayerQueueWithArgs
 import org.rsmod.events.EventBus
+import org.rsmod.game.queue.WorldQueueList
 import org.rsmod.game.entity.Player
 import org.rsmod.game.inv.isType
 import org.rsmod.plugin.scripts.PluginScript
@@ -40,6 +41,7 @@ constructor(
     private val protectedAccess: ProtectedAccessLauncher,
     private val objRepo: ObjRepository,
     private val random: GameRandom,
+    private val queues: WorldQueueList,
 ) : PluginScript() {
     override fun ScriptContext.startup() {
         onIfOverlayButton("component.magic_spellbook:bake_pie") { bakePie() }
@@ -105,13 +107,14 @@ constructor(
             return
         }
         val spell = caster.spell("obj.68_humidify") ?: return
-        if (!caster.cast(player, spell)) {
+        if (!caster.cast(player, spell, xp = false)) {
             return
         }
         anim("seq.dream_player_humidify_spell")
         spotanim("spotanim.dream_humidify_spell_spotanim", height = 92)
         player.stall(SHORT_STALL)
         delay(SHORT_STALL)
+        caster.castXp(player, spell)
         for (slot in slots) {
             val empty = HUMIDIFY.keys.firstOrNull { inv[slot].isType(it) } ?: continue
             invReplaceSlot(inv, slot, 1, HUMIDIFY.getValue(empty).objType())
@@ -128,12 +131,14 @@ constructor(
             return
         }
         val spell = caster.spell("obj.71_hunter_kit") ?: return
-        if (!caster.cast(player, spell)) {
+        if (!caster.cast(player, spell, xp = false)) {
             return
         }
         anim("seq.dream_player_hunter_box_spell")
         spotanim("spotanim.dream_hunter_spell_spotanim", height = 92)
-        player.stall(HUNTER_KIT_STALL)
+        player.stallMoving(HUNTER_KIT_STALL)
+        val p = player
+        queues.add(HUNTER_KIT_STALL) { if (p.isSlotAssigned) caster.castXp(p, spell) }
         invAdd(inv, HUNTER_KIT)
     }
 
