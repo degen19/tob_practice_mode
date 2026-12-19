@@ -169,6 +169,9 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     private var bossNext = 0
     private var bossStepped = Int.MIN_VALUE
     private var bossDead = -1
+
+    /** The last tick Vasilias stepped on. */
+    private var bossMoved = -100
     private var allDown = false
     private var lastGoneAt = -1
     private val bossForms = IntArray(STYLES.length)
@@ -189,6 +192,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         boss = null
         bossTarget = null
         bossDead = -1
+        bossMoved = -100
         allDown = false
         lastGoneAt = -1
         bossForms.fill(0)
@@ -227,6 +231,25 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
                 it.hitpoints = p.hp
             }
         }
+    }
+
+    /**
+     * Vasilias dies on the killing hit's tick when he's overkilled ([overkilled]), else on the room's next step, and in
+     * either case no sooner than 3 ticks after his last step (tob-recorder, 42 boss rooms, death animation against the
+     * killing splat: overkilled and still, with it 20 of 20; stepped 2 ticks before, a tick on 2 of 2; the tick before,
+     * 2 on 1 of 1; not overkilled, a tick on 13 of 13, and 3 on after a step on the killing tick 2 of 2).
+     */
+    override fun late() {
+        val b = boss ?: return
+        if (bossDead < 0 && t > 0 && b.hitpoints <= 1 && overkilled(b) && t - 1 - bossMoved >= BOSS_DEATH_AFTER_MOVE) bossDie(b, t - 1)
+    }
+
+    private fun bossDie(b: Npc, at: Int) {
+        bossDead = at
+        b.hitpoints = 0
+        b.routeDestination.clear()
+        b.anim(NyloLooks.bossDeath(if (bossStyle == '-') 'M' else bossStyle))
+        mes("Nylocas Vasilias is dead.")
     }
 
     override fun floor(npc: Npc): Int? =
@@ -1153,11 +1176,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         if (b.hitpoints <= 1) {
             // a form falling due on the tick he dies still comes (tob-recorder, 12/16 13:36: the new form and the death together)
             if (bossStyle != '-' && t - formAt == formTicks()) form("MRG".filter { it != bossStyle }[rand(2)])
-            bossDead = t
-            b.hitpoints = 0
-            b.routeDestination.clear()
-            b.anim(NyloLooks.bossDeath(if (bossStyle == '-') 'M' else bossStyle))
-            mes("Nylocas Vasilias is dead.")
+            if (t - bossMoved >= BOSS_DEATH_AFTER_MOVE) bossDie(b, t)
             return
         }
         if (t == bossAt + BOSS_DROP) {
@@ -1202,6 +1221,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
                 if (stepNow && !redClicking(p)) {
                     b.walk(at(stepOff(here, BOSS_SIZE)))
                     bossStepped = t
+                    bossMoved = t
                     bossNext = maxOf(bossNext, t + AFTER_STEP)
                 }
             }
@@ -1210,6 +1230,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             else if (t > formAt && (bossStyle == 'M' && !beside(p) || bossStyle != 'M' && dist > AGGRO_RANGE)) {
                 val to = stepToward(here, pc, BOSS_SIZE)
                 b.walk(at(to))
+                if (to != here) bossMoved = t
                 here = to
                 dist = reach(p)
             }
@@ -1542,6 +1563,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val UNDER_STEP = 3
         /** His next swing comes no sooner than this many ticks after a step off a player under him (six solos, steps forced). */
         const val AFTER_STEP = 1
+        const val BOSS_DEATH_AFTER_MOVE = 3
         const val SPAWN_MELEE_FIRST = 1
         const val DROP_RETRY = 3
         const val BOSS_MAX = 70
