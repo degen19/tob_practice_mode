@@ -109,6 +109,13 @@ public class Player(
      */
     public var pathHeldUntil: Int = -1
 
+    /**
+     * Whether the stall holding the path was cast on the move: only then does a red click's path to something standing
+     * still carry on. Cast from standing, a red click made that same tick is held like a walk (the owner's entry-mode
+     * recording, 18 Dec: Maiden, 2 of 2).
+     */
+    public var stallCastOnTheMove: Boolean = true
+
     /** A stall's lock on queued scripts (hits included), from the tick it's cast: they wait until this cycle. */
     public var queuesHeldUntil: Int = -1
 
@@ -388,7 +395,7 @@ public class Player(
         // A stall (Lunar spells) holds a walk-here path; a red click's path to something that isn't moving carries on
         // (the owner's recordings, 12/5: Maiden, Sotetseg, portals 7 of 7), but not one chasing a moving target (Bloat,
         // ~60 of 60), whose path the game would have to redo each tick.
-        if (currentMapClock < pathHeldUntil && !isRedClickPathToStillTarget()) return true
+        if (currentMapClock < pathHeldUntil && !(stallCastOnTheMove && isRedClickPathToStillTarget())) return true
         // It seems that only "old" interactions (active for > 1 cycle) will bypass this movement
         // restriction. This can be tested by starting an interaction and opening a modal on the
         // same cycle while having a pending queue. In that case, movement will be stopped until
