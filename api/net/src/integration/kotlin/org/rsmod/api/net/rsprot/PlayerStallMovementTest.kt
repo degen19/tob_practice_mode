@@ -53,6 +53,18 @@ class PlayerStallMovementTest {
         }
 
     @Test
+    fun GameTestState.`a red click made as the stall is cast from standing is held`() =
+        runInjectedGameTest(MapClock::class, null, CrateScript::class) {
+            val start = setUp()
+            val crate = placeMapLoc(start.translateX(FAR), CRATE)
+            player.opLoc1(crate)
+
+            val steps = stalledSteps(castOnTheMove = false)
+
+            assertEquals(listOf(0, 0, 0), steps.take(STALL))
+        }
+
+    @Test
     fun GameTestState.`a stall that doesn't hold the path walks on through it`() =
         runInjectedGameTest(MapClock::class) {
             val start = setUp()
@@ -75,9 +87,11 @@ class PlayerStallMovementTest {
 
     private fun GameTestScope.stalledSteps(
         holdsPath: Boolean = true,
+        castOnTheMove: Boolean = true,
         clickOnSecondTick: () -> Unit = {},
     ): List<Int> {
         val end = mapClock.cycle + STALL
+        player.stallCastOnTheMove = castOnTheMove
         if (holdsPath) player.pathHeldUntil = end
         player.delay = end
         return (0 until STALL + 2).map { tick ->
