@@ -243,18 +243,23 @@ sbs ... they MES and left click swap-to-SpecificBook"; `sbs_cast.py`, 371 record
 
 One rule covers when a boss's death starts after the hit that empties its bar, in every room checked:
 
-- **Overkilled**: the killing hit wasn't the last hit queued on the NPC - another lands on the emptied bar later that
-  tick (it shows 0), or one is still on its way (dragon claws' second pair, a thrall's hit, a ranged or magic hit in
-  flight). The death starts on the killing hit's tick.
+- **Overkilled**: a hit queued on the NPC after the killing one is still to come - another lands on the emptied bar
+  later that tick (it shows 0), or it is dragon claws' second pair. The death starts on the killing hit's tick.
 - **Not overkilled**: the death starts a tick later. A 0 that landed BEFORE the kill that tick (a miss) doesn't count,
-  and a hit landing on the extra tick shows 0.
+  and neither does a hit queued before the killing one that is still in flight (a thrall's, a projectile fired
+  earlier): it has to land (the owner, 18 Dec: "the hit need to land before he dies, not just be queued"). A hit
+  landing on the extra tick shows 0.
 
-This is the game's own queue walk (`NpcQueueProcessor`, and the same quirk `PlayerQueueProcessorTest` documents for
-players): a death queued by the last entry in the list waits for the next tick, one queued by any other entry runs in
-the same pass. Counts from tob-recorder (death animation against the killing splat): Maiden 132 of 133 and 33 of 34
-(her dying form first, the animation a tick after it), Bloat 47 of 47 and 15 of 15, Sotetseg 15 of 15 and 7 of 7,
-Xarpus 13 of 13 and 5 of 6, Verzik P3 15 of 15 and 2 of 2, small nylos 544 of 546. The despawn and the room's end
-follow the death animation at the same distance either way.
+Counts from tob-recorder, death start against the killing splat (`ok_split.py`): a 0 after the kill - Maiden 132 of
+133, Bloat 45 of 45, Sotetseg 15 of 15, Vasilias 20 of 20, Verzik P1 10 of 10, P2 18 of 18, P3 12 of 12, all with
+the splat. Dragon claws: a kill by the first pair, with the splat 6 of 6 (Bloat 12-16 13:18 and 13:36, Maiden 11-23
+04:12, Verzik P3 11-08 12:57, P2 12-16 13:36, Vasilias 12-15 11:20); by the second pair, a tick on 3 of 3. A thrall's
+hit in flight at the kill (it lands the tick after and shows 0): a tick on 4 of 4 (Maiden 11-10 04:55, 05:32, 11-14
+22:36, Bloat 12-05 11:18). Nothing else coming: a tick on (Maiden 14, Bloat 6, Sotetseg 3, ...). Four kills with the
+splat and no 0 remain where a later-fired projectile may have been in flight (Vasilias 11-14 22:06, 12-14 21:35,
+12-05 11:18; Verzik P3 11-13 03:57, 11-28 03:26; P1 12-05 11:47) - consistent, not provable from the recordings.
+
+In code the test is the queue's order: `NpcQueueList.queuedAfterCurrent` (an entry after the one being processed).
 
 Code: `SoloRoom.noteHit` / `overkilled` (fed by `SoloLand`), used from `BloatSolo.late`, `SoteSolo.late`,
 `VerzikSolo.late`; `MaidenSolo.land` and `XarpusSolo.late` keep their own flags and also count a hit still queued.
