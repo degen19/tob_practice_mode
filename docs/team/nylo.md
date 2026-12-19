@@ -304,3 +304,52 @@ spawn tile the tick it spawns and first steps the tick after. tob-recorder: lane
 they're first seen (5,110 of 5,110; splits 3,445 of 3,452), and they're first seen on our spawn tiles exactly; ours
 stepped on the spawn tick, so the server's own recordings first showed them a tile ahead (18,25 / 45,25 / 32,10). Your
 g19 numbers (per nylo-tick and the whole-room table) were measured without it: re-measure and retrain on main.
+
+## Vasilias in the solos, 1:1 (18 Dec, the owner: "the solos should ... literally be 1:1 outside of any randomness in how the boss moves when the player is under")
+
+Six normal-mode solo recordings (11-08 15:03, 11-13 03:02, 11-17 16:40, 11-29 16:25, 12-16 13:18 and 13:36; the four
+Entry-mode solos are left out), replayed with the replay harness on replay/unified: his forms, their first-swing ticks,
+his targets and his walk off a player under him forced from the recording, everything else the server's.
+
+| room | spawn | forms | attacks on the real tick | his tile | ticks the player was hit |
+|---|---|---|---|---|---|
+| 12-16 13:18 | same | 29/29 | 31/31 | 292/292 | 31/32 |
+| 12-16 13:36 | same | 27/27 | 28/28 | 266/266 | 28/29 |
+| 11-29 16:25 | same | 19/19 | 26/26 | 186/186 | 26/26 |
+| 11-13 03:02 | same | 26/26 | 33/33 | 258/258 | 33/34 |
+| 11-08 15:03 | same | 10/10 | 13/14 | 101/101 | 13/18 |
+| 11-17 16:40 | same | 6/6 | 7/8 | 58/58 | 7/8 |
+
+(before: spawn 4 ticks late in 2, attacks 38/132, tile 102/935). What it took on the server:
+- The boss spawn: a killed nylocas leaves 2 ticks after the hit that killed it, which landed the tick before the room
+  sees it (Vasilias 16-19 ticks after the last despawn in 28 of 28 rooms); ours counted it a tick longer.
+- No step on the tick a form comes in (352 of 353); a chase step and the swing on the same tick, from the new tile.
+- The drop-in's first swing missed (nobody beside him) comes 3 ticks later (5 of 5 at +4).
+- After a step off a player under him, a swing the very next tick (AFTER_STEP 2 -> 1).
+- No swing at a player whose death has started.
+- His ranged and magic hits land a tick later than before (every one of the six solos).
+- A form falling due on his death tick still comes.
+Not reproduced: two solo deaths (11-08, 11-17) where he swings once as the player's death ends (the 2 missing attacks),
+and self-inflicted hits (a Zamorak brew's 10 with anim 829 and spotanim 560, 5 of the 7 missing hit ticks).
+The 22 team rooms with the same changes: attacks on the real tick 376 -> 387 of 447, same target 257 -> 328, his tile
+1,451 -> 2,233 (of 2,225 -> 2,327 compared), spawn on the real tick 11 -> 18, hit ticks both 243 -> 391. Three team
+rooms still spawn him 4 late: a small nylocas despawns 1 or 2 ticks after its death (366 and 1,154 in 12 recordings),
+which the rule doesn't separate yet.
+
+## Sweep 18 Dec: an overkilled small one leaves a tick sooner
+
+- A killed small nylocas leaves the room 2 ticks after the hitsplat that killed it, but 1 tick after when it's
+  overkilled. tob-recorder, 72 rooms, small ones whose bar reached 0 on the tick of their last splat:
+  - a splat after the killing one on that tick (a 0): 1 tick, 411 of 411;
+  - the dual macuahuitl's first hit kills (its second still due): 1 tick, 52 of 52;
+  - one splat, another player's attack still on its way (due 1-3 ticks later): 1 tick, 81 of 83. Re-split later on
+    18 Dec by which attack was made first (nsmall_split.py): the other attack made AFTER the killing one 65 of 69,
+    on the same tick 7 of 11, before it only 1 case. Following the owner ("the hit need to land before he dies, not
+    just be queued") and the bosses' rule, only a hit queued after the killing one counts now (a later attack's,
+    claws' or the macuahuitl's second); one made earlier and still in flight doesn't;
+  - one splat, the other attacks already landed: 2 ticks, 149 of 166;
+  - one attack only: 2 ticks, 3,475 of 3,787 (the 312 early ones unexplained: thralls and venom aren't in the count).
+  This is the same overkill that brings a big one's splits out a tick early. It moves Vasilias: 12-15 12:04's last
+  small was hit 8 and 0 on t356 and gone on t357, and he came 16 ticks later (ours kept the body to t358 and he came
+  4 ticks late). The replay harness can't prove the live rule (its puppets hit bodies the recorded hitpoints already
+  killed), so it takes the recording's overkill flag; the rule rests on the counts above.
