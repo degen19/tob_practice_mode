@@ -154,8 +154,7 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     }
 
     fun tick() {
-        emptied.clear()
-        overkills.clear()
+        overkill.clear()
         showLateHeals()
         if (t < 0) {
             idle()
@@ -384,8 +383,7 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
     /** After the tick's npc and player processing (hits have landed). */
     open fun late() {}
 
-    private val emptied = HashSet<Npc>()
-    private val overkills = HashSet<Npc>()
+    private val overkill = Overkill<Npc>()
 
     /**
      * A hit of [dealt] is landing on [npc]. A boss whose bar it empties is overkilled when a hit queued on it after the
@@ -398,16 +396,11 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
      */
     fun noteHit(npc: Npc, dealt: Int) {
         val floor = floor(npc) ?: return
-        if (npc.hitpoints <= floor) {
-            if (npc in emptied) overkills += npc
-        } else if (npc.hitpoints - dealt <= floor) {
-            emptied += npc
-            if (npc.queueList.queuedAfterCurrent(HIT_QUEUE)) overkills += npc
-        }
+        overkill.note(npc, npc.hitpoints, dealt, floor) { npc.queueList.queuedAfterCurrent(HIT_QUEUE) }
     }
 
     /** [npc]'s bar was emptied this tick by a hit that wasn't the last queued on it ([noteHit]). */
-    protected fun overkilled(npc: Npc): Boolean = npc in overkills
+    protected fun overkilled(npc: Npc): Boolean = overkill.has(npc)
 
     /** A hit landing on one of this room's NPCs: the damage it does (null: not ours, leave it). */
     open fun land(npc: Npc, hit: Hit): Int? = null
