@@ -58,7 +58,7 @@ constructor(
     private suspend fun ProtectedAccess.contact(id: Int) {
         val contact = Contact.of(id) ?: return
         val spell = caster.spell(SPELL_OBJ) ?: return
-        if (!caster.cast(player, spell)) {
+        if (!caster.cast(player, spell, xp = false)) {
             return
         }
         player.lastContact = contact.id
@@ -69,6 +69,7 @@ constructor(
         val p = player
         queues.add(CONTACT_STALL) {
             if (p.isSlotAssigned) {
+                caster.castXp(p, spell)
                 launcher.launchLenient(p) { startDialogue { chatNpcSpecific(contact.title, contact.head, mesanims.neutral, contact.line) } }
             }
         }

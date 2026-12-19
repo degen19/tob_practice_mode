@@ -21,6 +21,7 @@ import org.rsmod.api.script.onOpHeld1
 import org.rsmod.api.script.onPlayerQueue
 import org.rsmod.api.script.onPlayerQueueWithArgs
 import org.rsmod.events.EventBus
+import org.rsmod.game.queue.WorldQueueList
 import org.rsmod.game.entity.Player
 import org.rsmod.game.inv.isType
 import org.rsmod.plugin.scripts.PluginScript
@@ -40,6 +41,7 @@ constructor(
     private val protectedAccess: ProtectedAccessLauncher,
     private val objRepo: ObjRepository,
     private val random: GameRandom,
+    private val queues: WorldQueueList,
 ) : PluginScript() {
     override fun ScriptContext.startup() {
         onIfOverlayButton("component.magic_spellbook:bake_pie") { bakePie() }
@@ -129,12 +131,14 @@ constructor(
             return
         }
         val spell = caster.spell("obj.71_hunter_kit") ?: return
-        if (!caster.cast(player, spell)) {
+        if (!caster.cast(player, spell, xp = false)) {
             return
         }
         anim("seq.dream_player_hunter_box_spell")
         spotanim("spotanim.dream_hunter_spell_spotanim", height = 92)
         player.stallMoving(HUNTER_KIT_STALL)
+        val p = player
+        queues.add(HUNTER_KIT_STALL) { if (p.isSlotAssigned) caster.castXp(p, spell) }
         invAdd(inv, HUNTER_KIT)
     }
 
