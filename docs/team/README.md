@@ -257,7 +257,16 @@ hit in flight at the kill (it lands the tick after and shows 0): a tick on 4 of 
 splat and no 0 remain where a later-fired projectile may have been in flight (Vasilias 11-14 22:06, 12-14 21:35,
 12-05 11:18; Verzik P3 11-13 03:57, 11-28 03:26; P1 12-05 11:47) - consistent, not provable from the recordings.
 
-In code the test is the queue's order: `NpcQueueList.queuedAfterCurrent` (an entry after the one being processed).
+Dragon claws' four hits, as the owner put it (18 Dec): "If it dies to the second pair of hits, it's a tick later
+than dying to the first. That's correct. If the first of the two later hits kills, the second of the two later hits
+can invoke". So: first or second hit kills - the second pair is still queued, death with the hit; third hit kills -
+the fourth lands on the emptied bar that tick, death with it; fourth hit kills with nothing behind it - a tick on. In
+the three recorded second-pair kills the last hit did the killing each time (Bloat 11-13 04:35 splats 3, 9, 6;
+Maiden 11-08 12:57 9, 1; 11-26 14:03 11, 12), so all three are the "a tick on" case. Scythe's three splats, the dual
+macuahuitl and sulphur blades follow from the same queue order (`OverkillTest`).
+
+In code the test is the queue's order: `NpcQueueList.queuedAfterCurrent` (an entry after the one being processed),
+kept per tick in `Overkill`.
 
 Code: `SoloRoom.noteHit` / `overkilled` (fed by `SoloLand`), used from `BloatSolo.late`, `SoteSolo.late`,
 `VerzikSolo.late`; `MaidenSolo.land` and `XarpusSolo.late` keep their own flags and also count a hit still queued.
