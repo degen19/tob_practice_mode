@@ -728,7 +728,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         class BotCast(val spots: List<String>, val at: Int, val rush: Boolean = false)
 
         /**
-         * The 4s freeze practice's bot for one set, as the four's bots freeze theirs (MaidenCrew.qPlan and q30Plan; 36
+         * The 4s freeze practice's bot for one set, as the four's bots freeze theirs (36
          * traced sets of `::maiden4 bots`, 18 Dec): one caster, a barrage every [BARRAGE_SPEED] ticks, each on the
          * room tick a four's bot's lands (before the crabs step that tick).
          *
