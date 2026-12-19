@@ -1,5 +1,6 @@
 package org.rsmod.content.skills.magic.arceuus
 
+import org.rsmod.game.entity.ThrallRules
 import dev.openrune.ServerCacheManager
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
@@ -176,7 +177,7 @@ constructor(
             return
         }
         val target = thrall.target
-        if (target != null && valid(target, owner)) {
+        if (target != null && valid(target, owner) && !ThrallRules.blocked(npc.coords, target)) {
             return
         }
         if (dist > 1) npc.walk(owner.coords)
@@ -191,8 +192,9 @@ constructor(
             thrall.target = null
             return
         }
-        if (now < thrall.nextAttack) return
         val npc = thrall.npc
+        if (ThrallRules.blocked(npc.coords, target)) return
+        if (now < thrall.nextAttack) return
         val dist = edgeDistance(npc, target)
         val reach = if (thrall.kind.style == Style.Melee) 1 else RANGED_REACH
         if (dist == 0) {
