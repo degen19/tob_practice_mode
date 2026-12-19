@@ -10,7 +10,11 @@ import org.rsmod.api.combat.manager.MagicRuneManager.Companion.isFailure
 import org.rsmod.api.combat.manager.PlayerAttackManager
 import org.rsmod.api.config.constants
 import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.combat.commons.magic.Spellbook
 import org.rsmod.api.player.vars.boolVarBit
+import org.rsmod.api.player.vars.enumVarBit
+import org.rsmod.api.player.vars.intVarBit
+import org.rsmod.api.spells.MagicSpellRegistry
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.PathingEntity
 import org.rsmod.game.hit.Hit
@@ -22,8 +26,18 @@ constructor(
     private val manager: PlayerAttackManager,
     private val runes: MagicRuneManager,
     private val castHooks: Set<SpellCastHook>,
+    private val spells: MagicSpellRegistry,
 ) {
     private val ProtectedAccess.autocastEnabled by boolVarBit("varbit.autocast_set")
+    private val ProtectedAccess.autocastSpell by intVarBit("varbit.autocast_spell")
+    private val ProtectedAccess.spellbook by enumVarBit<Spellbook>("varbit.spellbook")
+
+    /** The player's autocast would really fire next: a spell of the book they're on, with its runes and a weapon in hand. */
+    private fun ProtectedAccess.autocastReady(): Boolean {
+        if (!autocastEnabled || player.righthand == null) return false
+        val spell = spells.getAutocastSpell(autocastSpell) ?: return false
+        return spell.spellbook == spellbook && runes.canCastSpell(player, spell)
+    }
 
     /**
      * Checks and **consumes** any requirements for [CombatAttack.Spell.spell], delegating to
@@ -90,7 +104,9 @@ constructor(
 
     /**
      * Delegates to [PlayerAttackManager.continueCombat] if the [source] player is autocasting.
-     * Otherwise, it breaks off any further combat interactions with the [target].
+     * Otherwise, it breaks off any further combat interactions with the [target]: after a manual cast the caster
+     * stands still. Autocast set but unable to fire (another book's spell, as after a Spellbook Swap freeze, or no
+     * runes) counts as not autocasting; continuing there walked the caster in to hit with the weapon.
      *
      * _Note: The continued combat interaction will use the player's autocast spell, not necessarily
      * the spell cast during this interaction._
@@ -98,7 +114,7 @@ constructor(
      * @see [PlayerAttackManager.continueCombat]
      */
     public fun continueCombatIfAutocast(source: ProtectedAccess, target: PathingEntity) {
-        if (!source.autocastEnabled) {
+        if (!source.autocastReady()) {
             manager.stopCombat(source.player)
             return
         }

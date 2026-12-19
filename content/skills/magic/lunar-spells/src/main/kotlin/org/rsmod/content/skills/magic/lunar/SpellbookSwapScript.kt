@@ -61,9 +61,10 @@ constructor(
                     }
             }
         val spell = caster.spell(SPELL_OBJ) ?: return
-        if (!caster.cast(player, spell)) {
+        if (!caster.cast(player, spell, xp = false)) {
             return
         }
+        val lunar = caster
         anim(CAST_ANIM)
         spotanim(CAST_SPOTANIM, height = CAST_SPOTANIM_HEIGHT)
         val stamp = clock.cycle
@@ -75,6 +76,7 @@ constructor(
         player.stall(SHORT_STALL)
         // no delay here: the cast tick's own action (a swing already due) still goes off; the book changes as the stall ends
         queues.add(SHORT_STALL) {
+            if (caster.isSlotAssigned) lunar.castXp(caster, spell)
             if (caster.isSlotAssigned && swappedAt[caster] == stamp) {
                 books.setSpellbook(caster, book)
                 caster.swapBook = 1
