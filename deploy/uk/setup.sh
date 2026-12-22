@@ -5,7 +5,7 @@ set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
 
 apt-get update -q
-DEBIAN_FRONTEND=noninteractive apt-get install -y -q docker.io docker-compose-v2 git ufw curl
+DEBIAN_FRONTEND=noninteractive apt-get install -y -q docker.io docker-buildx docker-compose-v2 git ufw curl
 systemctl enable --now docker
 
 # the build and a running server together can pass 8 GB
