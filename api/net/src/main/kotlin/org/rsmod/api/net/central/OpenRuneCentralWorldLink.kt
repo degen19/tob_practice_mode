@@ -80,6 +80,11 @@ constructor(
             Thread(runnable, "openrune-central-auth").apply { isDaemon = true }
         }
 
+    private val sessionExecutor =
+        Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "openrune-central-sessions").apply { isDaemon = true }
+        }
+
     public val isEnabled: Boolean
         get() = settings != null
 
@@ -475,14 +480,32 @@ constructor(
         if (!isEnabled || sessionTokens.isEmpty()) {
             return
         }
-        authExecutor.execute {
-            for (token in sessionTokens) {
-                touchSession(token)
+        val cfg = settings ?: return
+        val tokens = sessionTokens.map { it.copyOf() }
+        sessionExecutor.execute {
+            try {
+                runCentralSocialRoundTrip(cfg) { session ->
+                    for (token in tokens) {
+                        session.send(WorldLinkPackets.heartbeat(token))
+                        session.recvInbound(SOCKET_TIMEOUT_MS.toLong())
+                    }
+                }
+            } catch (e: Exception) {
+                logger.debug(e) { "Central session heartbeats failed" }
             }
         }
     }
 
+    /** Tells central in the background, after any heartbeat already on its way; [sessionToken] may be wiped at once. */
     public fun notifyLogout(sessionToken: ByteArray) {
+        val token = sessionToken.copyOf()
+        sessionExecutor.execute {
+            sendLogoutNotice(token)
+            token.fill(0)
+        }
+    }
+
+    private fun sendLogoutNotice(sessionToken: ByteArray) {
         val cfg = settings ?: return
         repeat(MAX_LOGOUT_ATTEMPTS) { attempt ->
             try {
@@ -1065,7 +1088,10 @@ public sealed class CentralAuthResult {
 /** In-flight Central auth started via [OpenRuneCentralWorldLink.beginAuthenticate]. */
 public class InflightCentralAuth internal constructor(
     internal val future: CompletableFuture<CentralAuthResult>,
-)
+) {
+    public val answered: Boolean
+        get() = future.isDone
+}
 
 public sealed class SocialSyncResult {
     public data class Ok(val snapshot: SocialSyncSnapshot) : SocialSyncResult()

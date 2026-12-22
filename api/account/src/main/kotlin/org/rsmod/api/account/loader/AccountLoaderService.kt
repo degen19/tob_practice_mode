@@ -2,6 +2,7 @@ package org.rsmod.api.account.loader
 
 import com.github.michaelbull.logging.InlineLogger
 import jakarta.inject.Inject
+import java.time.LocalDateTime
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -16,6 +17,7 @@ import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withTimeoutOrNull
 import org.rsmod.api.account.character.CharacterDataStage
 import org.rsmod.api.account.character.CharacterMetadataList
+import org.rsmod.api.account.character.OnlineSession
 import org.rsmod.api.account.character.main.CharacterAccountRepository
 import org.rsmod.api.account.loader.request.AccountLoadRequest
 import org.rsmod.api.account.loader.request.AccountLoadResponse
@@ -44,6 +46,11 @@ constructor(
     private val activeRequests = AtomicInteger(0)
 
     private val pendingBatch = ArrayList<AccountLoadRequest>(REQUESTS_PER_BATCH)
+
+    /** Logins of characters another world hasn't let go of yet, each with when to try again and when to give up. */
+    private val hopping = ArrayList<Hopping>()
+
+    private data class Hopping(val request: AccountLoadRequest, val retryAt: Long, val giveUpAt: Long)
     private var consecutiveFailureCount = AtomicInteger(0)
 
     /**
@@ -91,6 +98,7 @@ constructor(
 
         batchPendingRequests(batchPollCount)
         handlePendingBatch()
+        handleHopping()
         correctActiveRequests()
 
         if (!failureBackoffEnabled) {
@@ -123,6 +131,19 @@ constructor(
                 rejectPendingBatch()
                 logger.error(e) { "Error processing account batch. (size=$size)" }
             }
+        }
+    }
+
+    /**
+     * A hop's login often beats the other world's save: the character is asked for again until that save has let go
+     * of it, so it's never loaded from the save before.
+     */
+    private suspend fun handleHopping() {
+        val now = System.currentTimeMillis()
+        val due = hopping.filter { it.retryAt <= now }
+        hopping.removeAll(due)
+        for (hop in due) {
+            handleRequestWithTimeout(hop.request, REQUEST_WRITE_TIMEOUT_MS, hop.giveUpAt)
         }
     }
 
@@ -167,6 +188,10 @@ constructor(
             val request = pendingRequests.poll() ?: break
             request.callback(AccountLoadResponse.Err.ShutdownInProgress)
         }
+        for (hop in hopping) {
+            hop.request.callback(AccountLoadResponse.Err.ShutdownInProgress)
+        }
+        hopping.clear()
     }
 
     private suspend fun handleRequests(requests: List<AccountLoadRequest>) = supervisorScope {
@@ -185,15 +210,19 @@ constructor(
         }
     }
 
-    private suspend fun handleRequestWithTimeout(request: AccountLoadRequest, timeoutMillis: Long) {
-        val result = withTimeoutOrNull(timeoutMillis) { handleRequest(request) }
+    private suspend fun handleRequestWithTimeout(
+        request: AccountLoadRequest,
+        timeoutMillis: Long,
+        giveUpAt: Long = System.currentTimeMillis() + HOP_WAIT_MS,
+    ) {
+        val result = withTimeoutOrNull(timeoutMillis) { handleRequest(request, giveUpAt) }
         if (result == null) {
             logger.warn { "Account load timed out for: '${request.accountName}' ($request)" }
             request.callback(AccountLoadResponse.Err.Timeout)
         }
     }
 
-    private suspend fun handleRequest(request: AccountLoadRequest) {
+    private suspend fun handleRequest(request: AccountLoadRequest, giveUpAt: Long) {
         val startedAt = System.nanoTime()
         val worldType = resolveWorldType(request)
         val response =
@@ -214,6 +243,11 @@ constructor(
             } else {
                 logger.info { message }
             }
+        }
+        val now = System.currentTimeMillis()
+        if (response is AccountLoadResponse.Err.OnlineElsewhere && now < giveUpAt && !isShuttingDown()) {
+            hopping += Hopping(request, retryAt = now + HOP_RETRY_MS, giveUpAt = giveUpAt)
+            return
         }
         request.callback(response)
     }
@@ -262,6 +296,11 @@ constructor(
         if (metadataList == null) {
             val response = accountNotFoundResponse(request, worldType)
             return response
+        }
+        // the row is read ahead of the rest of the save, which the other world writes in the transaction that lets go
+        // of the row: once it reads as let go, everything read after it is that save
+        if (OnlineSession.heldElsewhere(metadataList.accountData.characterData, serverConfig.world, LocalDateTime.now())) {
+            return AccountLoadResponse.Err.OnlineElsewhere
         }
         for (pipeline in pipelines) {
             pipeline.append(this, metadataList)
@@ -355,6 +394,10 @@ constructor(
     private companion object {
         private const val SERVICE_THREAD_NAME = "account-reader"
 
+        /** How long a login waits for the world hopped from to save, and how often it looks. */
+        private const val HOP_WAIT_MS = 12_000L
+        private const val HOP_RETRY_MS = 500L
+
         /**
          * Soft cap for the number of account load requests that can be queued at once. Requests
          * beyond this threshold will be rejected.
@@ -374,13 +417,13 @@ constructor(
          * The timeout (in ms) for read-only requests. These are expected to complete quickly, and
          * timeouts help prevent stall buildup.
          */
-        private const val REQUEST_READ_TIMEOUT_MS = 1000L
+        private const val REQUEST_READ_TIMEOUT_MS = 10_000L
 
         /**
          * The timeout (in ms) for requests that involve database writes. These may be heavier, so a
          * longer timeout is allowed.
          */
-        private const val REQUEST_WRITE_TIMEOUT_MS = 5000L
+        private const val REQUEST_WRITE_TIMEOUT_MS = 15_000L
 
         /**
          * The delay duration (in ms) when backing off due to consecutive failures. Gives external

@@ -2,8 +2,6 @@ package tob.launcher;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
-import java.io.ByteArrayOutputStream;
-import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -28,8 +26,10 @@ public final class Agent {
     public static final String NAME = "name";
     public static final String JAV_CONFIG_PORT = "javConfigPort";
     public static final String WORLD = "world";
+    public static final String WORLDS = "worlds";
+    public static final String HOST_ENDING = "hostEnding";
 
-    private static final int WORLD_FLAG_MEMBERS = 1;
+    private static final String WORLDS_PATH = "/worlds.js";
 
     private static final byte[] INVALID_HOST = "invalidhost".getBytes(StandardCharsets.UTF_8);
     private static final byte[] BIG_INTEGER = "java/math/BigInteger".getBytes(StandardCharsets.UTF_8);
@@ -42,7 +42,7 @@ public final class Agent {
         try (Reader reader = Files.newBufferedReader(Path.of(args))) {
             props.load(reader);
         }
-        Patches patches = new Patches(props.getProperty(HOST), props.getProperty(MODULUS));
+        Patches patches = new Patches(props.getProperty(HOST_ENDING), props.getProperty(MODULUS));
         NetworkShield.install();
         serveJavConfig(props);
         instrumentation.addTransformer(new Transformer(patches));
@@ -55,12 +55,17 @@ public final class Agent {
         int world = Integer.parseInt(props.getProperty(WORLD));
         byte[] config = javConfig(name, host, props.getProperty(REVISION), world,
             "http://127.0.0.1:" + port + "/worldlist.ws").getBytes(StandardCharsets.ISO_8859_1);
-        byte[] worlds = worldList(world, host, name);
+        List<ServerConfig.World> worlds = Worlds.read(props.getProperty(WORLDS));
+        byte[] clientWorlds = Worlds.clientList(worlds);
+        byte[] runeLiteWorlds = Worlds.runeLiteList(worlds).getBytes(StandardCharsets.UTF_8);
         HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
         server.createContext("/jav_config.ws", exchange -> respond(exchange, config));
-        server.createContext("/worldlist.ws", exchange -> respond(exchange, worlds));
+        server.createContext("/worldlist.ws", exchange -> respond(exchange, clientWorlds));
         // RuneLite's own services, sent here by RuneLiteServices: answered, nothing kept, nothing passed on
-        server.createContext(RuneLiteServices.STUB, Agent::stub);
+        server.createContext(RuneLiteServices.STUB, exchange -> {
+            if (exchange.getRequestURI().getPath().endsWith(WORLDS_PATH)) respond(exchange, runeLiteWorlds);
+            else stub(exchange);
+        });
         server.setExecutor(null);
         server.start();
     }
@@ -93,30 +98,6 @@ public final class Agent {
             String template = new String(in.readAllBytes(), StandardCharsets.UTF_8);
             return template.replace("${name}", name).replace("${host}", host).replace("${revision}", revision)
                 .replace("${world}", Integer.toString(world)).replace("${worldList}", worldList);
-        }
-    }
-
-    /** The client's world list with one world, this server: u32 length, u16 count, then the world. */
-    public static byte[] worldList(int world, String host, String activity) {
-        ByteArrayOutputStream entry = new ByteArrayOutputStream();
-        DataOutputStream out = new DataOutputStream(entry);
-        try {
-            out.writeShort(1);
-            out.writeShort(world);
-            out.writeInt(WORLD_FLAG_MEMBERS);
-            out.write(host.getBytes(StandardCharsets.ISO_8859_1));
-            out.writeByte(0);
-            out.write(activity.getBytes(StandardCharsets.ISO_8859_1));
-            out.writeByte(0);
-            out.writeByte(0);
-            out.writeShort(0);
-            byte[] body = entry.toByteArray();
-            ByteArrayOutputStream framed = new ByteArrayOutputStream();
-            new DataOutputStream(framed).writeInt(body.length);
-            framed.write(body);
-            return framed.toByteArray();
-        } catch (IOException e) {
-            throw new IllegalStateException(e);
         }
     }
 

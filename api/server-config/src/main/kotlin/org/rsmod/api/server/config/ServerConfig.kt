@@ -94,6 +94,13 @@ public data class QuestRequirementsYaml(
     val virtualLines: Set<String> = emptySet(),
 )
 
+/** A world of this server's list, as the launcher's world list has it: its number and where clients find it. */
+@JsonIgnoreProperties(ignoreUnknown = true)
+public data class HopWorldYaml(
+    val id: Int,
+    val host: String,
+)
+
 @JsonIgnoreProperties(ignoreUnknown = true)
 public data class ServerConfig(
     val name: String,
@@ -101,6 +108,8 @@ public data class ServerConfig(
     val revision: Int,
     val environment: String,
     val world: Int,
+    /** Every world players can hop between, this one among them (none: there's nowhere to hop). */
+    val worlds: List<HopWorldYaml> = emptyList(),
     /** Every mode this world serves, first one being its default. Empty means `main` only. */
     @JsonProperty("world-types") val worldTypes: List<String> = emptyList(),
     val gameplay: GameplayConfig = GameplayConfig(),

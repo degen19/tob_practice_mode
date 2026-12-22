@@ -1,5 +1,6 @@
 package org.rsmod.api.player.output
 
+import net.rsprot.protocol.game.outgoing.logout.LogoutTransfer
 import net.rsprot.protocol.game.outgoing.logout.LogoutWithReason
 import net.rsprot.protocol.game.outgoing.map.RebuildWorldEntityV4
 import net.rsprot.protocol.game.outgoing.misc.client.HintArrow
@@ -134,6 +135,12 @@ public object MiscOutput {
         player.client.write(LogoutWithReason(reason = 0))
     }
 
+    /** Logs the client out into world [world] at [host], where it logs in again by itself. */
+    public fun logoutTransfer(player: Player, world: Int, host: String) {
+        resetInteractionMode(player)
+        player.client.write(LogoutTransfer(host = host, id = world, properties = WORLD_MEMBERS))
+    }
+
     /** Calls [LogoutWithReason] with an arg of `1` (reason = `Kicked`). */
     public fun logoutKicked(player: Player) {
         resetInteractionMode(player)
@@ -181,6 +188,7 @@ public object MiscOutput {
     }
 
     private const val DEFAULT_WORLD_ID = -2
+    private const val WORLD_MEMBERS = 1
     private const val TILE_INTERACTION_WALK = 1
     private const val ENTITY_INTERACTION_ALL = 1
 }

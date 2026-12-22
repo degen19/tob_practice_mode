@@ -131,7 +131,10 @@ constructor(
     }
 
     private fun Player.closeClient() {
-        if (idleLogout) {
+        val hop = hopTo
+        if (hop != null) {
+            MiscOutput.logoutTransfer(this, hop.world, hop.host)
+        } else if (idleLogout) {
             MiscOutput.logoutKicked(this)
         } else {
             MiscOutput.logout(this)

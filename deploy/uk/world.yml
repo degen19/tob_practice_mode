@@ -7,6 +7,11 @@ revision: 242
 environment: "LIVE"
 world: 255
 
+# Every world players can hop between, this one among them (the launcher's list is server.json's `worlds`).
+#worlds:
+#  - { id: 255, host: "uk.osrstob.com" }
+#  - { id: 256, host: "us.osrstob.com" }
+
 # Every gameplay mode this world serves, each with its own player saves. Nothing is implied: list
 # exactly what you want playable. The first entry is the world's default, used when a player has no
 # stored choice. Omit the key entirely for a plain main-only world.

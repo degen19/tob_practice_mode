@@ -100,6 +100,7 @@ constructor(
 
         if (isLogoutBlocked()) {
             idleLogout = false
+            hopTo = null
             mes(logoutBlockedMessage(), ChatType.Engine)
             return
         }

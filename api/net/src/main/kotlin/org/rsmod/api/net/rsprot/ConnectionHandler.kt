@@ -12,8 +12,8 @@ import net.rsprot.protocol.loginprot.outgoing.LoginResponse
 import org.rsmod.api.account.AccountManager
 import org.rsmod.api.account.character.main.CharacterAccountRepository
 import org.rsmod.api.account.loader.request.AccountLoadAuth
-import org.rsmod.api.db.jdbc.GameDatabase
 import org.rsmod.api.game.process.PluginScriptBootGate
+import org.rsmod.api.net.central.OnlineSessionStore
 import org.rsmod.api.net.central.OpenRuneCentralWorldLink
 import org.rsmod.api.net.rsprot.player.AccountLoadResponseHook
 import org.rsmod.api.realm.Realm
@@ -42,7 +42,7 @@ private constructor(
     private val totp: Totp,
     private val twoFactorSecretResolver: TwoFactorSecretResolver,
     private val openRuneCentral: OpenRuneCentralWorldLink,
-    private val gameDatabase: GameDatabase,
+    private val sessionStore: OnlineSessionStore,
     private val characterAccountRepository: CharacterAccountRepository,
     private val scriptBootGate: PluginScriptBootGate,
 ) : GameConnectionHandler<Player> {
@@ -125,7 +125,6 @@ private constructor(
 
         val responseHook =
             AccountLoadResponseHook(
-                world = world,
                 config = realmConfig,
                 loginTimingLogs = config.loginTimingLogs,
                 update = update,
@@ -139,7 +138,7 @@ private constructor(
                 verifyTotp = ::verifyTotp,
                 resolveTotpSecret = twoFactorSecretResolver::resolveStoredSecret,
                 openRuneCentral = openRuneCentral,
-                database = gameDatabase,
+                sessionStore = sessionStore,
                 characterRepository = characterAccountRepository,
             )
 

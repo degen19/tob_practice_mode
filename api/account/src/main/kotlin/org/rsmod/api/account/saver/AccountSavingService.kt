@@ -15,6 +15,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.rsmod.api.account.character.main.CharacterAccountRepository
 import org.rsmod.api.account.saver.request.AccountSaveRequest
 import org.rsmod.api.account.saver.request.AccountSaveResponse
+import org.rsmod.api.db.jdbc.DatabaseLoss
 import org.rsmod.api.db.jdbc.GameDatabase
 import org.rsmod.api.server.config.ServerConfig
 import org.rsmod.server.services.concurrent.ScheduledDrainService
@@ -34,6 +35,8 @@ constructor(
 
     private val pendingBatch = ArrayDeque<AccountSaveRequest>(REQUESTS_PER_BATCH)
     private var consecutiveFailureCount = AtomicInteger(0)
+
+    @Volatile private var shuttingDown = false
 
     public fun queue(request: AccountSaveRequest) {
         pendingRequests.add(request)
@@ -73,6 +76,7 @@ constructor(
 
     private suspend fun handleRequestWithTimeout(request: AccountSaveRequest, timeoutMillis: Long) {
         while (true) {
+            var databaseLost = false
             try {
                 val result = withTimeoutOrNull(timeoutMillis) {
                     saveSegments(request)
@@ -87,9 +91,14 @@ constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logger.warn(e) { "Could not save character: ${request.characterId}" }
+                databaseLost = DatabaseLoss.isLoss(e)
+                logger.warn(e) { "Could not save character: ${request.characterId}${if (databaseLost) " (no database: it waits)" else ""}" }
             }
             incrementConsecutiveFailures()
+            if (databaseLost && !shuttingDown) {
+                delay(DATABASE_LOST_RETRY_MS)
+                continue
+            }
             if (!incrementSaveAttempts(request)) {
                 return
             }
@@ -130,6 +139,7 @@ constructor(
     override suspend fun startup() {}
 
     override suspend fun shutdown() {
+        shuttingDown = true
         logger.info { "Attempting to shutdown account saving service." }
         try {
             handleShutdownRequests()
@@ -240,6 +250,9 @@ constructor(
     private companion object {
         private const val SERVICE_THREAD_NAME = "account-writer"
 
+        /** With the database out of reach saves wait for it, however long: none is given up while the world runs. */
+        private const val DATABASE_LOST_RETRY_MS = 2_000L
+
         /**
          * The time (in ms) to wait between each batch cycle when not under failure backoff and the
          * queue is empty. Avoids a hot loop when nothing is queued.
@@ -266,13 +279,13 @@ constructor(
          *
          * If the request still has remaining retries, it will be re-queued for another attempt.
          */
-        private const val REQUEST_TIMEOUT_MS = 5000L
+        private const val REQUEST_TIMEOUT_MS = 20_000L
 
         /**
          * Similar to [REQUEST_TIMEOUT_MS], but used during the [shutdown] process when attempting
          * to hastily process the pending requests.
          */
-        private const val SHUTDOWN_REQUEST_TIMEOUT_MS = 2000L
+        private const val SHUTDOWN_REQUEST_TIMEOUT_MS = 10_000L
 
         /**
          * The delay duration (in ms) when backing off due to consecutive failures. Gives external

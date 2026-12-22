@@ -33,7 +33,8 @@ constructor(
     }
 
     public fun handleLogins(count: Int = DEFAULT_LOGINS_PER_CYCLE) {
-        var left = count
+        // one still waiting on central queues itself again: it's looked at once a cycle
+        var left = minOf(count, pendingLogins.size)
         while (left-- > 0) {
             val next = pendingLogins.poll() ?: break
             val (player, response, callback) = next

@@ -15,9 +15,9 @@ import org.rsmod.api.account.loader.request.AccountLoadCallback
 import org.rsmod.api.account.loader.request.AccountLoadResponse
 import org.rsmod.api.account.loader.request.isNewAccount
 import org.rsmod.api.attr.AttributeKey
-import org.rsmod.api.db.jdbc.GameDatabase
 import org.rsmod.api.net.central.CentralAuthResult
 import org.rsmod.api.net.central.InflightCentralAuth
+import org.rsmod.api.net.central.OnlineSessionStore
 import org.rsmod.api.net.central.OpenRuneCentralWorldLink
 import org.rsmod.api.player.vars.boolVarBit
 import org.rsmod.api.realm.RealmConfig
@@ -35,7 +35,6 @@ import org.rsmod.game.entity.player.SessionStateEvent
 import org.rsmod.map.CoordGrid
 
 class AccountLoadResponseHook(
-    private val world: Int,
     private val config: RealmConfig,
     private val loginTimingLogs: Boolean,
     private val update: GameUpdate,
@@ -49,7 +48,7 @@ class AccountLoadResponseHook(
     private val verifyTotp: (CharArray, String) -> Boolean,
     private val resolveTotpSecret: (String) -> CharArray?,
     private val openRuneCentral: OpenRuneCentralWorldLink,
-    private val database: GameDatabase,
+    private val sessionStore: OnlineSessionStore,
     private val characterRepository: CharacterAccountRepository,
 ) : AccountLoadCallback {
     private var pendingCentralSessionToken: ByteArray? = null
@@ -117,6 +116,9 @@ class AccountLoadResponseHook(
             }
             is AccountLoadResponse.Err.AccountNotFound -> {
                 writeErrorResponse(LoginResponse.InvalidUsernameOrPassword)
+            }
+            is AccountLoadResponse.Err.OnlineElsewhere -> {
+                writeErrorResponse(LoginResponse.Duplicate)
             }
             is AccountLoadResponse.Err.Timeout -> {
                 writeErrorResponse(LoginResponse.Timeout)
@@ -342,6 +344,11 @@ class AccountLoadResponseHook(
     // them from affecting the server. Exceptions are caught, logged, and a generic failure response
     // is sent to the player's channel.
     private fun safeHandleGameLogin(player: Player, loadResponse: AccountLoadResponse.Ok) {
+        // central can be an ocean away: the login comes round again next cycle until it has answered, and the game goes on
+        if (inflightCentralAuth?.answered == false) {
+            accountRegistry.queueLogin(player, loadResponse, ::safeHandleGameLogin)
+            return
+        }
         val startedAt = System.nanoTime()
         try {
             handleGameLogin(player, loadResponse)
@@ -373,28 +380,6 @@ class AccountLoadResponseHook(
         }
 
         val characterId = loadResponse.account.characterData.characterId
-        val duplicateCheckStart = System.nanoTime()
-        val sessionHeldElsewhere =
-            database.withTransactionBlocking(loadResponse.worldType.key) { connection ->
-                characterRepository.isActiveSessionOnOtherWorld(
-                    connection,
-                    characterId,
-                    world,
-                    ONLINE_SESSION_STALE_SECONDS,
-                )
-            }
-        val duplicateCheckMs =
-            java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - duplicateCheckStart)
-        if (loginTimingLogs && duplicateCheckMs >= GAME_LOGIN_TIMING_INFO_MS) {
-            logger.info {
-                "Login duplicate-check user='${player.username}' characterId=$characterId elapsed=${duplicateCheckMs}ms"
-            }
-        }
-        if (sessionHeldElsewhere) {
-            writeErrorResponse(LoginResponse.Duplicate)
-            return
-        }
-
         if (!runCentralAuth(loadResponse.account.accountName, characterId)) {
             return
         }
@@ -446,7 +431,7 @@ class AccountLoadResponseHook(
             val eventsMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - eventsStart)
             if (loginTimingLogs && (eventsMs >= GAME_LOGIN_TIMING_INFO_MS || responseMs >= GAME_LOGIN_TIMING_INFO_MS)) {
                 logger.info {
-                    "Login game-thread phases user='${player.username}' duplicateCheck=${duplicateCheckMs}ms " +
+                    "Login game-thread phases user='${player.username}' " +
                         "writeResponse=${responseMs}ms events=${eventsMs}ms"
                 }
             }
@@ -491,8 +476,9 @@ class AccountLoadResponseHook(
         if (player.trustedDevices.isEmpty()) {
             return
         }
-        database.withTransactionBlocking { connection ->
-            characterRepository.saveTrustedDevices(connection, accountId, player.trustedDevices)
+        val devices = player.trustedDevices.toList()
+        sessionStore.run("trusted devices of accountId=$accountId") { connection ->
+            characterRepository.saveTrustedDevices(connection, accountId, devices)
         }
     }
 
@@ -552,8 +538,6 @@ class AccountLoadResponseHook(
     }
 
     private companion object {
-        private const val ONLINE_SESSION_STALE_SECONDS = 120L
-
         /**
          * While building on a private machine: with this file present an existing account logs in whatever password is
          * typed (the client still wants one character). Delete it before anyone else can reach the server.

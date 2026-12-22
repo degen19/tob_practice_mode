@@ -13,6 +13,9 @@ import net.rsprot.protocol.game.outgoing.misc.client.MinimapToggle
 import net.rsprot.protocol.game.outgoing.misc.client.ResetAnims
 import net.rsprot.protocol.game.outgoing.misc.player.ChatFilterSettings
 import org.rsmod.api.inv.weight.InvWeight
+import org.rsmod.api.db.gateway.GameDbManager
+import org.rsmod.api.db.gateway.model.GameDbResult
+import org.rsmod.api.db.gateway.model.isOk
 import org.rsmod.api.net.central.OpenRuneCentralWorldLink
 import org.rsmod.api.net.central.writeCentralSocialSnapshot
 import org.rsmod.api.net.central.writeCentralSocialSnapshotEmpty
@@ -35,6 +38,7 @@ import org.rsmod.api.stats.levelmod.InvisibleLevels
 import org.rsmod.api.table.DidyouknowRow
 import org.rsmod.game.MapClock
 import org.rsmod.game.entity.Player
+import org.rsmod.game.entity.PlayerList
 import org.rsmod.game.entity.player.SessionStateEvent
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
@@ -47,6 +51,8 @@ constructor(
     private val invisibleLevels: InvisibleLevels,
     private val config: ServerConfig,
     private val openRuneCentral: OpenRuneCentralWorldLink,
+    private val db: GameDbManager,
+    private val playerList: PlayerList,
 ) : PluginScript() {
     private val statSyncEntries by lazy { statSyncEntries() }
 
@@ -88,7 +94,17 @@ constructor(
             return
         }
 
-        when (val result = openRuneCentral.socialSnapshot(characterId)) {
+        val uid = uid
+        val characterId = characterId
+        db.request(
+            request = { GameDbResult.Ok(openRuneCentral.socialSnapshot(characterId)) },
+            response = { answer -> uid.resolve(playerList)?.showSocial(answer) },
+        )
+    }
+
+    private fun Player.showSocial(answer: GameDbResult<OpenRuneCentralWorldLink.CentralSocialSnapshotResult>) {
+        val result = if (answer.isOk()) answer.value else OpenRuneCentralWorldLink.CentralSocialSnapshotResult.Failed("Unable to load social list right now.")
+        when (result) {
             is OpenRuneCentralWorldLink.CentralSocialSnapshotResult.Ok -> {
                 writeCentralSocialSnapshot(result.snapshot)
             }

@@ -1,13 +1,11 @@
 package org.rsmod.api.net.rsprot
 
-import com.github.michaelbull.logging.InlineLogger
 import jakarta.inject.Inject
 import net.rsprot.protocol.api.NetworkService
 import net.rsprot.protocol.common.RSProtConstants
 import net.rsprot.protocol.common.client.OldSchoolClientType
-import org.rsmod.api.account.character.main.CharacterAccountRepository
-import org.rsmod.api.db.jdbc.GameDatabase
 import org.rsmod.api.game.process.GameLifecycle
+import org.rsmod.api.net.central.OnlineSessionStore
 import org.rsmod.api.net.central.OpenRuneCentralWorldLink
 import org.rsmod.api.net.central.logging.CentralActivityLogWriter
 import org.rsmod.api.net.rsprot.player.SessionStart
@@ -37,15 +35,11 @@ constructor(
     private val config: ServerConfig,
     private val openRuneCentral: OpenRuneCentralWorldLink,
     private val gameUpdate: GameUpdate,
-    private val database: GameDatabase,
-    private val characterRepository: CharacterAccountRepository,
+    private val sessionStore: OnlineSessionStore,
     private val playerRegistry: PlayerRegistry,
     private val centralActivityLogWriter: CentralActivityLogWriter,
 ) : PluginScript() {
-    private val logger = InlineLogger()
-
     private companion object {
-        private const val DB_ONLINE_SESSION_TIMING_INFO_MS = 100L
         private const val CENTRAL_HEARTBEAT_INTERVAL_CYCLES = 50L
     }
 
@@ -63,6 +57,7 @@ constructor(
         }
         onEvent<GameLifecycle.Shutdown> {
             openRuneCentral.stopInboundWatch()
+            sessionStore.finish()
             centralActivityLogWriter.stop()
         }
         onEvent<HeldDropEvents.Drop> {
@@ -122,17 +117,7 @@ constructor(
             }
         }
         for ((worldType, characterIds) in byWorldType) {
-            try {
-                database.withTransactionBlocking(worldType.key) { connection ->
-                    for (characterId in characterIds) {
-                        characterRepository.setOnlineSession(connection, characterId, config.world)
-                    }
-                }
-            } catch (e: Exception) {
-                logger.warn(e) {
-                    "Could not refresh online-session heartbeats for world type='${worldType.key}'"
-                }
-            }
+            sessionStore.refresh(characterIds, worldType)
         }
     }
 
@@ -161,24 +146,7 @@ constructor(
     }
 
     private fun SessionStateEvent.Login.markDbOnlineSession() {
-        val startedAt = System.nanoTime()
-        try {
-            database.withTransactionBlocking(player.worldType.key) { connection ->
-                characterRepository.setOnlineSession(
-                    connection,
-                    player.characterId,
-                    config.world,
-                )
-            }
-        } catch (e: Exception) {
-            logger.warn(e) { "Could not set DB online-session for characterId=${player.characterId}" }
-        }
-        val elapsedMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt)
-        if (config.loginTimingLogs && elapsedMs >= DB_ONLINE_SESSION_TIMING_INFO_MS) {
-            logger.info {
-                "Login set-online-session user='${player.username}' characterId=${player.characterId} elapsed=${elapsedMs}ms"
-            }
-        }
+        sessionStore.take(player.characterId, player.worldType)
         centralActivityLogWriter.logPlayerLogin(player)
     }
 
@@ -188,13 +156,7 @@ constructor(
     }
 
     private fun finalizeCentralSession(player: Player) {
-        try {
-            database.withTransactionBlocking(player.worldType.key) { connection ->
-                characterRepository.clearOnlineSession(connection, player.characterId)
-            }
-        } catch (e: Exception) {
-            logger.warn(e) { "Could not clear DB online-session for characterId=${player.characterId}" }
-        }
+        sessionStore.clear(player.characterId, player.worldType)
         val token = player.openRuneCentralSessionToken ?: return
         openRuneCentral.notifyLogout(token)
         token.fill(0)

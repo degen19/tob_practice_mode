@@ -22,12 +22,17 @@ constructor(
 ) : Database {
     private val logger = InlineLogger()
 
-    private lateinit var connection: Connection
+    @Volatile private lateinit var connection: Connection
+
+    private lateinit var connector: GameConnection
 
     private val transactionLock = Any()
 
+    @Volatile private var closed = false
+
     public fun connect(connector: GameConnection) {
         check(!::connection.isInitialized) { "Connection already initialized." }
+        this.connector = connector
         val config = configProvider.get()
         val connection = connector.connect()
         try {
@@ -46,7 +51,8 @@ constructor(
     }
 
     public fun close() {
-        assertValidConnection()
+        assertInitialized()
+        closed = true
         this.connection.close()
     }
 
@@ -68,8 +74,9 @@ constructor(
         schema: String?,
         block: (DatabaseConnection) -> T,
     ): T =
-        withConnection { connection ->
+        withRetries {
             synchronized(transactionLock) {
+                val connection = live()
                 val wrapped = DatabaseConnection(connection)
                 try {
                     applySchemaSearchPath(connection, schema)
@@ -92,8 +99,9 @@ constructor(
         schema: String? = null,
         block: (DatabaseConnection) -> T,
     ): T {
-        assertValidConnection()
+        assertInitialized()
         synchronized(transactionLock) {
+            val connection = live()
             try {
                 val wrapped = DatabaseConnection(connection)
                 applySchemaSearchPath(connection, schema)
@@ -151,21 +159,33 @@ constructor(
         error("Could not scope transaction to schema '$schema': $reason")
     }
 
-    private suspend fun <T> withConnection(block: (Connection) -> T): T {
-        assertValidConnection()
+    private suspend fun <T> withRetries(block: () -> T): T {
+        assertInitialized()
         repeat(MAX_ATTEMPTS - 1) {
             try {
-                return block(connection)
+                return block()
             } catch (_: SQLException) {
                 delay(BACKOFF_MILLIS)
             }
         }
-        return block(connection)
+        return block()
     }
 
-    private fun assertValidConnection() {
+    /** The connection, opened again when it was lost: the database's world restarted, or the link to it dropped. */
+    private fun live(): Connection {
+        val current = connection
+        if (!closed && !current.isClosed) {
+            return current
+        }
+        check(!closed) { "Database was closed." }
+        val opened = connector.connect()
+        connection = opened
+        logger.info { "Database connection opened again." }
+        return opened
+    }
+
+    private fun assertInitialized() {
         check(::connection.isInitialized) { "Connection was not initialized." }
-        check(!connection.isClosed) { "Connection is closed." }
     }
 
     private companion object {

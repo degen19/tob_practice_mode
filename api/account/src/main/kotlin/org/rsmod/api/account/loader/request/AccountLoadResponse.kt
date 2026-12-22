@@ -47,6 +47,9 @@ public sealed class AccountLoadResponse {
 
         public data object Timeout : Err()
 
+        /** Still online on another world (or its last save there isn't in yet): nothing was loaded. */
+        public data object OnlineElsewhere : Err()
+
         public data class Exception(val reason: Throwable) : Err()
     }
 }

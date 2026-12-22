@@ -180,7 +180,7 @@ public final class Launcher {
     }
 
     private void verifyPatches(List<Path> classpath, ServerConfig config) throws IOException {
-        Patches patches = new Patches(config.game.host, config.game.modulus);
+        Patches patches = new Patches(Worlds.sharedHostEnding(config.worlds()), config.game.modulus);
         List<Patches.Hit> hits = new ArrayList<>();
         for (Path jar : classpath) {
             String name = jar.getFileName().toString();
@@ -214,11 +214,14 @@ public final class Launcher {
         }
         Properties props = new Properties();
         props.setProperty(Agent.NAME, config.name);
-        props.setProperty(Agent.HOST, config.game.host);
+        ServerConfig.World start = Worlds.nearest(config.worlds(), Worlds::ping);
+        props.setProperty(Agent.HOST, start.host);
+        props.setProperty(Agent.HOST_ENDING, Worlds.sharedHostEnding(config.worlds()));
+        props.setProperty(Agent.WORLDS, Worlds.write(config.worlds()));
         props.setProperty(Agent.MODULUS, config.game.modulus);
         props.setProperty(Agent.REVISION, Integer.toString(config.revision));
         props.setProperty(Agent.JAV_CONFIG_PORT, Integer.toString(port));
-        props.setProperty(Agent.WORLD, Integer.toString(config.game.world));
+        props.setProperty(Agent.WORLD, Integer.toString(start.id));
         Path agentProps = HOME.resolve("agent.properties");
         try (Writer writer = Files.newBufferedWriter(agentProps)) {
             props.store(writer, null);

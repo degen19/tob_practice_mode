@@ -1,6 +1,7 @@
 package tob.launcher;
 
 import com.google.gson.Gson;
+import java.util.List;
 
 /** The site's server.json: the one place the launcher and the browser client learn where to go. */
 public final class ServerConfig {
@@ -9,6 +10,8 @@ public final class ServerConfig {
     public String name;
     public int revision;
     public Game game;
+    /** Every world of this server, all with {@link Game#modulus}; none: only {@link #game}'s. */
+    public List<World> worlds;
     public RuneLite runelite;
     public LauncherRelease launcher;
 
@@ -17,6 +20,15 @@ public final class ServerConfig {
         public int port;
         public int world = DEFAULT_WORLD;
         public String modulus;
+    }
+
+    public static final class World {
+        public int id;
+        public String host;
+        /** What the world list says of it, e.g. "ToB Practice - US". */
+        public String activity;
+        /** The client's flag for where it stands: 0 United States, 1 United Kingdom, 3 Australia, 7 Germany. */
+        public int location;
     }
 
     public static final class RuneLite {
@@ -42,12 +54,26 @@ public final class ServerConfig {
         return config;
     }
 
+    public List<World> worlds() {
+        if (worlds != null && !worlds.isEmpty()) {
+            return worlds;
+        }
+        World only = new World();
+        only.id = game.world;
+        only.host = game.host;
+        only.activity = name;
+        return List.of(only);
+    }
+
     private String problem() {
         if (name == null || revision <= 0) {
             return "name and revision are required";
         }
         if (game == null || game.host == null || game.host.isBlank() || game.modulus == null) {
             return "game.host and game.modulus are required";
+        }
+        if (worlds != null && worlds.stream().anyMatch(w -> w.id <= 0 || w.host == null || w.host.isBlank() || w.activity == null)) {
+            return "every world needs an id, a host and an activity";
         }
         if (game.port != 0 && game.port != Launcher.GAME_PORT) {
             return "the client always connects to port " + Launcher.GAME_PORT;

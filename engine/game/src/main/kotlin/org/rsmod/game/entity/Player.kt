@@ -33,6 +33,7 @@ import org.rsmod.game.damage.DamageContributions
 import org.rsmod.game.entity.player.Appearance
 import org.rsmod.game.entity.player.PlayerUid
 import org.rsmod.game.entity.player.PublicMessage
+import org.rsmod.game.entity.player.WorldHop
 import org.rsmod.game.entity.util.EntityAnimationFreeze
 import org.rsmod.game.entity.util.EntityFaceAngle
 import org.rsmod.game.entity.util.EntityTinting
@@ -296,6 +297,9 @@ public class Player(
     public var forceDisconnect: Boolean = false
     public var manualLogout: Boolean = false
     public var idleLogout: Boolean = false
+
+    /** The world this logout goes on to; their client logs in there by itself. */
+    public var hopTo: WorldHop? = null
     public var pendingLogout: Boolean = false
     public var loggingOut: Boolean = false
     public var pendingCloseClient: Boolean = false
