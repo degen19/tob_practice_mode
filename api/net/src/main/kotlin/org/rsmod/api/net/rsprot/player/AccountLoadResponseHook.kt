@@ -32,6 +32,7 @@ import org.rsmod.game.GameUpdate.Companion.isUpdating
 import org.rsmod.game.MapClock
 import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.player.SessionStateEvent
+import org.rsmod.game.world.WorldType
 import org.rsmod.map.CoordGrid
 
 class AccountLoadResponseHook(
@@ -59,14 +60,20 @@ class AccountLoadResponseHook(
 
     private var inflightCentralAuth: InflightCentralAuth? = null
 
-    internal fun kickoffInflightCentralAuth(
-        accountName: String,
-        loginCharacterId: Int?,
-    ) {
+    /** This world has the character: let go again if the login comes to nothing. */
+    @Volatile private var claimed: Pair<Int, WorldType>? = null
+
+    /** The login was refused, perhaps before its claim came back. */
+    @Volatile private var failed = false
+
+    private fun kickoffInflightCentralAuth(response: AccountLoadResponse.Ok) {
+        val accountName = response.account.accountName
+        val character = response.account.characterData
+        val loginCharacterId = character.characterId
         if (!openRuneCentral.isEnabled) {
             return
         }
-        if (loginCharacterId == null || loginCharacterId <= 0) {
+        if (loginCharacterId <= 0) {
             return
         }
         inflightCentralAuth =
@@ -74,7 +81,19 @@ class AccountLoadResponseHook(
                 accountName,
                 inputPassword,
                 loginCharacterId,
-            )
+            ) {
+                sessionStore.claim(loginCharacterId, response.worldType, character.lastLogout).also { taken ->
+                    if (taken) claimed = loginCharacterId to response.worldType
+                    if (failed) letGo()
+                }
+            }
+    }
+
+    private fun letGo() {
+        val (characterId, worldType) = claimed ?: return
+        claimed = null
+        sessionStore.clear(characterId, worldType)
+        pendingCentralSessionToken?.let(openRuneCentral::notifyLogout)
     }
 
     private data class PendingTrustedDevice(
@@ -101,17 +120,11 @@ class AccountLoadResponseHook(
     private fun handleLoadResponse(response: AccountLoadResponse) {
         when (response) {
             is AccountLoadResponse.Ok.NewAccount -> {
-                kickoffInflightCentralAuth(
-                    response.account.accountName,
-                    response.account.characterData.characterId,
-                )
+                kickoffInflightCentralAuth(response)
                 safeQueueLogin(response)
             }
             is AccountLoadResponse.Ok.LoadAccount -> {
-                kickoffInflightCentralAuth(
-                    response.account.accountName,
-                    response.account.characterData.characterId,
-                )
+                kickoffInflightCentralAuth(response)
                 validateAndQueueLogin(response)
             }
             is AccountLoadResponse.Err.AccountNotFound -> {
@@ -415,6 +428,7 @@ class AccountLoadResponseHook(
         // is not active at this point. Since the channel is no longer connected, we can no-op
         // and return early.
         if (player.clientDisconnected.get()) {
+            letGo()
             return
         }
 
@@ -425,6 +439,7 @@ class AccountLoadResponseHook(
         eventBus.publish(SessionStart(player, session))
         val register = playerRegistry.add(player)
         if (register.isSuccess()) {
+            claimed = null
             persistTrustedDevicesIfNeeded(loadResponse.account.accountId, player)
             eventBus.publish(SessionStateEvent.Login(player))
             eventBus.publish(SessionStateEvent.EngineLogin(player))
@@ -437,6 +452,7 @@ class AccountLoadResponseHook(
             }
             return
         }
+        letGo()
         logger.warn { "Failed to register player: $register (player=$player)" }
         session.requestClose()
     }
@@ -483,6 +499,8 @@ class AccountLoadResponseHook(
     }
 
     private fun writeErrorResponse(response: LoginResponse) {
+        failed = true
+        letGo()
         clearLoginSecrets()
         channelResponses.writeFailedResponse(response)
     }

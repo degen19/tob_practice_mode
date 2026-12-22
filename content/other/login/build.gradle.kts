@@ -4,6 +4,7 @@ plugins {
 
 dependencies {
     implementation(libs.rsprot.api)
+    implementation(projects.api.db)
     implementation(projects.api.dbGateway)
     implementation(projects.api.invWeight)
     implementation(projects.api.net)

@@ -18,6 +18,7 @@ import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 import org.rsmod.api.account.character.CharacterAccountLoginSegment
 import org.rsmod.api.account.character.CharacterMetadataList
+import org.rsmod.api.account.character.OnlineSession
 import org.rsmod.api.account.persistence.GamePersistenceRscmKeys
 import org.rsmod.api.db.DatabaseConnection
 import org.rsmod.api.db.util.getIntOrNull
@@ -434,6 +435,25 @@ constructor(
         }
     }
 
+    /**
+     * Takes the character for [gameWorldId], as one statement: false when another world has it, or when any world has
+     * saved it since the save read with [loadedLastLogout] (every save moves `last_logout`), which is then an old one.
+     */
+    public fun claimOnlineSession(
+        connection: DatabaseConnection,
+        characterId: Int,
+        gameWorldId: Int,
+        loadedLastLogout: LocalDateTime?,
+    ): Boolean =
+        connection.prepareStatement(CLAIM_ONLINE_SESSION).use { ps ->
+            ps.setInt(1, gameWorldId)
+            ps.setInt(2, characterId)
+            ps.setInt(3, gameWorldId)
+            ps.setLong(4, OnlineSession.STALE_SECONDS)
+            ps.setTimestamp(5, loadedLastLogout?.let(Timestamp::valueOf))
+            ps.executeUpdate() == 1
+        }
+
     public fun clearOnlineSession(connection: DatabaseConnection, characterId: Int) {
         val sql = OpenRuneSql.text("game/character/characters_clear_online_session.sql")
         connection.prepareStatement(sql).use { ps ->
@@ -534,5 +554,19 @@ constructor(
             }
             ps.executeBatch()
         }
+    }
+
+    private companion object {
+        private val CLAIM_ONLINE_SESSION =
+            """
+            UPDATE character_progress
+            SET online_central_world_id = ?, online_session_heartbeat = CURRENT_TIMESTAMP
+            WHERE character_id = ?
+              AND (online_central_world_id IS NULL
+                   OR online_central_world_id = ?
+                   OR online_session_heartbeat IS NULL
+                   OR online_session_heartbeat < CURRENT_TIMESTAMP - make_interval(secs => ?))
+              AND last_logout IS NOT DISTINCT FROM ?
+            """.trimIndent()
     }
 }

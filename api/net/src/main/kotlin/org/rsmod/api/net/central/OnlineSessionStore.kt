@@ -3,6 +3,7 @@ package org.rsmod.api.net.central
 import com.github.michaelbull.logging.InlineLogger
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
+import java.time.LocalDateTime
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import org.rsmod.api.account.character.OnlineSession
@@ -14,8 +15,8 @@ import org.rsmod.game.world.WorldType
 
 /**
  * Keeps each character's online mark (see [OnlineSession]) from the game thread's events, in their order, without
- * the game waiting on the database: it may be another world's, an ocean away. Only a login takes a mark over from
- * another world; a refresh or a clear that comes late leaves it be.
+ * the game waiting on the database: it may be another world's, an ocean away. Only a login takes a character, by
+ * [claim]; a refresh or a clear that comes late leaves another world's mark be.
  */
 @Singleton
 public class OnlineSessionStore
@@ -32,11 +33,11 @@ constructor(
             Thread(runnable, "online-sessions").apply { isDaemon = true }
         }
 
-    public fun take(characterId: Int, worldType: WorldType) {
-        run("online mark of characterId=$characterId", worldType) { connection ->
-            repository.setOnlineSession(connection, characterId, config.world)
+    /** Takes the character for this world, waiting for the answer (see [CharacterAccountRepository.claimOnlineSession]). */
+    public fun claim(characterId: Int, worldType: WorldType, loadedLastLogout: LocalDateTime?): Boolean =
+        database.withTransactionBlocking(worldType.key) { connection ->
+            repository.claimOnlineSession(connection, characterId, config.world, loadedLastLogout)
         }
-    }
 
     public fun refresh(characterIds: List<Int>, worldType: WorldType) {
         run("online marks of ${characterIds.size} characters", worldType) { connection ->

@@ -97,12 +97,14 @@ constructor(
 
     /**
      * Starts Central auth on a background thread so account DB loading can overlap wall-clock time.
-     * [awaitInflight] must be called exactly once on the returned handle.
+     * [awaitInflight] must be called exactly once on the returned handle. With the password right the character is
+     * taken by [claim]; when that's refused the login is a duplicate.
      */
     public fun beginAuthenticate(
         loginUsername: String,
         password: CharArray,
         loginCharacterId: Int? = null,
+        claim: () -> Boolean = { true },
     ): InflightCentralAuth? {
         if (settings == null) {
             return null
@@ -112,7 +114,13 @@ constructor(
             CompletableFuture.supplyAsync(
                 {
                     try {
-                        authenticate(loginUsername, passwordCopy, loginCharacterId)
+                        val answer = authenticate(loginUsername, passwordCopy, loginCharacterId)
+                        if (answer is CentralAuthResult.Ok && !claim()) {
+                            notifyLogout(answer.sessionToken)
+                            CentralAuthResult.Denied(LoginResponse.Duplicate)
+                        } else {
+                            answer
+                        }
                     } finally {
                         passwordCopy.fill('\u0000')
                     }

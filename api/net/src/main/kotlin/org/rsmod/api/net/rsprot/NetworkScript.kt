@@ -146,7 +146,7 @@ constructor(
     }
 
     private fun SessionStateEvent.Login.markDbOnlineSession() {
-        sessionStore.take(player.characterId, player.worldType)
+        sessionStore.refresh(listOf(player.characterId), player.worldType)
         centralActivityLogWriter.logPlayerLogin(player)
     }
 
