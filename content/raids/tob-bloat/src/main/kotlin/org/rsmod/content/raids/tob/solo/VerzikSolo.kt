@@ -436,7 +436,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val p = inside() ?: return
         shareDroppedDawnbringer()
         for (pl in pillars) if (pl.up) pl.npc?.hitpoints = pl.hp.coerceIn(1, pillarHp)
-        // her clap starts 2 ticks before she checks who she can see (raid recordings: 18 ticks after her form in 14 of 20, the orb 2 later)
+        // her clap starts 2 ticks before she checks who she can see (raid recordings: 18 ticks after her form, the orb 2 later; the 6 rooms at 19 used quick start)
         if (t == nextAttack - P1_WINDUP) v.anim("seq.verzik_phase1_attack_magic")
         if (t < nextAttack) return
         nextAttack = t + P1_EVERY
@@ -451,7 +451,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     /**
      * Her P1 orb, sent from her hands [P1_WINDUP] ticks after her clap starts (the friend's raid recordings, 115 orbs): it
      * leaves 20 cycles after the send and flies 15 cycles a tile; the hit shows on the tick it arrives, rounded down
-     * (2 tiles: 1 tick after the send, 3 after the clap - 57 of 63; a queued hit shows a tick after it's queued). A pillar between her and you takes it instead.
+     * (2 tiles: 1 tick after the send, 3 after the clap - 97 of 98; 7 tiles 4, 9 tiles 5; a queued hit shows a tick after it's queued). A pillar between her and you takes it instead.
      */
     private fun orb(v: Npc, p: Player, roll: Int, cover: Pillar?) {
         if (p !in party()) return
@@ -459,9 +459,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val target = real(p.coords)
         val pillar = cover?.takeIf { it.up }
         val tile = pillar?.let { CoordGrid(it.x + 1, it.y + 1, 0) } ?: target
-        // sent on her check and 2 ticks longer in the air than the recordings, so it leaves her hands where it does in her
-        // animation and still lands on the same tick (the owner)
-        val end = P1_LAUNCH + P1_EARLY_CYCLES + P1_PER_TILE * max(abs(tile.x - from.x), abs(tile.z - from.z))
+        val end = P1_LAUNCH + P1_PER_TILE * max(abs(tile.x - from.x), abs(tile.z - from.z))
         val hits = end / 30
         d.worldRepo.projAnim(
             ProjAnim(
@@ -1958,7 +1956,6 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
         /** The friend's raid recordings (115 orbs): sent 2 ticks after the clap (112), from her south-west tile + (2, 1). */
         const val P1_WINDUP = 2
-        const val P1_EARLY_CYCLES = 60
         const val P1_FROM_X = 2
         const val P1_FROM_Y = 1
         const val P1_LAUNCH = 20
