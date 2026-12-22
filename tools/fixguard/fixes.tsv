@@ -4,7 +4,7 @@
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	const val P1_FIRST = 19\b	Verzik P1 first clap on tick 19 (Dawn + three scythes reaches the pillar)
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	const val P1_WINDUP = 2\b	Verzik P1 clap animation 2 ticks before her LOS check (owner 22 Dec, recordings)
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	in orbRolls\) orb\(v, q, roll, cover\)	Verzik P1 orb leaves her hands on her check, 2 ticks into her clap
-must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	const val P1_EARLY_CYCLES = 60\b	...and still lands on the same tick
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	val end = P1_LAUNCH \+ P1_PER_TILE \*	Verzik P1 orb flies and hits as in the recordings: 2 tiles, 3 ticks after her animation (owner 22 Dec)
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	const val YELLOW_AFTER = 7\b	Verzik's first attack 21 ticks after yellows start, attackable from 14 (Blert 28/30, owner 12/12)
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	val PILLAR_HP_BY_TEAM = listOf\(450, 400, 350, 300, 250\)	Verzik pillars 450 solo down to 250 in 5s
 must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	val now = t\n	Reds heal Verzik on their pop tick, after that tick's hits
