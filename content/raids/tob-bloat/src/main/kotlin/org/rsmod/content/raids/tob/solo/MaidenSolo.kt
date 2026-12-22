@@ -350,6 +350,7 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             if (crab.slotId < maiden.slotId) crab.telejump(d.collision, at(CoordGrid(x + 1, if (y > CENTRE_Z) y + 1 else y - 1, 0)))
             // the Nylocas Matomenos wiki: a freeze can't miss them from an accurate enough caster
             crab.vars["varn.freeze_guaranteed"] = FREEZE_SURE_ON_ROLL
+            if (crab.slotId > maiden.slotId) crab.faceNpc(maiden)
             val c = Crab(crab, spot, t, PROC_PCT[phase - 1])
             crabs += c
         }
@@ -373,6 +374,8 @@ class MaidenSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
                 continue
             }
             if (n.hitpoints <= 0 || c.arrived) continue
+            // facing her centre, frozen or walking: raid recordings, within 2 of 2048 on 24,500 crab ticks
+            n.faceNpc(maiden)
             if (gap(n) <= 1) {
                 c.arrived = true
                 continue
