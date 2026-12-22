@@ -128,10 +128,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
 
     /** Her yellows: a tile for each player, each protecting one player. */
     private var yellows: List<CoordGrid> = emptyList()
-    private var orbAt = -1
     private var target: Player? = null
     private var throneNpc: Npc? = null
-    private var orbRolls: List<Triple<Player, Int, Pillar?>> = emptyList()
     private var yellowSafe: Set<Player> = emptySet()
 
     private inner class Crawler(val npc: Npc, val style: Char, val born: Int) {
@@ -173,7 +171,6 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         specialUntil = -1
         yellowAt = -1
         webStart = -1
-        orbAt = -1
         target = null
         throneNpc = null
         webSpinAt = -1
@@ -439,21 +436,20 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val p = inside() ?: return
         shareDroppedDawnbringer()
         for (pl in pillars) if (pl.up) pl.npc?.hitpoints = pl.hp.coerceIn(1, pillarHp)
-        if (t == orbAt) for ((q, roll, cover) in orbRolls) orb(v, q, roll, cover)
-        // her clap starts a tick before she checks who she can see (live clip: anim to orb is a tick longer than ours was)
+        // her clap starts 2 ticks before she checks who she can see (raid recordings: 18 ticks after her form in 14 of 20, the orb 2 later)
         if (t == nextAttack - P1_WINDUP) v.anim("seq.verzik_phase1_attack_magic")
         if (t < nextAttack) return
         nextAttack = t + P1_EVERY
         recordAttack(v, 12)
         // an orb at every player in the room, each with its own roll (the owner)
-        orbAt = t + P1_SEND
         // whether a pillar covers you is settled on her clap, from where you stood then: stepping out after it is safe (the owner)
-        orbRolls = party().map { q -> Triple(q, rand(0, P1_MAX), pillars.firstOrNull { it.up && blocks(it, center(v), real(q.coords)) }) }
+        val orbRolls = party().map { q -> Triple(q, rand(0, P1_MAX), pillars.firstOrNull { it.up && blocks(it, center(v), real(q.coords)) }) }
+        for ((q, roll, cover) in orbRolls) orb(v, q, roll, cover)
         logger.info { "verzik P1 clap t$t " + orbRolls.joinToString(" ") { (q, _, c) -> "${q.username}@${real(q.coords)}${if (c != null) " covered" else " open"}" } }
     }
 
     /**
-     * Her P1 orb, sent [P1_SEND] ticks after her clap from her hands (the friend's raid recordings, 115 orbs): it
+     * Her P1 orb, sent from her hands [P1_WINDUP] ticks after her clap starts (the friend's raid recordings, 115 orbs): it
      * leaves 20 cycles after the send and flies 15 cycles a tile; the hit shows on the tick it arrives, rounded down
      * (2 tiles: 1 tick after the send, 3 after the clap - 57 of 63; a queued hit shows a tick after it's queued). A pillar between her and you takes it instead.
      */
@@ -463,8 +459,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val target = real(p.coords)
         val pillar = cover?.takeIf { it.up }
         val tile = pillar?.let { CoordGrid(it.x + 1, it.y + 1, 0) } ?: target
-        // sent a tick sooner than the recordings' send (her clap now starts a tick before her check) and a tick longer in
-        // the air, so it leaves her hands where it did in her animation and still lands on the same tick (the owner)
+        // sent on her check and 2 ticks longer in the air than the recordings, so it leaves her hands where it does in her
+        // animation and still lands on the same tick (the owner)
         val end = P1_LAUNCH + P1_EARLY_CYCLES + P1_PER_TILE * max(abs(tile.x - from.x), abs(tile.z - from.z))
         val hits = end / 30
         d.worldRepo.projAnim(
@@ -1961,9 +1957,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val T12_END_Y = 4312
 
         /** The friend's raid recordings (115 orbs): sent 2 ticks after the clap (112), from her south-west tile + (2, 1). */
-        const val P1_SEND = 1
-        const val P1_EARLY_CYCLES = 30
-        const val P1_WINDUP = 1
+        const val P1_WINDUP = 2
+        const val P1_EARLY_CYCLES = 60
         const val P1_FROM_X = 2
         const val P1_FROM_Y = 1
         const val P1_LAUNCH = 20
