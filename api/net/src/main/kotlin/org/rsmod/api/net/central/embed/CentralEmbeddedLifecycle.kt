@@ -80,6 +80,9 @@ constructor(
         try {
             centralServer.start()
             server = centralServer
+            DriverManager.getConnection(jdbc, dbUser, dbPassword).use {
+                LinkedWorlds.register(it, serverConfig, System.getenv(LinkedWorlds.KEY))
+            }
         } catch (t: Throwable) {
             runCatching { centralServer.stop() }
             if (!usesEmbeddedJdbc || !CentralStartupFailure.indicatesUninitializedSchema(t)) {

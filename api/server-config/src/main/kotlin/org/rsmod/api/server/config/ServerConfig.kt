@@ -99,6 +99,9 @@ public data class QuestRequirementsYaml(
 public data class HopWorldYaml(
     val id: Int,
     val host: String,
+    val activity: String = "",
+    /** The client's flag for where it stands: 0 United States, 1 United Kingdom. */
+    val location: Int = 0,
 )
 
 @JsonIgnoreProperties(ignoreUnknown = true)

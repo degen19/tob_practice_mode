@@ -24,7 +24,7 @@ RUN --mount=type=cache,target=/root/.gradle --mount=type=cache,target=/stash \
     && cp -a .data/cache "$kept/cache" && cp -a .data/gamevals-binary "$kept/gamevals-binary" \
     && cp -a api/generated/src "$kept/generated" && touch "$kept/ready" \
     && rm -rf .data/raw-cache .data/postgres .data/recordings .data/*.flag \
-    && mkdir -p /out/relay && javac -d /out/relay web/relay/WsRelay.java \
+    && mkdir -p /out/relay && javac -d /out/relay web/relay/WsRelay.java deploy/uk/LinkForward.java \
     && mkdir -p /out/agent && javac -d /out/agent tools/hotfix-agent/src/org/rsmod/hotfix/HotfixAgent.java \
     && printf 'Premain-Class: org.rsmod.hotfix.HotfixAgent\nCan-Redefine-Classes: true\n' > /out/agent.mf \
     && jar cfm /out/hotfix-agent.jar /out/agent.mf -C /out/agent .

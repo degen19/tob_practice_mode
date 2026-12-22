@@ -1,0 +1,8 @@
+# Added by release.sh on the world that keeps the accounts, when .env names its address on the private link (LINK_IP):
+# central's world link and the database, for the linked worlds. Never on a public address: the database trusts whoever
+# reaches it.
+services:
+  game:
+    ports:
+      - "${LINK_IP:?}:9091:9091"
+      - "${LINK_IP:?}:55432:55432"

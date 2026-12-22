@@ -10,6 +10,19 @@ for key in game.key client.key; do
 done
 rm -rf .data/recordings && ln -s "$state/recordings" .data/recordings
 echo "Modulus for server.json: $(sed -n 's/.*Modulus: *//p' "$state/client.key")"
+# another world than game.yml's (WORLD_ID in .env): its number, and the accounts of the world at LINK_HOST
+if [ -n "$WORLD_ID" ]; then
+    sed -i "s/^world: .*/world: $WORLD_ID/" game.yml
+fi
+if [ -n "$LINK_HOST" ]; then
+    sed -i "s/^  same-instance: true/  same-instance: false/" game.yml
+    export OPENRUNE_CENTRAL_HOST="$LINK_HOST" OPENRUNE_WORLD_KEY="$OPENRUNE_LINK_KEY"
+    db="jdbc:postgresql://$LINK_HOST:55432/postgres?connectTimeout=5\\&socketTimeout=30\\&tcpKeepAlive=true\\&ApplicationName=world-$WORLD_ID"
+    grep -q '^    jdbc-url:' game.yml || sed -i "s|^    pool-size: .*|&\\n    jdbc-url: \"$db\"\\n    user: \"postgres\"\\n    password: \"postgres\"|" game.yml
+elif [ -n "$OPENRUNE_LINK_KEY" ]; then
+    # this world keeps the accounts: the linked worlds' way to its database (published on the private link only)
+    ( while :; do java -Xmx64m -cp /opt/relay LinkForward 55432 "$state/postgres" || true; sleep 5; done ) &
+fi
 # the browser relay: WebSocket on 43595 (the tunnel's play-uk) to the game port, each player's address passed on
 (
     while :; do

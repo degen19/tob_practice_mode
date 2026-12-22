@@ -16,6 +16,11 @@ services:
       JAVA_OPTS: ${JAVA_OPTS:--Xms1g -Xmx3g}
       RELAY_ORIGINS: ${RELAY_ORIGINS:-https://degen19.github.io}
       TOB_CONTROL_DIR: /srv/tob/state/control
+      # every world on one clock: they compare the times they write in the shared database
+      TZ: UTC
+      WORLD_ID: ${WORLD_ID:-}
+      LINK_HOST: ${LINK_HOST:-}
+      OPENRUNE_LINK_KEY: ${LINK_KEY:-}
     ports:
       - "43594:43594"
     volumes:

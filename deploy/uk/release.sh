@@ -13,7 +13,11 @@ set -euo pipefail
 CONTROL=/srv/tob/state/control
 COUNTDOWN=900
 
-compose_for() { echo "docker compose -f /opt/tob/$1/deploy/uk/compose.yml --env-file /opt/tob/.env"; }
+compose_for() {
+    local link=""
+    if [ -f "/opt/tob/$1/deploy/uk/link.yml" ] && grep -q '^LINK_IP=.' /opt/tob/.env; then link=" -f /opt/tob/$1/deploy/uk/link.yml"; fi
+    echo "docker compose -f /opt/tob/$1/deploy/uk/compose.yml$link --env-file /opt/tob/.env"
+}
 
 decode() { [ -z "${1:-}" ] || printf '%s' "$1" | base64 -d 2>/dev/null | tr -d '\r\n' | cut -c1-200; }
 
@@ -94,14 +98,15 @@ $reason"; then
     }
     git -C dev rev-parse HEAD > /opt/tob/running.ref
 
+    local cache_host=${CACHE_HOST:-cache-uk.osrstob.com}
     if [ -n "${CF_API_TOKEN:-}" ] && [ -n "${CF_ZONE_ID:-}" ]; then
         curl -fsS -X POST "https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID/purge_cache" \
             -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" \
-            --data '{"hosts":["cache-uk.osrstob.com"]}' | grep -q '"success":true' \
-            && echo "Purged cache-uk.osrstob.com." \
-            || echo "The purge failed: purge cache-uk.osrstob.com in Cloudflare (Caching -> Configuration -> Custom Purge -> Hostname)."
+            --data "{\"hosts\":[\"$cache_host\"]}" | grep -q '"success":true' \
+            && echo "Purged $cache_host." \
+            || echo "The purge failed: purge $cache_host in Cloudflare (Caching -> Configuration -> Custom Purge -> Hostname)."
     else
-        echo "Now purge cache-uk.osrstob.com in Cloudflare: Caching -> Configuration -> Custom Purge -> Hostname."
+        echo "Now purge $cache_host in Cloudflare: Caching -> Configuration -> Custom Purge -> Hostname."
     fi
 }
 
