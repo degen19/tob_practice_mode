@@ -630,7 +630,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         if (reds) {
             // seven attacks a cycle (R12-R36), then nothing until the next summon
             if (t - redsAt > REDS_LAST_ATTACK) return
-            if (chance(0.75)) bloodBlast(v, p) else if (chance(0.5)) urn(v, p) else zap(v, p)
+            // an attack that isn't blood is the next of her volleys, every fifth still the lightning (tob-recorder, 19 rooms:
+            // 14 of 14 lightnings among the reds were a fifth volley counted on from before them, no fifth was an urn)
+            if (chance(RED_BLOOD_CHANCE)) bloodBlast(v, p) else p2Volley(v, p)
             return
         }
         if (sincePurple > PURPLE_COOLDOWN && athanatos == null && chance(PURPLE_CHANCE)) {
@@ -638,6 +640,10 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             sincePurple = 0
             return
         }
+        p2Volley(v, p)
+    }
+
+    private fun p2Volley(v: Npc, p: Player) {
         volleys++
         if (volleys % 5 == 0) zap(v, p) else urn(v, p)
     }
@@ -1996,6 +2002,8 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val PURPLE_POP_MIN = 65
         const val PURPLE_POP_MAX = 75
         const val REDS_PCT = 35
+        /** Her attacks among the reds that are blood (tob-recorder, 19 rooms: 195 of 247). */
+        const val RED_BLOOD_CHANCE = 0.75
         const val RED_CYCLE = 44
         const val REDS_LAST_ATTACK = 36
         const val RED_STILL = 3

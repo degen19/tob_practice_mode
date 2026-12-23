@@ -90,7 +90,6 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         /** Overkilled: it died with another hit of the party's still on its way (a scythe's later splats, a second
          * attacker's), so a big one splits a tick sooner. */
         var overkilled = false
-        var splitOut = false
         var exploding = -1
         val nulledBy = HashSet<Player>()
 
@@ -177,6 +176,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
     override fun build() {
         nylos.clear()
+        splitsDue.clear()
         dying.clear()
         goneAt.clear()
         wave = 0
@@ -319,9 +319,9 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         val p = inside()
         val party = party()
         // a nylocas killed this tick is dying (and counts) at the wave check, as Blert's rooms count it
+        NyloReplayHooks.active?.let { replay(it) }
         for (n in nylos.toList()) if (n.npc.isSlotAssigned && n.npc.hitpoints <= 0 && n.diedAt < 0) nylo(n, party)
         waves()
-        NyloReplayHooks.active?.let { replay(it) }
         heading.clear()
         for (n in nylos.toList()) nylo(n, party)
         nylos.removeAll { !it.npc.isSlotAssigned }
@@ -338,7 +338,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
      */
     private fun cleanupEnd() {
         if (wave < WAVES.size || bossAt >= 0 || Int.MAX_VALUE in dying) return
-        if (nylos.count { it.npc.isSlotAssigned && it.npc.hitpoints > 0 && t - it.born < (if (it.big) BIG_LIFE + BIG_BOOM_TICKS - 1 else SMALL_LIFE) } + goneAt.count { it > t } > 0) return
+        if (nylos.count { it.npc.isSlotAssigned && it.npc.hitpoints > 0 && t - it.born < (if (it.big) BIG_LIFE + BIG_BOOM_TICKS else SMALL_LIFE) } + goneAt.count { it > t } > 0) return
         recordEvent(122, "\"nyloWave\":{\"wave\":$wave,\"nylosAlive\":0,\"roomCap\":$CAP_LATE}")
         bossAt = t + Math.floorMod(WAVE_TICK - instanceTick, CYCLE) + CYCLE * (BOSS_CYCLES - 1 - if (quickBoss) PRACTICE_BOSS_CYCLES_SAVED else 0)
         lastGoneAt = t
@@ -381,19 +381,31 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     }
 
     /**
-     * Nylocas the room counts towards its cap: every one alive, plus each dead one until its death animation is
-     * over - a small one for 2 ticks, a big one until its two splits come out (so the count goes 1 -> 2, never
-     * through 0). Blert: a wave stalls when this is at the cap on the wave's tick. One whose time runs out on that tick
-     * doesn't count: it explodes before the check (Blert's solo rooms spawn on time past two expiring wave 1 smalls).
+     * Nylocas the room counts towards its cap: every one in the room, the dead until they leave it, and a big one's two
+     * splits in its place from the tick they come out, that tick's check included (tob-recorder, 83 rooms: 1,370 of
+     * 1,383 checks). One whose time runs out on that tick doesn't count.
      */
-    private fun roomCount(): Int = nylos.count { it.npc.isSlotAssigned && it.npc.hitpoints > 0 && t - it.born < (if (it.big) BIG_LIFE + BIG_BOOM_TICKS - 1 else SMALL_LIFE) } + dying.count { it > t }
+    private fun roomCount(): Int =
+        nylos.sumOf {
+            val age = t - it.born
+            when {
+                !it.npc.isSlotAssigned || it.npc.hitpoints <= 0 -> 0
+                !it.big -> if (age < SMALL_LIFE) 1 else 0
+                age < BIG_LIFE + BIG_BOOM_TICKS -> 1
+                else -> 2
+            }
+        } + dying.count { it > t } + splitsDue.count { it == t }
 
     /** The tick each dead nylocas stops counting (Int.MAX_VALUE: a big one waiting to split). */
     private val dying = ArrayList<Int>()
 
+    /** The ticks killed big ones' splits come out: after the room's step on them, so its wave check adds them. */
+    private val splitsDue = ArrayList<Int>()
+
     /**
      * When each killed small one leaves the room: 2 ticks after the hit that killed it, which landed in the tick before
-     * the room sees it (tob-recorder: Vasilias 16-19 ticks after the last nylocas despawns, 28 of 28 rooms).
+     * the room sees it, 1 when it's overkilled (tob-recorder: Vasilias 16-19 ticks after the last nylocas despawns, 28 of
+     * 28 rooms).
      */
     private val goneAt = ArrayList<Int>()
 
@@ -545,16 +557,26 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
                 if (!n.hidden) gfx(NyloLooks.deathGfx(n.style), here)
                 if (n.big) {
                     dying += Int.MAX_VALUE
-                    later(NyloReplayHooks.active?.splitAt(n.key)?.let { (it + replayOffset - t).coerceAtLeast(1) } ?: if (n.overkilled) BIG_DEATH - 1 else BIG_DEATH) {
+                    val delay = NyloReplayHooks.active?.splitAt(n.key)?.let { (it + replayOffset + 1 - t).coerceAtLeast(1) } ?: if (n.overkilled) BIG_DEATH - 1 else BIG_DEATH
+                    // the queue runs after the room's step: its last tick is this one plus delay - 1, and t is a tick on by then
+                    val due = t + delay - 1
+                    splitsDue += due
+                    later(delay) {
                         dying.remove(Int.MAX_VALUE)
-                        split(if (npc.isSlotAssigned) real(npc.coords) else here, n.key)
+                        split(if (npc.isSlotAssigned) real(npc.coords) else here, n.key, due)
                     }
                 } else {
-                    dying += t + SMALL_DEATH
-                    goneAt += t - 1 + SMALL_DEATH
+                    // overkilled (hit again after the hit that killed it, or with another attack still on its way) it
+                    // leaves a tick sooner (tob-recorder, 72 rooms: 411 of 411 hit again that tick, 133 of 135 with an
+                    // attack still coming; with neither 3,624 of 3,953 stayed the two ticks)
+                    val early = if (n.overkilled || n.hitTick >= t - 1 && n.hitAfterKill) 1 else 0
+                    dying += t - 1 + SMALL_DEATH - early
+                    goneAt += t - 1 + SMALL_DEATH - early
+                    if (early > 0) despawn(npc)
                 }
                 dying.removeAll { it <= t }
                 goneAt.removeAll { it <= t }
+                splitsDue.removeAll { it < t }
             }
             return
         }
@@ -571,13 +593,11 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
                 val (min, max) = if (n.big) BIG_BOOM_MIN to BIG_BOOM else SMALL_BOOM_MIN to SMALL_BOOM
                 for (q in party) if (inBoom(real(q.coords), here, n.big)) hurt(q, rand(min, max), source = npc).also { if (FATE_TRACE) println("nyloboom ${q.username} t$t w${n.wave} $it") }
             }
-            // its splits come up the tick before it goes, their clocks starting the tick after (tob-recorder, 10 rooms:
-            // 245 of 246 splits of bigs that ran out came up a tick sooner than ours, and still ran out on our tick)
-            if (n.big && t - n.exploding >= BIG_BOOM_TICKS - 1 && !n.splitOut) {
-                n.splitOut = true
-                split(here, n.key, t + 1)
+            // its splits come up on the tick it goes, 55 ticks old (tob-recorder: 433 of 451; Blert: 1,271 of 1,287)
+            if (t - n.exploding >= (if (n.big) BIG_BOOM_TICKS else DETONATE_TICKS)) {
+                despawn(npc)
+                if (n.big) split(here, n.key)
             }
-            if (t - n.exploding >= (if (n.big) BIG_BOOM_TICKS else DETONATE_TICKS)) despawn(npc)
             return
         }
         n.prevTile = n.tickStart
@@ -1294,10 +1314,11 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         get() = capFor(wave + 1)
 
     /**
-     * The cap wave [n]'s check counts against. Alone, wave 20 still checks the early cap: the owner's two real solos
-     * (tob-recorder, 12/9) held it 52 and 88 ticks with 13-18 nylocas up and let it in at 11, then let wave 21 in past 12.
+     * The cap wave [n]'s check counts against: wave 20 still checks the early one at every party size. Recorded: a duo
+     * held at it for six checks with 12-15 up and two solos for four and thirteen, and none of 200 Blert rooms came
+     * into it with 12 or more; wave 21 comes in with up to 20.
      */
-    fun capFor(n: Int): Int = if (n >= (if (party().size == 1) SOLO_CAP_WAVE else CAP_WAVE)) CAP_LATE else CAP_EARLY
+    fun capFor(n: Int): Int = if (n >= CAP_WAVE) CAP_LATE else CAP_EARLY
 
     /** The next tick a wave tries to spawn (a cycle start no earlier than its natural stall allows). */
     val nextWaveCheck: Int
@@ -1377,8 +1398,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val FIRST_WAVE = 3
         const val CYCLE = 4
         const val WAVE_TICK = 1
-        const val CAP_WAVE = 20
-        const val SOLO_CAP_WAVE = 21
+        const val CAP_WAVE = 21
         const val CAP_EARLY = 12
         const val CAP_LATE = 24
 
