@@ -21,7 +21,7 @@ fi
 if [ -n "$LINK_HOST" ]; then
     sed -i "s/^  same-instance: true/  same-instance: false/" game.yml
     export OPENRUNE_CENTRAL_HOST="$LINK_HOST" OPENRUNE_WORLD_KEY="$OPENRUNE_LINK_KEY"
-    db="jdbc:postgresql://$LINK_HOST:55432/postgres?connectTimeout=5\\&socketTimeout=30\\&tcpKeepAlive=true\\&ApplicationName=world-$WORLD_ID"
+    db="jdbc:postgresql://$LINK_HOST:55432/postgres?connectTimeout=5\\&socketTimeout=30\\&tcpKeepAlive=true\\&reWriteBatchedInserts=true\\&ApplicationName=world-$WORLD_ID"
     grep -q '^    jdbc-url:' game.yml || sed -i "s|^    pool-size: .*|&\\n    jdbc-url: \"$db\"\\n    user: \"postgres\"\\n    password: \"postgres\"|" game.yml
 elif [ -n "$OPENRUNE_LINK_KEY" ]; then
     # this world keeps the accounts: the linked worlds' way to its database (published on the private link only)

@@ -61,7 +61,7 @@ constructor(
             lastLogin = player.lastLogin,
             runEnergy = player.runEnergy,
             xpRatePercent = (player.xpRate * 100).roundToInt(),
-            clearPresence = player.pendingLogout,
+            clearPresence = player.pendingLogout || player.loggingOut,
             varps = player.vars.backing.filterKeys { id ->
                 ServerCacheManager.getVarp(id)?.scope == VarpLifetime.Perm
             },

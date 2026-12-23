@@ -14,7 +14,7 @@ $yml = [IO.File]::ReadAllText((Join-Path $tree 'game.yml')) + "`n" + $worlds
 [IO.File]::WriteAllText((Join-Path $tree 'game.yml'), $yml)
 Remove-Item (Join-Path $tree '.data\postgres') -Recurse -Force -ErrorAction SilentlyContinue
 robocopy (Join-Path $tree '.data') (Join-Path $two '.data') /E /XD postgres raw-cache recordings /NFL /NDL /NJH /NJS /NP | Out-Null
-$db = 'jdbc:postgresql://127.0.0.1:55442/postgres?connectTimeout=5&socketTimeout=30&tcpKeepAlive=true'
+$db = 'jdbc:postgresql://127.0.0.1:55442/postgres?connectTimeout=5&socketTimeout=30&tcpKeepAlive=true&reWriteBatchedInserts=true'
 $yml2 = $yml -replace '(?m)^game-port: .*', 'game-port: 43794' -replace '(?m)^world: .*', 'world: 256' -replace 'http-port: 8180', 'http-port: 8280' `
     -replace 'same-instance: true', 'same-instance: false' -replace 'link-port: 9191', 'link-port: 9291' `
     -replace '(?m)^    pool-size: .*', "    pool-size: 4`n    jdbc-url: `"$db`"`n    user: `"postgres`"`n    password: `"postgres`""

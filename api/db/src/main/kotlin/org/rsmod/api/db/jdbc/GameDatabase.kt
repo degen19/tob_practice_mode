@@ -22,16 +22,23 @@ constructor(
 ) : Database {
     private val logger = InlineLogger()
 
-    @Volatile private lateinit var connection: Connection
-
     private lateinit var connector: GameConnection
 
-    private val transactionLock = Any()
+    private val main = Lane()
+
+    /** Connections of their own for the saves, opened as they're first used. */
+    private val saves = List(SAVE_LANES) { Lane() }
+
+    /**
+     * How many characters' saves run side by side: one, on the shared connection, beside the database. With it an ocean
+     * away a save is a second of round trips, and one at a time they would hold up each other and every login.
+     */
+    public val saveLanes: Int by lazy { if (configProvider.get().usesEmbeddedPostgres) 1 else SAVE_LANES }
 
     @Volatile private var closed = false
 
     public fun connect(connector: GameConnection) {
-        check(!::connection.isInitialized) { "Connection already initialized." }
+        check(main.connection == null) { "Connection already initialized." }
         this.connector = connector
         val config = configProvider.get()
         val connection = connector.connect()
@@ -47,13 +54,13 @@ constructor(
             }
             throw t
         }
-        this.connection = connection
+        main.connection = connection
     }
 
     public fun close() {
         assertInitialized()
         closed = true
-        this.connection.close()
+        (saves + main).forEach { it.connection?.close() }
     }
 
     /** Central owns `public` and `main`; only this world knows which other modes it serves. */
@@ -74,25 +81,17 @@ constructor(
         schema: String?,
         block: (DatabaseConnection) -> T,
     ): T =
-        withRetries {
-            synchronized(transactionLock) {
-                val connection = live()
-                val wrapped = DatabaseConnection(connection)
-                try {
-                    applySchemaSearchPath(connection, schema)
-                    val result = block(wrapped)
-                    connection.commit()
-                    result
-                } catch (t: Throwable) {
-                    try {
-                        connection.rollback()
-                    } catch (rollbackEx: Throwable) {
-                        throw DatabaseRollbackException(t, rollbackEx)
-                    }
-                    throw t
-                }
-            }
-        }
+        withRetries { main.transaction(schema, block) }
+
+    /** [withSchemaTransaction] on the save connection of [lane], one of [saveLanes]. */
+    public suspend fun <T> withSaveTransaction(
+        lane: Int,
+        schema: String?,
+        block: (DatabaseConnection) -> T,
+    ): T {
+        val connection = if (saveLanes == 1) main else saves[lane]
+        return withRetries { connection.transaction(schema, block) }
+    }
 
     /** Blocking variant for the game thread (avoids [runBlocking] coroutine overhead). */
     public fun <T> withTransactionBlocking(
@@ -100,14 +99,17 @@ constructor(
         block: (DatabaseConnection) -> T,
     ): T {
         assertInitialized()
-        synchronized(transactionLock) {
+        return main.transaction(schema, block)
+    }
+
+    private fun <T> Lane.transaction(schema: String?, block: (DatabaseConnection) -> T): T =
+        synchronized(this) {
             val connection = live()
             try {
-                val wrapped = DatabaseConnection(connection)
                 applySchemaSearchPath(connection, schema)
-                val result = block(wrapped)
+                val result = block(DatabaseConnection(connection))
                 connection.commit()
-                return result
+                result
             } catch (t: Throwable) {
                 try {
                     connection.rollback()
@@ -117,7 +119,6 @@ constructor(
                 throw t
             }
         }
-    }
 
     /** `SET LOCAL` reverts on commit, so a scoped transaction cannot leak into the next one. */
     private fun applySchemaSearchPath(connection: Connection, schema: String?) {
@@ -127,10 +128,14 @@ constructor(
         require(SCHEMA_NAME_PATTERN.matches(schema)) {
             "Not a valid schema identifier: '$schema'"
         }
-        connection.createStatement().use { statement ->
-            statement.execute("SET LOCAL search_path TO \"$schema\", public")
-        }
-        verifySchemaSearchPath(connection, schema)
+        val effective =
+            connection.createStatement().use { statement ->
+                // one trip to the database for both
+                statement.execute("SET LOCAL search_path TO \"$schema\", public; SELECT current_schema()")
+                statement.moreResults
+                statement.resultSet.use { rs -> if (rs.next()) rs.getString(1) else null }
+            }
+        verifySchemaSearchPath(connection, schema, effective)
     }
 
     /**
@@ -138,13 +143,7 @@ constructor(
      * transaction; either way queries silently fall back to `public` and hit the wrong mode's save.
      * Thrown rather than logged, because that corrupts one save with another.
      */
-    private fun verifySchemaSearchPath(connection: Connection, schema: String) {
-        val effective =
-            connection.createStatement().use { statement ->
-                statement.executeQuery("SELECT current_schema()").use { rs ->
-                    if (rs.next()) rs.getString(1) else null
-                }
-            }
+    private fun verifySchemaSearchPath(connection: Connection, schema: String, effective: String?) {
         if (effective == schema) {
             return
         }
@@ -172,23 +171,31 @@ constructor(
     }
 
     /** The connection, opened again when it was lost: the database's world restarted, or the link to it dropped. */
-    private fun live(): Connection {
+    private fun Lane.live(): Connection {
         val current = connection
-        if (!closed && !current.isClosed) {
+        check(!closed) { "Database was closed." }
+        if (current != null && !current.isClosed) {
             return current
         }
-        check(!closed) { "Database was closed." }
         val opened = connector.connect()
         connection = opened
-        logger.info { "Database connection opened again." }
+        if (current != null) {
+            logger.info { "Database connection opened again." }
+        }
         return opened
     }
 
     private fun assertInitialized() {
-        check(::connection.isInitialized) { "Connection was not initialized." }
+        check(main.connection != null) { "Connection was not initialized." }
+    }
+
+    /** One connection, for one transaction at a time. */
+    private class Lane {
+        @Volatile var connection: Connection? = null
     }
 
     private companion object {
+        private const val SAVE_LANES = 6
         private const val MAX_ATTEMPTS = 3
         private const val BACKOFF_MILLIS = 10L
 

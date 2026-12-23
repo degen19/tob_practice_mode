@@ -9,19 +9,24 @@ import java.util.concurrent.ThreadFactory
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.min
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.rsmod.api.account.character.main.CharacterAccountRepository
 import org.rsmod.api.account.saver.request.AccountSaveRequest
 import org.rsmod.api.account.saver.request.AccountSaveResponse
+import org.rsmod.api.db.DatabaseConnection
 import org.rsmod.api.db.jdbc.DatabaseLoss
 import org.rsmod.api.db.jdbc.GameDatabase
 import org.rsmod.api.server.config.ServerConfig
 import org.rsmod.server.services.concurrent.ScheduledDrainService
 
-// Serialized account saves: one writer at a time avoids overlapping transactions on the game DB.
-// Therefore, save operations are not parallelized and instead run on a single thread.
+// One writer beside the database. A world an ocean away from it saves several characters side by side
+// (GameDatabase.saveLanes); each character's saves always run one after the other, in the order they were queued.
 public class AccountSavingService
 @Inject
 constructor(
@@ -68,9 +73,24 @@ constructor(
     }
 
     private suspend fun handlePendingBatch() {
-        while (pendingBatch.isNotEmpty()) {
-            handleRequestWithTimeout(pendingBatch.first(), REQUEST_TIMEOUT_MS)
-            pendingBatch.removeFirst()
+        val lanes = database.saveLanes
+        if (lanes == 1) {
+            while (pendingBatch.isNotEmpty()) {
+                handleRequestWithTimeout(pendingBatch.first(), REQUEST_TIMEOUT_MS)
+                pendingBatch.removeFirst()
+            }
+            return
+        }
+        coroutineScope {
+            val byLane = pendingBatch.groupBy { it.characterId.mod(lanes) }
+            for (requests in byLane.values) {
+                launch {
+                    for (request in requests) {
+                        handleRequestWithTimeout(request, REQUEST_TIMEOUT_MS)
+                        pendingBatch.removeAt(pendingBatch.indexOfFirst { it === request })
+                    }
+                }
+            }
         }
     }
 
@@ -106,16 +126,21 @@ constructor(
     }
 
     private suspend fun saveSegments(request: AccountSaveRequest) {
-        database.withSchemaTransaction(request.worldType.key) { connection ->
-            repository.save(
-                connection,
-                request.account,
-                request.characterId,
-                serverConfig.world,
-            )
-            for (segment in request.segments) {
-                segment.save(connection, request.characterId)
-            }
+        val lanes = database.saveLanes
+        if (lanes == 1) {
+            database.withSchemaTransaction(request.worldType.key) { save(it, request) }
+            return
+        }
+        // the lanes' queues stay on the service's thread; only the database's part of a save leaves it
+        withContext(Dispatchers.IO) {
+            database.withSaveTransaction(request.characterId.mod(lanes), request.worldType.key) { save(it, request) }
+        }
+    }
+
+    private fun save(connection: DatabaseConnection, request: AccountSaveRequest) {
+        repository.save(connection, request.account, request.characterId, serverConfig.world)
+        for (segment in request.segments) {
+            segment.save(connection, request.characterId)
         }
     }
 

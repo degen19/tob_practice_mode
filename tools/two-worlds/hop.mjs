@@ -107,7 +107,7 @@ report("a new account logs in on the linked world", true, `${there.took} ms`);
 let carried = here.whips();
 let on = UK;
 const times = [];
-for (let i = 1; i <= 8; i++) {
+for (let i = 1; i <= 12; i++) {
     here.cheat(`item ${WHIP}`);
     await wait(700);
     const to = on === UK ? US : UK;

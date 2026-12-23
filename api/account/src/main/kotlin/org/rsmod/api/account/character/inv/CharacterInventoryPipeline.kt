@@ -13,11 +13,6 @@ private typealias CharacterInventory = CharacterInventoryData.Inventory
 
 private typealias CharacterObj = CharacterInventoryData.Obj
 
-private data class InventoryParent(
-    val characterId: Int,
-    val invDbKey: String,
-)
-
 private data class SavedInventory(
     val internalName: String,
     val slots: List<CharacterObj?>,
@@ -120,10 +115,9 @@ constructor(private val applier: CharacterInventoryApplier) : CharacterDataStage
     ) {
         deleteStaleInventories(connection, characterId, persistentInvs)
 
-        val delete =
-            connection.prepareStatement(
-                OpenRuneSql.text("game/inventory/delete_obj_by_inventory_slot.sql"),
-            )
+        ensureInventoryRows(connection, characterId, persistentInvs)
+
+        val delete = connection.prepareStatement(DELETE_OBJS_NOT_IN_SLOTS)
 
         // Note: Not all database engines support `ON CONFLICT`. This syntax works with our current
         // database setup (PostgreSQL), but may need to be adapted for others (e.g., mysql uses
@@ -138,27 +132,16 @@ constructor(private val applier: CharacterInventoryApplier) : CharacterDataStage
                 for (inventory in persistentInvs) {
                     val invTypeKey = GamePersistenceRscmKeys.encodeInvTypeKey(inventory.internalName)
 
-                    val parent = ensureInventoryRow(connection, characterId, invTypeKey)
-                    if (parent == null) {
-                        val message =
-                            "Fatal error fetching inventory row for: ${inventory.internalName}"
-                        throw IllegalStateException(message)
-                    }
-
-                    for (i in inventory.slots.indices) {
-                        if (inventory.slots[i] == null) {
-                            delete.setInt(1, parent.characterId)
-                            delete.setString(2, parent.invDbKey)
-                            delete.setInt(3, i)
-                            delete.addBatch()
-                        }
-                    }
+                    delete.setInt(1, characterId)
+                    delete.setString(2, invTypeKey)
+                    delete.setObject(3, inventory.slots.indices.filter { inventory.slots[it] != null }.toIntArray())
+                    delete.addBatch()
 
                     for (i in inventory.slots.indices) {
                         val obj = inventory.slots[i]
                         if (obj != null) {
-                            upsert.setInt(1, parent.characterId)
-                            upsert.setString(2, parent.invDbKey)
+                            upsert.setInt(1, characterId)
+                            upsert.setString(2, invTypeKey)
                             upsert.setInt(3, i)
                             upsert.setString(4, obj.objKey)
                             upsert.setInt(5, obj.count)
@@ -211,40 +194,29 @@ constructor(private val applier: CharacterInventoryApplier) : CharacterDataStage
         }
     }
 
-    private fun ensureInventoryRow(
+    private fun ensureInventoryRows(
         connection: DatabaseConnection,
         characterId: Int,
-        invTypeKey: String,
-    ): InventoryParent? {
+        inventories: Collection<SavedInventory>,
+    ) {
         val insert =
             connection.prepareStatement(
                 OpenRuneSql.text("game/inventory/insert_inventory_row_conflict_do_nothing.sql"),
             )
 
         insert.use {
-            it.setInt(1, characterId)
-            it.setString(2, invTypeKey)
-            it.executeUpdate()
-        }
-
-        val select =
-            connection.prepareStatement(
-                OpenRuneSql.text("game/inventory/select_inventory_id.sql"),
-            )
-
-        select.use {
-            it.setInt(1, characterId)
-            it.setString(2, invTypeKey)
-            return select.executeQuery().use { rs ->
-                if (rs.next()) {
-                    InventoryParent(
-                        characterId = rs.getInt("character_id"),
-                        invDbKey = rs.getString("inv"),
-                    )
-                } else {
-                    null
-                }
+            for (inventory in inventories) {
+                it.setInt(1, characterId)
+                it.setString(2, GamePersistenceRscmKeys.encodeInvTypeKey(inventory.internalName))
+                it.addBatch()
             }
+            it.executeBatch()
         }
+    }
+
+    internal companion object {
+        /** One statement an inventory: the database may be an ocean away, and a bank has over a thousand empty slots. */
+        const val DELETE_OBJS_NOT_IN_SLOTS =
+            "DELETE FROM inventory_objs WHERE character_id = ? AND inv = ? AND slot <> ALL (?)"
     }
 }

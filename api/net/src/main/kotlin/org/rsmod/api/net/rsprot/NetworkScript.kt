@@ -112,7 +112,7 @@ constructor(
     private fun touchOnlineSessionHeartbeats() {
         val byWorldType = mutableMapOf<WorldType, MutableList<Int>>()
         playerRegistry.forEachOnline { player ->
-            if (player.characterId > 0) {
+            if (player.characterId > 0 && !player.loggingOut) {
                 byWorldType.getOrPut(player.worldType) { mutableListOf() } += player.characterId
             }
         }
@@ -152,11 +152,16 @@ constructor(
 
     private fun SessionStateEvent.Logout.notifyCentralLogout() {
         centralActivityLogWriter.logPlayerLogout(player)
-        finalizeCentralSession(player)
+        endCentralSession(player)
     }
 
+    /** The save on the way lets the character go: before it, another world would load the save before this one. */
     private fun finalizeCentralSession(player: Player) {
         sessionStore.clear(player.characterId, player.worldType)
+        endCentralSession(player)
+    }
+
+    private fun endCentralSession(player: Player) {
         val token = player.openRuneCentralSessionToken ?: return
         openRuneCentral.notifyLogout(token)
         token.fill(0)

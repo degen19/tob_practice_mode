@@ -89,7 +89,7 @@ class AccountSaveCoherenceTest {
         assertEquals(WorldType.MAIN, request.worldType)
         assertEquals(1 shl 30, writes.varpValue())
         assertTrue(writes.rows("game/inventory/upsert_inventory_obj.sql").isEmpty())
-        assertTrue(writes.rows("game/inventory/delete_obj_by_inventory_slot.sql").any { it[3] == 0 })
+        assertEquals(emptyList<Int>(), (writes.sql(CharacterInventoryPipeline.DELETE_OBJS_NOT_IN_SLOTS).single()[3] as IntArray).toList())
         assertEquals("[1]", request.account.attrsJson.getValue("save_test"))
     }
 
@@ -146,7 +146,7 @@ class AccountSaveCoherenceTest {
         manager.save(player) {}
         manager.capturePendingSaves()
         player.worldType = WorldType.GRIDMASTER
-        val database = mockk<GameDatabase>()
+        val database = mockk<GameDatabase> { every { saveLanes } returns 1 }
         val config = mockk<ServerConfig> { every { world } returns 1 }
         val attempts = mutableListOf<SqlWrites>()
         val schemas = mutableListOf<String?>()
@@ -178,7 +178,7 @@ class AccountSaveCoherenceTest {
             }
             manager.capturePendingSaves()
         }
-        val database = mockk<GameDatabase>()
+        val database = mockk<GameDatabase> { every { saveLanes } returns 1 }
         val config = mockk<ServerConfig> { every { world } returns 1 }
         val entered = CompletableDeferred<Unit>()
         val saved = mutableListOf<Int>()
@@ -204,6 +204,43 @@ class AccountSaveCoherenceTest {
         assertEquals(listOf(0, 1, 2), callbacks)
     }
 
+    @Test
+    fun `a logout's save lets the character go and an autosave keeps it`() {
+        val player = player()
+        manager.save(player) {}
+        manager.capturePendingSaves()
+        player.loggingOut = true
+        manager.save(player) {}
+        manager.capturePendingSaves()
+        assertEquals(listOf(false, true), requests.map { it.account.clearPresence })
+    }
+
+    @Test
+    fun `lanes save characters side by side and each character's saves in order`() = runBlocking {
+        val player = player()
+        for (character in listOf(2, 2, 3)) {
+            player.characterId = character
+            player.vars.backing.put(varpId, requests.size)
+            manager.save(player) {}
+            manager.capturePendingSaves()
+        }
+        val database = mockk<GameDatabase> { every { saveLanes } returns 6 }
+        val config = mockk<ServerConfig> { every { world } returns 1 }
+        val otherSaved = CompletableDeferred<Unit>()
+        val saved = java.util.concurrent.ConcurrentLinkedQueue<Int>()
+        coEvery { database.withSaveTransaction<Unit>(any(), any(), any()) } coAnswers {
+            val writes = SqlWrites()
+            thirdArg<(DatabaseConnection) -> Unit>()(writes.connection)
+            if (firstArg<Int>() == 3) otherSaved.complete(Unit) else otherSaved.await()
+            saved += writes.varpValue()
+        }
+        val service = AccountSavingService(database, repository, config)
+        requests.forEach(service::queue)
+        service.run()
+        assertEquals(listOf(0, 1), saved.filter { it != 2 })
+        assertEquals(3, saved.size)
+    }
+
     private fun persist(request: AccountSaveRequest, writes: SqlWrites) {
         repository.save(writes.connection, request.account, request.characterId, 1)
         request.segments.forEach { it.save(writes.connection, request.characterId) }
@@ -227,7 +264,9 @@ class AccountSaveCoherenceTest {
             every { prepareStatement(any()) } answers { statement(firstArg()) }
         }
 
-        fun rows(path: String): List<Map<Int, Any?>> = batches[OpenRuneSql.text(path)].orEmpty()
+        fun rows(path: String): List<Map<Int, Any?>> = sql(OpenRuneSql.text(path))
+
+        fun sql(text: String): List<Map<Int, Any?>> = batches[text].orEmpty()
 
         fun varpValue(): Int = rows("game/character/character_varps_insert.sql")
             .single { it[2] == "varp.poison_severity" }[3] as Int
@@ -244,6 +283,7 @@ class AccountSaveCoherenceTest {
             return mockk(relaxed = true) {
                 every { setInt(any(), any()) } answers { params[firstArg()] = secondArg<Int>() }
                 every { setString(any(), any()) } answers { params[firstArg()] = secondArg<String?>() }
+                every { setObject(any(), any<Any>()) } answers { params[firstArg()] = secondArg<Any?>() }
                 every { addBatch() } answers { record() }
                 every { executeUpdate() } answers { record(); 1 }
                 every { executeQuery() } returns mockk<ResultSet> {
