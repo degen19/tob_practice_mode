@@ -6,6 +6,8 @@ import { getClientCycle } from "../serverConnection/timing";
 import type { GameSocket } from "../serverConnection/connection/GameSocket";
 import { WIRE_PROTOCOL_CHANNEL, WIRE_PROTOCOL_VERSION } from "../serverConnection/protocolCompatibility";
 import { Inbound, type World } from "./inbound";
+import { MobileFrame } from "./MobileFrame";
+import { prefersMobileGameframe } from "../../common/utils/DeviceUtil";
 import { NpcInfo242 } from "./NpcInfo242";
 import { PlayerInfo242 } from "./PlayerInfo242";
 import { PROT, clientCheat, messagePublic, opNpc, opPlayer, opLoc, opObj, ifButtonD, ifButtonT, opLocT, opNpcT, opObjT, opPlayerT, translateTspsPackets, type Held } from "./outbound";
@@ -22,7 +24,6 @@ const CONNECTING = 0;
 const OPEN = 1;
 const CLOSING = 2;
 const CLOSED = 3;
-const LOGIN_REFUSED = 4000;
 const TICK_MS = 600;
 const RESIZABLE = 2;
 const LOGOUT_BUTTON = (182 << 16) | 8;
@@ -62,6 +63,7 @@ export class Osrs242Session extends EventTarget implements GameSocket {
     private inbound?: Inbound;
     private playerInfo?: PlayerInfo242;
     private npcInfo?: NpcInfo242;
+    private readonly frame = new MobileFrame(prefersMobileGameframe());
     readonly stats = { packets: 0, unknown: new Map<string, number>(), errors: 0, chat: [] as string[], sent: [] as string[] };
 
     constructor(readonly url: string) {
@@ -82,7 +84,7 @@ export class Osrs242Session extends EventTarget implements GameSocket {
     send(data: ArrayBuffer | ArrayBufferView): void {
         if (!this.stream) return;
         const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
-        translateTspsPackets(bytes, this.sendPacket, (opcode) => this.unknown(`tsps packet ${opcode}`));
+        translateTspsPackets(bytes, this.sendPacket, (opcode) => this.unknown(`tsps packet ${opcode}`), (uid) => this.frame.toServer(uid));
     }
 
     /** TSPS's own message objects (send.ts), answered here or sent as their 242 packets. */
@@ -170,8 +172,13 @@ export class Osrs242Session extends EventTarget implements GameSocket {
             case "varp_transmit":
             case "interact_stop":
             case "debug":
-            case "plugin_message":
                 return;
+            case "plugin_message": {
+                if (p?.channel !== "gameframe:layout") return;
+                const groupId = this.frame.setActive(p.data?.mobile === true);
+                if (groupId !== undefined) this.deliver({ type: "widget", payload: { action: "set_root", groupId } });
+                return;
+            }
             default:
                 this.unknown(`message ${msg.type}`);
         }
@@ -224,7 +231,7 @@ export class Osrs242Session extends EventTarget implements GameSocket {
         this.username = username;
         try {
             const crcs = await this.archiveCrcs();
-            const session = await login(this.socket, { revision: REVISION, modulus: gameModulus(), username, password, crcs });
+            const session = await login(this.socket, { revision: REVISION, modulus: gameModulus(), username, password, crcs, onProof: undefined });
             this.index = session.index;
             this.member = session.member;
             this.staffModLevel = session.staffModLevel;
@@ -238,7 +245,8 @@ export class Osrs242Session extends EventTarget implements GameSocket {
         } catch (err) {
             const error = (err as Error)?.message ?? String(err);
             this.deliver({ type: "login_response", payload: { success: false, error } });
-            this.close(LOGIN_REFUSED, "login refused");
+            // TSPS wipes the reason off the login screen on any other close before a first login
+            this.close(1000, "logout");
         }
     }
 
@@ -316,7 +324,9 @@ export class Osrs242Session extends EventTarget implements GameSocket {
                 return;
             }
             if (translated.gpiInit) this.playerInfo!.init(this.index, translated.gpiInit.localCoord, translated.gpiInit.lowRes);
-            for (const message of translated.messages) this.deliver(message);
+            for (const message of translated.messages) {
+                this.deliver(message.type === "widget" ? { ...message, payload: this.frame.inbound(message.payload) } : message);
+            }
         } catch (err) {
             this.stats.errors++;
             console.error(`[osrs242] ${packet.name} (${data.length} bytes)`, err);

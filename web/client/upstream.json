@@ -1,5 +1,10 @@
 {
   "repo": "https://github.com/RSPSApp/tsps",
-  "commit": "917de397272be9988affe728eaa67a262134b660",
-  "licence": "BSD-2-Clause (Copyright dennisdev, xrsps)"
+  "commit": "7b6729a83cb92b438235dd4f71a09e6a301649b9",
+  "licence": "BSD-2-Clause (Copyright dennisdev, xrsps)",
+  "plugins": {
+    "repo": "https://github.com/RSPSApp/tsps-client-plugins",
+    "commit": "8ac6c3bd897eeb6707b9f89c4a431c7509d002d3",
+    "licence": "BSD-2-Clause (Copyright dennisdev, xrsps)"
+  }
 }

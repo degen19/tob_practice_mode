@@ -1,8 +1,8 @@
 diff --git a/client/craco.config.js b/client/craco.config.js
-index 5f064519..7d50003f 100644
+index 1d56f3b603..1d1872c7bc 100644
 --- a/client/craco.config.js
 +++ b/client/craco.config.js
-@@ -164,6 +164,13 @@ module.exports = {
+@@ -197,6 +197,13 @@ module.exports = {
              };
  
              webpackConfig.optimization.minimizer.push(new JsonMinimizerPlugin());
@@ -17,10 +17,10 @@ index 5f064519..7d50003f 100644
                  ...(webpackConfig.ignoreWarnings ?? []),
                  (warning) =>
 diff --git a/client/game/GameContainer.tsx b/client/game/GameContainer.tsx
-index 39301b69..b547177e 100644
+index ce1803425a..37a0486471 100644
 --- a/client/game/GameContainer.tsx
 +++ b/client/game/GameContainer.tsx
-@@ -15,6 +15,7 @@ import { useSidebarVisible } from "./useSubscribedGameState";
+@@ -17,6 +17,7 @@ import { useSidebarVisible } from "./useSubscribedGameState";
  import { useResponsiveGameframe } from "./useResponsiveGameframe";
  import { OsrsClient } from "./OsrsClient";
  import { Sidebar } from "./sidebar/Sidebar";
@@ -28,7 +28,7 @@ index 39301b69..b547177e 100644
  import { SidebarToggleArrow } from "./sidebar/SidebarToggleArrow";
  import { ControlsHelp } from "./controls/ControlsHelp";
  import "./controls/ControlsHelp.css";
-@@ -107,6 +108,7 @@ function resolvePointerCoordinate(
+@@ -112,6 +113,7 @@ function resolvePointerCoordinate(
  
  export function GameContainer({ osrsClient, protocolNotice }: OsrsContainerProps): JSX.Element {
      const mobileGameframe = useResponsiveGameframe(osrsClient);
@@ -36,7 +36,7 @@ index 39301b69..b547177e 100644
      const allowPortrait = useSyncExternalStore(subscribePortraitModeEnabled, isPortraitModeEnabled);
      const leftHanded = useSyncExternalStore(subscribePortraitHandedness, isPortraitLeftHanded);
      useEffect(() => {
-@@ -395,6 +397,7 @@ export function GameContainer({ osrsClient, protocolNotice }: OsrsContainerProps
+@@ -316,6 +318,7 @@ export function GameContainer({ osrsClient, protocolNotice }: OsrsContainerProps
                  ]
                      .filter(Boolean)
                      .join(" ")}
@@ -45,15 +45,24 @@ index 39301b69..b547177e 100644
                  <div className="game-canvas-shell">
                      <div className="game-canvas-stage">
 diff --git a/client/game/OsrsClient.ts b/client/game/OsrsClient.ts
-index 3aa02711..f2642d90 100644
+index d96be3b1ca..428352a83e 100644
 --- a/client/game/OsrsClient.ts
 +++ b/client/game/OsrsClient.ts
-@@ -1,3 +1,4 @@
+@@ -1,4 +1,5 @@
+ import { recorder } from "../common/debug/FrameRecorder";
 +import { BRAND_NAME } from "../config/brand";
  import { ObjStackability } from "../rs/config/objtype/ObjStackability";
- import { GearTextureLoader } from "../custom/items/GearTextureLoader";
- import { subscribePluginMessages } from '../network/serverConnection/domain/pluginMessages';
-@@ -448,7 +449,7 @@ const DISPLAY_ENUM_BY_ROOT_INTERFACE: Readonly<Record<number, number>> = {
+ import { toggleDisplayFps } from "./performance/DisplayFps";
+ import {
+@@ -385,6 +386,7 @@ import { retryOnMissingGroup } from "../rs/cache/js5/retryOnMissingGroup";
+ import type { GraphicsDefaults } from "../rs/config/defaults/GraphicsDefaults";
+ import { interactionModes } from "./InteractionModes";
+ import { npcOpsVisibility } from "./NpcOpsVisibility";
++import { locOpsVisibility } from "./LocOpsVisibility";
+ import { groundObjOpsVisibility } from "./GroundObjOpsVisibility";
+ import { RuneLite } from "../runelite/client/RuneLite";
+ import { notifyActorGraphic, notifyActorHitsplat, notifyActorHealth } from "./ActorEventHooks";
+@@ -489,7 +491,7 @@ const DISPLAY_ENUM_BY_ROOT_INTERFACE: Readonly<Record<number, number>> = {
  // The browser scenery budget can exceed the OSRS simulation scene window.
  const MIN_RENDER_DISTANCE = 25;
  const MAX_RENDER_DISTANCE = 160;
@@ -62,7 +71,7 @@ index 3aa02711..f2642d90 100644
  const DEFAULT_FPS_LIMIT = 240;
  const MOBILE_MAX_RESIDENT_MAPS = 48;
  const MAP_SQUARE_SIZE_TILES = 64;
-@@ -1517,7 +1518,7 @@ export class OsrsClient {
+@@ -1582,7 +1584,7 @@ export class OsrsClient {
              widgetManager.invalidateWidgetRender(widgetManager.getGroupRoot(INVENTORY), "shift");
          };
          if (editMode) {
@@ -71,7 +80,7 @@ index 3aa02711..f2642d90 100644
              this.loadEditModePlugin();
          }
          // If cache is provided, initialize immediately
-@@ -3508,7 +3509,7 @@ export class OsrsClient {
+@@ -3656,7 +3658,7 @@ export class OsrsClient {
                              startCycle,
                          });
                          notifyActorGraphic({ type: "npc", serverId: npcServerId, graphic: payload.spotId | 0 });
@@ -80,7 +89,7 @@ index 3aa02711..f2642d90 100644
                          this.renderer?.registerWorldSpotAnimation({
                              spotId: payload.spotId | 0,
                              tile: payload.tile,
-@@ -8148,7 +8149,7 @@ export class OsrsClient {
+@@ -8507,7 +8509,7 @@ export class OsrsClient {
              level: decodeBase.level | 0,
          };
  
@@ -89,7 +98,7 @@ index 3aa02711..f2642d90 100644
              large: payload.large === true,
              crossFloor: payload.crossFloor === true,
              loopCycle: payload.loopCycle | 0,
-@@ -8476,6 +8477,10 @@ export class OsrsClient {
+@@ -8835,6 +8837,10 @@ export class OsrsClient {
          if (serverId <= 0) return;
          const ecsId = this.npcEcs.getEcsIdForServer(serverId);
  
@@ -100,7 +109,7 @@ index 3aa02711..f2642d90 100644
          if (Array.isArray(block.headIcons)) {
              applyGlobalNpcHeadIcons(this.npcHeadIcons, serverId, block.headIcons);
          }
-@@ -8587,6 +8592,18 @@ export class OsrsClient {
+@@ -8946,6 +8952,18 @@ export class OsrsClient {
          }
      }
  
@@ -119,11 +128,19 @@ index 3aa02711..f2642d90 100644
      /** A server model customisation (slot swaps) for one NPC; an empty list resets it. */
      private applyNpcModelCustomisation(
          serverId: number,
+@@ -9689,6 +9707,7 @@ export class OsrsClient {
+             interactionModes.clear();
+             npcOpsVisibility.clear();
+             groundObjOpsVisibility.clear();
++            locOpsVisibility.clear();
+ 
+             // Clear the last account's varps and transient varcs, keeping persistent client
+             // preferences loaded: the next login only sends its non-zero varps, so anything
 diff --git a/client/game/ecs/NpcEcs.ts b/client/game/ecs/NpcEcs.ts
-index 27b68b9c..d18f765d 100644
+index 348b5a3da5..2aed99cfe7 100644
 --- a/client/game/ecs/NpcEcs.ts
 +++ b/client/game/ecs/NpcEcs.ts
-@@ -1053,6 +1053,17 @@ export class NpcEcs {
+@@ -1102,6 +1102,17 @@ export class NpcEcs {
          this.occTileY[id] = ((y | 0) >> 7) & 63;
          this.occPlane[id] = this.level[id] & 3;
      }
@@ -142,7 +159,7 @@ index 27b68b9c..d18f765d 100644
          this.level[id] = (level | 0) & 3;
          this.occPlane[id] = this.level[id] & 3;
 diff --git a/client/game/login/LoginState.ts b/client/game/login/LoginState.ts
-index 1e219c07..8b7c3e2e 100644
+index 37e6c4ede0..03920ef845 100644
 --- a/client/game/login/LoginState.ts
 +++ b/client/game/login/LoginState.ts
 @@ -1,3 +1,4 @@
@@ -150,7 +167,15 @@ index 1e219c07..8b7c3e2e 100644
  import {
      ACCOUNT_NAME_PATTERN,
      MAX_ACCOUNT_NAME_LENGTH,
-@@ -379,7 +380,7 @@ export class LoginState {
+@@ -170,6 +171,7 @@ export class LoginState {
+ 
+     /** Public metadata resolves the selected world's name without changing the login exchange. */
+     async refreshServerName(): Promise<void> {
++        if (process.env.REACT_APP_GAME_MODULUS) return;
+         const { serverAddress: address, serverSecure: secure, serverTransport: transport,
+             serverSignalUrl: signalUrl, serverWorldId: worldId } = this;
+         try {
+@@ -386,7 +388,7 @@ export class LoginState {
          this.currentServerName = name;
          // Edit mode keeps its own title (OsrsClient sets it).
          if (typeof document === "undefined" || isMapEditorUrl()) return;
@@ -160,7 +185,7 @@ index 1e219c07..8b7c3e2e 100644
  
      /** Whether the current server uses secure WebSocket */
 diff --git a/client/game/login/renderer/render/loginScreensPrimary.ts b/client/game/login/renderer/render/loginScreensPrimary.ts
-index 6e174f98..ae903470 100644
+index 6e174f98a5..ae903470a0 100644
 --- a/client/game/login/renderer/render/loginScreensPrimary.ts
 +++ b/client/game/login/renderer/render/loginScreensPrimary.ts
 @@ -1,3 +1,4 @@
@@ -178,7 +203,7 @@ index 6e174f98..ae903470 100644
              ctx,
              host.fontBold12,
 diff --git a/client/game/login/renderer/render/loginScreensSecondary.ts b/client/game/login/renderer/render/loginScreensSecondary.ts
-index 8c04a027..fd3b02e8 100644
+index 8c04a0277e..fd3b02e813 100644
 --- a/client/game/login/renderer/render/loginScreensSecondary.ts
 +++ b/client/game/login/renderer/render/loginScreensSecondary.ts
 @@ -1,3 +1,4 @@
@@ -196,10 +221,10 @@ index 8c04a027..fd3b02e8 100644
              REMEMBERED_TITLE_Y,
              0xffff00,
 diff --git a/client/game/performance/PerformancePolicy.ts b/client/game/performance/PerformancePolicy.ts
-index d04738d4..7f1ad553 100644
+index 87ed8c5675..484b1ec499 100644
 --- a/client/game/performance/PerformancePolicy.ts
 +++ b/client/game/performance/PerformancePolicy.ts
-@@ -308,7 +308,7 @@ function presetValues(preset: PerformancePreset, facts: PerformanceFacts) {
+@@ -310,7 +310,7 @@ function presetValues(preset: PerformancePreset, facts: PerformanceFacts) {
          case "low":
              return {
                  sceneResolution: 0.5,
@@ -208,7 +233,7 @@ index d04738d4..7f1ad553 100644
                  lodThresholdCap: 6,
                  fpsLimit: 30,
                  sceneMsaaSamples: 0,
-@@ -332,7 +332,7 @@ function presetValues(preset: PerformancePreset, facts: PerformanceFacts) {
+@@ -334,7 +334,7 @@ function presetValues(preset: PerformancePreset, facts: PerformanceFacts) {
          case "medium":
              return {
                  sceneResolution: 1,
@@ -218,10 +243,10 @@ index d04738d4..7f1ad553 100644
                  fpsLimit: 60,
                  sceneMsaaSamples: 0,
 diff --git a/client/game/plugins/ClientPluginManager.ts b/client/game/plugins/ClientPluginManager.ts
-index ca373445..ac76174e 100644
+index f9014dfe66..04931f2afe 100644
 --- a/client/game/plugins/ClientPluginManager.ts
 +++ b/client/game/plugins/ClientPluginManager.ts
-@@ -379,6 +379,10 @@ export interface ClientPlugin {
+@@ -433,6 +433,10 @@ export interface ClientPlugin {
      tileMarkersConfig?(): TileMarkersPluginConfig | undefined;
      /** Hover and interaction outlines on world objects (first answer wins). */
      interactHighlightConfig?(): InteractHighlightPluginConfig | undefined;
@@ -232,7 +257,7 @@ index ca373445..ac76174e 100644
      /** NPC model outlines to draw every frame (RuneLite's ModelOutlineRenderer.drawOutline). */
      npcOutlines?(): NpcOutline[];
      /** Loc model outlines to draw every frame (RuneLite's ModelOutlineRenderer for objects). */
-@@ -761,6 +765,16 @@ export class ClientPluginManager {
+@@ -897,6 +901,16 @@ export class ClientPluginManager {
          return outlines;
      }
  
@@ -249,38 +274,37 @@ index ca373445..ac76174e 100644
      npcOutlines(): NpcOutline[] {
          const outlines: NpcOutline[] = [];
          for (const plugin of this.implementing("npcOutlines")) outlines.push(...plugin.npcOutlines!());
-diff --git a/client/game/plugins/gpu/GpuConfig.ts b/client/game/plugins/gpu/GpuConfig.ts
-index f8742d37..e2860e8e 100644
---- a/client/game/plugins/gpu/GpuConfig.ts
-+++ b/client/game/plugins/gpu/GpuConfig.ts
-@@ -46,7 +46,7 @@ export const GpuConfig = ConfigGroup("gpu", {
-         position: 2,
-         units: " tiles",
-         range: { min: MIN_DRAW_DISTANCE, max: MAX_DRAW_DISTANCE },
--        default: MIN_DRAW_DISTANCE,
-+        default: 160,
-     }),
-     fpsLimit: ConfigItem({
-         name: "FPS limit",
-diff --git a/client/game/plugins/groundmarkers/GroundMarkerPlugin.ts b/client/game/plugins/groundmarkers/GroundMarkerPlugin.ts
-index 417f026f..a893a0c3 100644
---- a/client/game/plugins/groundmarkers/GroundMarkerPlugin.ts
-+++ b/client/game/plugins/groundmarkers/GroundMarkerPlugin.ts
-@@ -235,7 +235,8 @@ export class GroundMarkerPlugin extends Plugin {
-             color.subEntries = submenu;
-             added.push(color);
-         }
--        return [...entries.slice(0, walkIndex), ...added, ...entries.slice(walkIndex)];
-+        // Below "Walk here", never the left-click: Shift + left-click must still walk (Menu Entry Swapper's forced walk).
-+        return [...entries.slice(0, walkIndex + 1), ...added, ...entries.slice(walkIndex + 1)];
-     }
- 
-     private entry(option: string, onClick: () => void): SimpleMenuEntry {
+diff --git a/client/game/sync/NpcFaceTile.ts b/client/game/sync/NpcFaceTile.ts
+index 9c28a528a1..234bf6f615 100644
+--- a/client/game/sync/NpcFaceTile.ts
++++ b/client/game/sync/NpcFaceTile.ts
+@@ -7,10 +7,17 @@ import { computeFacingRotation } from "../utils/rotation";
+  * path (the Doom of Mokhaiotl's capture). Only its target rotation is set: it turns at its own
+  * speed and keeps that facing until something else turns it.
+  */
+-export function applyNpcFaceTile(npcEcs: NpcEcs, ecsId: number, tile: { x: number; y: number }): void {
+-    const offset = Math.max(1, npcEcs.getSize(ecsId) | 0) << 6;
+-    const dx = (npcEcs.getWorldX(ecsId) | 0) - (((tile.x | 0) << 7) + offset);
+-    const dy = (npcEcs.getWorldY(ecsId) | 0) - (((tile.y | 0) << 7) + offset);
++export function applyNpcFaceTile(
++    npcEcs: NpcEcs,
++    ecsId: number,
++    tile: { x: number; y: number; sizeX?: number; sizeY?: number },
++): void {
++    // The 242 face square names the area's own size: the NPC faces that area's centre.
++    const size = Math.max(1, npcEcs.getSize(ecsId) | 0);
++    const offsetX = Math.max(1, (tile.sizeX ?? size) | 0) << 6;
++    const offsetY = Math.max(1, (tile.sizeY ?? size) | 0) << 6;
++    const dx = (npcEcs.getWorldX(ecsId) | 0) - (((tile.x | 0) << 7) + offsetX);
++    const dy = (npcEcs.getWorldY(ecsId) | 0) - (((tile.y | 0) << 7) + offsetY);
+     const rotation = computeFacingRotation(dx, dy);
+     if (rotation !== undefined) npcEcs.setTargetRot(ecsId, rotation);
+ }
 diff --git a/client/game/sync/NpcUpdateDecoder.ts b/client/game/sync/NpcUpdateDecoder.ts
-index 0a07382b..543b5e56 100644
+index b3b1e31cfc..6d0e72342a 100644
 --- a/client/game/sync/NpcUpdateDecoder.ts
 +++ b/client/game/sync/NpcUpdateDecoder.ts
-@@ -35,6 +35,8 @@ export type NpcMovement = {
+@@ -36,6 +36,8 @@ export type NpcMovement = {
  };
  
  export type NpcUpdateBlock = {
@@ -289,19 +313,57 @@ index 0a07382b..543b5e56 100644
      faceEntity?: number;
      hitsplats?: HitsplatUpdate[];
      healthBars?: HealthBarUpdate[];
+@@ -46,7 +48,7 @@ export type NpcUpdateBlock = {
+     /** A glide between two tiles relative to the NPC (OSRS npc exact_move), cycles absolute. */
+     exactMove?: ForcedMovementUpdate;
+     /** A world tile to turn to once (OSRS npc face coord). */
+-    faceTile?: { x: number; y: number };
++    faceTile?: { x: number; y: number; sizeX?: number; sizeY?: number };
+     /** A held facing (OSRS npc face angle); instant snaps to it, even an NPC that never turns. */
+     faceAngle?: { angle: number; instant: boolean };
+     /** Body-model slot overrides (OSRS npc model customisation); an empty list resets them. */
+diff --git a/client/game/widgets/input/widgetDragInput.ts b/client/game/widgets/input/widgetDragInput.ts
+index 94407db07a..152ac45955 100644
+--- a/client/game/widgets/input/widgetDragInput.ts
++++ b/client/game/widgets/input/widgetDragInput.ts
+@@ -102,6 +102,8 @@ export function processWidgetDragInput(
+                 // store must not keep the long wait: the toggle and the disable key apply at once.
+                 if (fromSetting > 0) threshold = Math.max(threshold, fromSetting, clientDisplayState.antiDrag | 0);
+             }
++            // Anti Drag (tobantidrag) can hold an item longer before it moves
++            threshold = Math.max(threshold, Number((globalThis as any).__tobAntiDrag?.(widgetInteraction.clickedWidget)) | 0);
+ 
+             if (widgetInteraction.widgetDragDuration > threshold && dist > zone) {
+                 if (!widgetInteraction.isDraggingWidget) haptic(HapticEvent.DRAG);
+diff --git a/client/game/widgets/widgetActionHandlers.ts b/client/game/widgets/widgetActionHandlers.ts
+index 54cd599015..879b2494a3 100644
+--- a/client/game/widgets/widgetActionHandlers.ts
++++ b/client/game/widgets/widgetActionHandlers.ts
+@@ -276,7 +276,10 @@ export function handleWidgetActionTargeting(
+     // bank op ("Empty" on a coal bag or fish barrel), which the server handles as a bank op.
+     // Sent as a plain inventory option it would empty into the inventory, or do nothing for
+     // items with no inventory "Empty".
+-    if (isInventoryItem && groupId !== BANK_SIDE_GROUP && inventoryItemActions.includes(optionLower)) {
++    // any of an inventory item's own ops goes to the server as that op, not just the common verbs (the rotten potato's
++    // Settings or Prepot, say); Use and Examine are handled elsewhere
++    const ownInventoryOp = groupId === 149 && optionLower !== "use" && optionLower !== "examine" && optionLower !== "cancel";
++    if (isInventoryItem && groupId !== BANK_SIDE_GROUP && (inventoryItemActions.includes(optionLower) || ownInventoryOp)) {
+         const targetSlot = event.slot ?? event.widget.childIndex ?? childId;
+         const quantity = event.widget.itemQuantity ?? 1;
+         console.log(
 diff --git a/client/network/serverConnection/connection/init.ts b/client/network/serverConnection/connection/init.ts
-index dc4f0e09..ef8519d7 100644
+index cb7f144770..0e7cab1baf 100644
 --- a/client/network/serverConnection/connection/init.ts
 +++ b/client/network/serverConnection/connection/init.ts
-@@ -20,6 +20,7 @@ import { initSocketCloseHandler } from "./closeHandler";
+@@ -21,6 +21,7 @@ import { initSocketCloseHandler } from "./closeHandler";
  import type { GameSocket } from "./GameSocket";
  import { send } from "./send";
  import { WebRtcGameSocket } from "./WebRtcGameSocket";
 +import { Osrs242Session } from "../../osrs242/Osrs242Session";
  import { CustomItemRegistry } from "../../../custom/items/CustomItemRegistry";
+ import { resetServerSprites } from "../../../custom/sprites/ServerSprites";
  import { CustomModelRegistry } from "../../../custom/items/CustomModelRegistry";
- import { replaceDefinitionArchives } from "../../../custom/archives/ArchivedDefinitionStore";
-@@ -71,7 +72,7 @@ export function initServerConnection(url: string = DEFAULT_URL): void {
+@@ -74,7 +75,7 @@ export function initServerConnection(url: string = DEFAULT_URL): void {
          state.playerUpdateDecoder = new PlayerUpdateDecoder();
          state.socket = state.webRtcConfig
              ? new WebRtcGameSocket(state.webRtcConfig)
@@ -311,7 +373,7 @@ index dc4f0e09..ef8519d7 100644
          state.lastWelcome = undefined;
          resetProtocolCompatibility();
 diff --git a/client/network/serverConnection/connection/send.ts b/client/network/serverConnection/connection/send.ts
-index 3083cf24..3db89fe7 100644
+index 358f90488f..6ffd87b1ac 100644
 --- a/client/network/serverConnection/connection/send.ts
 +++ b/client/network/serverConnection/connection/send.ts
 @@ -2,6 +2,7 @@ import { isProtocolRejected } from "../protocolCompatibility";
@@ -333,8 +395,70 @@ index 3083cf24..3db89fe7 100644
      const binary = encodeClientMessage(msg as { type: string; payload: any });
      state.socket.send(binary as Uint8Array<ArrayBuffer>);
  }
+diff --git a/client/network/serverConnection/contentApi.ts b/client/network/serverConnection/contentApi.ts
+index 93210e9fb6..cffec3d0ca 100644
+--- a/client/network/serverConnection/contentApi.ts
++++ b/client/network/serverConnection/contentApi.ts
+@@ -8,6 +8,8 @@ import { resolveServerTransport } from "./outgoing/connectionInfo";
+  * rather than configured separately.
+  */
+ export function getContentApiBase(): string | undefined {
++    // ToB Practice: the relay only carries the game; there is no such API to ask.
++    if (process.env.REACT_APP_GAME_MODULUS) return undefined;
+     if (state.webRtcConfig) {
+         return undefined;
+     }
+diff --git a/client/network/serverConnection/handlers/inboundWorld.ts b/client/network/serverConnection/handlers/inboundWorld.ts
+index 53cdbe054e..a883ce749a 100644
+--- a/client/network/serverConnection/handlers/inboundWorld.ts
++++ b/client/network/serverConnection/handlers/inboundWorld.ts
+@@ -2,6 +2,7 @@ import { ClientState } from "../../../game/ClientState";
+ import { sampleBridgeHeightForWorldTile, sampleCameraHeightForWorldTile } from "../../../game/scene/BridgeHeightSampler";
+ import { interactionModes } from "../../../game/InteractionModes";
+ import { npcOpsVisibility } from "../../../game/NpcOpsVisibility";
++import { locOpsVisibility } from "../../../game/LocOpsVisibility";
+ import { groundObjOpsVisibility } from "../../../game/GroundObjOpsVisibility";
+ import {
+     VARP_AREA_SOUNDS_VOLUME,
+@@ -71,6 +72,36 @@ export function handleInboundWorld(msg: any): boolean {
+         groundObjOpsVisibility.set(msg.payload.hidden === true);
+         return true;
+     }
++    if (msg.type === "hide_loc_ops") {
++        locOpsVisibility.set(msg.payload.hidden === true);
++        return true;
++    }
++    if (msg.type === "minimap_state" || msg.type === "reset_anims" || msg.type === "varp_reset") {
++        try {
++            const client: any = ((typeof window !== "undefined" ? window : globalThis) as any).__osrsClient;
++            if (!client) return true;
++            if (msg.type === "minimap_state") {
++                client.widgetManager?.setMinimapState?.(Number(msg.payload?.state) | 0);
++            } else if (msg.type === "reset_anims") {
++                // every actor's own sequence stops, as the native client's reset_anims does
++                for (const id of client.npcEcs?.getAllActiveIds?.() ?? []) client.npcEcs.clearSeq(id);
++                for (const i of client.playerEcs?.getAllActiveIndices?.() ?? []) {
++                    client.playerEcs.setAnimSeqId(i, -1);
++                    client.playerEcs.setAnimSeqDelay(i, 0);
++                    client.playerEcs.setAnimSeqFrame(i, 0);
++                }
++            } else {
++                // varp_reset: every varp back to 0 (varcs and client preferences stay)
++                const vars = client.varManager;
++                vars?.values?.fill?.(0);
++                vars?.serverValues?.fill?.(0);
++                client.updateVars?.();
++            }
++        } catch (err) {
++            console.warn(`${msg.type} handler error`, err);
++        }
++        return true;
++    }
+     if (msg.type === "region_replacement") {
+         try {
+             const client = ((typeof window !== "undefined" ? window : globalThis) as any)
 diff --git a/client/public/index.html b/client/public/index.html
-index cd395bbd..60f50a10 100644
+index cd395bbd9c..60f50a10b7 100644
 --- a/client/public/index.html
 +++ b/client/public/index.html
 @@ -6,7 +6,7 @@
@@ -364,41 +488,100 @@ index cd395bbd..60f50a10 100644
    </head>
    <body>
      <noscript>You need to enable JavaScript to run this app.</noscript>
+diff --git a/client/render/RenderDistancePolicy.ts b/client/render/RenderDistancePolicy.ts
+index 0c30ee4d01..ee28060847 100644
+--- a/client/render/RenderDistancePolicy.ts
++++ b/client/render/RenderDistancePolicy.ts
+@@ -5,6 +5,8 @@ import type { HdOptions } from "../game/plugins/hd/HdConfig";
+ export const MOBILE_ADAPTIVE_RENDER_DISTANCE_BUSY = 10;
+ export const MOBILE_ADAPTIVE_RENDER_DISTANCE_HEAVY = 8;
+ export const MAX_HD_DRAW_DISTANCE = 184;
++/** The furthest the view distance goes in either renderer (ToB Practice; TSPS stops its plain renderer at 90). */
++export const MAX_VIEW_TILES = 160;
+ 
+ /** Distant scenery and the editor stream to the horizon. HD's own setting is in 8-tile chunks. */
+ export function resolveMapLoadingPadding(client: {
 diff --git a/client/render/render/draw2.ts b/client/render/render/draw2.ts
-index c3e27879..9eaf35b9 100644
+index d9f36f9a8a..f8cad33bdb 100644
 --- a/client/render/render/draw2.ts
 +++ b/client/render/render/draw2.ts
-@@ -451,14 +451,14 @@ export function resolveEffectiveRenderDistanceTiles(host: WebGLOsrsRendererHost,
-         }
- 
+@@ -158,7 +158,7 @@ import { DrawRange, NULL_DRAW_RANGE, hdSceneryPassMatches, newDrawRange } from "
+ import { InteractType } from "../InteractType";
+ import { profiler } from "../PerformanceProfiler";
+ import { PlayerChatheadFactory } from "../PlayerChatheadFactory";
+-import { MAX_HD_DRAW_DISTANCE, resolveTerrainCutoff } from "../RenderDistancePolicy";
++import { MAX_HD_DRAW_DISTANCE, MAX_VIEW_TILES, resolveTerrainCutoff } from "../RenderDistancePolicy";
+ import { WebGLMapSquare } from "../WebGLMapSquare";
+ import { sceneryBatchVisibility, sceneryRangeVisible } from "../SceneryVisibility";
+ import { hdTerrainGapsActive } from "../../game/plugins/hd/HdSceneArea";
+@@ -473,14 +473,14 @@ export function resolveEffectiveRenderDistanceTiles(host: WebGLOsrsRendererHost,
          const gpu = host.osrsClient.clientPlugins.gpuSettings();
--        const base = clamp((gpu?.drawDistance ?? host.osrsClient.renderDistance) | 0, 25, host.osrsClient.clientPlugins.hdEnabled() ? 160 : 90);
-+        const base = clamp((gpu?.drawDistance ?? host.osrsClient.renderDistance) | 0, 25, 160);
+         const hd = host.osrsClient.clientPlugins.hdSettings?.();
+         const base = clamp((hd?.drawDistance ?? gpu?.drawDistance ?? host.osrsClient.renderDistance) | 0,
+-            25, host.osrsClient.clientPlugins.hdEnabled() ? MAX_HD_DRAW_DISTANCE : 90);
++            25, MAX_VIEW_TILES);
          if ((host.effectiveRenderDistanceFrame | 0) === (frameId | 0)) {
              return host.effectiveRenderDistanceTiles | 0;
          }
          const profile = host.syncBrowserQualityProfile();
          const policy = getPerformancePolicy();
          if (policy.explicitDrawDistance !== null) {
--            const target = clamp(policy.explicitDrawDistance, 25, host.osrsClient.clientPlugins.hdEnabled() ? 160 : 90);
-+            const target = clamp(policy.explicitDrawDistance, 25, 160);
+-            const target = clamp(policy.explicitDrawDistance, 25, host.osrsClient.clientPlugins.hdEnabled() ? MAX_HD_DRAW_DISTANCE : 90);
++            const target = clamp(policy.explicitDrawDistance, 25, MAX_VIEW_TILES);
              host.effectiveRenderDistanceTiles = Math.max(0, target | 0);
              host.effectiveRenderDistanceFrame = frameId | 0;
              return host.effectiveRenderDistanceTiles | 0;
 diff --git a/client/render/render/frame/render.ts b/client/render/render/frame/render.ts
-index a8e2c9ad..7731c681 100644
+index 1aaab94ed8..d4cc2250cc 100644
 --- a/client/render/render/frame/render.ts
 +++ b/client/render/render/frame/render.ts
-@@ -1228,6 +1228,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
-                 try {
+@@ -1252,6 +1252,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
                      const npcEcs = host.osrsClient.npcEcs;
                      const emitNpcOverlays = (ecsId: number, worldViewId: number): void => {
+                         if (host.osrsClient.clientPlugins?.hideActor?.("npc", ecsId)) return;
 +                        if (!host.osrsClient.clientPlugins.shouldDrawNpc(ecsId)) return;
                          const localX = npcEcs.getX(ecsId) | 0;
                          const localY = npcEcs.getY(ecsId) | 0;
                          const serverId = npcEcs.getServerId(ecsId) | 0;
+diff --git a/client/render/render/interact/check.ts b/client/render/render/interact/check.ts
+index 4fa9ec029c..26e5b667f9 100644
+--- a/client/render/render/interact/check.ts
++++ b/client/render/render/interact/check.ts
+@@ -54,6 +54,7 @@ import { NpcDrawPriority, NpcType } from "../../../rs/config/npctype/NpcType";
+ import { PlayerAppearance } from "../../../rs/config/player/PlayerAppearance";
+ import { PlayerModelLoader } from "../../../rs/config/player/PlayerModelLoader";
+ import { decodeInteractionIndex } from "../../../rs/interaction/InteractionIndex";
++import { npcOpVisible } from "../../../game/NpcOpMasks";
+ import { npcExamineVisibleWhileHidden, npcOpsVisibility } from "../../../game/NpcOpsVisibility";
+ import { groundObjExamineVisibleWhileHidden, groundObjOpsVisibility } from "../../../game/GroundObjOpsVisibility";
+ import { getMapIndexFromTile, getMapPlaneId, getMapSquareId } from "../../../rs/map/MapFileIndex";
+@@ -182,6 +183,7 @@ import { type MinimapIcon, SdMapData } from "../../loader/SdMapData";
+ import { SdMapDataLoader } from "../../loader/SdMapDataLoader";
+ import { SdMapLoaderInput } from "../../loader/SdMapLoaderInput";
+ import { isDoorLocType } from "../../loc/SceneLocs";
++import { locOpsVisibility } from "../../../game/LocOpsVisibility";
+ import {
+     DynamicNpcAnimLoader,
+     DynamicNpcFrameGeometry,
+@@ -820,6 +822,8 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
+                 }
+ 
+                 const actions = getNpcMenuActions(npcType, host.osrsClient.varManager);
++                // The server can hide this npc's options one by one (npc info's ops block).
++                for (let i = 0; i < actions.length; i++) if (!npcOpVisible(sid, i)) actions[i] = "";
+                 // The NPC 'Attack' options setting moves only Attack: a higher-level NPC's other
+                 // options (Pickpocket, Talk-to) stay the left click.
+                 const followerDeprioritized = isFollowerLowPriority;
+@@ -1056,6 +1060,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
+                     const opFlags = host.osrsClient.locOpFlagsAt?.(worldTileX, worldTileY, interactId);
+                     const locLevel = hit.locLevel ?? interactionPlane;
+                     for (let actionIdx = 4; actionIdx >= 0; actionIdx--) {
++                        if (locOpsVisibility.hidden) break;
+                         const customAction = warpActions?.get(actionIdx)
+                             ?? host.osrsClient.locOpOverrideAt?.(worldTileX, worldTileY, interactId, actionIdx);
+                         const option = customAction ?? (resolvedLocType.entityOps
 diff --git a/client/render/render/tick2.ts b/client/render/render/tick2.ts
-index 4aab1225..cf508d29 100644
+index adcdfb45b6..1ce70e5de2 100644
 --- a/client/render/render/tick2.ts
 +++ b/client/render/render/tick2.ts
 @@ -362,6 +362,9 @@ export function shouldRenderNpcFromMap(host: WebGLOsrsRendererHost, map: WebGLMa
@@ -412,28 +595,37 @@ index 4aab1225..cf508d29 100644
              return false;
          }
 diff --git a/client/render/webgpu/frameConfig.ts b/client/render/webgpu/frameConfig.ts
-index bdc8a518..a19aca00 100644
+index 2088baf093..392cc915d6 100644
 --- a/client/render/webgpu/frameConfig.ts
 +++ b/client/render/webgpu/frameConfig.ts
-@@ -58,11 +58,11 @@ export function resolveWebGPURenderDistance(renderer: WebGPURenderer): number {
-     if (scenery) return clamp(scenery.drawDistance | 0, 25, 1024);
+@@ -5,7 +5,7 @@
+  */
+ import { syncSceneryDetail } from "../SceneryPolicy";
+ import { getPerformancePolicy } from "../../game/performance/PerformancePolicy";
+-import { MAX_HD_DRAW_DISTANCE, resolveMapLoadingPadding } from "../RenderDistancePolicy";
++import { MAX_HD_DRAW_DISTANCE, MAX_VIEW_TILES, resolveMapLoadingPadding } from "../RenderDistancePolicy";
+ import { clamp } from "../../common/utils/MathUtil";
+ import { ClientState } from "../../game/ClientState";
+ import { MapManager } from "../../game/MapManager";
+@@ -62,11 +62,11 @@ export function resolveWebGPURenderDistance(renderer: WebGPURenderer): number {
      const gpu = renderer.osrsClient.clientPlugins.gpuSettings();
-     const base = clamp((gpu?.drawDistance ?? renderer.osrsClient.renderDistance) | 0, 25,
--        renderer.osrsClient.clientPlugins.hdEnabled() ? 160 : 90);
-+        160);
+     const hd = renderer.osrsClient.clientPlugins.hdSettings?.();
+     const base = clamp((hd?.drawDistance ?? gpu?.drawDistance ?? renderer.osrsClient.renderDistance) | 0, 25,
+-        renderer.osrsClient.clientPlugins.hdEnabled() ? MAX_HD_DRAW_DISTANCE : 90);
++        MAX_VIEW_TILES);
      const policy = getPerformancePolicy();
      if (policy.explicitDrawDistance !== null) {
          return clamp(policy.explicitDrawDistance, 25,
--            renderer.osrsClient.clientPlugins.hdEnabled() ? 160 : 90);
-+            160);
+-            renderer.osrsClient.clientPlugins.hdEnabled() ? MAX_HD_DRAW_DISTANCE : 90);
++            MAX_VIEW_TILES);
      }
      const capToProfile = gpu ? gpu.overrideDeviceCaps === false : true;
-     const target = capToProfile ? Math.min(base, policy.drawDistanceCap) : base;
+     const target = capToProfile ? Math.min(base, hd && policy.preset === "high" ? MAX_HD_DRAW_DISTANCE : policy.drawDistanceCap) : base;
 diff --git a/client/render/webgpu/overlays/OverlayHost.ts b/client/render/webgpu/overlays/OverlayHost.ts
-index 18637e04..0811ecf9 100644
+index 17c0abdfd0..5fec246afa 100644
 --- a/client/render/webgpu/overlays/OverlayHost.ts
 +++ b/client/render/webgpu/overlays/OverlayHost.ts
-@@ -1535,6 +1535,7 @@ export class OverlayHost {
+@@ -1541,6 +1541,7 @@ export class OverlayHost {
                      // with its deck, its bars and hitsplats where the deck is drawn.
                      const deckView = npcEcs.getWorldViewId(ecsId) | 0;
                      if (deckView < 0 && !this.isNpcMapVisible(ecsId)) return;
@@ -442,10 +634,10 @@ index 18637e04..0811ecf9 100644
                      const localY = npcEcs.getY(ecsId) | 0;
                      const serverId = npcEcs.getServerId(ecsId) | 0;
 diff --git a/client/runelite/client/config/ConfigItem.ts b/client/runelite/client/config/ConfigItem.ts
-index c2de513b..9af8b8b2 100644
+index f8ba91be00..86a7617cac 100644
 --- a/client/runelite/client/config/ConfigItem.ts
 +++ b/client/runelite/client/config/ConfigItem.ts
-@@ -40,6 +40,8 @@ export interface ConfigItemDef<T = unknown> {
+@@ -42,6 +42,8 @@ export interface ConfigItemDef<T = unknown> {
      keybind?: boolean;
      /** A FontType (RuneLite's FontType items), edited in its own Font panel. */
      fontType?: boolean;
@@ -455,7 +647,7 @@ index c2de513b..9af8b8b2 100644
  }
  
 diff --git a/client/runelite/client/config/ConfigManager.ts b/client/runelite/client/config/ConfigManager.ts
-index 02a73dde..30321850 100644
+index 19177f1370..c744c49304 100644
 --- a/client/runelite/client/config/ConfigManager.ts
 +++ b/client/runelite/client/config/ConfigManager.ts
 @@ -1,4 +1,5 @@
@@ -464,7 +656,7 @@ index 02a73dde..30321850 100644
  import type { EventBus } from "../eventbus/EventBus";
  import {
      type ConfigGroupDescriptor,
-@@ -27,6 +28,7 @@ export function serializeConfigValue(item: ConfigItemDef, value: unknown): strin
+@@ -31,6 +32,7 @@ export function serializeConfigValue(item: ConfigItemDef, value: unknown): strin
          const fallback = item.default instanceof FontType ? item.default : FontType.REGULAR;
          return String(value instanceof FontType ? value : FontType.parse(String(value), fallback));
      }
@@ -472,26 +664,27 @@ index 02a73dde..30321850 100644
      if (item.color) {
          // Unsigned: an alpha of 0x80 or more would turn negative with "| 0".
          const color = Math.max(0, Math.floor(Number(value))) >>> 0;
-@@ -49,6 +51,7 @@ export function parseConfigValue(item: ConfigItemDef, raw: string | null | undef
-     if (raw === "") return typeof item.default === "string" && !item.enum && !item.keybind ? "" : item.default;
-     if (item.keybind) return Keybind.parse(raw, item.default instanceof Keybind ? item.default : Keybind.NOT_SET);
+@@ -55,6 +57,7 @@ export function parseConfigValue(item: ConfigItemDef, raw: string | null | undef
+         return keybindLike(item.default, Keybind.parse(raw, item.default instanceof Keybind ? item.default : Keybind.NOT_SET));
+     }
      if (item.fontType) return FontType.parse(raw, item.default instanceof FontType ? item.default : FontType.REGULAR);
 +    if (item.dimension) return parseDimension(raw) ?? item.default;
      if (item.color) {
          if (raw.startsWith("#")) {
              const hex = raw.slice(1);
 diff --git a/client/runelite/client/config/RuneLiteConfig.ts b/client/runelite/client/config/RuneLiteConfig.ts
-index 0c0d3a81..7bd4d8ae 100644
+index 5c018d72a8..4eded72567 100644
 --- a/client/runelite/client/config/RuneLiteConfig.ts
 +++ b/client/runelite/client/config/RuneLiteConfig.ts
-@@ -1,5 +1,6 @@
+@@ -1,6 +1,7 @@
  import { ConfigGroup, ConfigItem, ConfigSection } from "./ConfigItem";
  import { FontType } from "./FontType";
+ import { dockedMinWidth, dockedPanelFits } from "../ui/SidebarLayout";
 +import { EXPAND_RESIZE_LABELS, ExpandResizeType, GAME_FIXED_SIZE, type Dimension, type ExpandResizeTypeValue } from "../../../game/gamesize/gameSizeTypes";
  
  export const SidebarMode = { Docked: "docked", Overlay: "overlay" } as const;
  export type SidebarModeValue = (typeof SidebarMode)[keyof typeof SidebarMode];
-@@ -32,6 +33,25 @@ export const RuneLiteConfig = ConfigGroup("runelite", {
+@@ -56,6 +57,25 @@ export const RuneLiteConfig = ConfigGroup("runelite", {
          hidden: true,
          default: "",
      }),
@@ -517,7 +710,7 @@ index 0c0d3a81..7bd4d8ae 100644
      dynamicOverlayFont: ConfigItem<FontType>({
          keyName: "fontType",
          name: "Dynamic overlay font",
-@@ -71,6 +91,7 @@ export const RuneLiteConfig = ConfigGroup("runelite", {
+@@ -95,6 +115,7 @@ export const RuneLiteConfig = ConfigGroup("runelite", {
      }),
  }, {
      sections: {
@@ -525,37 +718,91 @@ index 0c0d3a81..7bd4d8ae 100644
          overlaySettings: ConfigSection({ name: "Overlay settings", position: 2 }),
      },
  });
+diff --git a/client/runelite/client/plugins/hub.ts b/client/runelite/client/plugins/hub.ts
+index db2d8e6a78..a3b214527b 100644
+--- a/client/runelite/client/plugins/hub.ts
++++ b/client/runelite/client/plugins/hub.ts
+@@ -6,10 +6,8 @@ import { Plugin, type PluginClass } from "./Plugin";
+ 
+ // Presence means installed. The value is the initial switch.
+ const starterPlugins = new Map([
+-    ["game-frame317", true], ["ground-marker", true], ["npc-indicators", true], ["clue-scroll", true],
+-    ["menu-swapper", false], ["gpu", false], ["hd", false], ["tile-markers", false],
+-    ["ground-items", false], ["idle-notifier", false],
+-    ["anti-drag", false], ["entity-hider", false],
++    ...["ground-marker", "menu-swapper", "mouse-highlight", "interact-highlight", "prayer", "spellbook", "timers", "camera", "run-energy", "regen-meter", "rune-pouch", "status-bars", "touch-controls", "wasd-camera"].map((id) => [id, true] as [string, boolean]),
++    ...["npc-indicators", "object-indicators", "tile-markers", "tick-counter", "inventory-tags", "inventory-setups", "stretched-mode", "anti-drag", "entity-hider", "player-indicators", "key-remapping", "item-stats", "custom-xp-drops", "gpu", "hd", "game-frame317", "idle-notifier", "animation-smoothing", "ping-grapher"].map((id) => [id, false] as [string, boolean]),
+ ]);
+ 
+ export const hubDetails = new Map<string, ListingDetails>();
+diff --git a/client/runelite/client/plugins/hubRelease.ts b/client/runelite/client/plugins/hubRelease.ts
+index cbabfca038..2759dabd51 100644
+--- a/client/runelite/client/plugins/hubRelease.ts
++++ b/client/runelite/client/plugins/hubRelease.ts
+@@ -2,7 +2,8 @@ import { Plugin, type PluginClass } from "./Plugin";
+ import { releaseApi } from "./releaseApi";
+ import publicKey from "./releaseKey.json";
+ 
+-export const RAW_HUB = "https://raw.githubusercontent.com/RSPSApp/tsps-client-plugins";
++/** Our own copy of one signed release (upstream.json's "plugins"): nothing on the page updates without a deploy. */
++export const RAW_HUB = (process.env.PUBLIC_URL ?? "") + "/hub";
+ export interface ListingDetails {
+     id: string;
+     name: string;
+@@ -46,7 +47,7 @@ export async function verifyPackage(bytes: ArrayBuffer, expected: string): Promi
+ }
+ 
+ // Cache keys are independent of GitHub's per-release download URLs.
+-const packageKey = (hash: string) => RAW_HUB + "/sha256/" + hash + ".mjs";
++const packageKey = (hash: string) => new URL(RAW_HUB, window.location.href).href + "/sha256/" + hash + ".mjs";
+ 
+ async function openPackageCache(packages: Package[]): Promise<Cache | undefined> {
+     try {
+@@ -144,11 +145,11 @@ export async function fetchHubRelease() {
+     if (preview) {
+         data = await (await download(local + "/catalogue.json", 3000)).json();
+     } else {
+-        const signed = await (await download(RAW_HUB + "/packages-v1/release.json", 3000)).json();
++        const signed = await (await download(RAW_HUB + "/release.json", 3000)).json();
+         await verifyRelease(signed.data, signed.signature, publicKey);
+         data = signed.data;
+     }
+     if (data.api !== 1 || !data.plugins?.length) throw new Error("Unsupported plugin release");
+-    const base = preview ? local : RAW_HUB + "/" + data.build;
++    const base = preview ? local : new URL(RAW_HUB, window.location.href).href;
+     return { ...data, base, preview, load: packageLoader(data.plugins, base, preview) };
+ }
 diff --git a/client/runelite/client/plugins/index.ts b/client/runelite/client/plugins/index.ts
-index 601e02ba..efa0fe32 100644
+index dfba018823..d807ec05a7 100644
 --- a/client/runelite/client/plugins/index.ts
 +++ b/client/runelite/client/plugins/index.ts
-@@ -80,6 +80,7 @@ import { migrateGroundItemsConfig } from "../../../game/plugins/grounditems/migr
+@@ -10,6 +10,7 @@ import type { LegacyConfigMigration } from "../../impl/LegacyConfigMigration";
+ import { migrateGroundItemsConfig } from "../../../game/plugins/grounditems/migrateGroundItems";
  import { TooltipPlugin } from "../ui/overlay/tooltip/TooltipOverlay";
- import { OsrsTranslatePlugin } from "../../../game/plugins/osrstranslate/OsrsTranslatePlugin";
  import { ConfigPlugin } from "./config/ConfigPlugin";
 +import { TOB_PLUGINS } from "../../../game/plugins/tobplugins/TobPlugins";
  import type { PluginClass } from "./Plugin";
  
  /** Static core plugin list (RuneLite's `PluginManager.loadCorePlugins`). */
-@@ -164,6 +165,7 @@ export const CORE_PLUGINS: ReadonlyArray<PluginClass> = [
-     BugReportPlugin,
-     MouseHighlightPlugin,
-     WikiPlugin,
+@@ -17,6 +18,7 @@ export const CORE_PLUGINS: ReadonlyArray<PluginClass> = [
+     ConfigPlugin,
+     CharactersPlugin,
+     PerformancePlugin,
 +    ...TOB_PLUGINS,
-     // Last: draws the tooltips the plugins above add (RuneLite's TooltipOverlay).
-     TooltipPlugin,
  ];
+ 
+ export { TooltipPlugin };
 diff --git a/client/runelite/client/ui/config/ConfigPanel.tsx b/client/runelite/client/ui/config/ConfigPanel.tsx
-index c42930f5..f390419e 100644
+index d99db82757..62ecaa7227 100644
 --- a/client/runelite/client/ui/config/ConfigPanel.tsx
 +++ b/client/runelite/client/ui/config/ConfigPanel.tsx
 @@ -1,4 +1,5 @@
- import { useEffect, useMemo, useState } from "react";
+ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 +import type { Dimension } from "../../../../game/gamesize/gameSizeTypes";
  
  import {
      type ConfigGroupDescriptor,
-@@ -151,6 +152,26 @@ function ConfigField({
+@@ -165,6 +166,23 @@ function ConfigField({
          );
      }
  
@@ -566,24 +813,21 @@ index c42930f5..f390419e 100644
 +            if (Number.isFinite(n) && n > 0) update({ ...size, [key]: n });
 +        };
 +        return (
-+            <label className="rl-sidebar-field">
-+                {label}
-+                <span className="rl-config-dimension">
++            row(<span className="rl-config-dimension">
 +                    <input type="number" min={1} style={{ width: "5em" }} aria-label={`${item.name} width`} value={size.width}
 +                        onChange={(event) => side("width", event.target.value)} />
 +                    <span className="rl-config-units">x</span>
 +                    <input type="number" min={1} style={{ width: "5em" }} aria-label={`${item.name} height`} value={size.height}
 +                        onChange={(event) => side("height", event.target.value)} />
-+                </span>
-+            </label>
++                </span>, { label: false })
 +        );
 +    }
 +
      if (typeof item.default === "boolean") {
-         return (
-             <label className="rl-sidebar-check">
+         return row(
+             <input
 diff --git a/client/runelite/client/ui/plugin/PluginListPanel.tsx b/client/runelite/client/ui/plugin/PluginListPanel.tsx
-index 64f3932f..537cc668 100644
+index 913d9132a6..e80c9db8de 100644
 --- a/client/runelite/client/ui/plugin/PluginListPanel.tsx
 +++ b/client/runelite/client/ui/plugin/PluginListPanel.tsx
 @@ -1,3 +1,4 @@
@@ -591,100 +835,17 @@ index 64f3932f..537cc668 100644
  import { useEffect, useReducer, useState } from "react";
  
  import type { PluginClass } from "@runelite/client/plugins/Plugin";
-@@ -11,7 +12,7 @@ import { runeliteImage } from "@runelite/client/ui/runeliteImages";
+@@ -14,7 +15,7 @@ import { runeliteImage } from "@runelite/client/ui/runeliteImages";
  import { onConfigurationRequest, takePendingConfiguration } from "@runelite/client/plugins/config/configurationRequests";
  
  /** The client's own settings row, pinned above the plugins (RuneLite's "RuneLite" entry). */
 -const CLIENT_NAME = "RSPS.app";
 +const CLIENT_NAME = BRAND_NAME;
- 
- type View = { kind: "list" } | { kind: "client" } | { kind: "plugin"; pluginClass: PluginClass };
- 
-diff --git a/client/tests/ground-markers.test.ts b/client/tests/ground-markers.test.ts
-index 9611711c..1478c798 100644
---- a/client/tests/ground-markers.test.ts
-+++ b/client/tests/ground-markers.test.ts
-@@ -92,48 +92,48 @@ async function main(): Promise<void> {
-     assert.equal(world(54, 50).length, 2, "nothing without Shift");
-     ClientState.setKeybindState(81, true);
-     let menu = world(54, 50);
--    assert.deepEqual(menu.map((e) => `${e.option} ${e.target}`), ["Mark Tile", "Walk here ", "Cancel "], "just above Walk here");
-+    assert.deepEqual(menu.map((e) => `${e.option} ${e.target}`), ["Walk here ", "Mark Tile", "Cancel "], "below Walk here: Shift + left-click still walks");
-     ClientState.setKeybindState(82, true);
-     assert.deepEqual(world(54, 50).map((e) => e.option), ["Walk here", "Cancel"], "Ctrl+Shift keeps Walk here on top, for the staff teleport");
-     ClientState.setKeybindState(82, false);
--    menu[0].onClick!();
-+    menu[1].onClick!();
-     assert.equal(config.getConfiguration(GROUP, "region_12850"), '[{"regionId":12850,"regionX":22,"regionY":18,"z":0,"color":"#FFFFFF00"}]',
-         "saved as RuneLite saves it, in the marker colour");
-     assert.equal(plugin.points.length, 1);
- 
-     menu = world(54, 50);
--    assert.deepEqual(menu.map((e) => e.option), ["Unmark", "Label", "Color", "Walk here", "Cancel"]);
--    assert.deepEqual(menu[2].subEntries!.map((e) => e.option), ["Pick"], "one tile: no Reset all, no other colours");
-+    assert.deepEqual(menu.map((e) => e.option), ["Walk here", "Unmark", "Label", "Color", "Cancel"]);
-+    assert.deepEqual(menu[3].subEntries!.map((e) => e.option), ["Pick"], "one tile: no Reset all, no other colours");
- 
-     // Label: a chatbox text input, prefilled; empty clears it.
--    menu[1].onClick!();
-+    menu[2].onClick!();
-     let prompt = prompts.pop()!;
-     assert.deepEqual([prompt.kind, prompt.title, prompt.value], ["text", "Tile label", ""]);
-     prompt.onDone!("Safe spot");
-     assert.equal(plugin.getPoints(LUMBRIDGE)[0].label, "Safe spot");
--    world(54, 50)[1].onClick!();
-+    world(54, 50)[2].onClick!();
-     prompt = prompts.pop()!;
-     assert.equal(prompt.value, "Safe spot");
-     prompt.onDone!("");
-     assert.equal(plugin.getPoints(LUMBRIDGE)[0].label, undefined);
- 
-     // A second tile, recoloured: colours in use, Pick, then Reset all (shown in that order).
--    world(55, 50)[0].onClick!();
-+    world(55, 50)[1].onClick!();
-     plugin.colorTile(plugin.getPoints(LUMBRIDGE)[1], 0xffff0000);
-     menu = world(54, 50);
--    assert.deepEqual(menu[2].subEntries!.map((e) => e.option), ["<col=ff0000>Color", "Pick", "Reset all"]);
--    menu[2].subEntries![0].onClick!();
-+    assert.deepEqual(menu[3].subEntries!.map((e) => e.option), ["<col=ff0000>Color", "Pick", "Reset all"]);
-+    menu[3].subEntries![0].onClick!();
-     assert.equal(plugin.getPoints(LUMBRIDGE).find((p) => p.regionX === 22)!.color, 0xffff0000, "a colour in use");
--    world(54, 50)[2].subEntries!.find((e) => e.option === "Reset all")!.onClick!();
-+    world(54, 50)[3].subEntries!.find((e) => e.option === "Reset all")!.onClick!();
-     assert.equal(prompts.at(-1)!.title, "Are you sure you want to reset the color of 2 tiles?");
-     answer("No");
-     assert.equal(plugin.getPoints(LUMBRIDGE)[1].color, 0xffff0000, "No leaves them");
--    world(54, 50)[2].subEntries!.find((e) => e.option === "Reset all")!.onClick!();
-+    world(54, 50)[3].subEntries!.find((e) => e.option === "Reset all")!.onClick!();
-     answer("Yes");
-     assert.ok(plugin.getPoints(LUMBRIDGE).every((p) => p.color === 0xffffff00), "Yes resets them to the marker colour");
- 
-     // Drawing: the tile, fill and label, on the plane, within 32 tiles; the minimap when on.
--    world(54, 50)[1].onClick!();
-+    world(54, 50)[2].onClick!();
-     prompts.pop()!.onDone!("Here");
-     const [scene, minimap] = plugin.widgetOverlays() as any[];
-     let [shapes, texts] = JSON.parse(scene.signature());
-@@ -190,7 +190,7 @@ async function main(): Promise<void> {
-     assert.equal(messages.at(-1), "You have no ground markers to clear.");
-     await plugin.sharingManager.exportGroundMarkers();
-     assert.equal(messages.at(-1), "You have no ground markers to export.");
--    world(54, 50)[0].onClick!();
-+    world(54, 50)[1].onClick!();
-     plugin.sharingManager.promptForClear();
-     answer("Yes");
-     assert.equal(messages.at(-1), "1 ground marker was cleared.");
-@@ -211,7 +211,7 @@ async function main(): Promise<void> {
-     player.x = 6400 + 20;
-     player.y = 6400 + 26;
-     plugin.onGameTick();
--    plugin.transformMenuEntries([{ option: "Walk here", target: "", mapX: 16 + 6, mapY: 24 + 2 }], { surface: "world", menu: true })[0].onClick!();
-+    plugin.transformMenuEntries([{ option: "Walk here", target: "", mapX: 16 + 6, mapY: 24 + 2 }], { surface: "world", menu: true })[1].onClick!();
-     assert.deepEqual(plugin.getPoints(LUMBRIDGE).map((p) => [p.regionX, p.regionY]), [[22, 18]], "the template tile");
-     assert.deepEqual(plugin.points.map((p) => p.worldPoint), [{ x: 6422, y: 6426, plane: 0 }], "drawn at the copy");
-     const rotated = templates.map((plane) => plane.map((column) => column.slice()));
+ const tabs = [
+     { name: "All plugins", icon: "config_icon_lg.png" },
+     { name: "Profiles", icon: "profile_icon.png" },
 diff --git a/client/tests/low-end-device.test.ts b/client/tests/low-end-device.test.ts
-index d8c28ee6..fbe96db7 100644
+index d8c28ee6f1..fbe96db724 100644
 --- a/client/tests/low-end-device.test.ts
 +++ b/client/tests/low-end-device.test.ts
 @@ -40,7 +40,7 @@ const low = getPerformancePolicy();
@@ -697,7 +858,7 @@ index d8c28ee6..fbe96db7 100644
  assert.equal(low.fpsLimit, 30);
  assert.equal(low.sceneMsaaSamples, 0);
 diff --git a/client/tests/performance-policy.test.ts b/client/tests/performance-policy.test.ts
-index 0b27a462..ccf16b36 100644
+index 4ea1e01e23..164f112a82 100644
 --- a/client/tests/performance-policy.test.ts
 +++ b/client/tests/performance-policy.test.ts
 @@ -35,7 +35,7 @@ assert.deepEqual({
@@ -718,3 +879,25 @@ index 0b27a462..ccf16b36 100644
  assert.equal(medium.lodThresholdCap, 20);
  assert.equal(medium.fpsLimit, 60);
  assert.equal(medium.sceneMsaaSamples, 0);
+diff --git a/client/ui/menu/MenuEngine.ts b/client/ui/menu/MenuEngine.ts
+index 54520132d7..6a807545f1 100644
+--- a/client/ui/menu/MenuEngine.ts
++++ b/client/ui/menu/MenuEngine.ts
+@@ -296,7 +296,16 @@ export function normalizeMenuEntries(entries: SimpleMenuEntry[]): SimpleMenuEntr
+  * "Walk here", so that option is in the menu but a left click walks.
+  */
+ function sortsBelowWalkHere(e: SimpleMenuEntry): boolean {
+-    return e.targetType === MenuTargetType.LOC && e.actionIndex === 4;
++    return (e.targetType === MenuTargetType.LOC && e.actionIndex === 4) || isPluginEntry(e);
++}
++
++/**
++ * A client plugin's own entry (Mark Tile, Tag, Mark object): RuneLite's MenuAction.RUNELITE (1500), which sorts
++ * under Walk here and is never the left click.
++ */
++function isPluginEntry(e: SimpleMenuEntry): boolean {
++    return e.targetType === MenuTargetType.NONE && e.actionIndex === undefined && e.opcode === undefined &&
++        !e.swapPinned && String(e.option || "").toLowerCase() !== "walk here";
+ }
+ 
+ export type DefaultChoiceState = {

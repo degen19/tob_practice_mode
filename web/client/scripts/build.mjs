@@ -51,6 +51,15 @@ run(process.execPath, ["../scripts/run-with-env.mjs", "production", "./node_modu
     REACT_APP_GAME_MODULUS: modulus,
     REACT_APP_CACHE_BASE_URL: cache.endsWith("/") ? cache : `${cache}/`,
 });
+// one pinned, signed release of TSPS's plugin packages (branch packages-v1), served beside the client: the page checks
+// its signature and hashes, and never fetches plugin code from anywhere else
+const { plugins } = JSON.parse(readFileSync(join(clientDir, "upstream.json"), "utf8"));
+const hub = join(app, "build", "hub");
+rmSync(hub, { recursive: true, force: true });
+run("git", ["init", "-q", hub], clientDir);
+run("git", ["fetch", "-q", "--depth", "1", plugins.repo, plugins.commit], hub);
+run("git", ["checkout", "-q", "FETCH_HEAD"], hub);
+rmSync(join(hub, ".git"), { recursive: true, force: true });
 // the client's own server list: its login screen and World Switcher choose from it
 const LOCATIONS = ["United States", "United Kingdom", "Canada", "Australia", "Netherlands", "Sweden", "Finland", "Germany"];
 const worlds = (config.worlds ?? []).filter((w) => w.websocket).map((w) => {
