@@ -83,7 +83,8 @@ async function hop(client, name, from, to) {
     return connect(to, name);
 }
 
-const player = `hop${Date.now() % 1000000}`;
+// letters the name filter finds no words in
+const player = `rover${Array.from({ length: 4 }, () => "bdmnrv"[Math.floor(Math.random() * 6)]).join("")}`;
 let here = await connect(UK, player);
 await wait(3000);
 report("a new account logs in on the first world", true, `${here.took} ms`);
@@ -114,7 +115,7 @@ report("no second login while online on the other world", second !== "let in", s
 report("the first login is still there", !here.closed);
 
 for (let i = 1; i <= 5; i++) {
-    const name = `${player}t${i}`;
+    const name = `${player}${"mnrvd"[i - 1]}m`;
     const both = await Promise.allSettled([connect(UK, name), connect(US, name)]);
     const inNow = both.filter((r) => r.status === "fulfilled");
     report(`both worlds at once, ${i}: one gets in`, inNow.length === 1, both.map((r) => (r.status === "fulfilled" ? "in" : r.reason.message)).join(" / "));
