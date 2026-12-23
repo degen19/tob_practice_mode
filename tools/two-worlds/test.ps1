@@ -5,7 +5,7 @@ $out = Join-Path $tree 'tools\two-worlds\out'
 $two = Join-Path (Split-Path $tree -Parent) "$(Split-Path $tree -Leaf)-world2"
 New-Item -ItemType Directory -Force $out | Out-Null
 $env:OPENRUNE_LINK_KEY = 'two-worlds-test-key-0123456789abcdef'
-cmd /c "gradlew.bat --offline --console=plain :server:app:shadowJar > `"$out\build.log`" 2>&1"
+cmd /c "gradlew.bat --offline --console=plain :or-cache:mergePluginGamevals :server:app:shadowJar > `"$out\build.log`" 2>&1"
 if ($LASTEXITCODE -ne 0) { exit 1 }
 $jar = Join-Path $tree 'server\app\build\libs\server.jar'
 
