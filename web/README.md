@@ -359,6 +359,34 @@ Tested in headless Chrome: 1000x650 with Keep game size gave a 1000x650 game are
 window and still 1000x650 after resizing it to 1600x1000; switching to Keep window size while
 logged in made it 1574x1000 (the window less the sidebar strip) at once.
 
+### TSPS of 23 December (`upstream.json`)
+
+- Moved from 28 November's commit to 23 December's. All our upstream edits are one patch now, `overlay/tsps.patch`
+  (the eight of before, less what TSPS took in itself: the click cross, the entity hider's hook). After editing a
+  TSPS checkout, remake it with `git diff <commit> -- client`, leaving out the overlay's own files.
+- TSPS ships most plugins as signed packages it downloads from its GitHub. The page never does that here: `build.mjs`
+  puts one pinned release (`upstream.json`, `plugins`) under `hub/`, and the client checks its signature and hashes
+  as TSPS does. Updating them is a new commit there and a site deploy. `hub.ts` says which start installed and on.
+- The Menu Entry Swapper's Shift-click Walk here preset went with TSPS's old copy of that plugin. Shift + left-click
+  still walks past a plugin's own entries (`MenuEngine.ts`).
+
+### Phones (`osrs242/MobileFrame.ts`)
+
+The server only knows the desktop gameframes. On a phone the session shows `toplevel_osm` (601) and `orbs_osm` (897)
+in their place and renames components both ways, by their names in the cache, so neither the server nor the launcher
+changes. Touch controls, the portrait layout and the chat keyboard are TSPS's.
+
+Tested in headless Chrome as a Pixel 7 and an iPhone 14 against a local server: login, the lobby, the orbs (run,
+prayer, world map reach the server as 160:28, 160:20, 160:55), portrait, and into Sotetseg's room by tapping him, up
+to the barrier's question. Not tried on a real phone.
+
+### The cache in pieces (`scripts/cache-host.mjs`)
+
+Cloudflare fetches a whole file before it answers a first range of it: 12 to 17 s for the 264 MB dat2, for the first
+players after each release. The cache host now also serves `main_file_cache.dat2/<start>-<end>` as a file of its own,
+and names the cache `spans-<time>` so the client asks for those (`HttpRange.ts`), six at a time. Ranges still work, for
+older clients and hosts. A new build has a new name, so there is nothing to purge in Cloudflare after a release.
+
 ### Next
 
 1. The party board in the browser, once the lobby's board is in (the owner, 28 Nov: any player

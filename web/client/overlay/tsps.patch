@@ -856,7 +856,7 @@ index db2d8e6a78..a3b214527b 100644
  
  export const hubDetails = new Map<string, ListingDetails>();
 diff --git a/client/runelite/client/plugins/hubRelease.ts b/client/runelite/client/plugins/hubRelease.ts
-index cbabfca038..2759dabd51 100644
+index cbabfca038..2c53c52394 100644
 --- a/client/runelite/client/plugins/hubRelease.ts
 +++ b/client/runelite/client/plugins/hubRelease.ts
 @@ -2,7 +2,8 @@ import { Plugin, type PluginClass } from "./Plugin";
@@ -869,16 +869,17 @@ index cbabfca038..2759dabd51 100644
  export interface ListingDetails {
      id: string;
      name: string;
-@@ -46,7 +47,7 @@ export async function verifyPackage(bytes: ArrayBuffer, expected: string): Promi
+@@ -46,7 +47,8 @@ export async function verifyPackage(bytes: ArrayBuffer, expected: string): Promi
  }
  
  // Cache keys are independent of GitHub's per-release download URLs.
 -const packageKey = (hash: string) => RAW_HUB + "/sha256/" + hash + ".mjs";
-+const packageKey = (hash: string) => new URL(RAW_HUB, window.location.href).href + "/sha256/" + hash + ".mjs";
++const absolute = (path: string) => (typeof window === "undefined" ? path : new URL(path, window.location.href).href);
++const packageKey = (hash: string) => absolute(RAW_HUB) + "/sha256/" + hash + ".mjs";
  
  async function openPackageCache(packages: Package[]): Promise<Cache | undefined> {
      try {
-@@ -144,11 +145,11 @@ export async function fetchHubRelease() {
+@@ -144,11 +146,11 @@ export async function fetchHubRelease() {
      if (preview) {
          data = await (await download(local + "/catalogue.json", 3000)).json();
      } else {
@@ -889,7 +890,7 @@ index cbabfca038..2759dabd51 100644
      }
      if (data.api !== 1 || !data.plugins?.length) throw new Error("Unsupported plugin release");
 -    const base = preview ? local : RAW_HUB + "/" + data.build;
-+    const base = preview ? local : new URL(RAW_HUB, window.location.href).href;
++    const base = preview ? local : absolute(RAW_HUB);
      return { ...data, base, preview, load: packageLoader(data.plugins, base, preview) };
  }
 diff --git a/client/runelite/client/plugins/index.ts b/client/runelite/client/plugins/index.ts
