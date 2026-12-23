@@ -1603,9 +1603,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
      * The chasing crabs, as the owner's crab sim has them (frame for frame): they stand for 3 ticks, then step a tile a
      * tick (diagonally when that doesn't put them on your tile) toward the tile you stood on last tick, waiting beside
      * you rather than stepping on. From 5 ticks old, the tick one is right beside you (not diagonally) it locks and never
-     * moves again. It faces whoever it chases while it walks, lets go of them as it locks, and goes off 2 ticks after
-     * locking - its own detonate animation, turned to one fixed heading, no extra spotanim (the raid recordings, 73
-     * crabs) - and the blast hurts you by where you stand once that tick has moved you. Gone 3
+     * moves again. It faces whoever it chases while it walks, lets go of them as it locks for one fixed heading,
+     * which the client turns it to once it has stopped walking (the raid recordings: 51 of 51), and goes off 2 ticks
+     * after locking - its own detonate animation, no extra spotanim (73 crabs) - and the blast hurts you by where you stand once that tick has moved you. Gone 3
      * ticks after.
      */
     private fun crawlersTick() {
@@ -1644,13 +1644,12 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
                 val other = here0.any { it !== p && popsFromSouthWest(here, real(it.coords)) }
                 if ((age >= CRAWLER_LOCK_AGE && ((pc != null && besideCrab(here, pc)) || other)) || age >= CRAWLER_LIFE) {
                     c.lockAt = t
-                    n.resetFaceEntity()
+                    n.pendingFaceAngle = EntityFaceAngle(NyloLooks.VERZIK_CRAWLER_POP_ANGLE)
                     logger.info { "verzik crab t$t lock at $here (age $age, born t${c.born}), player $pc" }
                 }
             }
             if (c.lockAt >= 0 && t - c.lockAt == CRAWLER_POP) {
                 n.anim(NyloLooks.detonateSeq(c.style))
-                n.pendingFaceAngle = EntityFaceAngle(NyloLooks.VERZIK_CRAWLER_POP_ANGLE)
                 val at = here
                 logger.info { "verzik crab t$t pop at $here, player ${p?.let { real(it.coords) }}" }
                 // the blast is rolled where everyone stands on the pop tick and shows the tick after (the owner; the raid recordings

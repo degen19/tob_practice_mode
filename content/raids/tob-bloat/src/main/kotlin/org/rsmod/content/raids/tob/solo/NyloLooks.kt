@@ -2,7 +2,7 @@ package org.rsmod.content.raids.tob.solo
 
 /** The cache names of each nylocas colour's npcs, animations and spotanims ('M' melee, 'R' ranged, anything else magic). */
 object NyloLooks {
-    /** The heading Verzik's crabs turn to as they detonate, wherever they stand (the raid recordings: 69 of 73). */
+    /** The heading Verzik's crabs are given as they lock, wherever they stand (the raid recordings: 69 of 73). */
     const val VERZIK_CRAWLER_POP_ANGLE = 104
 
     fun npc(big: Boolean, fighting: Boolean, s: Char): String =
