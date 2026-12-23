@@ -95,9 +95,15 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         endMaze(quiet = true)
         floor.clear()
         paintFloor(PLAIN)
-        sote = spawn(IDLE, CoordGrid(X, Y, 0), hp(HP, entryHp(2800)))
+        sote = spawn(IDLE, CoordGrid(X, Y, 0), bossHp(HP, ENTRY_HP, 1))
         // nobody walks under Sotetseg
         blockPlayers(CoordGrid(X, Y, 0), SIZE, true)
+    }
+
+    override fun onStart() {
+        val hp = bossHp(HP, ENTRY_HP, teamSize())
+        sote.baseHitpointsLvl = hp
+        sote.hitpoints = hp
     }
 
     /** The tomato's Maze: the maze is live below with its path lit, for running or skipping it without anyone above. */
@@ -140,10 +146,10 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
 
     /** Her mazes come at two thirds and one third of her hitpoints. */
     private val maze1: Int
-        get() = sote.baseHitpointsLvl * MAZE_1 / HP
+        get() = sote.baseHitpointsLvl * 2 / 3
 
     private val maze2: Int
-        get() = sote.baseHitpointsLvl * MAZE_2 / HP
+        get() = sote.baseHitpointsLvl / 3
 
     override fun land(npc: Npc, hit: Hit): Int? {
         if (npc !== sote) return null
@@ -635,10 +641,9 @@ class SoteSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val X = 3277
         const val Y = 4326
         const val SIZE = 5
-        const val HP = 3000
-        const val MAZE_1 = 2000
+        const val HP = 4000
+        const val ENTRY_HP = 2800
         const val DEATH_BALL_ENTRY = 15
-        const val MAZE_2 = 1000
         const val IDLE = "npc.tob_sotetseg_noncombat"
         const val COMBAT = "npc.tob_sotetseg_combat"
         const val FIRST_ATTACK = 6

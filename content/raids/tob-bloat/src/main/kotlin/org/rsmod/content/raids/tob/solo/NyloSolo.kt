@@ -210,7 +210,10 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
     override fun onStart() {
         if (NyloReplayHooks.active != null) ownRandom = java.util.Random(REPLAY_SEED)
         scalePillars()
+        team = teamSize()
     }
+
+    private var team = 1
 
     /** The rotten tomato's Boss Spawn: the party round the middle of the room, the last wave just cleared, Vasilias on his way. */
     fun practiceBossSpawn(access: ProtectedAccess) {
@@ -1158,7 +1161,7 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
             mes("Cleanup: ${clock(lastGoneAt)}")
             mes("Boss Spawn: ${clock(bossAt)} | Spawn: ${seconds(bossAt - lastGoneAt)}")
             if (FATE_TRACE) for (o in npcs) if (o.isSlotAssigned && pillars.none { it.npc === o }) println("nyloleft ${owner.username} t$t ${o.visType.id} ${real(o.coords)} hp ${o.hitpoints}")
-            val b = spawn(BOSS_SPAWNING, CoordGrid(BOSS_X, BOSS_Y, 0), hp(BOSS_HP, entryHp(1800)))
+            val b = spawn(BOSS_SPAWNING, CoordGrid(BOSS_X, BOSS_Y, 0), bossHp(BOSS_HP, ENTRY_BOSS_HP, team))
             b.mode = null
             b.anim(NyloLooks.BOSS_SPAWN)
             boss = b
@@ -1557,7 +1560,8 @@ class NyloSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: Coo
         const val IMMUNE_MELEE = "varn.immune_melee"
         const val IMMUNE_RANGED = "varn.immune_ranged"
         const val IMMUNE_MAGIC = "varn.immune_magic"
-        const val BOSS_HP = 1875
+        const val BOSS_HP = 2500
+        const val ENTRY_BOSS_HP = 1800
         const val BOSS_CYCLES = 5
         const val BOSS_DROP = 2
         const val FORM_TICKS = 10
