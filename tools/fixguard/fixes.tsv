@@ -143,3 +143,7 @@ must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/Xa
 must	api/net/src/main/kotlin/org/rsmod/api/net/central/embed/CentralEmbeddedLifecycle.kt	BadWordsConfig\(remoteUrl = ""\)	Name filter: only our own short list, not the downloaded one that blocks "as" and "ho" (owner, 23 Dec)
 must	web/client/overlay/tsps.patch	process.env.PUBLIC_URL \?\? ""\) \+ "/hub"	Browser plugin packages come from our own pinned copy, never from GitHub at run time
 must	web/client/overlay/client/network/osrs242/Osrs242Session.ts	new MobileFrame\(prefersMobileGameframe\(\)\)	Phones get the game's mobile gameframe in the browser client (owner, 23 Dec)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoloRoom.kt	five \* \(team \+ 3\)\.coerceIn\(6, 8\) / 8	Boss hitpoints by team size: 75% up to three, 87.5% for four, 100% for five (Jagex)
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/NyloSolo.kt	bossHp\(BOSS_HP, ENTRY_BOSS_HP, team\)	Vasilias scales with the team
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/SoteSolo.kt	bossHp\(HP, ENTRY_HP, teamSize\(\)\)	Sotetseg scales with the team
+must	content/raids/tob-bloat/src/main/kotlin/org/rsmod/content/raids/tob/solo/VerzikSolo.kt	bossHp\(P3_HP, ENTRY_P3_HP, team\)	Verzik scales with the team

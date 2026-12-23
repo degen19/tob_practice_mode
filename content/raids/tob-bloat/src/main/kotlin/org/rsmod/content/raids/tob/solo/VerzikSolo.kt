@@ -199,7 +199,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             p.npc = null
             p.loc = null
         }
-        verzik = spawn(INITIAL, CoordGrid(P1_X, P1_Y, 0), hp(P1_HP, entryHp(1200)))
+        verzik = spawn(INITIAL, CoordGrid(P1_X, P1_Y, 0), bossHp(P1_HP, ENTRY_P1_HP, 1))
         // the pillars stand from the start, before she's woken
         for (p in pillars) {
             p.npc = spawn(PILLAR_NPC, CoordGrid(p.x, p.y, 0), pillarHp)
@@ -272,13 +272,17 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         phaseAt = 0
         nextAttack = P1_FIRST
         // the pillars by the party going in, 450 for a solo down to 250 for a five (the owner)
-        val team = 1 + helpers.count { it.isSlotAssigned }
+        team = teamSize()
+        v.baseHitpointsLvl = bossHp(P1_HP, ENTRY_P1_HP, team)
+        v.hitpoints = v.baseHitpointsLvl
         pillarHp = PILLAR_HP_BY_TEAM[(team - 1).coerceIn(0, PILLAR_HP_BY_TEAM.size - 1)]
         for (p in pillars) if (p.up) {
             p.hp = pillarHp
             p.npc?.let { it.baseHitpointsLvl = pillarHp; it.hitpoints = pillarHp }
         }
     }
+
+    private var team = 1
 
     override fun owns(npc: Npc): Boolean = super.owns(npc)
 
@@ -572,7 +576,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         }
         if (since == T12_TICKS) {
             verzik?.let { despawn(it) }
-            val nv = spawn(P2, CoordGrid(P2_X, P2_Y, 0), hp(P2_HP, entryHp(1600)))
+            val nv = spawn(P2, CoordGrid(P2_X, P2_Y, 0), bossHp(P2_HP, ENTRY_P2_HP, team))
             p2Hp = nv.baseHitpointsLvl
             verzik = nv
             phase = 2
@@ -904,7 +908,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         // one red a cycle in a solo (west); with two or more players alive, one west and one east (Blert's tiles)
         val tiles = listOf(CoordGrid(P2_X - 4, P2_Y + 1, 0), CoordGrid(P2_X + 4, P2_Y + 1, 0))
         for (tile in tiles.take(if (alivePlayers() >= 2) 2 else 1)) {
-            val r = spawn(RED, tile, hp(RED_HP, ENTRY_RED_HP))
+            val r = spawn(RED, tile, hp(RED_HP * (team + 3).coerceIn(6, 8) / 8, ENTRY_RED_HP))
             // the spawn animation a tick on, once the client has the crab
             later(1) { if (r.isSlotAssigned) r.anim(RED_SPAWN_SEQ) }
             redBorn[r] = t
@@ -1050,7 +1054,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         }
         if (since == T23_TICKS) {
             verzik?.let { despawn(it) }
-            val nv = spawn(P3, CoordGrid(P3_X, P3_Y, 0), hp(P3_HP, entryHp(1600)))
+            val nv = spawn(P3, CoordGrid(P3_X, P3_Y, 0), bossHp(P3_HP, ENTRY_P3_HP, team))
             nv.aiTimer(1)
             verzik = nv
             phase = 3
@@ -1802,7 +1806,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         clearDawnbringers()
         despawn(v)
         showThrone(true)
-        val nv = spawn(P2, CoordGrid(P2_X, P2_Y, 0), hp(P2_HP, entryHp(1600)))
+        val nv = spawn(P2, CoordGrid(P2_X, P2_Y, 0), bossHp(P2_HP, ENTRY_P2_HP, team))
         p2Hp = nv.baseHitpointsLvl
         verzik = nv
         phase = 2
@@ -1926,9 +1930,12 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         val P3_PRACTICE_TILES = listOf(CoordGrid(3166, 4314, 0), CoordGrid(3170, 4314, 0), CoordGrid(3166, 4313, 0), CoordGrid(3170, 4313, 0), CoordGrid(3166, 4315, 0))
         const val P3_X = 3165
         const val P3_Y = 4311
-        const val P1_HP = 1500
-        const val P2_HP = 2625
-        const val P3_HP = 2625
+        const val P1_HP = 2000
+        const val P2_HP = 3500
+        const val P3_HP = 3500
+        const val ENTRY_P1_HP = 1200
+        const val ENTRY_P2_HP = 1600
+        const val ENTRY_P3_HP = 1600
 
         /**
          * Her first clap 19 ticks after her P1 form appears (Blert: 198 of 200, the form there on tick 0; verzikSim's
@@ -2052,7 +2059,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val RED_HEAL_SPEED = 4
         const val SUMMON_TICKS = 12
         const val SHIELD_TICKS = 10
-        const val RED_HP = 150
+        const val RED_HP = 200
 
         /** Not recorded; scaled from the Maiden crabs (75 a solo on Normal, 16 on Entry). */
         const val ENTRY_RED_HP = 32

@@ -908,6 +908,13 @@ abstract class SoloRoom(val id: TobRoom, val owner: Player, val session: Instanc
      */
     fun entryHp(base: Int, partySize: Int = 1): Int = base * partySize.coerceIn(1, 5) / 5
 
+    /** The whole team going in, not just whoever's through the barrier on the tick the room starts. */
+    protected fun teamSize(): Int = (1 + helpers.count { it.isSlotAssigned }).coerceIn(1, 5)
+
+    /** A boss's hitpoints from its five-player values: 87.5% of them for a four, 75% under (Jagex's notes); [entryHp] on Entry. */
+    protected fun bossHp(five: Int, entryFive: Int, team: Int): Int =
+        hp(five * (team + 3).coerceIn(6, 8) / 8, entryHp(entryFive, team))
+
     fun prays(p: Player, prayer: String): Boolean = p.vars[protectVarbit(prayer)] == 1
 
     private fun protectVarbit(prayer: String): String =
