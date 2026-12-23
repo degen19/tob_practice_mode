@@ -44,7 +44,7 @@ const RESPONSES = {
  * Logs in over an open socket the way the revision's desktop client does. Resolves to the login
  * details and the two ISAAC ciphers for the game stream that follows on the same socket.
  */
-export async function login(socket, { revision, modulus, username, password, crcs, width = 765, height = 503 }) {
+export async function login(socket, { revision, modulus, username, password, crcs, width = 765, height = 503, onProof }) {
   socket.write(Uint8Array.of(INIT_GAME_CONNECTION));
   const [status] = await socket.read(1);
   if (status !== SUCCESSFUL) throw new Error(RESPONSES[status] ?? `login refused (${status})`);
@@ -59,6 +59,7 @@ export async function login(socket, { revision, modulus, username, password, crc
     if (p.g1() !== SHA256_CHALLENGE) throw new Error("unknown proof of work");
     const nonce = await solveSha256(p.g1(), p.g1(), p.gjstr());
     socket.write(Packet.alloc(11).p1(POW_REPLY).p2(8).p4(Number(nonce >> 32n)).p4(Number(nonce & 0xffffffffn)).bytes());
+    onProof?.();
     [response] = await socket.read(1);
   }
   if (response === DISALLOWED_BY_SCRIPT) {

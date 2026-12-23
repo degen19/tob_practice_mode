@@ -35,8 +35,8 @@ async function connect(world, username) {
         socket.close();
     }
     const socket = await GameSocket.open(world.url);
-    const started = Date.now();
-    const session = await login(socket, { revision, modulus, username, password: "testtest1", crcs: crcsOf[world.id] });
+    let started = Date.now();
+    const session = await login(socket, { revision, modulus, username, password: "testtest1", crcs: crcsOf[world.id], onProof: () => { started = Date.now(); } });
     const stream = new GameStream(socket, session.inCipher, session.outCipher);
     const client = { took: Date.now() - started, messages: [], full: [], transfer: null, closed: false };
     client.ended = (async () => {
@@ -44,10 +44,12 @@ async function connect(world, username) {
             for (;;) {
                 const p = await stream.next();
                 if (p.name === "MESSAGE_GAME") client.messages.push(readMessageGame(p.payload).text);
-                if (p.name === "UPDATE_INV_FULL") client.full.push(Array.from(p.payload));
-                if (p.name === "LOGOUT_TRANSFER") client.transfer = Buffer.from(p.payload).toString("latin1");
+                if (p.name === "UPDATE_INV_FULL") client.full.push(Array.from(p.payload.data));
+                if (p.name === "LOGOUT_TRANSFER") client.transfer = Buffer.from(p.payload.data).toString("latin1");
             }
-        } catch {}
+        } catch (e) {
+            client.why = e.message;
+        }
         client.closed = true;
     })();
     client.cheat = (text) => {
@@ -79,7 +81,7 @@ async function hop(client, name, from, to) {
     await wait(700);
     client.hop(to);
     await Promise.race([client.ended, wait(20000)]);
-    if (!client.transfer?.includes(to === US ? "localhost" : "127.0.0.1")) report(`the client is sent on to world ${to.id}`, false, `transfer ${client.transfer}, closed ${client.closed}, ${client.messages.slice(-3).join(" | ")}`);
+    if (!client.transfer?.includes(to === US ? "localhost" : "127.0.0.1")) report(`the client is sent on to world ${to.id}`, false, `transfer ${client.transfer}, closed ${client.closed} (${client.why}), ${client.messages.slice(-3).join(" | ")}`);
     return connect(to, name);
 }
 
@@ -110,8 +112,9 @@ for (let i = 1; i <= 8; i++) {
 console.log(`login after a hop (ms) ${times.join(", ")}`);
 
 const other = on === UK ? US : UK;
+const asked = Date.now();
 const second = await connect(other, player).then((c) => { c.close(); return "let in"; }, (e) => e.message);
-report("no second login while online on the other world", second !== "let in", second);
+report("no second login while online on the other world", second !== "let in", `${second} (${Date.now() - asked} ms, its proof of work included)`);
 report("the first login is still there", !here.closed);
 
 for (let i = 1; i <= 5; i++) {

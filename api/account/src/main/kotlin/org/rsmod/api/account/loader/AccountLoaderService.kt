@@ -395,7 +395,7 @@ constructor(
         private const val SERVICE_THREAD_NAME = "account-reader"
 
         /** How long a login waits for the world hopped from to save, and how often it looks. */
-        private const val HOP_WAIT_MS = 12_000L
+        private const val HOP_WAIT_MS = 10_000L
         private const val HOP_RETRY_MS = 500L
 
         /**
