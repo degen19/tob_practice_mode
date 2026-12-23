@@ -1,7 +1,7 @@
 import type { ConfigChanged } from "@runelite/api/events";
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { ChatboxPanelManager } from "@runelite/client/game/chatbox/ChatboxPanelManager";
-import { Plugin, type PluginDescriptor } from "@runelite/client/plugins/Plugin";
+import { Plugin, type PluginClass, type PluginDescriptor } from "@runelite/client/plugins/Plugin";
 import { CLIENT_TOKEN, inject } from "@runelite/client/plugins/PluginInjector";
 import { PluginManager } from "@runelite/client/plugins/PluginManager";
 import { MenuTargetType } from "../../../rs/MenuEntry";
@@ -11,8 +11,7 @@ import { ClientState } from "../../ClientState";
 import type { OsrsClient } from "../../OsrsClient";
 import type { SceneLoc } from "../../scene/SceneGeometry";
 import type { WidgetOverlay } from "../ClientPluginManager";
-import { ObjectIndicatorsPlugin, UNMARK, type MarkedObject } from "../objectindicators/ObjectIndicatorsPlugin";
-import type { ObjectPoint } from "../objectindicators/objectPoints";
+import { OBJECT_MARKERS_KEY, UNMARK, type MarkedObject, type ObjectMarkers, type ObjectPoint } from "./objectMarkers";
 import { ObjectMarkerNamesConfig } from "./ObjectMarkerNamesConfig";
 import { ObjectMarkerNamesOverlay } from "./ObjectMarkerNamesOverlay";
 import { LABEL_KEY_PREFIX, parseLabels, sameMarker, serializeLabels, type MarkerLabel } from "./markerLabels";
@@ -63,8 +62,8 @@ export class ObjectMarkerNamesPlugin extends Plugin {
         if (event.getGroup() === GROUP && String(event.getKey() ?? "").startsWith(LABEL_KEY_PREFIX)) this.loadLabels();
     }
 
-    private markers(): ObjectIndicatorsPlugin | undefined {
-        const markers = this.pluginManager?.getPlugin(ObjectIndicatorsPlugin);
+    private markers(): ObjectMarkers | undefined {
+        const markers = this.pluginManager?.getPlugins().find((p) => (p.constructor as PluginClass).descriptor.configKey === OBJECT_MARKERS_KEY) as unknown as ObjectMarkers | undefined;
         return markers?.isStarted() ? markers : undefined;
     }
 
@@ -123,7 +122,7 @@ export class ObjectMarkerNamesPlugin extends Plugin {
         return out;
     }
 
-    private footprint(markers: ObjectIndicatorsPlugin, loc: SceneLoc): [number, number] {
+    private footprint(markers: ObjectMarkers, loc: SceneLoc): [number, number] {
         if (loc.shape < 9 || loc.shape > 21) return [1, 1];
         const type = markers.locType(loc.id);
         let sx = Math.max(1, type?.sizeX ?? 1), sy = Math.max(1, type?.sizeY ?? 1);
@@ -154,7 +153,7 @@ export class ObjectMarkerNamesPlugin extends Plugin {
     }
 
     /** The object Object Markers' own menu names (the nearest loc of the Examine entry's id), if it is marked. */
-    private markedObjectFor(markers: ObjectIndicatorsPlugin, entry: SimpleMenuEntry): MarkedObject | undefined {
+    private markedObjectFor(markers: ObjectMarkers, entry: SimpleMenuEntry): MarkedObject | undefined {
         const geom = this.osrsClient.sceneGeometry;
         if (!geom || typeof entry.targetId !== "number" || typeof entry.mapX !== "number" || typeof entry.mapY !== "number") return undefined;
         const x = ClientState.baseX + entry.mapX;

@@ -1,7 +1,6 @@
 import { FONT_BOLD_12, FONT_PLAIN_12 } from "../../../ui/fonts";
 import { drawTextGL } from "../../../widgets/components/TextRenderer";
 import type { WidgetOverlay, WidgetOverlayDrawContext } from "../ClientPluginManager";
-import { argbToRgba } from "../npcindicators/NpcIndicatorsConfig";
 import { darkerTwice } from "./nyloer";
 import type { Nyloer, NyloerPlugin } from "./NyloerPlugin";
 
@@ -19,6 +18,11 @@ const OUTLINE_OFFSETS: Point[] = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
  * NyloerOverlay and NyloerTileOverlay: each living nylocas's label on its tile (stacked when they share one),
  * outlined on the diagonals as Nyloer draws it, and the role's tile highlights.
  */
+function argbToRgba(argb: number): [number, number, number, number] {
+    const v = argb >>> 0;
+    return [((v >> 16) & 0xff) / 255, ((v >> 8) & 0xff) / 255, (v & 0xff) / 255, (v >>> 24 || 255) / 255];
+}
+
 export class NyloerOverlay implements WidgetOverlay {
     readonly drawBelowWidgets = true;
     private frame?: Frame;

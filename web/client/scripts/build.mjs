@@ -3,7 +3,7 @@
 // node web/client/scripts/build.mjs [--cache=<cache host URL>] [--config=web/site/server.json] [--public-url=/play] [--out=<dir>]
 // Output: web/client/upstream/client/build, copied to --out when given
 import { execFileSync } from "node:child_process";
-import { cpSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -51,6 +51,30 @@ run(process.execPath, ["../scripts/run-with-env.mjs", "production", "./node_modu
     REACT_APP_GAME_MODULUS: modulus,
     REACT_APP_CACHE_BASE_URL: cache.endsWith("/") ? cache : `${cache}/`,
 });
+// one pinned, signed release of TSPS's plugin packages (branch packages-v1), served beside the client: the page checks
+// its signature and hashes, and never fetches plugin code from anywhere else
+const { plugins } = JSON.parse(readFileSync(join(clientDir, "upstream.json"), "utf8"));
+const hub = join(app, "build", "hub");
+rmSync(hub, { recursive: true, force: true });
+run("git", ["init", "-q", hub], clientDir);
+run("git", ["fetch", "-q", "--depth", "1", plugins.repo, plugins.commit], hub);
+run("git", ["checkout", "-q", "FETCH_HEAD"], hub);
+rmSync(join(hub, ".git"), { recursive: true, force: true });
+// the client's own server list: its login screen and World Switcher choose from it
+const LOCATIONS = ["United States", "United Kingdom", "Canada", "Australia", "Netherlands", "Sweden", "Finland", "Germany"];
+const worlds = (config.worlds ?? []).filter((w) => w.websocket).map((w) => {
+    const url = new URL(w.websocket);
+    return {
+        id: `world-${w.id}`,
+        number: w.id,
+        name: w.activity,
+        location: LOCATIONS[w.location],
+        address: url.host + (url.pathname === "/" ? "" : url.pathname),
+        secure: url.protocol === "wss:",
+        maxPlayers: 2047,
+    };
+});
+writeFileSync(join(app, "build", "servers.json"), `${JSON.stringify(worlds, null, 4)}\n`);
 if (args.out) {
     const out = resolve(args.out);
     rmSync(out, { recursive: true, force: true });

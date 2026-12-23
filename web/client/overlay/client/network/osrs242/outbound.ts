@@ -91,7 +91,7 @@ const OPLOCS = [ClientPacketId.OPLOC1, ClientPacketId.OPLOC2, ClientPacketId.OPL
 const OPOBJS = [ClientPacketId.OPOBJ1, ClientPacketId.OPOBJ2, ClientPacketId.OPOBJ3, ClientPacketId.OPOBJ4, ClientPacketId.OPOBJ5];
 
 /** Splits a batch of TSPS-encoded packets (PacketWriter's flush, no ISAAC) and sends each as its 242 packet. */
-export function translateTspsPackets(bytes: Uint8Array, send: Send, unknown: (opcode: number) => void): void {
+export function translateTspsPackets(bytes: Uint8Array, send: Send, unknown: (opcode: number) => void, toServer: (component: number) => number): void {
     const buf = new Buf(bytes);
     while (buf.remaining > 0) {
         const opcode = buf.g1();
@@ -105,7 +105,7 @@ export function translateTspsPackets(bytes: Uint8Array, send: Send, unknown: (op
         const spec = TSPS_LAYOUTS[opcode as ClientPacketId];
         const f: Fields = {};
         if (spec) for (const [name, reader] of spec) f[name] = (payload[reader] as () => number).call(payload);
-        if (!encode(opcode, f, payload, send)) unknown(opcode);
+        if (!encode(opcode, f, payload, send, (uid) => toServer(serverUid(uid)))) unknown(opcode);
     }
 }
 
@@ -121,12 +121,12 @@ export function serverUid(uid: number): number {
     return typeof widget?.parentUid === "number" && widget.parentUid !== -1 ? widget.parentUid : uid;
 }
 
-function encode(opcode: number, f: Fields, payload: Buf, send: Send): boolean {
+function encode(opcode: number, f: Fields, payload: Buf, send: Send, component: (uid: number) => number): boolean {
     const ctrl = f.ctrl ? 1 : 0;
-    if (f.widget !== undefined) f.widget = serverUid(f.widget);
+    if (f.widget !== undefined) f.widget = component(f.widget);
     const ifButton = IF_BUTTON_OPS[opcode as ClientPacketId];
     if (ifButton !== undefined) {
-        const widget = serverUid(payload.g4());
+        const widget = component(payload.g4());
         const slot = payload.g2();
         const obj = payload.g2();
         send(PROT.IF_BUTTONX, new Out().p4(widget).p2(slot).p2(obj).p1(ifButton).toBytes());
