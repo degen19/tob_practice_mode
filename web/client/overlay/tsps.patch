@@ -16,6 +16,78 @@ index 1d56f3b603..1d1872c7bc 100644
              webpackConfig.ignoreWarnings = [
                  ...(webpackConfig.ignoreWarnings ?? []),
                  (warning) =>
+diff --git a/client/game/Caches.ts b/client/game/Caches.ts
+index 89c6e6b14a..5b8aa3d0a5 100644
+--- a/client/game/Caches.ts
++++ b/client/game/Caches.ts
+@@ -5,7 +5,7 @@ import { CacheFiles, ProgressListener } from "../rs/cache/CacheFiles";
+ import { CacheInfo, getLatestCache } from "../rs/cache/CacheInfo";
+ import { CacheType, detectCacheType } from "../rs/cache/CacheType";
+ import { IndexType } from "../rs/cache/IndexType";
+-import { validatePartialContentResponse } from "../rs/cache/js5/HttpRange";
++import { fetchDat2Range, validatePartialContentResponse } from "../rs/cache/js5/HttpRange";
+ import { Js5Persistence } from "../rs/cache/js5/Js5Persistence";
+ import { PresenceBitset } from "../rs/cache/js5/PresenceBitset";
+ import { Sector } from "../rs/cache/store/Sector";
+@@ -360,6 +360,10 @@ function subtractPresentSectors(runs: SectorRun[], presence: PresenceBitset): Se
+     return missing;
+ }
+ 
++/** The start-up download goes in pieces of about 2 MB, several at once: one after another waited a round trip each. */
++const EAGER_RUN_SECTORS = Math.ceil((2 * 1024 * 1024) / Sector.SIZE);
++const EAGER_LANES = 6;
++
+ /** Returns the number of bytes actually delivered (may be short on truncation). */
+ async function fetchRangeStreaming(
+     url: string,
+@@ -369,10 +373,7 @@ async function fetchRangeStreaming(
+     signal: AbortSignal | undefined,
+     onChunk: (byteLength: number) => void,
+ ): Promise<number> {
+-    const resp = await fetch(url, {
+-        headers: { Range: `bytes=${startByte}-${endByte - 1}` },
+-        signal,
+-    });
++    const resp = await fetchDat2Range(url, startByte, endByte, signal);
+     if (resp.status !== 206) {
+         try {
+             resp.body?.cancel();
+@@ -556,7 +557,7 @@ async function loadCacheFilesSparse(
+     }
+ 
+     // dat2 size and identity — doubles as the Range-support probe.
+-    const probe = await fetch(dat2Path, { headers: { Range: "bytes=0-0" }, signal });
++    const probe = await fetchDat2Range(dat2Path, 0, 1, signal);
+     if (probe.status !== 206) {
+         try {
+             probe.body?.cancel();
+@@ -647,7 +648,7 @@ async function loadCacheFilesSparse(
+         report(fetchedBytes, toFetch, "Loading assets");
+     };
+     report(0, Math.max(toFetch, 1), "Loading assets");
+-    for (const run of missing) {
++    const loadRun = async (run: { start: number; end: number }): Promise<void> => {
+         const startByte = run.start * Sector.SIZE;
+         const endByte = Math.min(run.end * Sector.SIZE, totalSize);
+         const stored = getPerformancePolicy().cacheRestore
+@@ -678,7 +679,16 @@ async function loadCacheFilesSparse(
+                 `Truncated range response for ${dat2Path}: got ${delivered} of ${endByte - startByte} bytes`,
+             );
+         }
+-    }
++    };
++    const runs = missing.flatMap(({ start, end }) =>
++        Array.from({ length: Math.ceil((end - start) / EAGER_RUN_SECTORS) }, (_, i) => ({
++            start: start + i * EAGER_RUN_SECTORS,
++            end: Math.min(end, start + (i + 1) * EAGER_RUN_SECTORS),
++        })),
++    );
++    await Promise.all(Array.from({ length: EAGER_LANES }, async () => {
++        for (let run = runs.shift(); run; run = runs.shift()) await loadRun(run);
++    }));
+     persistence.flush();
+ 
+     const loaded: LoadedCache = {
 diff --git a/client/game/GameContainer.tsx b/client/game/GameContainer.tsx
 index ce1803425a..37a0486471 100644
 --- a/client/game/GameContainer.tsx
@@ -633,6 +705,54 @@ index 17c0abdfd0..5fec246afa 100644
                      const localX = npcEcs.getX(ecsId) | 0;
                      const localY = npcEcs.getY(ecsId) | 0;
                      const serverId = npcEcs.getServerId(ecsId) | 0;
+diff --git a/client/rs/cache/js5/HttpRange.ts b/client/rs/cache/js5/HttpRange.ts
+index 7c1a976192..f006db23a9 100644
+--- a/client/rs/cache/js5/HttpRange.ts
++++ b/client/rs/cache/js5/HttpRange.ts
+@@ -56,3 +56,20 @@ export function validatePartialContentResponse(
+     }
+     return range;
+ }
++
++/** ToB Practice's cache host names a cache "spans-..." when it serves pieces of the dat2 at addresses of their own. */
++const SPANS = "/spans-";
++
++/**
++ * A piece of the dat2, answered as a range request would be. A CDN keeps a whole file per address and fetches all of it
++ * before it answers a first range; a piece with its own address is all it has to fetch, and to keep.
++ */
++export async function fetchDat2Range(url: string, start: number, endExclusive: number, signal?: AbortSignal): Promise<Response> {
++    if (!url.includes(SPANS)) return fetch(url, { headers: { Range: `bytes=${start}-${endExclusive - 1}` }, signal });
++    const response = await fetch(`${url}/${start}-${endExclusive}`, { signal });
++    if (response.status !== 200) return response;
++    if (Number(response.headers.get("Content-Length")) !== endExclusive - start) throw new Error(`Wrong length for ${response.url}`);
++    const headers = new Headers(response.headers);
++    headers.set("Content-Range", `bytes ${start}-${endExclusive - 1}/${response.headers.get("X-Dat2-Size") ?? "*"}`);
++    return new Response(response.body, { status: 206, headers });
++}
+diff --git a/client/rs/cache/js5/Js5RangeClient.ts b/client/rs/cache/js5/Js5RangeClient.ts
+index 061472583b..336c46805b 100644
+--- a/client/rs/cache/js5/Js5RangeClient.ts
++++ b/client/rs/cache/js5/Js5RangeClient.ts
+@@ -1,6 +1,6 @@
+ import { Sector } from "../store/Sector";
+ import { GroupSpan, SparseMemoryStore } from "../store/SparseMemoryStore";
+-import { validatePartialContentResponse } from "./HttpRange";
++import { fetchDat2Range, validatePartialContentResponse } from "./HttpRange";
+ 
+ export type RangeFetchedListener = (byteOffset: number, bytes: Uint8Array) => void;
+ 
+@@ -326,9 +326,7 @@ export class Js5RangeClient {
+         const end = Math.min(start + length, this.store.dat2.byteLength);
+         const stored = await this.readStored?.(start, end - start);
+         if (stored) return stored;
+-        const resp = await fetch(this.dat2Url, {
+-            headers: { Range: `bytes=${start}-${end - 1}` },
+-        });
++        const resp = await fetchDat2Range(this.dat2Url, start, end);
+         if (resp.status === 200) {
+             // Server ignored the Range header; on-demand loading can't work.
+             try {
 diff --git a/client/runelite/client/config/ConfigItem.ts b/client/runelite/client/config/ConfigItem.ts
 index f8ba91be00..86a7617cac 100644
 --- a/client/runelite/client/config/ConfigItem.ts

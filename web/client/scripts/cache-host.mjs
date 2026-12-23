@@ -13,10 +13,14 @@ if (!cacheDir || !existsSync(join(cacheDir, "main_file_cache.dat2"))) {
 const REVISION = 242;
 const LISTING_CACHE = "no-store";
 const FILE_CACHE = "public, max-age=0, s-maxage=86400";
+const SPAN_CACHE = "public, max-age=0, s-maxage=604800";
+const MAX_SPAN = 16 * 1024 * 1024;
 // The cache's name carries its build time: browsers keep a whole dat2 under the name they fetched it as and reuse it
 // without asking again, so a new cache under the old name would be read with the new idx files ("Failed to decode
-// index"). A new name per build makes them fetch it fresh and drop the old one.
-const NAME = "server-" + statSync(join(cacheDir, "main_file_cache.dat2")).mtime.toISOString().replace(/[-:.TZ]/g, "").slice(0, 14);
+// index"). A new name per build makes them fetch it fresh and drop the old one. "spans-" tells our client that
+// .../main_file_cache.dat2/<start>-<end> answers that piece alone: Cloudflare fetched all 260 MB before it answered the
+// first range of a new cache (12 to 17 s), and keeps a piece with its own address by itself.
+const NAME = "spans-" + statSync(join(cacheDir, "main_file_cache.dat2")).mtime.toISOString().replace(/[-:.TZ]/g, "").slice(0, 14);
 const files = new Map(
     readdirSync(cacheDir).filter((f) => f.startsWith("main_file_cache.")).map((f) => [`/${NAME}/${f}`, join(cacheDir, f)]),
 );
@@ -32,12 +36,23 @@ const caches = () => {
 http.createServer((req, res) => {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Access-Control-Allow-Headers", "Range");
-    res.setHeader("Access-Control-Expose-Headers", "Content-Range, Content-Length, Accept-Ranges, ETag, Last-Modified");
+    res.setHeader("Access-Control-Expose-Headers", "Content-Range, Content-Length, Accept-Ranges, ETag, Last-Modified, X-Dat2-Size");
     res.setHeader("Cache-Control", LISTING_CACHE);
     if (req.method === "OPTIONS") return res.writeHead(204).end();
     const path = new URL(req.url, "http://host").pathname;
     if (path === "/caches.json") return res.writeHead(200, { "Content-Type": "application/json" }).end(caches());
     if (path === `/${NAME}/keys.json`) return res.writeHead(200, { "Content-Type": "application/json" }).end("{}");
+    const span = /^(.*\.dat2)\/(\d+)-(\d+)$/.exec(path);
+    if (span && files.has(span[1])) {
+        const total = statSync(files.get(span[1])).size;
+        const [start, end] = [Number(span[2]), Number(span[3])];
+        if (start >= end || end > total || end - start > MAX_SPAN) return res.writeHead(404).end();
+        res.writeHead(200, {
+            "Content-Type": "application/octet-stream", "Content-Length": end - start, "X-Dat2-Size": total,
+            "Cache-Control": SPAN_CACHE,
+        });
+        return req.method === "HEAD" ? res.end() : createReadStream(files.get(span[1]), { start, end: end - 1 }).pipe(res);
+    }
     const file = files.get(path);
     if (!file) return res.writeHead(404).end();
     const stat = statSync(file);
