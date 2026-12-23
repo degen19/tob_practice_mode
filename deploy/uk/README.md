@@ -75,6 +75,62 @@ docker compose --env-file /opt/tob/.env logs -f game
 docker compose --env-file /opt/tob/.env restart game      # a restart without a rebuild
 ```
 
+## A second world (us.osrstob.com)
+
+Two worlds, one set of accounts: players hop between them with the World Switcher, as in the game. The UK keeps the
+accounts; the US world (256) reads and saves them over a private WireGuard link and is otherwise the same server,
+built from the same files. Neither the accounts' database nor the world link is ever on a public address.
+
+What to know about it:
+
+- A login on the US world takes a few round trips to the UK (about 90 ms each), a hop a few seconds. Play itself never
+  waits for the UK.
+- With the UK or the link down, US players keep playing but nobody can log in there; saves wait and are written when
+  the link is back. The US world must not be stopped in that state, so `release.sh` refuses to.
+- Release both on the same commit, the UK first (the workflow's `both`), as they share the database's layout.
+
+Setting it up, with the new server's address as `<US>`:
+
+1. **DNS and tunnel** (Cloudflare): an A record `us.osrstob.com` -> `<US>`, DNS only (grey cloud), and a tunnel
+   `tob-us` with `play-us.osrstob.com` -> `http://relay:43595` and `cache-us.osrstob.com` -> `http://cache:8090`.
+2. **Server**, as in "First time" but stopping before `release.sh`:
+   ```
+   ssh root@<US>
+   git clone https://github.com/degen19/tob_practice_mode.git /opt/tob/dev
+   bash /opt/tob/dev/deploy/uk/setup.sh
+   ```
+3. **The link.** Print each server's public key, then give each the other's:
+   ```
+   bash /opt/tob/dev/deploy/uk/link.sh key                                # on both
+   bash /opt/tob/dev/deploy/uk/link.sh accounts <US key>                  # on the UK
+   bash /opt/tob/dev/deploy/uk/link.sh world <UK key> 81.0.247.178        # on the US: ends with three pings
+   ```
+4. **`/opt/tob/.env`.** `LINK_KEY` is the same on both: `openssl rand -hex 32`, once.
+   - UK: `LINK_KEY=...` and `LINK_IP=10.66.0.1`
+   - US: `LINK_KEY=...`, `LINK_HOST=10.66.0.1`, `WORLD_ID=256`, `CACHE_HOST=cache-us.osrstob.com` and its own
+     `TUNNEL_TOKEN`
+5. **The same RSA keys**, so one launcher and one browser client fit both worlds. On the US, before its first start:
+   ```
+   docker volume create --label com.docker.compose.project=tob-uk --label com.docker.compose.volume=state tob-uk_state
+   ```
+   then from a PC that can log in to both:
+   ```
+   scp -3 root@81.0.247.178:/var/lib/docker/volumes/tob-uk_state/_data/{game,client}.key root@<US>:/var/lib/docker/volumes/tob-uk_state/_data/
+   ```
+6. **Release** the UK, then the US (`release.sh` on each). The UK's log says `World 256 (...) may link to this world's
+   accounts`; the US prints the same `Modulus for server.json` as the UK. For releases from GitHub, repeat "Releases
+   from GitHub" on the US with the secrets `US_SSH_KEY` and `US_HOST`.
+7. **Show it to players**: add to `web/site/server.json`:
+   ```
+   "worlds": [
+     { "id": 255, "host": "uk.osrstob.com", "activity": "ToB Practice - UK", "location": 1, "websocket": "wss://play-uk.osrstob.com" },
+     { "id": 256, "host": "us.osrstob.com", "activity": "ToB Practice - US", "location": 0, "websocket": "wss://play-us.osrstob.com" }
+   ]
+   ```
+   The launcher (the release that knows `worlds`) starts on whichever answers quickest. Older launchers stay on the UK.
+
+`tools/two-worlds/test.ps1` runs both worlds on one PC with the link's delay between them and hops back and forth.
+
 ## When the dev repo goes private
 
 The server can't fetch the dev repo once it's private. Point `/opt/tob/dev` at the public mirror
@@ -105,6 +161,7 @@ The workflow's inputs:
   or the last 200 with no message. Lines mentioning a token are dropped. A restart starts the log afresh.
 - **message**: the restart reason or the notice text, shown in game.
 - **ref**: what to release, `main` by default.
+- **world**: `uk` (default), `us` or `both` (the UK first, then the US).
 
 The world reads these from files in `/srv/tob/state/control` (`content/other/server-notices`), which `release.sh`
 writes with `docker compose exec`.

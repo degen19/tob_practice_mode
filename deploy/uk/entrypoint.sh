@@ -14,6 +14,10 @@ echo "Modulus for server.json: $(sed -n 's/.*Modulus: *//p' "$state/client.key")
 if [ -n "$WORLD_ID" ]; then
     sed -i "s/^world: .*/world: $WORLD_ID/" game.yml
 fi
+if [ -z "$OPENRUNE_LINK_KEY" ]; then
+    # not linked to any other world: this one is the only one there is
+    sed -i "/^  - { id: /{/id: ${WORLD_ID:-255},/!d}" game.yml
+fi
 if [ -n "$LINK_HOST" ]; then
     sed -i "s/^  same-instance: true/  same-instance: false/" game.yml
     export OPENRUNE_CENTRAL_HOST="$LINK_HOST" OPENRUNE_WORLD_KEY="$OPENRUNE_LINK_KEY"

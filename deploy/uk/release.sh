@@ -1,6 +1,6 @@
 #!/bin/bash
 # release.sh [release|release-now] [ref] [message-base64]: builds [ref] of the repo (main by default), then
-# restarts the UK world and purges cache-uk.osrstob.com so browser players get the new cache. "release" gives
+# restarts this server's world and purges its cache host so browser players get the new cache. "release" gives
 # players a 15 minute in-game countdown before the restart, with the message as the reason; "release-now" doesn't.
 # release.sh notice <message-base64>: broadcasts the message in game.
 # release.sh logs [ref] [filter-base64]: prints the running world's last log lines (up to 200) that contain the filter
@@ -48,6 +48,14 @@ logs() {
     $compose logs --no-color --tail 20000 game 2>&1 | grep -v -i token | grep -F -i -- "${filter:-}" | tail -200
 }
 
+# a linked world saves its players over the link when it stops: with the link down, stopping it would lose them
+link_answers() {
+    [ -z "${LINK_HOST:-}" ] || timeout 5 bash -c "</dev/tcp/$LINK_HOST/55432" 2>/dev/null || {
+        echo "The accounts' world ($LINK_HOST) doesn't answer: not restarting, its players' saves would have nowhere to go" >&2
+        exit 1
+    }
+}
+
 # all in a function: bash reads it whole before running it, and the checkout below rewrites this file
 release() {
     local countdown=$1 ref=${2:-main} reason src compose started
@@ -76,10 +84,12 @@ release() {
     compose=$(compose_for "$src")
     $compose build
 
+    link_answers
     if [ "$countdown" = yes ] && signal reboot "$COUNTDOWN
 $reason"; then
         echo "Players have a $((COUNTDOWN / 60)) minute countdown; restarting after it."
         sleep $((COUNTDOWN + 10))
+        link_answers
     fi
     started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
     $compose up -d --remove-orphans

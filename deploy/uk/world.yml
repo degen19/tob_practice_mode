@@ -10,6 +10,7 @@ world: 255
 # Every world players can hop between, this one among them (the launcher's list is server.json's `worlds`).
 worlds:
   - { id: 255, host: "uk.osrstob.com", activity: "ToB Practice - UK", location: 1 }
+  # left out by entrypoint.sh while no LINK_KEY is set (README.md, "A second world")
   - { id: 256, host: "us.osrstob.com", activity: "ToB Practice - US", location: 0 }
 
 # Every gameplay mode this world serves, each with its own player saves. Nothing is implied: list
