@@ -1,0 +1,41 @@
+# What an account name can't contain, anywhere in it. One per line. This is the whole list: Central's own, downloaded one
+# is off (CentralEmbeddedLifecycle), as it had "as" and "ho" in it and refused Thomas and classic.
+# Only words that ordinary names don't have inside them ("rape" is in grape, "cock" in peacock).
+fuck
+fucc
+phuck
+shit
+cunt
+bitch
+whore
+slut
+pussy
+penis
+vagina
+dildo
+wanker
+asshole
+arsehole
+jizz
+porn
+nigger
+nigga
+n1gger
+n1gga
+nlgger
+faggot
+f4ggot
+fagot
+tranny
+retard
+chink
+kike
+hitler
+nazi
+holocaust
+siegheil
+pedophile
+paedo
+molest
+rapeyou
+killyourself
