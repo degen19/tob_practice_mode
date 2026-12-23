@@ -1,6 +1,7 @@
 // node tools/two-worlds/hop.mjs <tree> <cut file>: hops between the two test worlds test.ps1 started, through the World
 // Switcher as RuneLite clicks it, and checks nothing is lost or doubled. Prints PASS / FAIL lines.
 import { readFileSync, writeFileSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { GameSocket } from "../../web/client/src/net/socket.js";
 import { Js5 } from "../../web/client/src/net/js5.js";
@@ -26,6 +27,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;
 const report = (name, ok, detail = "") => { if (!ok) failed++; console.log(`${ok ? "PASS" : "FAIL"} ${name}${detail === "" ? "" : `: ${detail}`}`); };
 
+/** The login's proof of work on Node's own SHA-256: the browser's takes longer than the server waits. */
+function solveProof(version, difficulty, salt) {
+    const base = version.toString(16) + difficulty.toString(16) + salt;
+    for (let nonce = 0n; ; nonce++) {
+        const hash = createHash("sha256").update(base + nonce.toString(16)).digest();
+        if (hash.readUInt32BE(0) >>> (32 - difficulty) === 0) return nonce;
+    }
+}
+
 const crcsOf = {};
 async function connect(world, username) {
     if (!crcsOf[world.id]) {
@@ -36,7 +46,7 @@ async function connect(world, username) {
     }
     const socket = await GameSocket.open(world.url);
     let started = Date.now();
-    const session = await login(socket, { revision, modulus, username, password: "testtest1", crcs: crcsOf[world.id], onProof: () => { started = Date.now(); } });
+    const session = await login(socket, { revision, modulus, username, password: "testtest1", crcs: crcsOf[world.id], solve: solveProof, onProof: () => { started = Date.now(); } });
     const stream = new GameStream(socket, session.inCipher, session.outCipher);
     const client = { took: Date.now() - started, messages: [], full: [], transfer: null, closed: false };
     client.ended = (async () => {

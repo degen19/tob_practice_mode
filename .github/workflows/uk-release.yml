@@ -1,7 +1,7 @@
 name: UK - release
 
-# Builds and restarts the UK world (deploy/uk/release.sh on the server) without anyone logging in. The UK_SSH_KEY
-# secret is a key the server only accepts for that one command (deploy/uk/README.md, "Releases from GitHub").
+# Builds and restarts a world, the UK's unless [world] says otherwise (deploy/uk/release.sh on its server), without
+# anyone logging in. The UK_SSH_KEY and US_SSH_KEY secrets are each a key the server only accepts for that one command (deploy/uk/README.md, "Releases from GitHub").
 on:
   workflow_dispatch:
     inputs:
@@ -14,6 +14,11 @@ on:
         description: "Shown in game: the reason for the restart, what the hotfix fixes (\"A hotfix for <this> has been deployed\"), or the notice. Keep it short"
         required: false
         default: ""
+      world:
+        description: "Which world. \"both\": the UK first, as it keeps the accounts, then the US on the same code"
+        type: choice
+        options: [uk, us, both]
+        default: uk
       ref:
         description: "Branch or commit to release"
         required: false
@@ -26,6 +31,10 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
+    strategy:
+      max-parallel: 1
+      matrix:
+        world: ${{ fromJSON(inputs.world == 'both' && '["uk","us"]' || format('["{0}"]', inputs.world || 'uk')) }}
     timeout-minutes: 90
     steps:
       # nothing goes to the UK that has lost a signed-off fix (tools/fixguard/fixes.tsv)
@@ -35,15 +44,17 @@ jobs:
       - name: Fix guard
         if: ${{ (inputs.mode || 'release') != 'notice' && (inputs.mode || 'release') != 'logs' }}
         run: python3 tools/fixguard/check.py
-      - name: Run release.sh on the UK server
+      - name: Run release.sh on the world's server
         env:
-          KEY: ${{ secrets.UK_SSH_KEY }}
+          KEY: ${{ matrix.world == 'us' && secrets.US_SSH_KEY || secrets.UK_SSH_KEY }}
+          HOST: ${{ matrix.world == 'us' && secrets.US_HOST || '81.0.247.178' }}
           MODE: ${{ inputs.mode || 'release' }}
           MESSAGE: ${{ inputs.message }}
           REF: ${{ inputs.ref || 'main' }}
         run: |
+          [ -n "$KEY" ] && [ -n "$HOST" ] || { echo "no server set up for this world yet (deploy/uk/README.md, A second world)"; exit 1; }
           install -m 700 -d ~/.ssh
           printf '%s\n' "$KEY" > ~/.ssh/uk
           chmod 600 ~/.ssh/uk
-          ssh -i ~/.ssh/uk -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 root@81.0.247.178 \
+          ssh -i ~/.ssh/uk -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 root@$HOST \
             "$MODE" "$REF" "$(printf '%s' "$MESSAGE" | base64 -w0)"

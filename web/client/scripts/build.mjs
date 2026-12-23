@@ -3,7 +3,7 @@
 // node web/client/scripts/build.mjs [--cache=<cache host URL>] [--config=web/site/server.json] [--public-url=/play] [--out=<dir>]
 // Output: web/client/upstream/client/build, copied to --out when given
 import { execFileSync } from "node:child_process";
-import { cpSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -51,6 +51,21 @@ run(process.execPath, ["../scripts/run-with-env.mjs", "production", "./node_modu
     REACT_APP_GAME_MODULUS: modulus,
     REACT_APP_CACHE_BASE_URL: cache.endsWith("/") ? cache : `${cache}/`,
 });
+// the client's own server list: its login screen and World Switcher choose from it
+const LOCATIONS = ["United States", "United Kingdom", "Canada", "Australia", "Netherlands", "Sweden", "Finland", "Germany"];
+const worlds = (config.worlds ?? []).filter((w) => w.websocket).map((w) => {
+    const url = new URL(w.websocket);
+    return {
+        id: `world-${w.id}`,
+        number: w.id,
+        name: w.activity,
+        location: LOCATIONS[w.location],
+        address: url.host + (url.pathname === "/" ? "" : url.pathname),
+        secure: url.protocol === "wss:",
+        maxPlayers: 2047,
+    };
+});
+writeFileSync(join(app, "build", "servers.json"), `${JSON.stringify(worlds, null, 4)}\n`);
 if (args.out) {
     const out = resolve(args.out);
     rmSync(out, { recursive: true, force: true });
