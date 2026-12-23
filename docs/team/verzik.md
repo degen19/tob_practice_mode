@@ -477,3 +477,11 @@ From the raid recordings (`tools/verzik-replay`, branch `replay/xarpus-sote`):
   walking the tick before). Ours stepped toward a target out of reach on it and then stood a tile off through the
   yellows (replay: all the tile mismatches left in 12-05 09:33, 11:18, 11:47). `VerzikSolo.p3` (`yellows`).
 - **Phase ends and death**: the overkill rule, see README (`VerzikSolo.late`).
+
+## P2 crabs: how they turn (Admin, 23 Dec)
+
+The owner: ours turned more sharply than the game's. In the recordings (54 crabs) one faces whoever it chases all the
+way, lets go of them the tick it locks and is given heading 104 with that; the client holds the turn until the crab has
+stopped walking, then turns it. It detonates 2 ticks after locking. Last step 2 ticks before the detonation: 104 shows
+with the detonation (38); 3 before: a tick sooner (10); 4 before: with the lock (3). Ours sent the heading with the
+detonation itself, so a crab swung round as it blew up. It's sent as it locks now (`crawlersTick`).
