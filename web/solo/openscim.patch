@@ -1,5 +1,5 @@
 diff --git a/client/assets/Grid.js b/client/assets/Grid.js
-index 5b2f6ce..11ec552 100644
+index 5b2f6ce..68464a4 100644
 --- a/client/assets/Grid.js
 +++ b/client/assets/Grid.js
 @@ -8125,8 +8125,10 @@ var DIZANAS_QUIVER_IDS = new Set([28947, 28949, 28951, 28953, 28955, 28957, 2890
@@ -14,6 +14,33 @@ index 5b2f6ce..11ec552 100644
  }
  // Item icons are Jagex artwork and are not shipped with the project. The ones
  // fetched by `npm run assets` are served locally; any other item falls back to
+@@ -14050,7 +14052,7 @@ var PERSISTED_SETTINGS_DEFAULTS = {
+   cameraInvertYaw: false,
+   cameraInvertPitch: false,
+   cameraInnerZoomLevel: 0,
+-  cameraOuterZoomLimit: 0,
++  cameraOuterZoomLimit: 300,
+   cameraSpeed: 1,
+   cameraDragSpeed: 1,
+   cameraRightClickMovesCamera: false,
+@@ -55027,7 +55029,7 @@ var Grid = (ez) => {
+     cameraInvertYaw: jj = false,
+     cameraInvertPitch: jl = false,
+     cameraInnerZoomLevel: jm = 0,
+-    cameraOuterZoomLimit: jp = 0,
++    cameraOuterZoomLimit: jp = 300,
+     cameraSpeed: jq = 1,
+     cameraDragSpeed: js = 1,
+     cameraRightClickMovesCamera: ju = false,
+@@ -55790,7 +55792,7 @@ var Grid = (ez) => {
+     lp.current.qS({
+       relaxPitch: jg && jh,
+       innerZoomLimit: dg(jg ? jm : 0),
+-      outerZoomAdjust: jg ? jp : 0,
++      outerZoomAdjust: jg ? jp : 300,
+     });
+   }, [jm, jp, jg, jh]);
+   const lO = (0, pn.useCallback)(
 diff --git a/client/assets/application.js b/client/assets/application.js
 index aea3d86..268f724 100644
 --- a/client/assets/application.js
@@ -102,10 +129,10 @@ index 9b755aa..3f7e726 100644
    colosseum: { category: "wave", aliases: ["fortis", "colo", "waves", "minimus"] },
 diff --git a/client/encounters/nylocas/NylocasEncounter.js b/client/encounters/nylocas/NylocasEncounter.js
 new file mode 100644
-index 0000000..1b6e845
+index 0000000..301ff59
 --- /dev/null
 +++ b/client/encounters/nylocas/NylocasEncounter.js
-@@ -0,0 +1,750 @@
+@@ -0,0 +1,751 @@
 +// The Nylocas room of the Theatre of Blood, ported from the practice server's room (NyloSolo.kt), whose numbers come
 +// from recorded raids; the comments there say which. The room takes its step before the NPCs' turns, so a hit that
 +// lands in one tick is seen in the next, as on the server. What it decides (a step, a colour) is carried out in the
@@ -235,6 +262,7 @@ index 0000000..1b6e845
 +  getEngineRules() {
 +    return (this.rules ??= {
 +      multiCombat: true,
++      protectedHitsFreeze: true,
 +      isPlayerAttackProtected: (style, target, { player }) => {
 +        const nylo = this.byId.get(target.id);
 +        return nylo !== undefined && (style !== styleNames[nylo.style] || nylo.nulledBy.has(player.id));
@@ -1189,10 +1217,10 @@ index 0000000..2cdd3e8
 +};
 diff --git a/client/encounters/nylocas/presentation.js b/client/encounters/nylocas/presentation.js
 new file mode 100644
-index 0000000..bdc6326
+index 0000000..29f87ff
 --- /dev/null
 +++ b/client/encounters/nylocas/presentation.js
-@@ -0,0 +1,73 @@
+@@ -0,0 +1,87 @@
 +// What draws the Nylocas room: the default scene with the nylocas's animations, the panel (hud.js), and those a hit on
 +// its way will kill left out.
 +import { buildScene } from "../shared/buildScene.js";
@@ -1227,6 +1255,7 @@ index 0000000..bdc6326
 +const renderConfig = {
 +  createSceneObjectController: pillarScene,
 +  terrainMapSquare: mapSquare,
++  locRender: { bounds: null, levels: [0, 1, 2, 3] },
 +  spotAnimIds: [spots.shielded, spots.rubble, ...[spots.death, spots.detonate, spots.ranged, spots.magic].flatMap((each) => Object.values(each))],
 +  preloadNpcTypes: [
 +    ...["small", "big", "smallFighting", "bigFighting", "boss"].flatMap((group) => Object.entries(npcTypes[group]).map(([style, id]) => entry(id, style))),
@@ -1240,7 +1269,20 @@ index 0000000..bdc6326
 +  sceneBuilder(context) {
 +    const hud = new NylocasHud();
 +    class NylocasScene extends BaseScene {
++      /** The map's own four supports: pillarScene draws them, whole or fallen. */
++      hideMapPillars() {
++        const renderer = this.locRenderer;
++        if (!renderer || renderer.pillarsHidden) return;
++        const setHidden = renderer.setHiddenLocIds.bind(renderer);
++        let last = null;
++        renderer.pillarsHidden = true;
++        renderer.setHiddenLocIds = (given) => {
++          if (last?.from !== given) last = { from: given, set: new Set([...(given ?? []), pillarLocs.pristine]) };
++          return setHidden(last.set);
++        };
++      }
 +      build(input, ...rest) {
++        this.hideMapPillars();
 +        const { encounter, tick } = input.simulationState ?? {};
 +        if (encounter?.kind === nylocasKind) hud.update(encounter.state, tick ?? 0);
 +        return super.build(input, ...rest);
@@ -1386,6 +1428,74 @@ index 0000000..c52abc7
 +  scene.getRemotePlayerHitTestData = () => compositor.remotePlayers?.hitTestData() ?? [];
 +  return scene;
 +}
+diff --git a/client/engine/CombatSystem.js b/client/engine/CombatSystem.js
+index 927a0e8..68fadb6 100644
+--- a/client/engine/CombatSystem.js
++++ b/client/engine/CombatSystem.js
+@@ -343,7 +343,7 @@ var CombatSystem = class {
+                 sourcePosition: [attacker.position[0], attacker.position[1]],
+                 targetPosition: [target.position[0], target.position[1]],
+                 targetSize: target.size,
+-                accurate: attack.accuracySucceeded,
++                accurate: attack.accuracySucceeded || attack.freezesAnyway === true,
+               },
+             }
+           : {}),
+@@ -385,7 +385,7 @@ var CombatSystem = class {
+           sourcePosition: [attacker.position[0], attacker.position[1]],
+           targetPosition: [target.position[0], target.position[1]],
+           targetSize: target.size,
+-          accurate: attack.accuracySucceeded,
++          accurate: attack.accuracySucceeded || attack.freezesAnyway === true,
+         },
+         impactDelayTicks: attack.impactDelayTicks,
+         weaponId: attack.weaponId,
+@@ -464,7 +464,7 @@ var CombatSystem = class {
+     if (!postHitEffects?.some((postHitEffect) => postHitEffect.effect === "freeze")) {
+       return attack;
+     }
+-    if (attack.accuracySucceeded && this.isPlayer(attacker) && this.isNpc(target) && isNpcAlive(target)) {
++    if ((attack.accuracySucceeded || attack.freezesAnyway) && this.isPlayer(attacker) && this.isNpc(target) && isNpcAlive(target)) {
+       applyOnHitSpecialEffects(
+         attacker,
+         target,
+@@ -779,6 +779,7 @@ var CombatSystem = class {
+         attackKind: resolvedAttack.attackKind ?? defaultAttack.attackKind,
+         rolledDamage: resolvedAttack.rolledDamage ?? defaultAttack.rolledDamage,
+         accuracySucceeded: resolvedAttack.accuracySucceeded ?? defaultAttack.accuracySucceeded,
++        ...(resolvedAttack.freezesAnyway ? { freezesAnyway: true } : {}),
+         impactDelayTicks: this.toNonNegativeInteger(resolvedAttack.impactDelayTicks ?? defaultAttack.impactDelayTicks),
+         applyPoison: resolvedAttack.applyPoison,
+         prayerReduction: resolvedAttack.prayerReduction ?? defaultAttack.prayerReduction,
+diff --git a/client/engine/playerAttack/launch.js b/client/engine/playerAttack/launch.js
+index a00c2a8..6af5dd8 100644
+--- a/client/engine/playerAttack/launch.js
++++ b/client/engine/playerAttack/launch.js
+@@ -524,6 +524,8 @@ function launchPlayerAttack(attack) {
+       29007 === normalizeOptionalItemId(equipment.legs), // Eclipse Moon tassets
+   };
+   const primaryLanded = !forcedMiss && primaryHit.accurate;
++  // A hit the target's colour nulls still freezes it when its own accuracy roll passed (a barrage on a nylocas of another style).
++  const freezes = (hit) => hit.accurate === true && hit.protectedByNpcPrayer === true && attack.deps.encounterRules?.protectedHitsFreeze === true;
+   // A protected or rejected attack misses with both hits. It consumes no Bloodrager rolls.
+   const attackSpeed = forcedMiss || attack.isSpecialAttack
+     ? attack.finalSpeed
+@@ -559,6 +561,7 @@ function launchPlayerAttack(attack) {
+       attackKind: primaryHit.attackKind,
+       rolledDamage: primaryHit.damage,
+       accuracySucceeded: primaryLanded,
++      ...(freezes(primaryHit) ? { freezesAnyway: true } : {}),
+       impactDelayTicks: primaryHit.impactDelayTicks,
+       spellId: attack.spellId,
+       usingSpecialAttack: attack.isSpecialAttack,
+@@ -656,6 +659,7 @@ function launchPlayerAttack(attack) {
+               attackKind: hit.attackKind,
+               rolledDamage: hit.damage,
+               accuracySucceeded: supplementalTarget.forcedMisses[hitIndex] !== true && hit.accurate,
++              ...(freezes(hit) ? { freezesAnyway: true } : {}),
+               impactDelayTicks: hit.impactDelayTicks,
+               spellId: attack.spellId,
+               usingSpecialAttack: attack.isSpecialAttack,
 diff --git a/client/index.html b/client/index.html
 index 7216bc2..1e4583e 100644
 --- a/client/index.html
@@ -1604,7 +1714,7 @@ index 600f7e9..c38a870 100644
  // A run of others is on: the game goes on unfocused or hidden (Grid.js, as in the lobby with others).
 diff --git a/client/net/partyPanel.js b/client/net/partyPanel.js
 new file mode 100644
-index 0000000..30ba45b
+index 0000000..9211de3
 --- /dev/null
 +++ b/client/net/partyPanel.js
 @@ -0,0 +1,72 @@
@@ -1620,7 +1730,7 @@ index 0000000..30ba45b
 +.party-panel input { font: inherit; font-size: 16px; color: #fff; background: #1c1812; border: 1px solid rgb(110 98 80); padding: 6px; width: 100%; box-sizing: border-box; margin: 2px 0 6px; }
 +.party-panel .row { display: flex; gap: 6px; } .party-panel .row button { flex: 1; }
 +.party-panel .label { color: #ff981f; } .party-panel .note { color: #ffff00; margin-top: 6px; }
-+@media (pointer: coarse) { .party-panel { left: 64px; top: max(6px, env(safe-area-inset-top)); } .party-panel button { min-height: 40px; } }
++@media (pointer: coarse) { .party-panel { left: calc(64px + env(safe-area-inset-left)); top: calc(56px + env(safe-area-inset-top)); } .party-panel button { min-height: 40px; } }
 +`;
 +
 +export function createPartyPanel({ view, host, join, start, leave }) {
@@ -2173,17 +2283,17 @@ index 0000000..659c7b3
 +process.exit(0);
 diff --git a/tools/assets/boot-packs/nylocas.json b/tools/assets/boot-packs/nylocas.json
 new file mode 100644
-index 0000000..12a2366
+index 0000000..ae0bb1d
 --- /dev/null
 +++ b/tools/assets/boot-packs/nylocas.json
 @@ -0,0 +1,10 @@
 +{
-+"0":[2099,2100,2101,2105,2111,2115,2652,5287,5288,5290,5293,5294,5433,5464,5470,5478,5489,5982,7272,7570,7592,7600,7623,7690,7697,8578,10604,13064],
-+"1":[0,607,901,902,912,919,1288,1290,1291,1578,1689,1799,1800,1801,1956],
++"0":[2099,2100,2101,2105,2111,2115,2652,5287,5288,5290,5293,5294,5433,5464,5470,5478,5489,5982,7143,7272,7570,7592,7600,7623,7690,7697,8578,10604,13064],
++"1":[0,607,901,902,912,919,1288,1290,1291,1578,1689,1764,1799,1800,1801,1956],
 +"2":[1,3,4,6,8,9,10,12,13,34],
 +"4":[99,102,104,105,106,110,129,134,135,151,154,155,156,158,159,160,162,163,166,168,169,170,171,173,175,176,177,178,179,180,181,182,183,185,208,211,213,214,218,219,220,222,223,224,227,228,229,230,231,232,277,284,291,295,296,303,408,409,410,444,511,512,513,518,519,520,521,585,586,587,595,596,597,598,599,600,602,603,608,609,610,736,788,790,794,795,796,800,899,900,975,1021,1095,1309,1315,1316,1321,1352,1457,1460,1518,1519,1521,1522,1523,1641,1644,1664,1678,1784,1930,1965,2232,2233,2236,2238,2239,2240,2242,2247,2379,2393,2401,2412,2461,2496,2497,2498,2500,2501,2508,2509,2517,2520,2522,2524,2538,2548,2549,2555,2556,2562,2567,2582,2662,2663,2664,2665,2666,2667,2668,2669,2670,2672,2675,2676,2677,2678,2679,2680,2681,2684,2685,2687,2688,2689,2690,2691,2692,2695,2696,2699,2700,2706,2707,2713,2715,2720,2766,2767,2768,2769,2770,2911,2913,3052,3201,3291,3308,3403,3454,3528,3539,3749,3750,3752,3825,3826,3846,3847,3869,3887,3892,3944,3959,3969,4015,4026,4031,4032,4076,4078,4080,4083,4099,4106,4114,4120,4133,4135,4138,4139,4140,4141,4154,4161,4166,4167,4175,4180,4219,4221,4223,4225,4226,4227,4228,4232,4233,4237,4238,4239,4240,4241,4246,4248,4251,4252,4253,4254,4258,4259,4260,4262,4264,4269,4270,4271,4273,4274,4275,4278,4281,4282,4284,4286,4287,4291,4292,4293,4295,4296,4297,4301,4302,4305,4307,4310,4312,4313,4314,4315,4319,4320,4321,4322,4323,4325,4327,4328,4330,4331,4333,4334,4336,4337,4340,4341,4428,4952,4955,5000,5002,5015,5023,5027,5034,5035,5046,5047,5048,5053,5054,5056,5058,5062,5063,5196,5306,5774,5819,5823,5829,5836,5838,5843,5845,5851,5852,5860,5863,5867,5868,5878,5880,5881,5882,5884,5888,5896,5904,5908,5909,5913,6182,6410,6412,6545,6672,6735,6797,6847,6994,6996,6997,7019,7021,7023,7025,7026,7028,7030,7031,7032,7034,7035,7037,7039,7040,7041,7043,7044,7045,7049,7050,7051,7115,7181,7215,7249,7263,7275,7293,7301,7308,7311,7316,7319,7321,7325,7343,7359,7364,7365,7367,7369,7415,7437,7444,7459,7461,7480,7486,7667,7670,7696,7699,7700,7717,7722,7945,7962,7964,7965,7980,7989,8006,8007,8019,8047,8048,8051,8053,8060,8066,8070,8075,8081,8082,8094,8105,8113,8115,8116,8117,8131,8137,8139,8140,8145,8147,8150,8157,8169,8170,8171,8178,8182,8197,8198,8206,8210,8211,8213,8218,8220,8229,8230,8239,8242,8244,8246,8253,8261,8266,8271,8274,8275,8277,8278,8281,8283,8284,8286,8289,8290,8293,8296,8298,8304,8305,8308,8317,8322,8324,8327,8329,8334,8337,8339,8348,8352,8353,8356,8984,9215,9221,9315,9316,9319,9320,9321,9325,9326,9327,9328,9335,9365,9366,9367,9378,9401,9413,9470,9479,9488,10046,10100,10194,10212,10213,10215,10216,10217,10221,10223,10230,10232,10234,10238,10239,10240,10242,10243,10245,10246,10247,10248,10249,10250,10251,10252,10253,10254,10255,10258,10261,10263,10267,10268,10269,10270,10272,10273,10275,10277,10297,10301,10303,10311,10313,10318,10319,10322,10325,10326,10327,10329,10330,10331,10341,10345,10367,10372,10375,11027,11820,11822,11837,11840,11867,11868,11869,11870,12054,12055,12056,12175,12218,12398,12400,12407,12413,12416,12417,12423,12441,12454,12455,12458,12459,12460,12461,12491,12492,12493,12494,12495,12512,12513,12514,12515,12516,12518,12519,12520,12619,12640,12643,12645,12648,12652,12653,12654,12655,12657,12812,12813,12815],
 +"5":[6045,12865,12867,13121,13122,13123,13377,13379],
-+"7":[249,2214,3081,3082,3091,3116,3473,3569,28081,28445,32653,32655,32657,32658,32669,33009,34149,35182,35183,35184,35185,35458,35469,35482,35486,35496,35500,35629,35630,35632,35634,35637,35638,35641,35642,35644,35645,35646,35647,35648,35649,35650,35651,35652,35653,35654,35655,35656,35657,35658,35659,35660,35661,35662,35663,35664,35665,35666,35667,35668,35669,35670,35671,35672,35673,35674,35675,35676,35677,35678,35679,35680,35681,35683,35684,35687,35688,35696,35697,35699,35701,35702,41545,41551,41553,41554,41985,41988,41989,45274,57286,57294],
++"7":[249,2214,3081,3082,3091,3116,3473,3569,4873,6932,15554,28081,28445,32653,32655,32657,32658,32669,33009,34149,35182,35183,35184,35185,35452,35453,35454,35455,35456,35458,35469,35481,35482,35483,35486,35493,35496,35497,35500,35509,35510,35514,35629,35630,35631,35632,35633,35634,35635,35636,35637,35638,35641,35642,35644,35645,35646,35647,35648,35649,35650,35651,35652,35653,35654,35655,35656,35657,35658,35659,35660,35661,35662,35663,35664,35665,35666,35667,35668,35669,35670,35671,35672,35673,35674,35675,35676,35677,35678,35679,35680,35681,35682,35683,35684,35685,35686,35687,35688,35689,35690,35691,35692,35693,35694,35695,35696,35697,35698,35699,35700,35701,35702,35703,35731,35760,41545,41551,41553,41554,41985,41988,41989,45274,57286,57294],
 +"8":[318,447,448,449,450,451,452,453,454,455,456,457,458,459,460,461,462,463,464,465,466,467,468,469,470,471,472,473,474,475,476,477,478,479,480,481,482,483,484,485,486,487,488,490,491,492,493,511,530,531,532,533,643,644,763,861,866,1075,1076,1396,1635,1648,3023,3024,3025,3026,3027,3028,3029,3030,3031,3032,3033,3034,3035,3036,3037,3038,3039,3040,3041,3042,3043,3044,3045,3046,3047,3048,3049,3050,3364,3365,3523,3592,3601,3602,3603,4377,4664,4665,4666,4667,4890,4891,4923,5530,5601,5602,5603,5604,5605,5606,6313,6314,6408,7202,7203,7204,7205,7206,7207,7208,7209,7210,7211,7212,7213,7214,7215,7216,7217,7218,7219,7220,7221,7222,7223,7224,7225,7226,7227,7228,7229,7230,7231,7232,7233,7234,7235,7236,7237,7238,7239,7240,7241,7242,7243,7244,7245,7246,7247,7248,7249,7250,7251,7252,7253,7254,7255,7256,7257,7258,7259,7260,7261,7262,7263,7264,7265,7266,7267,7268,7269,7270,7271,7272,7273,7274,7275,7276,7277,7278,7279,7280,8512,8513,8556,8557,8558,8559,8803,8920],
 +"9":[0]
 +}

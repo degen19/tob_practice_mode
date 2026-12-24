@@ -6,6 +6,7 @@ import { getClientCycle } from "../serverConnection/timing";
 import type { GameSocket } from "../serverConnection/connection/GameSocket";
 import { WIRE_PROTOCOL_CHANNEL, WIRE_PROTOCOL_VERSION } from "../serverConnection/protocolCompatibility";
 import { Inbound, type World } from "./inbound";
+import { startLoginForm } from "./LoginForm";
 import { MobileFrame } from "./MobileFrame";
 import { prefersMobileGameframe } from "../../common/utils/DeviceUtil";
 import { NpcInfo242 } from "./NpcInfo242";
@@ -40,6 +41,8 @@ export function gameModulus(): string {
     const fromWindow = (globalThis as any).__TOB_GAME_MODULUS__;
     return String(fromWindow ?? process.env.REACT_APP_GAME_MODULUS ?? "");
 }
+
+startLoginForm();
 
 /**
  * TSPS's game socket, speaking revision 242 to the game server through the WebSocket relay.
