@@ -4,7 +4,7 @@ const STRETCH = 161;
 const CLASSIC = 164;
 const MOBILE = 601;
 const ORBS = 160;
-const MOBILE_ORBS = 897;
+export const MOBILE_ORBS = 897;
 
 /** toplevel_osrs_stretch (161) component -> its toplevel_osm (601) namesake. */
 const STRETCH_TO_MOBILE: readonly Pair[] = [

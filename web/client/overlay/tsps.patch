@@ -117,7 +117,7 @@ index ce1803425a..37a0486471 100644
                  <div className="game-canvas-shell">
                      <div className="game-canvas-stage">
 diff --git a/client/game/OsrsClient.ts b/client/game/OsrsClient.ts
-index d96be3b1ca..428352a83e 100644
+index d96be3b1ca..5bb9f30bd3 100644
 --- a/client/game/OsrsClient.ts
 +++ b/client/game/OsrsClient.ts
 @@ -1,4 +1,5 @@
@@ -126,7 +126,15 @@ index d96be3b1ca..428352a83e 100644
  import { ObjStackability } from "../rs/config/objtype/ObjStackability";
  import { toggleDisplayFps } from "./performance/DisplayFps";
  import {
-@@ -385,6 +386,7 @@ import { retryOnMissingGroup } from "../rs/cache/js5/retryOnMissingGroup";
+@@ -54,6 +55,7 @@ import {
+ import {
+     isIos,
+     isMobileChatKeyboardFocused,
++    isHandheldDevice,
+     isMobileMode,
+     isTouchDevice,
+     tooltipsEnabledByDefault,
+@@ -385,6 +387,7 @@ import { retryOnMissingGroup } from "../rs/cache/js5/retryOnMissingGroup";
  import type { GraphicsDefaults } from "../rs/config/defaults/GraphicsDefaults";
  import { interactionModes } from "./InteractionModes";
  import { npcOpsVisibility } from "./NpcOpsVisibility";
@@ -134,7 +142,7 @@ index d96be3b1ca..428352a83e 100644
  import { groundObjOpsVisibility } from "./GroundObjOpsVisibility";
  import { RuneLite } from "../runelite/client/RuneLite";
  import { notifyActorGraphic, notifyActorHitsplat, notifyActorHealth } from "./ActorEventHooks";
-@@ -489,7 +491,7 @@ const DISPLAY_ENUM_BY_ROOT_INTERFACE: Readonly<Record<number, number>> = {
+@@ -489,7 +492,7 @@ const DISPLAY_ENUM_BY_ROOT_INTERFACE: Readonly<Record<number, number>> = {
  // The browser scenery budget can exceed the OSRS simulation scene window.
  const MIN_RENDER_DISTANCE = 25;
  const MAX_RENDER_DISTANCE = 160;
@@ -143,7 +151,18 @@ index d96be3b1ca..428352a83e 100644
  const DEFAULT_FPS_LIMIT = 240;
  const MOBILE_MAX_RESIDENT_MAPS = 48;
  const MAP_SQUARE_SIZE_TILES = 64;
-@@ -1582,7 +1584,7 @@ export class OsrsClient {
+@@ -1562,7 +1565,9 @@ export class OsrsClient {
+             });
+         } catch {}
+         this.applyDisplayDefaults();
+-        this.sidebar = new SidebarStore(createBrowserSidebarPersistence("osrs.sidebar.v1"));
++        this.sidebar = new SidebarStore(isHandheldDevice
++            ? createBrowserSidebarPersistence("osrs.sidebar.phone.v1", true)
++            : createBrowserSidebarPersistence("osrs.sidebar.v1"));
+         // Boots the RuneLite-shaped runtime: config, event bus, plugin manager,
+         // core plugins (constructed inside the injector, enabled ones started).
+         // Edit mode loads none, so the editor runs without their per-frame work.
+@@ -1582,7 +1587,7 @@ export class OsrsClient {
              widgetManager.invalidateWidgetRender(widgetManager.getGroupRoot(INVENTORY), "shift");
          };
          if (editMode) {
@@ -152,7 +171,7 @@ index d96be3b1ca..428352a83e 100644
              this.loadEditModePlugin();
          }
          // If cache is provided, initialize immediately
-@@ -3656,7 +3658,7 @@ export class OsrsClient {
+@@ -3656,7 +3661,7 @@ export class OsrsClient {
                              startCycle,
                          });
                          notifyActorGraphic({ type: "npc", serverId: npcServerId, graphic: payload.spotId | 0 });
@@ -161,7 +180,7 @@ index d96be3b1ca..428352a83e 100644
                          this.renderer?.registerWorldSpotAnimation({
                              spotId: payload.spotId | 0,
                              tile: payload.tile,
-@@ -8507,7 +8509,7 @@ export class OsrsClient {
+@@ -8507,7 +8512,7 @@ export class OsrsClient {
              level: decodeBase.level | 0,
          };
  
@@ -170,7 +189,7 @@ index d96be3b1ca..428352a83e 100644
              large: payload.large === true,
              crossFloor: payload.crossFloor === true,
              loopCycle: payload.loopCycle | 0,
-@@ -8835,6 +8837,10 @@ export class OsrsClient {
+@@ -8835,6 +8840,10 @@ export class OsrsClient {
          if (serverId <= 0) return;
          const ecsId = this.npcEcs.getEcsIdForServer(serverId);
  
@@ -181,7 +200,7 @@ index d96be3b1ca..428352a83e 100644
          if (Array.isArray(block.headIcons)) {
              applyGlobalNpcHeadIcons(this.npcHeadIcons, serverId, block.headIcons);
          }
-@@ -8946,6 +8952,18 @@ export class OsrsClient {
+@@ -8946,6 +8955,18 @@ export class OsrsClient {
          }
      }
  
@@ -200,7 +219,7 @@ index d96be3b1ca..428352a83e 100644
      /** A server model customisation (slot swaps) for one NPC; an empty list resets it. */
      private applyNpcModelCustomisation(
          serverId: number,
-@@ -9689,6 +9707,7 @@ export class OsrsClient {
+@@ -9689,6 +9710,7 @@ export class OsrsClient {
              interactionModes.clear();
              npcOpsVisibility.clear();
              groundObjOpsVisibility.clear();
@@ -346,6 +365,44 @@ index f9014dfe66..04931f2afe 100644
      npcOutlines(): NpcOutline[] {
          const outlines: NpcOutline[] = [];
          for (const plugin of this.implementing("npcOutlines")) outlines.push(...plugin.npcOutlines!());
+diff --git a/client/game/sidebar/BrowserSidebarPersistence.ts b/client/game/sidebar/BrowserSidebarPersistence.ts
+index 9a6837fcec..c70bd57991 100644
+--- a/client/game/sidebar/BrowserSidebarPersistence.ts
++++ b/client/game/sidebar/BrowserSidebarPersistence.ts
+@@ -2,6 +2,7 @@ import type { SidebarPersistedState, SidebarPersistence } from "./types";
+ 
+ export function createBrowserSidebarPersistence(
+     storageKey: string,
++    startsCollapsed = false,
+ ): SidebarPersistence | undefined {
+     try {
+         if (typeof window === "undefined") return undefined;
+@@ -14,7 +15,7 @@ export function createBrowserSidebarPersistence(
+         load: (): SidebarPersistedState | undefined => {
+             try {
+                 const raw = window.localStorage.getItem(storageKey);
+-                if (!raw) return undefined;
++                if (!raw) return startsCollapsed ? { open: false, selectedId: null, collapsed: true } : undefined;
+                 const parsed = JSON.parse(raw) as Partial<SidebarPersistedState>;
+                 return {
+                     open: parsed.open === true,
+diff --git a/client/game/sidebar/Sidebar.css b/client/game/sidebar/Sidebar.css
+index 0bc4d688c1..ffc901d58d 100644
+--- a/client/game/sidebar/Sidebar.css
++++ b/client/game/sidebar/Sidebar.css
+@@ -287,3 +287,12 @@
+     /* As the panel: no per-channel smoothing. It has its own background, so by the hint. */
+     will-change: transform;
+ }
++
++/* A finger can't hover near the edge: on touch screens the arrow always shows, clear of the minimap. */
++@media (hover: none) and (pointer: coarse) {
++    .rl-sidebar-toggle {
++        opacity: 0.8;
++        pointer-events: auto;
++        top: calc(44% - 12px);
++    }
++}
 diff --git a/client/game/sync/NpcFaceTile.ts b/client/game/sync/NpcFaceTile.ts
 index 9c28a528a1..234bf6f615 100644
 --- a/client/game/sync/NpcFaceTile.ts
@@ -839,7 +896,7 @@ index 5c018d72a8..4eded72567 100644
      },
  });
 diff --git a/client/runelite/client/plugins/hub.ts b/client/runelite/client/plugins/hub.ts
-index db2d8e6a78..a3b214527b 100644
+index db2d8e6a78..c81a426ea2 100644
 --- a/client/runelite/client/plugins/hub.ts
 +++ b/client/runelite/client/plugins/hub.ts
 @@ -6,10 +6,8 @@ import { Plugin, type PluginClass } from "./Plugin";
@@ -850,11 +907,22 @@ index db2d8e6a78..a3b214527b 100644
 -    ["menu-swapper", false], ["gpu", false], ["hd", false], ["tile-markers", false],
 -    ["ground-items", false], ["idle-notifier", false],
 -    ["anti-drag", false], ["entity-hider", false],
-+    ...["ground-marker", "menu-swapper", "mouse-highlight", "interact-highlight", "prayer", "spellbook", "timers", "camera", "run-energy", "regen-meter", "rune-pouch", "status-bars", "touch-controls", "wasd-camera"].map((id) => [id, true] as [string, boolean]),
++    ...["ground-marker", "menu-swapper", "mouse-highlight", "interact-highlight", "prayer", "spellbook", "timers", "camera", "run-energy", "regen-meter", "rune-pouch", "status-bars", "wasd-camera"].map((id) => [id, true] as [string, boolean]),
 +    ...["npc-indicators", "object-indicators", "tile-markers", "tick-counter", "inventory-tags", "inventory-setups", "stretched-mode", "anti-drag", "entity-hider", "player-indicators", "key-remapping", "item-stats", "custom-xp-drops", "gpu", "hd", "game-frame317", "idle-notifier", "animation-smoothing", "ping-grapher"].map((id) => [id, false] as [string, boolean]),
  ]);
  
  export const hubDetails = new Map<string, ListingDetails>();
+@@ -36,8 +34,8 @@ function listing(item: ListingDetails, load: () => Promise<PluginClass>): Plugin
+ export const HUB_PLUGINS: PluginClass[] = [];
+ 
+ export function registerHubRelease(release: Awaited<ReturnType<typeof fetchHubRelease>>): void {
+-    // Older catalogues still offer the built-in mobile layout.
+-    const plugins = release.plugins.filter(item => item.id !== "portrait-mode");
++    // Older catalogues still offer the built-in mobile layout. Touch Controls is a joystick: this is a point-and-click game.
++    const plugins = release.plugins.filter(item => item.id !== "portrait-mode" && item.id !== "touch-controls");
+     const classes = plugins.map(item => listing(item, () => release.load(item)));
+     HUB_PLUGINS.splice(0, HUB_PLUGINS.length, ...classes);
+     hubDetails.clear();
 diff --git a/client/runelite/client/plugins/hubRelease.ts b/client/runelite/client/plugins/hubRelease.ts
 index cbabfca038..2c53c52394 100644
 --- a/client/runelite/client/plugins/hubRelease.ts

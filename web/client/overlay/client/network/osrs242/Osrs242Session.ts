@@ -7,7 +7,8 @@ import type { GameSocket } from "../serverConnection/connection/GameSocket";
 import { WIRE_PROTOCOL_CHANNEL, WIRE_PROTOCOL_VERSION } from "../serverConnection/protocolCompatibility";
 import { Inbound, type World } from "./inbound";
 import { startLoginForm } from "./LoginForm";
-import { MobileFrame } from "./MobileFrame";
+import { MobileExtras } from "./MobileExtras";
+import { MOBILE_ORBS, MobileFrame } from "./MobileFrame";
 import { prefersMobileGameframe } from "../../common/utils/DeviceUtil";
 import { NpcInfo242 } from "./NpcInfo242";
 import { PlayerInfo242 } from "./PlayerInfo242";
@@ -67,6 +68,7 @@ export class Osrs242Session extends EventTarget implements GameSocket {
     private playerInfo?: PlayerInfo242;
     private npcInfo?: NpcInfo242;
     private readonly frame = new MobileFrame(prefersMobileGameframe());
+    private readonly mobileExtras = new MobileExtras((message) => this.deliver(message));
     readonly stats = { packets: 0, unknown: new Map<string, number>(), errors: 0, chat: [] as string[], sent: [] as string[] };
 
     constructor(readonly url: string) {
@@ -328,8 +330,15 @@ export class Osrs242Session extends EventTarget implements GameSocket {
             }
             if (translated.gpiInit) this.playerInfo!.init(this.index, translated.gpiInit.localCoord, translated.gpiInit.lowRes);
             for (const message of translated.messages) {
-                this.deliver(message.type === "widget" ? { ...message, payload: this.frame.inbound(message.payload) } : message);
+                if (message.type !== "widget") {
+                    this.deliver(message);
+                    continue;
+                }
+                const payload = this.frame.inbound(message.payload);
+                this.deliver({ ...message, payload });
+                if (payload.action === "open_sub" && payload.groupId === MOBILE_ORBS) this.mobileExtras.orbsOpened();
             }
+            if (packet.name === "SERVER_TICK_END") this.mobileExtras.tick();
         } catch (err) {
             this.stats.errors++;
             console.error(`[osrs242] ${packet.name} (${data.length} bytes)`, err);
