@@ -1,0 +1,2187 @@
+diff --git a/client/assets/Grid.js b/client/assets/Grid.js
+index 5b2f6ce..11ec552 100644
+--- a/client/assets/Grid.js
++++ b/client/assets/Grid.js
+@@ -8125,8 +8125,10 @@ var DIZANAS_QUIVER_IDS = new Set([28947, 28949, 28951, 28953, 28955, 28957, 2890
+ function Bie(ez) {
+   return ez !== undefined && DIZANAS_QUIVER_IDS.has(ez);
+ }
++// The items whose icons the site has (web/solo/build.mjs writes the list); without it each is asked for here first.
++var servedItemIcons = globalThis.__servedItemIcons ? new Set(globalThis.__servedItemIcons) : null;
+ function buildUrl(ez) {
+-  return "/assets/items/" + ez + ".png";
++  return servedItemIcons && !servedItemIcons.has(Number(ez)) ? remoteItemIconBase + ez + ".png" : "/assets/items/" + ez + ".png";
+ }
+ // Item icons are Jagex artwork and are not shipped with the project. The ones
+ // fetched by `npm run assets` are served locally; any other item falls back to
+diff --git a/client/assets/application.js b/client/assets/application.js
+index aea3d86..268f724 100644
+--- a/client/assets/application.js
++++ b/client/assets/application.js
+@@ -20665,7 +20665,7 @@ function WelcomeSheet({
+               children: ["Share ", (0, jsxRuntime.jsx)(ShareGlyph, {}), ","],
+             }),
+             " ",
+-            "then Add to Home Screen, and open OpenScim.dev from there.",
++            "then Add to Home Screen, and open ToB Practice from there.",
+           ],
+         }),
+       (0, jsxRuntime.jsx)("p", {
+@@ -20737,7 +20737,7 @@ function RotateSheet({
+         (0, jsxRuntime.jsx)("p", {
+           className: "mobile-entry-text mobile-entry-rotate__text",
+           children:
+-            "OpenScim.dev on mobile matches the OSRS mobile client, which is built for landscape. Turn your phone sideways for the best experience.",
++            "ToB Practice on mobile matches the OSRS mobile client, which is built for landscape. Turn your phone sideways for the best experience.",
+         }),
+         (0, jsxRuntime.jsx)(IosNote, {
+           className: "mobile-entry-rotate__note",
+@@ -20865,7 +20865,7 @@ var MobileFullscreenStone = ({
+   const hb = "home-screen" === control;
+   const { card: card } = useHoverCard({
+     content: hb
+-      ? "On iPhone, full screen only works from the Home Screen. Tap Share, then Add to Home Screen, and open OpenScim.dev from there."
++      ? "On iPhone, full screen only works from the Home Screen. Tap Share, then Add to Home Screen, and open ToB Practice from there."
+       : "exit" === control
+         ? "Exit full screen"
+         : "Full screen",
+@@ -33218,7 +33218,7 @@ var SettingsSidebarContent = (0, React.memo)(
+       JryFw: "Not affiliated with Jagex",
+       hFoXH: "settings-legal__body",
+       nhZZD:
+-        "OpenScim.dev is an unofficial, fan-made project. It is not endorsed by or affiliated with Jagex Limited.",
++        "ToB Practice in the browser is built on OpenScim (openscim.dev, MIT License), an unofficial, fan-made project. It is not endorsed by or affiliated with Jagex Limited.",
+       rzpIc:
+         "Jagex, RuneScape, and Old School RuneScape are registered and/or unregistered trademarks of Jagex Limited. All game assets remain its property, all rights reserved.",
+       ItYUp: "legal-links settings-legal__actions",
+@@ -33564,7 +33564,7 @@ var SettingsSidebarContent = (0, React.memo)(
+                         (0, jsxRuntime.jsx)("p", {
+                           className: "settings-legal__body",
+                           children:
+-                            "OpenScim.dev is an unofficial, fan-made project. It is not endorsed by or affiliated with Jagex Limited.",
++                            "ToB Practice in the browser is built on OpenScim (openscim.dev, MIT License), an unofficial, fan-made project. It is not endorsed by or affiliated with Jagex Limited.",
+                         }),
+                         (0, jsxRuntime.jsx)("p", {
+                           className: "settings-legal__fine",
+diff --git a/client/assets/player.js b/client/assets/player.js
+index e38678d..d3c5473 100644
+--- a/client/assets/player.js
++++ b/client/assets/player.js
+@@ -591,6 +591,20 @@ var CacheDownloadClient = class {
+         return await early.bytes;
+       } catch {}
+     }
++    // A host with a cap on a file's size has the cache in pieces (manifest diskZipParts, web/solo/build.mjs).
++    const parts = this.diskZipParts ?? globalThis.__diskZipParts ?? 0;
++    if (parts > 1) {
++      const pieces = [];
++      let loaded = 0;
++      for (let part = 0; part < parts; part++) {
++        const piece = await N(P.replace("/disk.zip", "/disk.zip." + part), {
++          onProgress: (V) => Q?.(Math.min(99, Math.round(((loaded + V) / (R.estimatedTotalBytes || 167772160)) * 100)), loaded + V),
++        });
++        loaded += piece.bytes.byteLength;
++        pieces.push(piece.bytes);
++      }
++      return new Blob(pieces).arrayBuffer();
++    }
+     const { bytes: bytes, contentType: contentType } = await N(P, {
+       onProgress: (V, W) => {
+         const X = W ?? (R.estimatedTotalBytes || 167772160);
+diff --git a/client/encounters/catalog.js b/client/encounters/catalog.js
+index 9b755aa..3f7e726 100644
+--- a/client/encounters/catalog.js
++++ b/client/encounters/catalog.js
+@@ -22,6 +22,7 @@ export const encounterCategories = [
+ ];
+ 
+ export const encounterCatalog = {
++  nylocas: { category: "raid", aliases: ["tob", "theatre of blood", "theater", "nylo", "nylos", "vasilias"] },
+   zebak: { category: "raid", aliases: ["toa", "tombs of amascut", "crocodile", "crondis"] },
+   inferno: { category: "wave", aliases: ["zuk", "tzkal-zuk", "infernal cape", "jad"] },
+   colosseum: { category: "wave", aliases: ["fortis", "colo", "waves", "minimus"] },
+diff --git a/client/encounters/nylocas/NylocasEncounter.js b/client/encounters/nylocas/NylocasEncounter.js
+new file mode 100644
+index 0000000..904f1a7
+--- /dev/null
++++ b/client/encounters/nylocas/NylocasEncounter.js
+@@ -0,0 +1,736 @@
++// The Nylocas room of the Theatre of Blood, ported from the practice server's room (NyloSolo.kt), whose numbers come
++// from recorded raids; the comments there say which. The room takes its step before the NPCs' turns, so a hit that
++// lands in one tick is seen in the next, as on the server. What it decides (a step, a colour) is carried out in the
++// NPC's turn or, for one that died in between, after them.
++import { createSeededRandom } from "../../engine/random.js";
++import { isNpcBoundAtTick } from "../../engine/npcState.js";
++import { buildActorVisualTarget, buildNpcProjectileVisual, faceActorToward } from "../shared/npcHelpers.js";
++import { emitInfernoVisual } from "../inferno/events.js";
++import { NyloFloor, boxDistance, buildArena, chebyshev, inLane, laneEnd, pillarSpots, roomNorth, sameTile } from "./floor.js";
++import { npcTypes, playerStart, seqs, spots, typeIdOf } from "./ids.js";
++import { waves } from "./waves.js";
++
++export const nylocasKind = "nylocas";
++export const bossActorId = "nylocas-vasilias";
++export const startWaveKey = "nyloStartWave";
++export const deathIndicatorsKey = "nyloDeathIndicators";
++export const bossStart = "boss";
++
++const firstWaveTick = 3, cycle = 4;
++const lateCapWave = 21, earlyCap = 12, lateCap = 24;
++const smallHp = [8, 8, 8, 9, 11], bigHp = [16, 16, 16, 19, 22];
++const life = 52, bigBoomTicks = 3, bigDeath = 7, smallDeath = 2;
++const boom = { small: [15, 18], big: [18, 20] }, boomReach = 2;
++const maxHit = { small: 17, big: 24 }, accuracy = 0.6, attackSpeed = 3, aggroRange = 2;
++const flickerAges = { 5: 1, 7: 2, 26: 3 };
++const laneTicks = 14;
++const splitPillarWeights = [35, 30, 17, 18];
++const pillarHpInFives = 130, pillarHpPerMissing = 50, maxParty = 5;
++const biteSpeed = 3, firstBite = 2, freezeBitePause = 11;
++const pillarFall = [25, 35], rubbleHoldTicks = 2;
++const bossHp = [1875, 1875, 1875, 2187, 2500], bossSize = 4, bossTile = [30, 23];
++const bossCycles = 5, bossDropTicks = 2, formTicks = 10, bossGap = 4, bossFirst = 2, bossFirstLate = 0.36, bossMaxHit = 70;
++const underStep = 3, deathAfterMove = 3, dropRetry = 3, bossDeathTicks = 5;
++const projectileTimings = {
++  range: { delay: 39, lengthAdjustment: 0, stepMultiplier: 10, progress: 48 },
++  magic: { delay: 25, lengthAdjustment: 0, stepMultiplier: 10, progress: 24 },
++};
++const styleNames = { M: "melee", R: "range", G: "magic" };
++const styleLetters = "MRG";
++const stats = {
++  small: { attack: 200, strength: 160, defence: 1, ranged: 200, magic: 1 },
++  big: { attack: 250, strength: 230, defence: 20, ranged: 250, magic: 20 },
++  boss: { attack: 400, strength: 350, defence: 50, ranged: 350, magic: 50 },
++};
++const formulaStats = (levels) => ({
++  burnImmunity: null, freezeResistance: 0, poisonResistance: null, attributes: [], levels: { ...levels },
++  offensive: { atk: 0, ranged: 0, magic: 0, str: 0, rangedStr: 0, magicStr: 0 },
++  defensive: { stab: 0, slash: 0, crush: 0, rangedLight: 0, rangedStandard: 0, rangedHeavy: 0, magic: 0 },
++  elementalWeakness: null,
++});
++// The living in the room itself: those still outside its entrance are left alone.
++const livingPlayers = (context) => (context.players ?? [context.world.getPlayer()]).filter((player) => player?.alive && player.position[1] <= roomNorth);
++
++export class NylocasEncounter {
++  kind = nylocasKind;
++  runStartMechanicsKeys = [startWaveKey];
++  constructor() {
++    this.reset();
++  }
++
++  reset(seeds) {
++    this.seed = seeds?.encounterSeed ?? Math.floor(Math.random() * 2 ** 32);
++    this.random = createSeededRandom(this.seed);
++    this.outcome = { phase: "active" };
++    this.partySize = 0;
++    this.sentWave = seeds?.startWave ?? null; // a party starts at its host's wave: the seeds carry it to the others
++    this.startWave = this.sentWave ?? 1;
++    this.pillars = pillarSpots.map((spot) => ({ ...spot, hp: 1, maxHp: 1, shaking: false, fellAt: null }));
++    this.floor = new NyloFloor(this.pillars);
++    this.nylos = [];
++    this.byId = new Map();
++    this.wave = 0;
++    this.startedAt = null;
++    this.firstWaveAt = Infinity;
++    this.nextWaveAt = Infinity;
++    this.lastWaveAt = 0;
++    this.stalls = 0;
++    this.nulls = 0;
++    this.dying = [];
++    this.splitsDue = [];
++    this.goneAt = [];
++    this.later = [];
++    this.damages = [];
++    this.now = [];
++    this.held = new Map();
++    this.deaths = new Map();
++    this.boss = null;
++    this.bossAt = -1;
++    this.lines = [];
++    this.serial = 0;
++  }
++  getSeeds() {
++    return { encounterSeed: this.seed, startWave: this.startWave };
++  }
++  getDefaultMechanicsConfig() {
++    return { [startWaveKey]: 1, [deathIndicatorsKey]: true };
++  }
++  getDefaultPlayerStart() {
++    return [...playerStart];
++  }
++  getIntroConfig() {
++    return null;
++  }
++  getArenaConfig() {
++    return (this.arena ??= buildArena());
++  }
++  createNpcs() {
++    return [];
++  }
++  configureRunStart(mechanics) {
++    this.startWave = this.sentWave ?? mechanics[startWaveKey] ?? 1;
++  }
++
++  roll(low, high) {
++    return low + Math.floor(this.random() * (high - low + 1));
++  }
++  pick(list) {
++    return list[Math.floor(this.random() * list.length)];
++  }
++  say(tick, text) {
++    this.lines.push({ tick, text });
++    if (this.lines.length > 40) this.lines.shift();
++  }
++
++  // --- the engine's rules -------------------------------------------------
++  getEngineRules() {
++    return (this.rules ??= {
++      multiCombat: true,
++      isPlayerAttackProtected: (style, target, { player }) => {
++        const nylo = this.byId.get(target.id);
++        return nylo !== undefined && (style !== styleNames[nylo.style] || nylo.nulledBy.has(player.id));
++      },
++      playerMovementLocked: ({ player, tick }) => (this.held.get(player.id) ?? -1) >= tick,
++      validateAttack: (_kind, targetId) => targetId !== bossActorId || this.boss?.style != null,
++      playerDamageOnNpc: (damage, hit) => (hit.target.id === bossActorId ? this.hitBoss(damage, hit) : this.hitNylo(damage, hit)),
++      predictPlayerDamageOnNpc: (damage, { target }) => (target.id === bossActorId && this.boss?.style == null ? 0 : damage),
++    });
++  }
++  /** A hit judged by the colour as it was thrown: a wrong one nulls the nylocas for that player for good. */
++  hitNylo(damage, { attacker, target, attack }) {
++    const nylo = this.byId.get(target.id);
++    if (!nylo) return damage;
++    const byHand = attack.protectedByNpcPrayer !== undefined;
++    if (byHand && attack.protectedByNpcPrayer && !nylo.nulledBy.has(attacker.id)) {
++      nylo.nulledBy.add(attacker.id);
++      this.nulls++;
++    }
++    const nulled = byHand && nylo.nulledBy.has(attacker.id);
++    if (nulled) nylo.shieldedAt = this.tick;
++    const dealt = nulled ? 0 : damage;
++    const launched = this.tick - (attack.impactDelayTicks ?? 0);
++    const more = this.world.pendingHits.some((hit) => hit.targetId === target.id && hit.launchTick >= launched);
++    if (target.vitals.hp <= 0 || (dealt >= target.vitals.hp && more)) nylo.overkilled = true;
++    return dealt;
++  }
++  /** Vasilias: a hit thrown at the wrong colour heals him and comes back at the player. */
++  hitBoss(damage, { attacker, target, attack }) {
++    const boss = this.boss;
++    if (!boss || boss.style == null || boss.deadAt >= 0) return 0;
++    const launched = this.tick - (attack.impactDelayTicks ?? 0);
++    const then = boss.styles.findLast((each) => each.tick <= launched)?.style ?? boss.style;
++    if (attack.protectedByNpcPrayer === undefined || attack.style === styleNames[then]) {
++      const more = this.world.pendingHits.some((hit) => hit.targetId === target.id && hit.launchTick >= launched);
++      if (damage >= target.vitals.hp && more) boss.overkilled = true;
++      return damage;
++    }
++    if (damage > 0) {
++      target.vitals = { ...target.vitals, hp: Math.min(target.vitals.maxHp, target.vitals.hp + damage) };
++      this.tickEvents.emit({ type: "hitsplat_spawned", targetId: target.id, amount: damage, hitsplatType: "heal" });
++      this.hurt(this.tick + 1, attacker.id, damage, "typeless", "Nylocas Vasilias (healed)");
++    }
++    return 0;
++  }
++
++  // --- damage and things that come later ----------------------------------
++  hurt(at, playerId, amount, attackType, source, quarteredBy) {
++    this.damages.push({ at, playerId, amount, attackType, source, quarteredBy });
++  }
++  resolveHazards(context) {
++    this.tick = context.tick;
++    this.world = context.world;
++    this.tickEvents = context.tickEvents;
++    this.party = context.players !== undefined;
++    if (this.partySize === 0) this.begin(context);
++    const due = this.damages.filter(({ at }) => at <= context.tick);
++    this.damages = this.damages.filter(({ at }) => at > context.tick);
++    return due.map((each) => this.damageOf(each));
++  }
++  damageOf({ playerId, amount, attackType, source, quarteredBy }) {
++    const praying = quarteredBy !== undefined && this.world.actors.get(playerId)?.activePrayer === quarteredBy;
++    return { baseDamage: praying ? Math.floor(amount / 4) : amount, attackType, source, ...(this.party ? { targetPlayerId: playerId } : {}), playerPosition: [...(this.world.actors.get(playerId)?.position ?? playerStart)] };
++  }
++  /** The room at the party's size, at the wave the practice settings ask for. */
++  begin(context) {
++    this.partySize = Math.min(maxParty, Math.max(1, (context.players ?? [context.world.getPlayer()]).length));
++    const hp = pillarHpInFives + pillarHpPerMissing * (maxParty - this.partySize);
++    for (const pillar of this.pillars) pillar.hp = pillar.maxHp = hp;
++    if (this.startWave === bossStart) {
++      this.wave = waves.length;
++    } else this.wave = this.startWave - 1;
++  }
++
++  // --- the room's step ----------------------------------------------------
++  prepareNpcBand(context) {
++    const tick = context.tick;
++    const party = livingPlayers(context);
++    if (this.startedAt === null) {
++      if (party.length === 0) return;
++      this.enter(tick);
++    }
++    for (const task of this.later.filter(({ at }) => at <= tick)) task.run(context);
++    this.later = this.later.filter(({ at }) => at > tick);
++    for (const nylo of [...this.nylos]) if (!nylo.actor.alive && nylo.diedAt < 0) this.nyloStep(nylo, party, context);
++    this.waveCheck(context);
++    for (const nylo of [...this.nylos]) this.nyloStep(nylo, party, context);
++    this.nylos = this.nylos.filter((nylo) => context.world.actors.has(nylo.actor.id));
++    this.cleanupCheck(tick);
++    this.pillarStep(context, party);
++    this.bossStep(context, party);
++  }
++  /** The room begins as the first player steps in. */
++  enter(tick) {
++    this.startedAt = tick;
++    this.firstWaveAt = this.nextWaveAt = tick + firstWaveTick;
++    if (this.startWave === bossStart) this.bossAt = this.firstWaveAt + 2 * cycle;
++  }
++  clock(tick) {
++    return clock(tick - this.startedAt);
++  }
++  isCycleTick(tick) {
++    return (tick - this.firstWaveAt) % cycle === 0;
++  }
++  capFor(wave) {
++    return wave >= lateCapWave ? lateCap : earlyCap;
++  }
++  /** What counts towards the cap: the living, the dead until they leave, a big one's splits in its place. */
++  roomCount(tick) {
++    let count = 0;
++    for (const { actor, big, born } of this.nylos) {
++      if (!actor.alive || !this.world.actors.has(actor.id)) continue;
++      const age = tick - born;
++      if (!big) count += age < life ? 1 : 0;
++      else count += age < life + bigBoomTicks ? 1 : 2;
++    }
++    return count + this.dying.filter((at) => at > tick).length + this.splitsDue.filter((at) => at === tick).length;
++  }
++  waveCheck(context) {
++    const tick = context.tick;
++    if (this.wave >= waves.length || tick < this.nextWaveAt || !this.isCycleTick(tick)) return;
++    if (this.roomCount(tick) >= this.capFor(this.wave + 1)) {
++      this.stalls++;
++      this.say(tick, `Wave ${this.wave + 1} - Stall | Total Stalls ${this.stalls}`);
++      return;
++    }
++    const { stall, spawns } = waves[this.wave++];
++    for (const spawn of spawns) this.spawnNylo(context, { ...spawn, position: [spawn.x, spawn.y], style: spawn.colours[0], pillar: this.pillars.find(({ name }) => name === spawn.target) ?? null });
++    this.lastWaveAt = tick;
++    this.nextWaveAt = tick + Math.max(stall, cycle);
++    if (this.wave === waves.length) this.say(tick, `Waves: ${this.clock(tick)} | ${this.stalls} stalls`);
++  }
++  /** Vasilias comes on the fifth cycle, counting the one the last nylocas leaves in. */
++  cleanupCheck(tick) {
++    if (this.wave < waves.length || this.bossAt >= 0 || this.dying.includes(Infinity)) return;
++    if (this.goneAt.some((at) => at > tick)) return;
++    if (this.nylos.some(({ actor, big, born }) => actor.alive && tick - born < (big ? life + bigBoomTicks : life))) return;
++    const toCycle = (cycle - ((tick - this.firstWaveAt) % cycle)) % cycle;
++    this.bossAt = tick + toCycle + cycle * (bossCycles - 1);
++    this.say(tick, `Cleanup: ${this.clock(tick)}`);
++  }
++
++  spawnNylo(context, { lane = null, big, colours, style, position, pillar, target, splitLane = null }) {
++    const hp = (big ? bigHp : smallHp)[this.partySize - 1];
++    const actor = this.makeActor(`nylo-${++this.serial}`, typeIdOf(big, false, style), big ? 2 : 1, position, hp, big ? stats.big : stats.small, style, context.tick);
++    actor.facing = { W: 1536, S: 1024, E: 512 }[lane ?? splitLane] ?? 0;
++    const nylo = {
++      actor, big, lane, splitLane, colours, style, pillar, aggro: target === "A" || pillar === null, wave: this.wave, born: context.tick,
++      fighting: false, targetId: null, nextAttack: 0, diedAt: -1, overkilled: false, exploding: -1, nulledBy: new Set(), biting: false,
++      freezeSeen: 0, biteFrom: 0, tileAtStep: null, steppedAt: -1, step: null,
++    };
++    this.nylos.push(nylo);
++    this.byId.set(actor.id, nylo);
++    context.spawnNpc(actor);
++    return nylo;
++  }
++  makeActor(id, npcTypeId, size, position, hp, levels, style, tick) {
++    return {
++      id, kind: "npc", role: "minion", npcTypeId, archetypeId: id === bossActorId ? "nylocas_vasilias" : "nylocas", size, alive: true,
++      position: [...position], previousPosition: [...position], spawnTick: tick, facing: 0, history: new Map(), movesWithAttackerUnder: true,
++      vitals: { hp, maxHp: hp }, formulaStats: formulaStats(levels),
++      combat: {
++        attackSpeed, attackRange: aggroRange, attackStyle: styleNames[style], nextActionTick: 0, targetId: null, lastAttackTick: null,
++        animations: { idle: null, walk: null, run: null, attack: null, death: null },
++      },
++    };
++  }
++  graphic(spotAnimId, nylo) {
++    emitInfernoVisual(this.tickEvents, { animations: [], projectiles: [], graphics: [{ spotAnimId, target: { ...buildActorVisualTarget(nylo.actor), kind: "tile" }, height: 0, delayCycles: 0 }] });
++  }
++  animate(actor, clipId) {
++    emitInfernoVisual(this.tickEvents, { animations: [{ actorId: actor.id, clipId, delayCycles: 0 }], projectiles: [], graphics: [] });
++  }
++
++  nyloStep(nylo, party, context) {
++    const { actor, big } = nylo;
++    const tick = context.tick;
++    if (!context.world.actors.has(actor.id)) return;
++    nylo.step = null;
++    if (!actor.alive) {
++      if (nylo.diedAt < 0) this.nyloDied(nylo, party, context);
++      return;
++    }
++    const age = tick - nylo.born;
++    if (age >= life) {
++      if (nylo.exploding < 0) {
++        nylo.exploding = tick;
++        if (big) this.animate(actor, "detonate");
++        this.graphic(spots.detonate[nylo.style], nylo);
++        this.tickEvents.emit({ type: "nylocas_sound", sound: "sizzle", position: [...actor.position] });
++        const [low, high] = big ? boom.big : boom.small;
++        for (const player of party) if (boxDistance(player.position, actor.position, actor.size) <= boomReach) this.hurt(tick, player.id, this.roll(low, high), "typeless", "Nylocas explosion");
++      }
++      if (tick - nylo.exploding >= (big ? bigBoomTicks : 0)) {
++        context.despawnNpc(actor.id);
++        if (big) this.split(nylo, actor.position, tick, context);
++      }
++      return;
++    }
++    nylo.tileAtStep = [...actor.position];
++    nylo.steppedAt = tick;
++    const flicker = nylo.lane !== null && nylo.colours.length >= 3 ? nylo.colours[flickerAges[age]] : undefined;
++    if (flicker !== undefined && flicker !== nylo.style) {
++      nylo.style = flicker;
++      this.stopAttackers(context, actor.id);
++      this.look(nylo);
++    }
++    if (age > 0) this.act(nylo, party, context);
++  }
++  /** A new colour is a new NPC to the client: anyone attacking it stops until he clicks it again. */
++  stopAttackers(context, actorId) {
++    for (const player of livingPlayers(context)) {
++      if (player.attackTarget !== actorId) continue;
++      player.attackTarget = null;
++      player.attackInteractionActive = false;
++      player.manualCastSpell = null;
++    }
++  }
++  look(nylo) {
++    nylo.actor.npcTypeId = typeIdOf(nylo.big, nylo.fighting, nylo.style);
++    nylo.actor.combat.attackStyle = styleNames[nylo.style];
++  }
++  nyloDied(nylo, party, context) {
++    const tick = context.tick;
++    nylo.diedAt = tick;
++    nylo.actor.combat.targetId = null;
++    this.deathStep(nylo, party, context);
++    this.graphic(spots.death[nylo.style], nylo);
++    if (nylo.big) {
++      this.dying.push(Infinity);
++      const due = tick + (nylo.overkilled ? bigDeath - 1 : bigDeath) - 1;
++      this.splitsDue.push(due);
++      this.later.push({
++        at: due,
++        run: (then) => {
++          this.dying.splice(this.dying.indexOf(Infinity), 1);
++          then.despawnNpc(nylo.actor.id);
++          this.split(nylo, nylo.actor.position, then.tick, then);
++          this.splitsDue.splice(this.splitsDue.indexOf(due), 1);
++        },
++      });
++    } else {
++      const gone = tick - 1 + smallDeath - (nylo.overkilled ? 1 : 0);
++      this.dying.push(gone);
++      this.goneAt.push(gone);
++      this.later.push({ at: gone + 1, run: (then) => then.despawnNpc(nylo.actor.id) });
++    }
++    this.dying = this.dying.filter((at) => at > tick);
++    this.goneAt = this.goneAt.filter((at) => at > tick);
++  }
++  /** One killed mid-walk walks on one more tick, and one biting gets in the bite that falls due, unless it was overkilled. */
++  deathStep(nylo, party, context) {
++    const { actor, pillar } = nylo;
++    if (nylo.overkilled || this.world.pendingHits.some(({ targetId }) => targetId === actor.id)) return;
++    if (nylo.aggro && nylo.fighting) return;
++    const lane = nylo.lane ?? nylo.splitLane;
++    if (nylo.big && nylo.aggro && !(lane && inLane(lane, actor.position))) return;
++    if (!nylo.tileAtStep) return;
++    if (sameTile(nylo.tileAtStep, actor.position)) {
++      if (pillar && nylo.biting && pillar.hp > 0 && beside(actor.position, actor.size, pillar) && context.tick >= nylo.nextAttack) this.bite(nylo, pillar, context.tick);
++      return;
++    }
++    this.act(nylo, party, context, true);
++  }
++  /** A big one's two splits: on its tile and the one up and to the right, one in a side lane a step down it. */
++  split(parent, position, tick, context) {
++    for (let i = 0; i < 2; i++) {
++      const style = this.pick(styleLetters);
++      let tile = [position[0] + i, position[1] + i];
++      const lane = ["W", "S", "E"].find((each) => inLane(each, tile)) ?? null;
++      if (lane === "W") tile = [tile[0] + 1, tile[1]];
++      if (lane === "E") tile = [tile[0] - 1, tile[1]];
++      const byDistance = [...this.pillars].sort((a, b) => pillarGap(a, tile) - pillarGap(b, tile));
++      let draw = this.roll(0, splitPillarWeights.reduce((sum, weight) => sum + weight, 0) - 1);
++      const drawn = byDistance[splitPillarWeights.findIndex((weight) => (draw -= weight) < 0)];
++      this.spawnNylo(context, { big: false, colours: style, style, position: tile, pillar: drawn.hp > 0 ? drawn : null, splitLane: lane }).wave = parent.wave;
++    }
++  }
++
++  act(nylo, party, context, dying = false) {
++    const { actor, pillar } = nylo;
++    const tick = context.tick, here = actor.position, size = actor.size;
++    this.noteFreeze(nylo, tick);
++    if (isNpcBoundAtTick(actor, tick)) {
++      if (tick < nylo.biteFrom || nylo.aggro || !pillar || pillar.hp <= 0 || !beside(here, size, pillar)) nylo.biting = false;
++      else if (!dying) this.bite(nylo, pillar, tick);
++      return;
++    }
++    const lane = nylo.lane ?? nylo.splitLane;
++    if (lane && inLane(lane, here) && tick - nylo.born < laneTicks) {
++      this.walk(nylo, this.floor.stepToward(here, laneEnd(lane, here), size));
++      return;
++    }
++    if (nylo.aggro && !nylo.fighting && !dying) {
++      nylo.fighting = true;
++      this.look(nylo);
++      if (party.length > 0) actor.combat.targetId = this.pick(party).id;
++      return;
++    }
++    if (nylo.aggro) {
++      if (party.length === 0) return;
++      const target = this.pick(party);
++      actor.combat.targetId = target.id;
++      const gap = boxDistance(target.position, here, size);
++      const inPlace = nylo.style === "M" ? besideTile(target.position, here, size) : gap >= 1 && gap <= aggroRange;
++      if (!inPlace) {
++        if (gap > 0) this.walk(nylo, this.floor.chaseStep(here, size, target.position, this.heldTiles(nylo, party)));
++        else this.walk(nylo, this.stepOut(nylo, target.position));
++      } else if (!dying && tick >= nylo.nextAttack) this.attackPlayer(nylo, target, tick);
++      return;
++    }
++    if (!pillar || pillar.hp <= 0) {
++      if (!dying) nylo.aggro = true;
++      return;
++    }
++    if (!beside(here, size, pillar)) {
++      this.walk(nylo, this.floor.pillarStep(here, size, pillar, (tile) => this.southWestTaken(tile, nylo, tick), this.random));
++    } else if (!dying) this.bite(nylo, pillar, tick);
++  }
++  walk(nylo, to) {
++    if (!sameTile(to, nylo.actor.position)) nylo.step = to;
++  }
++  tileOf(nylo) {
++    return nylo.step ?? nylo.actor.position;
++  }
++  /** Out from under a player, to the nearest tile it could bite him from that nothing else stands on. */
++  stepOut(nylo, [px, py]) {
++    const { actor } = nylo, size = actor.size;
++    const places = [];
++    for (let i = 0; i < size; i++) places.push([px - size, py - i], [px + 1, py - i], [px - i, py - size], [px - i, py + 1]);
++    const clear = places.filter((tile) => this.floor.free(tile, size) && !this.nylos.some((other) => {
++      if (other === nylo || !other.actor.alive || other.exploding >= 0) return false;
++      const at = this.tileOf(other), span = other.actor.size;
++      return tile[0] <= at[0] + span - 1 && tile[0] + size - 1 >= at[0] && tile[1] <= at[1] + span - 1 && tile[1] + size - 1 >= at[1];
++    }));
++    if (clear.length === 0) return actor.position;
++    const nearest = clear.reduce((best, tile) => (chebyshev(actor.position, tile) < chebyshev(actor.position, best) ? tile : best));
++    return this.floor.stepToward(actor.position, nearest, size);
++  }
++  heldTiles(nylo, party) {
++    const held = new Set(party.map(({ position }) => position[0] * 64 + position[1]));
++    for (const other of this.nylos) {
++      if (other === nylo || !this.world.actors.has(other.actor.id)) continue;
++      const [x, y] = this.tileOf(other);
++      for (let dx = 0; dx < other.actor.size; dx++) for (let dy = 0; dy < other.actor.size; dy++) held.add((x + dx) * 64 + y + dy);
++    }
++    return (x, y) => held.has(x * 64 + y);
++  }
++  /** Only a nylocas's south-west tile stops another walking to a pillar; those after a player stop none. */
++  southWestTaken(tile, nylo, tick) {
++    return this.nylos.some((other) => {
++      if (other === nylo || other.aggro || !other.actor.alive || other.exploding >= 0 || !this.world.actors.has(other.actor.id)) return false;
++      if (!nylo.big && !other.big && tick - other.born >= life - 1) return false;
++      return sameTile(this.tileOf(other), tile);
++    });
++  }
++  noteFreeze(nylo, tick) {
++    const until = nylo.actor.debuffs?.boundUntilTick ?? 0;
++    if (until === nylo.freezeSeen) return;
++    if (until > tick) {
++      nylo.biteFrom = tick + freezeBitePause;
++      nylo.biting = false;
++    }
++    nylo.freezeSeen = until;
++  }
++  bite(nylo, pillar, tick) {
++    if (!nylo.biting) nylo.nextAttack = Math.max(nylo.nextAttack, tick + firstBite);
++    nylo.biting = true;
++    if (tick < nylo.nextAttack) return;
++    nylo.nextAttack = tick + biteSpeed;
++    faceActorToward(nylo.actor, { position: [pillar.x, pillar.y], size: 3 });
++    this.animate(nylo.actor, "bite");
++    pillar.hp--;
++    this.tickEvents.emit({ type: "nylocas_sound", sound: "pillarHit", position: [pillar.x + 1, pillar.y + 1] });
++  }
++  attackPlayer(nylo, player, tick) {
++    const { actor, big, style } = nylo;
++    nylo.nextAttack = tick + attackSpeed;
++    actor.combat.lastAttackTick = tick;
++    const amount = this.random() < accuracy ? this.roll(0, big ? maxHit.big : maxHit.small) : 0;
++    const delay = this.shoot(actor, player, style, big ? "big" : "small", actor.position);
++    this.hurt(tick + delay, player.id, amount, styleNames[style], big ? "Nylocas (big)" : "Nylocas");
++  }
++  /** The attack's animation and projectile; the ticks until it lands: 10 cycles a tile, from the tile it is sent from. */
++  shoot(actor, player, style, size, from) {
++    faceActorToward(actor, player);
++    const visual = { animations: [{ actorId: actor.id, clipId: "attack", delayCycles: 0 }], projectiles: [], graphics: [] };
++    let delay = 1;
++    if (style !== "M") {
++      const kind = style === "R" ? "ranged" : "magic", timing = projectileTimings[styleNames[style]];
++      const arrival = timing.delay + timing.stepMultiplier * chebyshev(from, player.position);
++      delay = Math.max(1, Math.floor(arrival / 30));
++      visual.projectiles.push(buildNpcProjectileVisual(actor, player, { spotAnimId: spots[kind][size], timing, slope: style === "R" ? 16 : 24, startHeight: style === "R" ? 128 : 200, endHeight: 256 }, arrival));
++    }
++    emitInfernoVisual(this.tickEvents, visual);
++    return delay;
++  }
++
++  // --- pillars ------------------------------------------------------------
++  pillarStep(context, party) {
++    for (const pillar of this.pillars) {
++      if (pillar.fellAt !== null) continue;
++      if (pillar.hp * 5 <= pillar.maxHp) pillar.shaking = true;
++      if (pillar.hp > 0) continue;
++      pillar.fellAt = context.tick;
++      this.say(context.tick, "A pillar collapses!");
++      this.tickEvents.emit({ type: "nylocas_sound", sound: "pillarCollapse", position: [pillar.x + 1, pillar.y + 1] });
++      party.forEach((player, i) => this.later.push({ at: context.tick + Math.max(1, i), run: (then) => this.rubble(then, player.id) }));
++      if (this.pillars.every(({ hp }) => hp <= 0)) {
++        this.say(context.tick, "All four pillars are down: the room is lost.");
++        for (const player of party) this.hurt(context.tick + rubbleHoldTicks, player.id, 999, "typeless", "Collapsing room");
++      }
++    }
++  }
++  rubble(context, playerId) {
++    const player = context.world.actors.get(playerId);
++    if (!player?.alive) return;
++    this.held.set(playerId, context.tick + rubbleHoldTicks - 1);
++    emitInfernoVisual(context.tickEvents, { animations: [], projectiles: [], graphics: [{ spotAnimId: spots.rubble, target: buildActorVisualTarget(player), height: 0, delayCycles: 0 }] });
++    this.hurt(context.tick + 1, playerId, this.roll(...pillarFall), "typeless", "Falling pillar");
++  }
++
++  // --- Nylocas Vasilias ---------------------------------------------------
++  bossStep(context, party) {
++    const tick = context.tick;
++    if (this.bossAt < 0 || tick < this.bossAt) return;
++    const boss = this.boss;
++    if (!boss) {
++      this.say(tick, `Boss Spawn: ${this.clock(tick)}`);
++      const hp = bossHp[this.partySize - 1];
++      const actor = this.makeActor(bossActorId, npcTypes.bossSpawning, bossSize, bossTile, hp, stats.boss, "M", tick);
++      this.boss = { actor, style: null, styles: [], formAt: 0, forms: 0, next: 0, steppedAt: -100, movedAt: -100, deadAt: -1, overkilled: false, targetId: null, step: null };
++      context.spawnNpc(actor);
++      this.animate(actor, "spawn");
++      return;
++    }
++    boss.step = null;
++    const { actor } = boss;
++    if (!actor.alive) {
++      if (boss.deadAt < 0) {
++        boss.deadAt = Math.max(tick - (boss.overkilled ? 1 : 0), boss.movedAt + deathAfterMove);
++        this.say(tick, `Nylo Boss: ${clock(boss.deadAt - this.bossAt)}`);
++      }
++      if (this.outcome.phase === "active" && tick >= boss.deadAt + bossDeathTicks && this.isCycleTick(tick)) {
++        this.say(tick, `Total Time: ${this.clock(tick)}`);
++        this.outcome = { phase: "resolving", decisiveTick: boss.deadAt, completionTick: tick + 1, primaryActorId: bossActorId, completionActorIds: [bossActorId] };
++      }
++      return;
++    }
++    if (tick === this.bossAt + bossDropTicks) {
++      this.form("M", context);
++      boss.next = tick + 1;
++      boss.targetId = this.nearest(party)?.id ?? null;
++    } else if (boss.style !== null && tick - boss.formAt === this.formLength()) {
++      this.form(this.pick([...styleLetters].filter((style) => style !== boss.style)), context);
++      boss.next = tick + bossFirst + (this.random() < bossFirstLate ? 1 : 0);
++    }
++    if (boss.style !== null) this.bossFights(boss, party, tick);
++  }
++  formLength() {
++    return this.boss.forms === 1 ? formTicks - 1 : formTicks;
++  }
++  form(style, context) {
++    const boss = this.boss;
++    boss.style = style;
++    boss.forms++;
++    boss.formAt = context.tick;
++    boss.styles.push({ tick: context.tick, style });
++    boss.actor.npcTypeId = npcTypes.boss[style];
++    boss.actor.combat.attackStyle = styleNames[style];
++    this.stopAttackers(context, bossActorId);
++  }
++  nearest(party) {
++    const here = this.boss.step ?? this.boss.actor.position;
++    const rank = (player) => boxDistance(player.position, here, bossSize) || Infinity;
++    return party.reduce((best, player) => (best === undefined || rank(player) < rank(best) ? player : best), undefined);
++  }
++  bossFights(boss, party, tick) {
++    const { actor, style } = boss;
++    let here = actor.position;
++    const gap = (player) => boxDistance(player.position, here, bossSize);
++    const inReach = (player) => (style === "M" ? besideTile(player.position, here, bossSize) : gap(player) >= 1 && gap(player) <= aggroRange);
++    let target = party.find(({ id }) => id === boss.targetId);
++    if (!target || !inReach(target)) {
++      const near = party.filter(inReach);
++      target = near.length > 0 ? this.pick(near) : this.nearest(party);
++    }
++    if (!target) return;
++    boss.targetId = actor.combat.targetId = target.id;
++    const due = tick >= boss.next, inForm = tick - boss.formAt;
++    if (!isNpcBoundAtTick(actor, tick)) {
++      if (gap(target) === 0) {
++        const stepNow = inForm === underStep || (inForm > underStep && !due && tick - boss.steppedAt > 1);
++        if (stepNow && target.attackTarget !== bossActorId) {
++          const to = this.floor.stepOff(here, bossSize, this.random);
++          boss.steppedAt = boss.movedAt = tick;
++          boss.next = Math.max(boss.next, tick + 1);
++          if (!sameTile(to, here)) boss.step = here = to;
++        }
++      } else if (inForm > 0 && !inReach(target)) {
++        const to = this.floor.stepToward(here, target.position, bossSize);
++        if (!sameTile(to, here)) {
++          boss.step = here = to;
++          boss.movedAt = tick;
++        }
++      }
++    }
++    if (!due) return;
++    if (!inReach(target)) {
++      boss.next = Math.max(boss.next, tick + (boss.forms === 1 && inForm === 1 ? dropRetry : 1));
++      return;
++    }
++    boss.next = inForm < this.formLength() - bossGap ? tick + bossGap : Infinity;
++    const amount = this.roll(0, bossMaxHit);
++    const delay = this.shoot(actor, target, style, "boss", [here[0] + 2, here[1] + 2]);
++    if (style === "M") this.now.push({ playerId: target.id, amount, attackType: "melee", source: "Nylocas Vasilias" });
++    else this.hurt(tick + delay + 1, target.id, amount, "typeless", "Nylocas Vasilias", protectionOf[style]);
++    boss.targetId = null;
++  }
++
++  // --- the NPCs' turns ----------------------------------------------------
++  moveNpc(npc) {
++    const mover = npc.id === bossActorId ? this.boss : this.byId.get(npc.id);
++    const step = mover?.step;
++    if (!step) return [];
++    mover.step = null;
++    return [{ npcId: npc.id, path: [step] }];
++  }
++  processNpcTick() {
++    return { environmentalDamages: [] };
++  }
++  /** The steps of those that died before their turn, and the hits that land the tick they are made. */
++  completeNpcBand() {
++    for (const nylo of this.nylos) {
++      if (!nylo.step || !this.world.actors.has(nylo.actor.id)) continue;
++      const { actor, step } = nylo;
++      this.world.occupancy.step(actor, actor.position, step);
++      actor.previousPosition = actor.position;
++      actor.position = [...step];
++      nylo.step = null;
++    }
++    return this.now.splice(0).map((each) => this.damageOf(each));
++  }
++  processPostTick(context) {
++    if (this.outcome.phase === "resolving" && context.tick >= this.outcome.completionTick) this.outcome = { ...this.outcome, phase: "victory" };
++    return [];
++  }
++
++  getOutcome() {
++    return this.outcome;
++  }
++  getNpcDamageSourceLabel(npcId) {
++    return npcId === bossActorId ? "Nylocas Vasilias" : "Nylocas";
++  }
++  /** Nylocas a hit on its way will kill: the scene leaves them out, as the Nylo Death Indicators plugin does. */
++  doomed(world) {
++    const coming = new Map();
++    for (const { targetId, impactTick, launchTick, rolledDamage, protectedByNpcPrayer } of world.pendingHits) {
++      const nylo = this.byId.get(targetId);
++      if (!nylo?.actor.alive || protectedByNpcPrayer || launchTick > impactTick) continue;
++      coming.set(targetId, (coming.get(targetId) ?? 0) + rolledDamage);
++    }
++    return [...coming].filter(([id, damage]) => damage >= this.byId.get(id).actor.vitals.hp).map(([id]) => id);
++  }
++  /** A player of a party as the scene draws the others (shared/partyScene.js). */
++  drawnPlayer(player, tick) {
++    if (!player.alive && !this.deaths.has(player.id)) this.deaths.set(player.id, tick);
++    return {
++      id: player.id, alive: player.alive, position: [...player.position], movementPath: player.movementPath.map((tile) => [...tile]), isRunning: player.isRunning,
++      facing: player.facing, equipment: { ...player.equipment }, hp: player.vitals.hp, maxHp: player.vitals.maxHp, activePrayer: player.activePrayer,
++      ...(player.alive ? {} : { deathTick: this.deaths.get(player.id) }),
++    };
++  }
++  getSnapshot({ tick, world }) {
++    const boss = this.boss;
++    return {
++      kind: this.kind,
++      state: {
++        waiting: this.startedAt === null, wave: this.wave, waves: waves.length, stalls: this.stalls, nulls: this.nulls,
++        alive: world && this.world ? this.roomCount(tick) : 0, cap: this.capFor(this.wave + 1),
++        pillars: this.pillars.map(({ name, x, y, hp, maxHp, shaking, fellAt }) => ({ name, x, y, hp: Math.max(0, hp), maxHp, shaking, fellAt })),
++        boss: boss && { style: boss.style, hp: boss.actor.vitals.hp, maxHp: boss.actor.vitals.maxHp, dead: boss.deadAt >= 0 },
++        doomed: world ? this.doomed(world) : [],
++        lines: this.lines.slice(-4),
++        ...(this.party ? { otherPlayers: world.getPlayers().map((player) => this.drawnPlayer(player, tick)) } : {}),
++      },
++      visuals: {},
++    };
++  }
++}
++
++const protectionOf = { R: "ProtectRange", G: "ProtectMagic" };
++const pillarGap = (pillar, [x, y]) => Math.abs(pillar.x + 1 - x) + Math.abs(pillar.y + 1 - y);
++/** The footprint shares a side with the pillar (none bite from a corner). */
++function beside([x, y], size, pillar) {
++  const acrossX = x + size - 1 >= pillar.x && x <= pillar.x + 2, acrossY = y + size - 1 >= pillar.y && y <= pillar.y + 2;
++  return (acrossX && (y + size === pillar.y || y === pillar.y + 3)) || (acrossY && (x + size === pillar.x || x === pillar.x + 3));
++}
++/** The tile shares a side with the footprint. */
++function besideTile([px, py], [x, y], size) {
++  const inX = px >= x && px < x + size, inY = py >= y && py < y + size;
++  return (inX && (py === y - 1 || py === y + size)) || (inY && (px === x - 1 || px === x + size));
++}
++/** Ticks as the game writes a room's time. */
++export function clock(ticks) {
++  const tenths = ticks * 6;
++  return `${Math.floor(tenths / 600)}:${String(Math.floor((tenths % 600) / 10)).padStart(2, "0")}.${tenths % 10}`;
++}
+diff --git a/client/encounters/nylocas/audio.js b/client/encounters/nylocas/audio.js
+new file mode 100644
+index 0000000..f5b4365
+--- /dev/null
++++ b/client/encounters/nylocas/audio.js
+@@ -0,0 +1,13 @@
++// The room's sounds that are in no animation: the pillars and the sizzle of one blowing up.
++import { sounds } from "./ids.js";
++
++const ranges = { pillarHit: 8, pillarCollapse: 15, sizzle: 5 };
++export const nylocasAudio = {
++  layerName: "nylocas",
++  rules: {
++    nylocas_sound: {
++      preloadIds: Object.values(sounds),
++      resolve: ({ sound, position }) => ({ kind: "play", sound: [{ id: sounds[sound], range: ranges[sound], position, channel: "area" }] }),
++    },
++  },
++};
+diff --git a/client/encounters/nylocas/encounter.js b/client/encounters/nylocas/encounter.js
+new file mode 100644
+index 0000000..abebf39
+--- /dev/null
++++ b/client/encounters/nylocas/encounter.js
+@@ -0,0 +1,33 @@
++// The Nylocas room of the Theatre of Blood (NylocasEncounter.js), as the registry finds it.
++import { deathIndicatorsKey, bossStart, nylocasKind, NylocasEncounter, startWaveKey } from "./NylocasEncounter.js";
++import { mapSquare, playerStart } from "./ids.js";
++import { nylocasLoadouts } from "./loadouts.js";
++
++export const order = 5;
++export const definition = {
++  kind: nylocasKind,
++  factory: () => new NylocasEncounter(),
++  players: { min: 1, max: 5 },
++  descriptor: {
++    kind: nylocasKind,
++    displayName: "The Nylocas",
++    description: "Theatre of Blood: 31 waves of nylocas, four pillars, and Nylocas Vasilias.",
++    mapSquare,
++    playerStart,
++    loadsMapLocs: true,
++    collision: { mode: "custom" },
++    fightStartCountdown: false,
++    loadouts: nylocasLoadouts,
++    victory: { title: "VICTORY", narrative: "NYLOCAS VASILIAS DEFEATED", accent: "blood" },
++  },
++  controls: {
++    defaultMechanicsConfig: { [startWaveKey]: 1, [deathIndicatorsKey]: true },
++    mechanicsToggles: [
++      {
++        key: startWaveKey, label: "Start at wave", setup: true,
++        choices: [...[1, 8, 13, 16, 21, 24, 28, 31].map((wave) => ({ value: wave, label: String(wave) })), { value: bossStart, label: "Boss" }],
++      },
++      { key: deathIndicatorsKey, label: "Nylo death indicators", group: "aid" },
++    ],
++  },
++};
+diff --git a/client/encounters/nylocas/floor.js b/client/encounters/nylocas/floor.js
+new file mode 100644
+index 0000000..5878c77
+--- /dev/null
++++ b/client/encounters/nylocas/floor.js
+@@ -0,0 +1,145 @@
++// The tiles nylocas walk, and how they step (NyloSolo.kt: stepToward, pillarStep, chaseStep, stepOff). Tiles are
++// [x, y] in the map square. The caller says what stands where; nothing here keeps state.
++import { CollisionFlag, createCollisionMap } from "../../engine/collision.js";
++
++const within = (v, low, high) => v >= low && v <= high;
++export const pillarSpots = [
++  { name: "SW", x: 25, y: 18 },
++  { name: "NW", x: 25, y: 29 },
++  { name: "SE", x: 36, y: 18 },
++  { name: "NE", x: 36, y: 29 },
++];
++export const isNyloTile = (x, y) =>
++  (within(y, 24, 25) && (within(x, 17, 25) || within(x, 38, 46))) ||
++  (within(x, 31, 32) && within(y, 9, 18)) ||
++  (within(x, 26, 37) && within(y, 21, 28)) ||
++  (within(x, 28, 35) && within(y, 19, 30)) ||
++  (within(x, 31, 32) && y === 31);
++/** The entrance: the room is what lies south of it. */
++export const roomNorth = 31;
++const isEntranceTile = (x, y) => within(x, 30, 33) && within(y, 32, 33);
++const isLaneTile = (x, y) => (within(y, 24, 25) && (x < 26 || x > 37)) || (within(x, 31, 32) && y < 19);
++export const inLane = (lane, [x, y]) => (lane === "W" ? x < 26 : lane === "S" ? y < 19 : x > 37);
++export const laneEnd = (lane, [x, y]) => (lane === "W" ? [26, y] : lane === "S" ? [x, 19] : [37, y]);
++export const chebyshev = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
++export const sameTile = (a, b) => a[0] === b[0] && a[1] === b[1];
++/** Tiles between a tile and a footprint: 0 inside it. */
++export const boxDistance = ([x, y], [left, bottom], size) =>
++  Math.max(left - x, x - (left + size - 1), bottom - y, y - (bottom + size - 1), 0);
++const onPillar = (pillar, x, y) => within(x, pillar.x, pillar.x + 2) && within(y, pillar.y, pillar.y + 2);
++export const around = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
++
++/**
++ * The players' arena. The room's floor is scenery laid over blocked ground, which the client's own arena builder takes
++ * for no floor at all; these are the tiles the map leaves open (its one blocked tile, by the south-east pillar, too).
++ */
++export function buildArena() {
++  const collisionMap = createCollisionMap(64, 64);
++  const walkableTiles = new Set();
++  for (let x = 0; x < 64; x++)
++    for (let y = 0; y < 64; y++) {
++      if (isEntranceTile(x, y) || (isNyloTile(x, y) && !isLaneTile(x, y) && !(x === 36 && y === 21))) walkableTiles.add(`${x},${y}`);
++      else collisionMap.flag(x, y, CollisionFlag.FLOOR_BLOCKED);
++    }
++  return { bounds: { minX: 26, maxX: 37, minY: 19, maxY: 33, width: 12, height: 15 }, collisionMap, walkableTiles };
++}
++
++export class NyloFloor {
++  constructor(pillars) {
++    this.pillars = pillars;
++  }
++  floorTile(x, y) {
++    return isNyloTile(x, y) && !isLaneTile(x, y) && !this.pillars.some((pillar) => pillar.hp > 0 && onPillar(pillar, x, y));
++  }
++  free([x, y], size) {
++    for (let dx = 0; dx < size; dx++) for (let dy = 0; dy < size; dy++) if (!isNyloTile(x + dx, y + dy)) return false;
++    return !this.pillars.some((p) => p.hp > 0 && x + size - 1 >= p.x && x <= p.x + 2 && y + size - 1 >= p.y && y <= p.y + 2);
++  }
++  cornerOpen(x, y) {
++    return isNyloTile(x, y) || this.pillars.some((pillar) => onPillar(pillar, x, y));
++  }
++  /** Every tile of the footprint that is new after the step passes `open`. */
++  newTiles([x, y], ox, oy, size, open) {
++    for (let tx = x + ox; tx < x + ox + size; tx++)
++      for (let ty = y + oy; ty < y + oy + size; ty++) {
++        if (within(tx, x, x + size - 1) && within(ty, y, y + size - 1)) continue;
++        if (!open(tx, ty)) return false;
++      }
++    return true;
++  }
++  stepToward(from, to, size) {
++    const dx = Math.sign(to[0] - from[0]), dy = Math.sign(to[1] - from[1]);
++    for (const step of [[from[0] + dx, from[1] + dy], [from[0] + dx, from[1]], [from[0], from[1] + dy]])
++      if (!sameTile(step, from) && this.free(step, size)) return step;
++    const here = chebyshev(from, to);
++    let best = from, bestScore = Infinity;
++    for (let x = -1; x <= 1; x++)
++      for (let y = -1; y <= 1; y++) {
++        const step = [from[0] + x, from[1] + y];
++        if (sameTile(step, from) || !this.free(step, size) || chebyshev(step, to) > here) continue;
++        const score = chebyshev(step, to) * 2 + Math.abs(step[0] - to[0]) + Math.abs(step[1] - to[1]);
++        if (score < bestScore) [best, bestScore] = [step, score];
++      }
++    return best;
++  }
++  /** Under a player: one straight step a random way, none when that way is blocked. */
++  stepOff(from, size, random) {
++    const [ox, oy] = [[1, 0], [-1, 0], [0, 1], [0, -1]][Math.floor(random() * 4)];
++    const step = [from[0] + ox, from[1] + oy];
++    return this.free(step, size) ? step : from;
++  }
++  /** Towards its pillar's middle: diagonally, else along one side, else a slide; `taken(tile)` is another nylocas's south-west tile. */
++  pillarStep(here, size, pillar, taken, random) {
++    const cx = pillar.x + 1, cy = pillar.y + 1;
++    const dx = size === 1 ? Math.sign(cx - here[0]) : Math.sign(2 * cx - 2 * here[0] - 1);
++    const dy = size === 1 ? Math.sign(cy - here[1]) : Math.sign(2 * cy - 2 * here[1] - 1);
++    const step = ([ox, oy]) => [here[0] + ox, here[1] + oy];
++    const open = ([ox, oy]) => {
++      if (ox === 0 && oy === 0) return false;
++      if (!this.newTiles(here, ox, oy, size, (x, y) => this.floorTile(x, y))) return false;
++      if (size === 1 && ox !== 0 && oy !== 0 && (!this.cornerOpen(here[0] + ox, here[1]) || !this.cornerOpen(here[0], here[1] + oy))) return false;
++      return !taken([here[0] + ox, here[1] + oy]);
++    };
++    if (open([dx, dy])) return step([dx, dy]);
++    const tries = dx !== 0 && dy !== 0
++      ? size === 2 && !taken(step([dx, dy])) ? [[dx, 0], [0, dy]] : [[0, dy], [dx, 0]]
++      : dx !== 0 ? [[dx, 1], [dx, -1]] : [[1, dy], [-1, dy]];
++    const slide = tries.find(open);
++    if (slide) return step(slide);
++    if (size === 2) {
++      const square = (dx !== 0 && dy !== 0 ? [[-dx, dy], [dx, -dy]] : [[-dy, dx], [dy, -dx]]).filter(open);
++      if (square.length > 0) {
++        const gap = ([ox, oy]) => (2 * cx - 2 * (here[0] + ox) - 1) ** 2 + (2 * cy - 2 * (here[1] + oy) - 1) ** 2;
++        return step(square.reduce((best, each) => (gap(each) < gap(best) ? each : best)));
++      }
++      if (random() >= 46 / 144) return here;
++      const shuffle = around.filter(([ox, oy]) => this.newTiles(here, ox, oy, size, (x, y) => this.floorTile(x, y)));
++      return shuffle.length === 0 ? here : step(shuffle[Math.floor(random() * shuffle.length)]);
++    }
++    const any = around.filter(open);
++    return any.length === 0 ? here : step(any[Math.floor(random() * any.length)]);
++  }
++  /** After a player, as the game's NPCs chase: `held(x, y)` is any tile of another nylocas or a player. */
++  chaseStep(here, size, target, held) {
++    const to = naiveDestination(here, size, target);
++    const dx = Math.sign(to[0] - here[0]), dy = Math.sign(to[1] - here[1]);
++    const open = (x, y) => this.floorTile(x, y) && !held(x, y);
++    for (const [ox, oy] of [[dx, dy], [dx, 0], [0, dy]]) {
++      if (ox === 0 && oy === 0) continue;
++      if (!this.newTiles(here, ox, oy, size, open)) continue;
++      if (size === 1 && ox !== 0 && oy !== 0 && !(open(here[0] + ox, here[1]) && open(here[0], here[1] + oy))) continue;
++      return [here[0] + ox, here[1] + oy];
++    }
++    return here;
++  }
++}
++
++/** The tile beside a one-tile target that a square NPC's south-west corner heads for (RSMod's naive destination). */
++export function naiveDestination([x, y], size, [tx, ty]) {
++  const diagonal = x - tx + (y - ty), anti = x - tx - (y - ty);
++  const southWest = anti < 0, northWest = diagonal >= 1 - size, northEast = anti > 0, southEast = diagonal <= 1 - size;
++  if (southWest && !northWest) return [tx - size, ty + (diagonal >= -size ? Math.min(diagonal + size, 0) : anti > -size ? -(size + anti) : 0)];
++  if (northWest && !northEast) return [tx + (anti >= -1 ? Math.min(anti + 1, 0) : diagonal < 1 ? Math.max(diagonal - 1, -(size - 1)) : 0), ty + 1];
++  if (northEast && !southEast) return [tx + 1, ty + (anti <= 1 ? 1 - anti : diagonal < 1 ? Math.max(diagonal - 1, -(size - 1)) : 0)];
++  return [tx + (diagonal > -size ? Math.min(diagonal + size, 0) : anti < size ? Math.max(anti - size, -(size - 1)) : 0), ty - size];
++}
+diff --git a/client/encounters/nylocas/hud.js b/client/encounters/nylocas/hud.js
+new file mode 100644
+index 0000000..a2e5ae9
+--- /dev/null
++++ b/client/encounters/nylocas/hud.js
+@@ -0,0 +1,47 @@
++// The room's panel over the page: the wave, the count against the cap, the pillars, then Vasilias. Plain elements that
++// take no clicks, small enough for a phone.
++const style = `
++.nylocas-hud { position: fixed; z-index: 40; left: 50%; top: max(6px, env(safe-area-inset-top)); transform: translateX(-50%); pointer-events: none; text-align: center;
++  font-family: "RuneScape Plain 12", sans-serif; font-size: 16px; line-height: 16px; color: #fff; text-shadow: 1px 1px 0 #000;
++  background: rgb(70 61 50 / 0.61); border: 1px solid rgb(90 82 69); padding: 4px 8px; min-width: 170px; }
++.nylocas-hud b { font-weight: normal; color: #ff981f; }
++.nylocas-hud .pillars { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin-top: 4px; }
++.nylocas-hud .bar { position: relative; height: 12px; background: #3b0d0d; font-size: 12px; line-height: 12px; }
++.nylocas-hud .bar i { position: absolute; inset: 0 auto 0 0; background: #1d7a2c; }
++.nylocas-hud .bar.low i { background: #b36b00; }
++.nylocas-hud .bar span { position: relative; }
++.nylocas-hud .line { color: #ffff00; font-size: 14px; }
++@media (max-height: 480px) { .nylocas-hud { font-size: 14px; line-height: 14px; padding: 2px 6px; } }
++`;
++const styleColours = { M: "#ffffff", R: "#00ff00", G: "#00ffff" }, styleLabels = { M: "Melee", R: "Range", G: "Mage" };
++const linesShownTicks = 8;
++const bar = (label, hp, maxHp, low) => `<div class="bar${low ? " low" : ""}"><i style="width:${(100 * hp) / maxHp}%"></i><span>${label}</span></div>`;
++
++export function hudHtml(state, tick) {
++  const { boss, pillars, wave, waves, alive, cap, stalls } = state;
++  const lines = state.lines.filter((line) => tick - line.tick < linesShownTicks).map(({ text }) => `<div class="line">${text}</div>`).join("");
++  if (state.waiting) return `<div><b>The Nylocas</b></div><div>Walk in to begin</div>`;
++  if (boss) {
++    const form = boss.style ? `<span style="color:${styleColours[boss.style]}">${styleLabels[boss.style]}</span>` : "Dropping in";
++    return `<div><b>Nylocas Vasilias</b> ${form}</div>${bar(`${boss.hp} / ${boss.maxHp}`, boss.hp, boss.maxHp)}${lines}`;
++  }
++  const corners = ["NW", "NE", "SW", "SE"].map((name) => pillars.find((pillar) => pillar.name === name));
++  return `<div><b>Wave</b> ${wave}/${waves} &nbsp;<b>Nylos</b> <span style="color:${alive >= cap ? "#ff0000" : "#fff"}">${alive}/${cap}</span> &nbsp;<b>Stalls</b> ${stalls}</div>
++<div class="pillars">${corners.map(({ name, hp, maxHp, shaking }) => bar(`${name} ${Math.ceil((100 * hp) / maxHp)}%`, hp, maxHp, shaking)).join("")}</div>${lines}`;
++}
++
++export class NylocasHud {
++  update(state, tick) {
++    if (!this.root) {
++      this.style = document.head.appendChild(Object.assign(document.createElement("style"), { textContent: style }));
++      this.root = document.body.appendChild(Object.assign(document.createElement("div"), { className: "nylocas-hud" }));
++    }
++    const html = hudHtml(state, tick);
++    if (html !== this.html) this.root.innerHTML = this.html = html;
++  }
++  remove() {
++    this.root?.remove();
++    this.style?.remove();
++    this.root = this.style = this.html = null;
++  }
++}
+diff --git a/client/encounters/nylocas/ids.js b/client/encounters/nylocas/ids.js
+new file mode 100644
+index 0000000..1752e01
+--- /dev/null
++++ b/client/encounters/nylocas/ids.js
+@@ -0,0 +1,29 @@
++// The game cache's ids for the room: NPC types, animations, spot animations, sounds, objects.
++export const mapSquare = { x: 51, y: 66 };
++export const playerStart = [31, 32];
++export const npcTypes = {
++  small: { M: 8342, R: 8343, G: 8344 },
++  big: { M: 8345, R: 8346, G: 8347 },
++  smallFighting: { M: 8348, R: 8349, G: 8350 },
++  bigFighting: { M: 8351, R: 8352, G: 8353 },
++  bossSpawning: 8354,
++  boss: { M: 8355, G: 8356, R: 8357 },
++};
++export const seqs = {
++  M: { idle: 8002, walk: 8003, attack: 8004, bite: 8004, death: 8005, detonate: 8006 },
++  R: { idle: 7993, walk: 7997, attack: 7999, bite: 8001, death: 7998, detonate: 8000 },
++  G: { idle: 7988, walk: 7987, attack: 7989, bite: 7990, death: 7991, detonate: 7992 },
++  bossSpawn: 8075,
++};
++export const spots = {
++  shielded: 1558,
++  rubble: 305,
++  death: { M: 1562, R: 1563, G: 1564 },
++  detonate: { M: 1565, R: 1566, G: 1567 },
++  ranged: { small: 1559, big: 1560, boss: 1561 },
++  magic: { small: 1381, big: 1609, boss: 1610 },
++};
++export const sounds = { pillarHit: 3291, pillarCollapse: 3969, sizzle: 3959 };
++export const pillarLocs = { pristine: 32862, collapsing: 32863, dead: 32864 };
++export const pillarShakeSeq = 8073, pillarCollapseSeq = 8074;
++export const typeIdOf = (big, fighting, style) => npcTypes[(big ? "big" : "small") + (fighting ? "Fighting" : "")][style];
+diff --git a/client/encounters/nylocas/loadouts.js b/client/encounters/nylocas/loadouts.js
+new file mode 100644
+index 0000000..2cdd3e8
+--- /dev/null
++++ b/client/encounters/nylocas/loadouts.js
+@@ -0,0 +1,27 @@
++// What a player starts with, by role. Item ids by slot, as the descriptor's `loadouts` (encounters/registry.js).
++const runePouch = { kind: "divine", slots: [{ id: 555 }, { id: 560 }, { id: 565 }, { id: 9075 }] }; // Water, death, blood, astral
++const supplies = (over) => ({ equippedAmmo: { id: 11212 }, quiverAmmo: null, runePouch, blowpipe: { dart: { id: 11230 } }, selectedSpell: null, spellbook: "ancient", ...over });
++const magic = { head: 21018, amulet: 12002, cape: 21791, body: 21021, legs: 21024, hands: 31106, boots: 31097, ring: 28313 };
++const ranged = { head: 27235, amulet: 19547, cape: 28955, body: 27238, legs: 27241, hands: 26235, boots: 31097, ring: 28310 };
++const melee = { head: 26382, amulet: 29801, cape: 28955, body: 26384, legs: 26386, hands: 22981, boots: 31097, ring: 28307 };
++const food = [6685, 6685, 3024, 3024, 3024];
++export const nylocasLoadouts = {
++  mage: {
++    name: "Mage",
++    equipment: { ...magic, weapon: 21006, shield: 27251 },
++    inventory: [22325, 26374, 20997, 22322, 26384, 26386, 22981, 29801, 27238, 27241, 19547, 26235, 13652, ...food, 27281],
++    supplies: supplies({ selectedSpell: "Ice Barrage" }),
++  },
++  ranger: {
++    name: "Ranger",
++    equipment: { ...ranged, weapon: 20997 },
++    inventory: [22325, 12926, 11959, 27275, 21021, 21024, 12002, 26384, 26386, 22981, 29801, 13652, ...food, 27281],
++    supplies: supplies({}),
++  },
++  melee: {
++    name: "Melee",
++    equipment: { ...melee, weapon: 22325 },
++    inventory: [20997, 12926, 27275, 27238, 27241, 19547, 26235, 21021, 21024, 12002, 13652, ...food, 27281],
++    supplies: supplies({}),
++  },
++};
+diff --git a/client/encounters/nylocas/presentation.js b/client/encounters/nylocas/presentation.js
+new file mode 100644
+index 0000000..bdc6326
+--- /dev/null
++++ b/client/encounters/nylocas/presentation.js
+@@ -0,0 +1,73 @@
++// What draws the Nylocas room: the default scene with the nylocas's animations, the panel (hud.js), and those a hit on
++// its way will kill left out.
++import { buildScene } from "../shared/buildScene.js";
++import { drawParty } from "../shared/partyScene.js";
++import { nylocasAudio } from "./audio.js";
++import { NylocasHud } from "./hud.js";
++import { mapSquare, npcTypes, pillarCollapseSeq, pillarLocs, pillarShakeSeq, seqs, spots } from "./ids.js";
++import { deathIndicatorsKey, nylocasKind } from "./NylocasEncounter.js";
++
++const entry = (npcTypeId, style, clips = {}) => ({
++  npcTypeId, idleSeqId: seqs[style].idle, walkSeqId: seqs[style].walk, deathSeqId: seqs[style].death,
++  attackClips: { attack: seqs[style].attack, bite: seqs[style].bite, detonate: seqs[style].detonate, ...clips },
++});
++const identity = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
++const pillarRotations = { SW: 0, NW: 1, SE: 3, NE: 2 };
++const collapseTicks = 4;
++/** The four supports, which the map has a level up: whole, shaking from a fifth of their hitpoints, falling, rubble. */
++const pillarScene = () => ({
++  consumeEvents() {},
++  update({ state, interpolatedTick }) {
++    return (state.encounter.state.pillars ?? []).map(({ name, x, y, shaking, fellAt }) => {
++      const falling = fellAt !== null && interpolatedTick - fellAt < collapseTicks;
++      const locId = fellAt !== null && !falling ? pillarLocs.dead : shaking || falling ? pillarLocs.collapsing : pillarLocs.pristine;
++      const id = `nylocas-pillar-${name}-${locId}-${falling}`;
++      return {
++        id, meshId: id, materialId: "osrs-npc", modelMatrix: identity, lifecycle: { kind: "sync" }, classification: "sceneMesh",
++        data: { kind: "loc", locId, modelType: 10, rotation: pillarRotations[name], localX: x, localY: y, level: 1, seqId: falling ? pillarCollapseSeq : shaking ? pillarShakeSeq : -1 },
++      };
++    });
++  },
++});
++const renderConfig = {
++  createSceneObjectController: pillarScene,
++  terrainMapSquare: mapSquare,
++  spotAnimIds: [spots.shielded, spots.rubble, ...[spots.death, spots.detonate, spots.ranged, spots.magic].flatMap((each) => Object.values(each))],
++  preloadNpcTypes: [
++    ...["small", "big", "smallFighting", "bigFighting", "boss"].flatMap((group) => Object.entries(npcTypes[group]).map(([style, id]) => entry(id, style))),
++    entry(npcTypes.bossSpawning, "M", { spawn: seqs.bossSpawn }),
++  ],
++};
++
++export const presentation = (BaseScene) => ({
++  kind: nylocasKind,
++  renderConfig,
++  sceneBuilder(context) {
++    const hud = new NylocasHud();
++    class NylocasScene extends BaseScene {
++      build(input, ...rest) {
++        const { encounter, tick } = input.simulationState ?? {};
++        if (encounter?.kind === nylocasKind) hud.update(encounter.state, tick ?? 0);
++        return super.build(input, ...rest);
++      }
++      syncNpcInstances(npcs, hidden, state, paused) {
++        const doomed = state?.encounter?.state?.doomed;
++        const hide = doomed?.length > 0 && state.mechanicsConfig?.[deathIndicatorsKey] !== false;
++        return super.syncNpcInstances(hide ? npcs.filter(({ id }) => !doomed.includes(id)) : npcs, hidden, state, paused);
++      }
++      dispose(...args) {
++        hud.remove();
++        return super.dispose?.(...args);
++      }
++    }
++    return drawParty(buildScene(NylocasScene, renderConfig, context));
++  },
++  defaultCamera: { yaw: 0, pitch: -50, zoom: 380 },
++  audio: nylocasAudio,
++  presentation: {
++    title: "The Nylocas",
++    tagline: "Theatre of Blood",
++    blurb: "31 waves, four pillars, three colours, then Nylocas Vasilias.",
++    wikiUrl: "https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies",
++  },
++});
+diff --git a/client/encounters/nylocas/waves.js b/client/encounters/nylocas/waves.js
+new file mode 100644
+index 0000000..35605cc
+--- /dev/null
++++ b/client/encounters/nylocas/waves.js
+@@ -0,0 +1,36 @@
++// The 31 waves, as the practice server has them (NyloSolo.kt, WAVES): the natural stall after the wave, then its
++// spawns in the order they move in: lane, tile, big, the colours it goes through (M melee, R ranged, G magic), and the
++// pillar it walks to ("A": it comes for a player).
++export const waves = [
++  [4, [["W", 17, 24, 0, "R", "A"], ["S", 32, 9, 0, "G", "NE"], ["E", 46, 25, 0, "M", "NW"]]],
++  [4, [["W", 17, 25, 0, "G", "NE"], ["S", 31, 9, 0, "M", "A"], ["E", 46, 24, 0, "R", "SE"]]],
++  [4, [["W", 17, 24, 0, "M", "NE"], ["S", 32, 9, 0, "R", "SE"], ["E", 46, 25, 0, "G", "A"]]],
++  [4, [["W", 17, 25, 0, "R", "NW"], ["S", 31, 9, 1, "G", "SW"], ["E", 46, 24, 0, "M", "NE"]]],
++  [16, [["W", 17, 24, 1, "R", "SW"], ["S", 32, 9, 0, "M", "SE"], ["E", 46, 25, 0, "G", "NE"]]],
++  [4, [["W", 17, 25, 0, "G", "NE"], ["S", 31, 9, 0, "R", "NW"], ["E", 45, 24, 1, "M", "SE"]]],
++  [12, [["S", 31, 9, 1, "R", "A"], ["S", 32, 9, 0, "G", "NE"], ["E", 46, 25, 0, "M", "NW"]]],
++  [4, [["W", 17, 24, 1, "G", "A"], ["S", 31, 9, 0, "M", "NW"], ["E", 46, 24, 0, "R", "SE"]]],
++  [12, [["W", 17, 24, 0, "M", "NE"], ["W", 17, 24, 1, "R", "A"], ["E", 46, 25, 0, "G", "NW"]]],
++  [8, [["W", 17, 25, 0, "R", "NW"], ["W", 17, 24, 0, "R", "A"], ["S", 31, 9, 0, "R", "SW"], ["S", 32, 9, 0, "R", "SE"], ["E", 45, 24, 1, "R", "NE"], ["E", 46, 25, 0, "R", "A"]]],
++  [8, [["W", 17, 24, 1, "G", "A"], ["S", 31, 9, 0, "G", "SW"], ["S", 32, 9, 0, "G", "SE"], ["E", 46, 24, 0, "G", "NE"], ["E", 46, 25, 0, "G", "A"]]],
++  [8, [["W", 17, 25, 0, "M", "NW"], ["W", 17, 24, 0, "M", "A"], ["S", 31, 9, 1, "M", "SW"], ["E", 46, 24, 0, "M", "NE"], ["E", 46, 25, 0, "M", "A"]]],
++  [8, [["W", 17, 25, 0, "R", "NW"], ["W", 17, 24, 0, "G", "A"], ["S", 31, 9, 0, "M", "SW"], ["S", 32, 9, 0, "R", "SE"], ["E", 45, 24, 1, "M", "A"]]],
++  [8, [["W", 17, 25, 0, "G", "NW"], ["W", 17, 24, 0, "M", "A"], ["S", 31, 9, 0, "R", "SW"], ["S", 32, 9, 0, "G", "SE"], ["E", 45, 24, 1, "R", "A"]]],
++  [8, [["W", 17, 25, 0, "M", "NW"], ["W", 17, 24, 0, "R", "A"], ["S", 31, 9, 1, "G", "SW"], ["E", 46, 24, 0, "R", "NE"], ["E", 46, 25, 0, "G", "A"]]],
++  [4, [["W", 17, 25, 0, "RGRG", "NW"], ["S", 31, 9, 0, "MGRG", "SW"], ["E", 46, 24, 0, "GMRG", "NE"]]],
++  [12, [["W", 17, 24, 1, "GMGM", "SW"], ["S", 31, 9, 1, "GMGM", "SE"], ["E", 45, 24, 1, "GMGM", "NE"]]],
++  [8, [["E", 45, 24, 1, "RGRG", "NW"], ["W", 17, 24, 1, "RGRG", "A"], ["S", 31, 9, 1, "RGRG", "SW"]]],
++  [12, [["S", 31, 9, 1, "GMGM", "SE"], ["W", 17, 24, 1, "GMGM", "NE"], ["E", 45, 24, 1, "GMG", "A"]]],
++  [16, [["W", 17, 24, 1, "MRMR", "NW"], ["S", 31, 9, 1, "GRM", "A"], ["E", 45, 24, 1, "MRMR", "NE"]]],
++  [8, [["W", 17, 24, 0, "GMRG", "SW"], ["W", 17, 25, 0, "GRGM", "NW"], ["E", 46, 24, 0, "RMR", "A"], ["E", 46, 25, 0, "RMRM", "NE"], ["S", 31, 9, 0, "MRMR", "A"], ["S", 32, 9, 0, "MGMR", "SE"]]],
++  [12, [["E", 45, 24, 1, "GRM", "A"], ["W", 17, 24, 1, "MRMR", "SW"], ["S", 31, 9, 0, "GRMG", "SW"], ["S", 32, 9, 0, "RGMG", "SE"]]],
++  [8, [["E", 45, 24, 1, "GRMR", "NE"], ["W", 17, 25, 0, "GRMR", "NW"], ["W", 17, 24, 0, "RGRM", "SW"], ["S", 31, 9, 1, "RGM", "A"]]],
++  [8, [["S", 31, 9, 1, "G", "A"], ["W", 17, 24, 1, "RGM", "A"], ["E", 45, 24, 1, "M", "A"]]],
++  [8, [["S", 31, 9, 1, "R", "SW"], ["W", 17, 24, 1, "M", "A"], ["E", 45, 24, 1, "GMGM", "SE"]]],
++  [4, [["S", 31, 9, 1, "MGMR", "SW"], ["W", 17, 24, 1, "G", "A"], ["E", 45, 24, 1, "G", "NE"]]],
++  [8, [["S", 31, 9, 1, "MGRG", "A"], ["W", 17, 24, 1, "G", "NW"], ["E", 45, 24, 1, "GMGM", "SE"]]],
++  [4, [["W", 17, 25, 0, "MGMR", "NW"], ["W", 17, 24, 0, "RMGM", "A"], ["S", 31, 9, 0, "GMRG", "SW"], ["S", 32, 9, 0, "MRMG", "SE"], ["E", 46, 24, 0, "RGMR", "SE"], ["E", 46, 25, 0, "GMGM", "NE"]]],
++  [4, [["W", 17, 25, 0, "MRGR", "A"], ["W", 17, 24, 0, "RMRM", "SW"], ["S", 31, 9, 1, "M", "SE"], ["E", 46, 24, 0, "RMGM", "A"], ["E", 46, 25, 0, "GRMG", "NE"]]],
++  [4, [["W", 17, 24, 1, "RMRM", "SW"], ["S", 31, 9, 0, "GRMG", "SW"], ["S", 32, 9, 0, "MRMG", "SE"], ["E", 46, 24, 1, "G", "A"]]],
++  [0, [["W", 17, 25, 0, "MRGR", "NW"], ["W", 17, 24, 0, "RMRG", "SW"], ["S", 31, 9, 0, "GMRM", "SW"], ["S", 32, 9, 0, "MGRM", "SE"], ["E", 46, 24, 0, "RMRM", "SE"], ["E", 46, 25, 0, "GRGR", "NE"]]],
++].map(([stall, spawns]) => ({ stall, spawns: spawns.map(([lane, x, y, big, colours, target]) => ({ lane, x, y, big: big === 1, colours, target })) }));
+diff --git a/client/encounters/shared/partyScene.js b/client/encounters/shared/partyScene.js
+new file mode 100644
+index 0000000..c52abc7
+--- /dev/null
++++ b/client/encounters/shared/partyScene.js
+@@ -0,0 +1,72 @@
++// Draws the other players of a party in a fight's scene, as Yama's presentation does (yama/presentation.js, whose
++// records and overlays these are): `encounter.state.otherPlayers` lists every player, the scene leaves out its own.
++const slotOf = (playerId) => (playerId === "player" ? 0 : Number(playerId.slice("player:".length)));
++// The other players as SceneCompositor.drawRemotePlayers takes them (client/net/remotePlayers.js, which the
++// simulation may not import): every one but the local player, a number from 1 for an id (slot + 1), a move once a tick, the look as the wire
++// has it (the client's fields in snake_case) and the local player's (the engine has no other; inferred), the
++// equipment by the engine's slots, which are the wire's.
++const lookToWire = (look) => Object.fromEntries(Object.entries(look ?? {}).map(([field, value]) => [field.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`), value]));
++// The names: the party's (state.partyNames, by drawn id; client/net/duoLink.js), else "Player <n>".
++// inferred: the player's death sequence (836, the game's), and how long a dead player stays drawn for it.
++const playerDeath = { seqId: 836, ticks: 4 };
++// Whom the scene draws: the living others, and one who died for playerDeath.ticks from his deathTick (the
++// snapshot's, so a replay's frame draws what the live one did, whichever way it is scrubbed).
++const shownOthers = (others, local, tick) => others.filter((other) => other.id !== local && (other.alive || tick - (other.deathTick ?? tick) < playerDeath.ticks));
++const otherPlayerRecords = (others, local, tick, compositor, names) =>
++  shownOthers(others, local, tick)
++    .map((other) => ({
++      id: slotOf(other.id) + 1,
++      name: names?.[slotOf(other.id) + 1] ?? `Player ${slotOf(other.id) + 1}`,
++      tile: other.position,
++      steps: other.movementPath,
++      run: other.isRunning,
++      facing: other.facing,
++      lastTick: tick,
++      appearance: lookToWire(compositor?.playerAppearance),
++      equipment: other.equipment,
++    }));
++
++// What the scene draws over each other player as over the local one (SceneCompositor.drawRemotePlayers's
++// extras): his hitsplats, under the id his events have (client/net/duoLink.js puts slot 0's on "player:0" on a
++// client whose own player is another), his health bar and his overhead prayer.
++const otherPlayerOverlays = (others, local, tick) =>
++  new Map(
++    shownOthers(others, local, tick).map((other) => [
++      slotOf(other.id) + 1,
++      { key: other.id === "player" ? "player:0" : other.id, tick, state: { activePrayer: other.activePrayer, playerHP: other.hp, maxHP: other.maxHp, currentTick: tick }, ...(other.alive ? {} : { deathSeqId: playerDeath.seqId }) },
++    ]),
++  );
++
++
++export function drawParty(scene) {
++  const compositor = scene.compositor ?? scene; // Yama's scene holds one; the default scene is one
++
++  const loadPlayer = scene.loadPlayer.bind(scene);
++  scene.loadPlayer = (loader, ...rest) => {
++    if (loader?.objTypeLoader) compositor.remotePlayerLoader = new loader.constructor(loader.objTypeLoader, loader.identKitLoader, loader.modelLoader);
++    return loadPlayer(loader, ...rest);
++  };
++  const build = scene.build.bind(scene);
++  const drawnDying = new Set();
++  const dropRigs = () => {
++    compositor.remotePlayers?.clear();
++    drawnDying.clear();
++  };
++  scene.build = (input, ...rest) => {
++    const state = input.simulationState;
++    const queue = build(input, ...rest);
++    const local = state.localPlayerId ?? "player";
++    const others = state.encounter?.state?.otherPlayers;
++    if (!others) {
++      if (drawnDying.size > 0) dropRigs();
++      return queue;
++    }
++    if (others.some((other) => other.alive && drawnDying.has(other.id))) dropRigs();
++    for (const other of shownOthers(others, local, state.currentTick)) if (!other.alive) drawnDying.add(other.id);
++    const remotes = compositor.drawRemotePlayers?.(queue, input, rest[0], { list: () => otherPlayerRecords(others, local, state.currentTick, compositor, state.partyNames) }, otherPlayerOverlays(others, local, state.currentTick));
++    compositor.drawLobbyChat?.(queue, input, rest[0], remotes ?? [], { byName: true });
++    return queue;
++  };
++  scene.getRemotePlayerHitTestData = () => compositor.remotePlayers?.hitTestData() ?? [];
++  return scene;
++}
+diff --git a/client/index.html b/client/index.html
+index 7216bc2..1e4583e 100644
+--- a/client/index.html
++++ b/client/index.html
+@@ -14,7 +14,7 @@
+     <meta name="mobile-web-app-capable" content="yes" />
+     <meta name="apple-mobile-web-app-capable" content="yes" />
+     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+-    <meta name="apple-mobile-web-app-title" content="OpenScim.dev" />
++    <meta name="apple-mobile-web-app-title" content="ToB Practice" />
+     <meta name="format-detection" content="telephone=no" />
+     <link rel="preload" href="/fonts/RuneScape-Plain-11.ttf" as="font" type="font/ttf" crossorigin />
+     <link rel="preload" href="/fonts/RuneScape-Plain-12.ttf" as="font" type="font/ttf" crossorigin />
+@@ -67,6 +67,7 @@
+           // CacheManager asks again itself for whatever fails here.
+           boot.pack = Promise.all([boot.manifest, kept]).then(function (both) {
+             var info = both[0];
++            window.__diskZipParts = info.diskZipParts;
+             if (!info.diskZipSha256 || both[1].indexOf(info.diskZipSha256) >= 0) return null;
+             var entry = info.bootPacks && info.bootPacks[name];
+             if (entry) {
+@@ -79,6 +80,7 @@
+                   return { url: url, bytes: bytes };
+                 });
+             }
++            if (info.diskZipParts > 1) return null;
+             // The whole cache, counted as it comes in for the loading bar.
+             var whole = (boot.whole = { url: "/osrs-cache/disk.zip?v=" + encodeURIComponent(info.diskZipSha256), loaded: 0, onprogress: null });
+             whole.bytes = get(whole.url).then(function (response) {
+diff --git a/client/net/duoLink.js b/client/net/duoLink.js
+index 600f7e9..bf0317b 100644
+--- a/client/net/duoLink.js
++++ b/client/net/duoLink.js
+@@ -30,6 +30,9 @@ import { createLockstepSession } from "./lockstep.js";
+ import { buildLsReady, buildPartyJoin, buildPartyLeave, buildPartyTravel } from "./protocol.js";
+ import { rebuildEngineAtReplayFrame } from "../engine/replay.js";
+ import { getRegisteredArenaConfig } from "../engine/arena.js";
++import { encounterRegistry, getEncounterPlayerLimits } from "../encounters/registry.js";
++import { connectPartyRelay, disconnectPartyRelay, partyRelay, partyRelayAvailable } from "./partyRelay.js";
++import { createPartyPanel } from "./partyPanel.js";
+ 
+ export const DUO_KIND = "yama_full";
+ const THRONE_ID = "yama-throne";
+@@ -165,10 +168,21 @@ let partyNames = {}; // drawn id (slot + 1) -> the member's name, from party_sta
+ let role = null; // null, "host" (Host party sent), "joining" (Join sent), "member" (a party_state after Join)
+ // The server's cap on a frame it takes (4096 bytes): a loadout over it is not sent.
+ const FRAME_MAX_BYTES = 4096;
+-const session = () => lobbyLink.presence?.session ?? null;
++const session = () => partyRelay.session ?? lobbyLink.presence?.session ?? null;
++// A fight of several over the party relay (partyRelay.js): hosted, joined and started from the party's panel.
++const relayKind = () => (attached && attached.kind !== DUO_KIND && partyRelayAvailable() && getEncounterPlayerLimits(attached.kind).max > 1 ? attached.kind : null);
++const runKind = () => relayKind() ?? DUO_KIND;
++let members = [];
++let mySlot = null;
+ const hidden = () => globalThis.document?.visibilityState === "hidden";
+ const notice = (text) => addNotice(text);
+ 
++const relayRefusals = {
++  not_found: "No party has a player of that name.",
++  full: "That party is full.",
++  in_fight: "That party is fighting: join when the room is over.",
++  party_off: "Parties are off for this room.",
++};
+ const refusals = {
+   not_found: "That player is not online.",
+   not_in_encounter: "That player is not at Yama.",
+@@ -203,7 +217,8 @@ const uninstall = () => {
+ // cache's item types and the arena must be there first (the start gate: an engine without them is another).
+ function sendReady() {
+   const engine = shown?.solo ?? attached?.engineRef.current;
+-  if (!engine?.objTypeLoader || !getRegisteredArenaConfig(DUO_KIND)) return notice("Still loading: try again in a moment.");
++  const ownArena = encounterRegistry.getDescriptor(runKind())?.collision?.mode === "custom";
++  if (!engine?.objTypeLoader || (!ownArena && !getRegisteredArenaConfig(runKind()))) return notice("Still loading: try again in a moment.");
+   const { bootstrap, encounter } = engine.getEngineRunConfig();
+   const loadout = {
+     start: [...engine.getState().playerPosition],
+@@ -215,8 +230,9 @@ function sendReady() {
+   };
+   try {
+     // The host's must carry the encounter's seeds; the server leaves the others'.
+-    const ready = buildLsReady(loadout, encounter.seeds);
+-    if (new TextEncoder().encode(JSON.stringify(ready)).length > FRAME_MAX_BYTES) return notice("Your set-up is too large to send to your partner.");
++    const seeds = relayKind() ? { ...encounter.seeds, encounterSeed: Math.floor(Math.random() * 2 ** 32) } : encounter.seeds;
++    const ready = buildLsReady(loadout, seeds);
++    if (new TextEncoder().encode(JSON.stringify(ready)).length > (session()?.getSnapshot().limits.max_message_bytes ?? FRAME_MAX_BYTES)) return notice("Your set-up is too large to send to your partner.");
+     session()?.sendGame(ready);
+     readySent = true;
+   } catch {
+@@ -227,7 +243,15 @@ function sendReady() {
+ function onMessage(event) {
+   if (event.type !== "message") return;
+   const msg = event.msg;
+-  if (msg.t === "party_state" && msg.encounter === DUO_KIND) {
++  if (msg.t === "party_state" && msg.encounter === runKind()) {
++    members = msg.members;
++    mySlot = members.find(({ name }) => name === partyRelay.name)?.slot ?? null;
++    if (relayKind()) {
++      partySize = members.length;
++      role = mySlot === 0 ? "host" : "member";
++      partyNames = Object.fromEntries(members.map((member) => [member.slot + 1, member.name]));
++      return panel.update();
++    }
+     notice(`Your party: ${msg.members.map((member) => member.name).join(", ")}.`);
+     partySize = msg.members.length;
+     if (role === "joining") role = "member";
+@@ -238,21 +262,29 @@ function onMessage(event) {
+       role = null;
+       setPartyChat(null);
+     }
+-    notice(refusals[msg.reason] ?? "You cannot join that party.");
++    if (relayKind()) leaveParty(relayRefusals[msg.reason] ?? "You cannot join that party.");
++    else notice(refusals[msg.reason] ?? "You cannot join that party.");
+   }
+   else if (msg.t === "party_left") {
+     notice("A player has left your party.");
++    if (relayKind()) return;
+     partySize = Math.max(1, partySize - 1);
+     readySent = false;
+   } else if (msg.t === "ls_start" && run?.engine) {
+     desyncTold = false;
+     readySent = true;
+     install();
++    panel.update();
+   } else if (msg.t === "ls_end") {
+     uninstall();
+     readySent = false;
+     // "ready": a member readied again, which ends a run; his ls_start follows. Else the kill is over: the two
+     // ready for the next one.
++    if (relayKind()) {
++      panel.update();
++      if (msg.reason === "ready" && role !== "host") sendReady();
++      return;
++    }
+     if (msg.reason === "ready") return;
+     notice("The fight with your party is over.");
+     if (partySize > 1) sendReady();
+@@ -262,6 +294,11 @@ function onMessage(event) {
+   }
+ }
+ 
++function dropRun() {
++  uninstall();
++  run?.stop();
++  run = null;
++}
+ function ensureRun() {
+   const current = session();
+   if (run || !current) return run;
+@@ -285,7 +322,7 @@ function ensureRun() {
+ 
+ // In a party the public chat is the party's (lobbyChat.js): its lines are the presence's chat store's.
+ const joinPartyChat = () =>
+-  setPartyChat({ chat: lobbyLink.presence?.chat ?? null, name: session()?.getSnapshot?.().you?.name ?? null, send: (text) => session()?.sendPartyChat(text) ?? { ok: false, reason: "not_sent" } });
++  setPartyChat({ chat: partyRelay.chat ?? lobbyLink.presence?.chat ?? null, name: session()?.getSnapshot?.().you?.name ?? null, send: (text) => session()?.sendPartyChat(text) ?? { ok: false, reason: "not_sent" } });
+ function travel() {
+   if (!ensureRun()) return;
+   session().sendGame(buildPartyTravel(DUO_KIND));
+@@ -307,7 +344,14 @@ function join() {
+   });
+ }
+ // Disband party (the host) and Leave party (a member): the party_leave of duoLeave, said in the chat.
+-function leaveParty() {
++function leaveParty(why) {
++  if (relayKind()) {
++    duoLeave();
++    disconnectPartyRelay();
++    dropRun();
++    members = [];
++    return panel.update(why);
++  }
+   const was = role;
+   duoLeave();
+   notice(was === "host" ? "You have disbanded your party." : "You have left the party.");
+@@ -327,13 +371,42 @@ export function duoLeave() {
+   readySent = false;
+   uninstall();
+ }
++// The party's panel (partyPanel.js) and what its buttons do.
++const enterRelay = (name, then) =>
++  connectPartyRelay(name, () => {
++    run?.stop();
++    run = null;
++    ensureRun();
++    joinPartyChat();
++    then();
++  }, (reason) => {
++    dropRun();
++    role = null;
++    partySize = 0;
++    members = [];
++    setPartyChat(null);
++    panel.update(reason === "lost" ? "The connection to your party was lost." : "The party server can't be reached.");
++  });
++const panel = createPartyPanel({
++  view: () => ({ available: relayKind() !== null, role, members, mySlot, max: getEncounterPlayerLimits(runKind()).max, fighting: shown !== null }),
++  host: (name) => enterRelay(name, () => session().sendGame(buildPartyTravel(runKind()))),
++  join: (name, theirs) => enterRelay(name, () => {
++    role = "joining";
++    session().sendGame(buildPartyJoin(theirs));
++  }),
++  start: () => sendReady(),
++  leave: () => leaveParty(),
++});
+ export function duoAttach(next) {
+   attached = next;
++  panel.update();
+   if (next.kind === DUO_KIND) ensureRun();
+   return () => {
+     if (attached !== next) return;
++    if (relayKind() && role !== null) leaveParty();
+     uninstall();
+     attached = null;
++    panel.update();
+   };
+ }
+ // A run of others is on: the game goes on unfocused or hidden (Grid.js, as in the lobby with others).
+diff --git a/client/net/partyPanel.js b/client/net/partyPanel.js
+new file mode 100644
+index 0000000..30ba45b
+--- /dev/null
++++ b/client/net/partyPanel.js
+@@ -0,0 +1,72 @@
++// The party's panel over a room that several can fight: a name, then Host or Join, and for the host Start. Plain
++// elements; folded to one button while a fight is on.
++import { partyNameRule, savedPartyName } from "./partyRelay.js";
++
++const style = `
++.party-panel { position: fixed; z-index: 45; left: 8px; top: 48px; font-family: "RuneScape Plain 12", sans-serif; font-size: 16px; line-height: 18px; color: #fff; text-shadow: 1px 1px 0 #000; }
++.party-panel .box { margin-top: 4px; width: 210px; padding: 8px; background: rgb(46 40 32 / 0.94); border: 1px solid rgb(90 82 69); }
++.party-panel button { font: inherit; color: #ff981f; text-shadow: inherit; background: rgb(62 53 41); border: 1px solid rgb(110 98 80); padding: 6px 10px; min-height: 32px; cursor: pointer; }
++.party-panel button:hover { color: #ffff00; }
++.party-panel input { font: inherit; font-size: 16px; color: #fff; background: #1c1812; border: 1px solid rgb(110 98 80); padding: 6px; width: 100%; box-sizing: border-box; margin: 2px 0 6px; }
++.party-panel .row { display: flex; gap: 6px; } .party-panel .row button { flex: 1; }
++.party-panel .label { color: #ff981f; } .party-panel .note { color: #ffff00; margin-top: 6px; }
++@media (pointer: coarse) { .party-panel { left: 64px; top: max(6px, env(safe-area-inset-top)); } .party-panel button { min-height: 40px; } }
++`;
++
++export function createPartyPanel({ view, host, join, start, leave }) {
++  let root = null, open = false, note = null, theirs = "", connecting = false, wasFighting = false;
++  const element = (tag, props = {}, ...children) => {
++    const made = Object.assign(document.createElement(tag), props);
++    made.append(...children);
++    return made;
++  };
++  const button = (text, onclick) => element("button", { type: "button", textContent: text, onclick });
++  const nameOf = () => root.querySelector("input[name=mine]").value.trim();
++  const enter = (then) => {
++    const name = nameOf();
++    if (!partyNameRule.test(name)) return update("Your name: 1 to 12 letters, numbers, spaces, - or _.");
++    connecting = true;
++    then(name);
++    update();
++  };
++  function body({ role, members, mySlot, max, fighting }) {
++    if (role === null || role === "joining")
++      return connecting || role === "joining"
++        ? [element("div", { textContent: "Connecting..." })]
++        : [
++            element("div", { className: "label", textContent: "Your name" }),
++            element("input", { name: "mine", maxLength: 12, value: savedPartyName(), autocomplete: "off" }),
++            element("div", { className: "row" }, button("Host a party", () => enter(host))),
++            element("div", { className: "label", textContent: "Or join: a player's name" }),
++            element("input", { name: "theirs", maxLength: 12, value: theirs, autocomplete: "off", oninput: (event) => (theirs = event.target.value) }),
++            element("div", { className: "row" }, button("Join", () => (partyNameRule.test(theirs.trim()) ? enter((name) => join(name, theirs.trim())) : update("Whose party? Type a player's name.")))),
++          ];
++    return [
++      element("div", { className: "label", textContent: `Party ${members.length}/${max}` }),
++      ...members.map(({ slot, name }) => element("div", { textContent: `${name}${slot === 0 ? " (host)" : ""}${slot === mySlot ? " - you" : ""}` })),
++      element("div", { className: "row", style: "margin-top: 8px" }, ...(role === "host" ? [button(fighting ? "Restart" : "Start", () => { open = false; start(); update(); })] : []), button("Leave", leave)),
++      ...(role === "member" && !fighting ? [element("div", { className: "note", textContent: "Set up your gear: the host starts the room." })] : []),
++    ];
++  }
++  function update(text = null) {
++    note = text;
++    if (!globalThis.document?.body) return;
++    const now = view();
++    if (text !== null || now.role === "host" || now.role === "member") connecting = false;
++    if (now.fighting && !wasFighting) open = false;
++    wasFighting = now.fighting;
++    if (!now.available) {
++      root?.remove();
++      root = null;
++      return;
++    }
++    if (!root) {
++      if (!document.getElementById("party-panel-style")) document.head.append(element("style", { id: "party-panel-style", textContent: style }));
++      root = document.body.appendChild(element("div", { className: "party-panel" }));
++      for (const type of ["keydown", "keyup", "keypress"]) root.addEventListener(type, (event) => event.stopPropagation());
++    }
++    const toggle = button(now.members.length > 0 ? `Party ${now.members.length}/${now.max}` : "Party", () => { open = !open; update(); });
++    root.replaceChildren(toggle, ...(open ? [element("div", { className: "box" }, ...body(now), ...(note ? [element("div", { className: "note", textContent: note })] : []))] : []));
++  }
++  return { update };
++}
+diff --git a/client/net/partyRelay.js b/client/net/partyRelay.js
+new file mode 100644
+index 0000000..a238665
+--- /dev/null
++++ b/client/net/partyRelay.js
+@@ -0,0 +1,66 @@
++// The connection to the party relay (relay/relay.mjs): a session of netSession.js under the name the player typed, with
++// no account behind it. The relay's address is the page's <meta name="party-relay">, or this machine's in development.
++import { createNetSession } from "./netSession.js";
++import { createChatStore } from "./chatStore.js";
++
++const address = () => {
++  const set = globalThis.document?.querySelector('meta[name="party-relay"]')?.content;
++  if (set) return set;
++  return ["localhost", "127.0.0.1"].includes(globalThis.location?.hostname) ? "ws://127.0.0.1:8787" : null;
++};
++export const partyRelayAvailable = () => address() !== null;
++
++const nameKey = "tob-party-name";
++export const partyNameRule = /^[A-Za-z0-9][A-Za-z0-9 _-]{0,11}$/;
++export function savedPartyName() {
++  try {
++    return localStorage.getItem(nameKey) ?? "";
++  } catch {
++    return "";
++  }
++}
++function savePartyName(name) {
++  try {
++    localStorage.setItem(nameKey, name);
++  } catch {}
++}
++
++const json = (body) => ({ ok: true, status: 200, json: async () => body });
++export const partyRelay = { session: null, chat: null, name: null };
++
++/** Connects under `name` and calls `ready` once the relay has answered; `failed(reason)` when it can't be reached. */
++export function connectPartyRelay(name, ready, failed) {
++  if (partyRelay.session && partyRelay.name === name && ["open", "joined"].includes(partyRelay.session.getSnapshot().state)) return ready();
++  disconnectPartyRelay();
++  savePartyName(name);
++  const session = createNetSession({
++    url: `${address()}/?name=${encodeURIComponent(name)}`,
++    WebSocketImpl: WebSocket,
++    fetchImpl: async (path) => json(path.endsWith("meta") ? { features: { realtime: true } } : { user: { name } }),
++    now: Date.now,
++    setTimeout: setTimeout.bind(globalThis),
++    clearTimeout: clearTimeout.bind(globalThis),
++    build: "tob",
++    lobby: false,
++  });
++  const chat = createChatStore({ now: Date.now });
++  session.onRoomEvent(chat.handle);
++  Object.assign(partyRelay, { session, chat, name });
++  let answered = false;
++  session.subscribe(() => {
++    const { state } = session.getSnapshot();
++    if (state === "open" && !answered) {
++      answered = true;
++      ready();
++    } else if ((state === "waiting" || state === "stopped") && partyRelay.session === session) {
++      disconnectPartyRelay();
++      failed(answered ? "lost" : "unreachable");
++    }
++  });
++  session.start();
++}
++export function disconnectPartyRelay() {
++  const { session } = partyRelay;
++  Object.assign(partyRelay, { session: null, chat: null, name: null });
++  session?.stop();
++}
+diff --git a/client/seo/site.js b/client/seo/site.js
+index 0fcc1b0..60fc281 100644
+--- a/client/seo/site.js
++++ b/client/seo/site.js
+@@ -2,7 +2,7 @@
+ // is under `siteOrigin`, and only a page served from `siteHost` asks search
+ // engines to index it (assets/deployment.js): a fork, a preview or a local
+ // build says "noindex" and points at the page here.
+-export const siteName = "OpenScim.dev";
++export const siteName = "ToB Practice";
+ export const siteHost = "openscim.dev";
+ export const siteOrigin = "https://" + siteHost;
+ export const repositoryUrl = "https://github.com/realkadera/OpenScim";
+diff --git a/client/ui/encounterCatalog.js b/client/ui/encounterCatalog.js
+index cf9de92..b924a12 100644
+--- a/client/ui/encounterCatalog.js
++++ b/client/ui/encounterCatalog.js
+@@ -19,9 +19,12 @@
+ // variants of its own has one, the fight itself.
+ export function buildEncounterEntries({ descriptors, kinds = [], catalog = {}, getPresentation = () => undefined, hasTutorial = () => false, hiddenKinds = [] }) {
+   const hidden = new Set(hiddenKinds);
++  // A site of a few fights names them in its page (<meta name="site-encounters">); without it every fight is listed.
++  const only = globalThis.document?.querySelector('meta[name="site-encounters"]')?.content.split(",");
++  if (only) kinds = [];
+   const entries = [];
+   for (const descriptor of descriptors) {
+-    if (!descriptor || hidden.has(descriptor.kind)) continue;
++    if (!descriptor || hidden.has(descriptor.kind) || (only && !only.includes(descriptor.kind))) continue;
+     const presentation = getPresentation(descriptor.kind) ?? {};
+     const listed = catalog[descriptor.kind] ?? {};
+     const own = descriptor.variants ?? [];
+diff --git a/package.json b/package.json
+index a14fb49..eef7b18 100644
+--- a/package.json
++++ b/package.json
+@@ -26,6 +26,7 @@
+     "picogl": "^0.17.9",
+     "react": "^19.2.4",
+     "react-dom": "^19.2.4",
++    "ws": "^8.23.4",
+     "zod": "^4.6.6"
+   },
+   "type": "module"
+diff --git a/relay/relay.mjs b/relay/relay.mjs
+new file mode 100644
+index 0000000..499464e
+--- /dev/null
++++ b/relay/relay.mjs
+@@ -0,0 +1,188 @@
++// The party relay: a fight of several players in their own browsers. It never runs a fight: it keeps who is in which
++// party, starts everyone on the same seed and sends every tick's inputs to all of them (contract/fixtures/ws/README.md,
++// "Party and lockstep"). Names come from the address (?name=), there are no accounts and nothing is stored.
++//
++//   PORT=8787 ORIGINS=https://osrstob.com node relay/relay.mjs
++import { createServer } from "node:http";
++import { randomInt } from "node:crypto";
++import { pathToFileURL } from "node:url";
++import { WebSocketServer } from "ws";
++import { checkClientMessage } from "../client/net/protocol.js";
++
++export const partyLimits = { nylocas: 5, yama_full: 2 };
++const tickMs = 600;
++const limits = {
++  max_message_bytes: 16384, msg_per_sec: 40, msg_burst: 80, tick_ms: tickMs, tile_min: 0, tile_max: 63, steps_max: 2,
++  chat_max_chars: 80, chat_interval_ms: 1000,
++};
++const helloWithinMs = 10_000, silentAfterMs = 45_000, commandsPerTick = 48, hashTicksKept = 30, maxClients = 500;
++const nameRule = /^[A-Za-z0-9][A-Za-z0-9 _-]{0,11}$/;
++
++export function createRelay({ port = 8787, host = "0.0.0.0", origins = [], tick = tickMs } = {}) {
++  const clients = new Set();
++  const byName = new Map();
++  let nextId = 1;
++  const http = createServer((request, response) => {
++    response.writeHead(request.url === "/health" ? 200 : 404, { "content-type": "application/json" });
++    response.end(request.url === "/health" ? JSON.stringify({ players: clients.size }) : "{}");
++  });
++  const sockets = new WebSocketServer({ noServer: true, maxPayload: limits.max_message_bytes });
++  http.on("upgrade", (request, socket, head) => {
++    const refuse = (status) => socket.end(`HTTP/1.1 ${status}\r\nconnection: close\r\n\r\n`);
++    const name = new URL(request.url, "http://relay").searchParams.get("name")?.trim() ?? "";
++    if (origins.length > 0 && !origins.includes(request.headers.origin)) return refuse("403 Forbidden");
++    if (!nameRule.test(name)) return refuse("400 Bad Request");
++    if (clients.size >= maxClients) return refuse("503 Service Unavailable");
++    sockets.handleUpgrade(request, socket, head, (ws) => open(ws, name));
++  });
++
++  const send = (client, message) => client.ws.readyState === 1 && client.ws.send(JSON.stringify(message));
++  const sendAll = (party, message) => party.members.forEach((member) => send(member, message));
++  const stateOf = (party) => ({ t: "party_state", encounter: party.encounter, host: 0, members: party.members.map(({ slot, name }) => ({ slot, name })) });
++  const seat = (party) => party.members.forEach((member, slot) => (member.slot = slot));
++
++  function open(ws, name) {
++    // A second connection of a name takes over from the first: a phone that lost its signal comes back under it.
++    byName.get(name.toLowerCase())?.ws.close(4009, "replaced");
++    const client = { ws, name, id: nextId++, party: null, slot: 0, welcomed: false, heardAt: Date.now(), tokens: limits.msg_burst, tokensAt: Date.now(), chatAt: 0 };
++    clients.add(client);
++    byName.set(name.toLowerCase(), client);
++    const helloTimer = setTimeout(() => client.welcomed || ws.close(4002, "no hello"), helloWithinMs);
++    ws.on("message", (data) => receive(client, data));
++    ws.on("error", () => {});
++    ws.on("close", () => {
++      clearTimeout(helloTimer);
++      clients.delete(client);
++      if (byName.get(name.toLowerCase()) === client) byName.delete(name.toLowerCase());
++      leave(client);
++    });
++  }
++  function receive(client, data) {
++    const now = Date.now();
++    client.heardAt = now;
++    client.tokens = Math.min(limits.msg_burst, client.tokens + ((now - client.tokensAt) * limits.msg_per_sec) / 1000) - 1;
++    client.tokensAt = now;
++    if (client.tokens < 0) return client.ws.close(1008, "too many messages");
++    let message;
++    try {
++      message = JSON.parse(data);
++    } catch {
++      return client.ws.close(4002, "not JSON");
++    }
++    if (!checkClientMessage(message).ok) return send(client, { t: "error", code: "invalid_message", msg: "The relay does not take this message." });
++    if (message.t === "hello") {
++      client.welcomed = true;
++      return send(client, { t: "welcome", proto: 1, you: { id: client.id, name: client.name }, limits, features: { chat: true, report: false, party: true }, server_tick: 0 });
++    }
++    if (client.welcomed) handlers[message.t]?.(client, message);
++  }
++  const handlers = {
++    ping: (client, { ts }) => send(client, { t: "pong", ts, server_tick: 0 }),
++    party_travel(client, { encounter }) {
++      if (!Object.hasOwn(partyLimits, encounter)) return send(client, { t: "party_refused", reason: "party_off" });
++      leave(client);
++      client.party = { encounter, members: [client], ready: new Map(), run: null };
++      seat(client.party);
++      send(client, stateOf(client.party));
++    },
++    party_join(client, { name }) {
++      const party = byName.get(name.trim().toLowerCase())?.party;
++      const reason = !party ? "not_found" : party === client.party ? "in_fight" : party.run ? "in_fight" : party.members.length >= partyLimits[party.encounter] ? "full" : null;
++      if (reason) return send(client, { t: "party_refused", reason });
++      leave(client);
++      client.party = party;
++      party.members.push(client);
++      seat(party);
++      sendAll(party, stateOf(party));
++    },
++    party_leave: (client) => leave(client),
++    // The host's starts a run: the run before ends, the others send what they wear now, and all start together.
++    ls_ready(client, { loadout, seeds }) {
++      const party = client.party;
++      if (!party) return;
++      if (client.slot === 0) {
++        endRun(party, "ready");
++        party.ready.clear();
++        seat(party);
++        party.seeds = seeds ?? {};
++      } else if (!party.ready.has(party.members[0])) return;
++      party.ready.set(client, loadout);
++      startIfReady(party);
++    },
++    ls_cmd({ party, slot }, { c }) {
++      const run = party?.run;
++      if (run && run.open.filter((each) => each.slot === slot).length < commandsPerTick) run.open.push({ slot, c });
++    },
++    ls_hash({ party, slot }, { n, h }) {
++      const run = party?.run;
++      if (!run || n > run.tick || n < run.tick - hashTicksKept) return;
++      const hashes = run.hashes.get(n) ?? run.hashes.set(n, new Map()).get(n);
++      hashes.set(slot, h);
++      run.hashes.delete(n - hashTicksKept);
++      if (!run.desynced && new Set(hashes.values()).size > 1) {
++        run.desynced = true;
++        sendAll(party, { t: "ls_desync", n });
++      }
++    },
++    chat(client, { text, rid }) {
++      const now = Date.now();
++      const line = text.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, "").replace(/\s+/g, " ").trim();
++      const refuse = (reason, more) => send(client, { t: "chat_rejected", ...(rid === undefined ? {} : { rid }), reason, ...more });
++      if (!client.party) return refuse("not_joined");
++      if (line === "") return refuse("empty");
++      if ([...line].length > limits.chat_max_chars) return refuse("too_long");
++      if (now < client.chatAt + limits.chat_interval_ms) return refuse("rate_limited", { retry_in_ms: client.chatAt + limits.chat_interval_ms - now });
++      client.chatAt = now;
++      sendAll(client.party, { t: "chat", id: client.id, name: client.name, text: line, tick: client.party.run?.tick ?? 0 });
++    },
++  };
++
++  function startIfReady(party) {
++    if (party.run || !party.members.every((member) => party.ready.has(member))) return;
++    const players = party.members.map((member) => ({ slot: member.slot, loadout: party.ready.get(member) }));
++    const seed = randomInt(2 ** 32);
++    party.run = { tick: 0, open: [], hashes: new Map(), desynced: false };
++    for (const member of party.members) send(member, { t: "ls_start", encounter: party.encounter, seed, seeds: party.seeds, slot: member.slot, players, tick_ms: tick });
++    party.run.timer = setInterval(() => sendAll(party, { t: "ls_tick", n: ++party.run.tick, c: party.run.open.splice(0) }), tick);
++  }
++  function endRun(party, reason) {
++    if (party.run) clearInterval(party.run.timer);
++    party.run = null;
++    sendAll(party, { t: "ls_end", reason });
++  }
++  /** Gone from the party; a run goes on for the others, and between runs the next in line is the host. */
++  function leave(client) {
++    const party = client.party;
++    if (!party) return;
++    const slot = client.slot;
++    client.party = null;
++    party.members.splice(party.members.indexOf(client), 1);
++    party.ready.delete(client);
++    if (party.members.length === 0) {
++      if (party.run) clearInterval(party.run.timer);
++      return;
++    }
++    sendAll(party, { t: "party_left", slot });
++    if (party.run && slot === 0) endRun(party, "host_left");
++    if (!party.run) seat(party);
++    sendAll(party, stateOf(party));
++    startIfReady(party);
++  }
++
++  const sweep = setInterval(() => {
++    for (const client of clients) if (Date.now() - client.heardAt > silentAfterMs) client.ws.terminate();
++  }, 10_000);
++  return new Promise((resolve) => http.listen(port, host, () => resolve({
++    port: http.address().port,
++    close: () => {
++      clearInterval(sweep);
++      for (const { ws } of clients) ws.terminate();
++      return new Promise((done) => http.close(done));
++    },
++  })));
++}
++
++if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
++  const { port } = await createRelay({ port: Number(process.env.PORT ?? 8787), origins: (process.env.ORIGINS ?? "").split(",").filter(Boolean) });
++  console.log(`party relay on ${port}`);
++}
+diff --git a/test/determinism-digests/nylocas/untouched.json b/test/determinism-digests/nylocas/untouched.json
+new file mode 100644
+index 0000000..f10d5b2
+--- /dev/null
++++ b/test/determinism-digests/nylocas/untouched.json
+@@ -0,0 +1,17 @@
++{
++ "ticks": 260,
++ "outcome": "active",
++ "final": "5149d9b4fd0997c3d088665f19f8a53f9726be6fd446b59a118e77b9ad6a1f9c",
++ "perTick": "29b5af395e 414569c097 4d3342afc1 14796e41f7 76eb312d6b 8deb5f0873 0f95fee26d 7fc092bafe 1ae62f6457 6695a4203e c006f40233 b03e3a9c81 d32ef7652a 4c841649ae 2e1cef8d8b 51b896e6c3 03014890ff e79b9dae06 30ea082ca3 0da1a0cba3 0708c88e55 2d82dae471 852c1b8cf5 564aaac329 23aea372e6 ea911bb348 9ed533a627 03132e7453 e1e918e74c 6c2a071f11 1bd9780d41 71ca7bbfc9 dbd643fd18 bb2dc035c8 82e0630b17 7a97171126 4192cddea1 2c38963814 d25cc4f9e3 025955e36a eeb8d57346 32b3654e49 be79a4d4f4 49de61af78 10c3ebdd4d 31291f1f4a 0dfbd57811 56fdbc69b8 18d23421b7 38f78dd74e 6902f3ef55 11b06ff0d2 616abe1abd 40624cd8d1 e6205a4b17 fcaf90ccf2 3890396f15 ab385ace94 8647c5e1df d201c1adad cf5b3eb877 c0b7b7afba 94316a0755 ee6dc43801 2787467b89 be18b26aea ac4713741e 75f039985d d231640ef8 7bb2be817c 17cc765084 69f049f2f6 e1531e8916 763f4099ad 587be77e81 7a4870650f cbfc676ecf 8145ee21ed 3639718e17 1ef10e6986 82680f2fc2 28c9559849 fb7e2bee5d 20b19cfc0d b7b84d11a3 7f7cce2ae3 1c6cca7078 61b701c0f6 5a19160255 57c291e2bb 047d62a338 377d90293c 57ee4215c3 ec32e81fc2 7a3717f44d 72cd66a506 cc62241dd0 d4b5fe4a9d 75d0d919c3 0631808ba0 179209a23c 6a1a5e5df5 3dca5127a3 3250f549e8 6dc9bab2a0 b97e9bcf27 94e53d8ea6 8b1e79fc92 0f02f498d0 40b303a7f3 17b6414429 0ba4e295b8 05a7867d3f 694ec3981b 1bc088c5fe c1af532fb4 3c4bd68199 0945c6c303 047bb9bdc0 a1bf60c3a6 d44eb66555 d336e788f8 458b6405bc 72ae347412 faee3fa7d6 1feda79962 c48d93a2d1 53442ab447 8db6518a31 68fa7701a4 4d56ec29ce c2a1d8c676 43685bdb84 6cb1be392d 798ae564c5 e9c37abf49 b9323a17b8 d160b18fe3 5975e0be39 1095dcd41c 1c0768a2a0 f17ff9c51a 4a0d445aad a4835a6197 eaec27d892 3e5ea4e818 0b373cd150 adb714047b 61610eb394 3554064c4e 47e9f82bde f1bc269786 40c7c017cd e4f0ecc118 07eb96ddf9 d96b6c4490 6a729c2262 4ee5f5273d e2de9d53ee 025b344c5b 351245d605 15bcb385ac 5481967913 e489173dd8 7f68c3a21e 3f4f394e6e 847da5a344 6b7cfa7852 7cbc2bb210 2ca7113e82 6abfdcaa9a 7b8e89f5f3 06e2bccbe2 f30423a90f 10a953d9cc 99a5e9ec32 fcf192cbab 7db1587a04 893c6303a7 ca19ce4e0c fed712b350 93e8405781 03a50a03c6 e92e185586 343037d871 9c7e9d1251 34c246e947 eef1438aef 6a4ed575ad 96af7e40d0 4ed8ada7cf 21c1325b19 c98d7ac33d 75a726f874 0ce3f3b426 10680e6652 fdac5d6806 0b9300d0d0 87a3c0970c d45b830bb2 370b73f561 54affaccc7 63fe2b6e0a 3fd78608ee be9d6f7717 19495f318b a8d4df8f8f 319999aabe a02f53ec4b 1ff06f7660 6cba6d2c9e 23cd71b02a cd2588e7e7 7683fdc768 cfde72297b 09c9e8e30e b38f6dfc7e 918baf8f7a 1fc61ddfe4 9823995b53 9963791f76 942cdc5b08 cfe25b44b8 3fc11c6062 12b3848b9c 897e42b050 5bb05f642d 7c824a890f f2529796fd 83fc133ba4 aae2ae6dca 16487e1cd7 a0dc09abce 93e21d5627 7defdd9b4c 8930f88914 2d7991a607 606dfb6e39 4d1578e32f 520a9cf7fb bb283486e7 7a7f4315eb 633d00d88c 012e2ee0f8 ec30d19671 02e3fcdb02 27c79508d6 5da128f24f b8b5d4322b 1cdb71acf8 f584e3b431 d0c2df139c f2b4c671aa a2c0becec2 57a84a20d4 f2ac7250d3 497d9077b8 aa664e19cb ec30b6cbc5 67b4f2d3c6 460e598ce4",
++ "unseededRandomCalls": {
++  "setup": 1,
++  "ticks": 0,
++  "rebuild": 1
++ },
++ "replayRebuild": {
++  "frame": 130,
++  "digest": "db16c5a5e690d3bf",
++  "final": "5ff113b4d8f38937",
++  "endsLikeLiveRun": true
++ }
++}
+diff --git a/test/determinism-digests/nylocas/vasilias.json b/test/determinism-digests/nylocas/vasilias.json
+new file mode 100644
+index 0000000..a8c1ee1
+--- /dev/null
++++ b/test/determinism-digests/nylocas/vasilias.json
+@@ -0,0 +1,17 @@
++{
++ "ticks": 200,
++ "outcome": "active",
++ "final": "7a3c89944f4483e20b8f394351da651c5069d2810890e4d767be59f490cc55a4",
++ "perTick": "cb98afd972 fb6f8fa353 9e5575fbd8 7133d116fd d00a28eb10 6501e6d42a 8513ee9e9e 2fd25348b4 222d958a1e d990e0e7d2 1614d092ff bfe232f002 55a202e9e9 dff5778889 57044d0645 243274c871 c125e5c06c 865d0e2575 5b10c2cc73 7ff676ea3e 799169c34d 5dff219fe6 080b6643d4 8055090125 fd89efec00 2166eff2ec 3aa212b35f 47fda08736 f7fbb517b5 ae055a9362 559753bb07 758f7de26c 10b5b85c44 a3412c11dc 191b0827a9 9d4ca7ecad 1ffbe5a134 e8593919c7 cda85ad0df 57f4dea361 81bf91dc59 441d824e05 127bda44f8 3393572a90 918d0d4760 27f8ed0d90 0f34699290 ae48c15fa4 957675764b ef54bcd85f 4fbbc13fbe 94910be9cc 9df1b427dd 47c03cdaab 56bc3737dd 33c0095953 e9798b5930 0bbb3a25a3 e1d0012ebc e1c3293360 0d98a3fe59 7680dcd9a1 d11215ea4b d421850e09 d082e95335 b16afa79ba 05fa27aded a6381ad95f 065c92dbd8 54f983d0e1 dd2026c337 86690bdba1 17836e8f7f e784beb1ef 20f6a6a00b 340ffaf735 f768d13bf8 9392baa507 4c097d7266 7924c58f73 32cfffc3e5 cbe284270c 0443726d22 ebb80f8437 6e466edfbf 11f3bf0a44 1b9348cf71 29dc861b5d 2fb1111305 f5c315a4ce b2ad6881a4 05a2dbac13 f2dc72ac07 572a094f16 466ce71a57 5b57eb3cff 645da3f4f9 29ac31c202 5d71f25c7f 466bc4f108 6f90e0d31a 4e8a10bc6b 775c3cbfb0 a204c76ef3 836e9bf539 8edb3e6d85 1f2573abfe c97a6d6e3b d6d50cd204 05699a4b52 8a8c299e1f 607d4a5f1b 37cb7e3fec 8d9234e1c4 b5e01ebc38 2c437a3242 9fc2eba5b6 fe7f1aa8a1 17c970167f 85424dc26a b5c9e50df5 5fa6da47f1 592a22e21d 231474bad9 bcb0bd76ff 515a8f5d21 ed0e7ccfc0 752a656dec a7e6b881cf 8427b241d5 0797ff12d6 b4950cabf6 14772d8bca 339707248d 908b389f52 dea3b28444 b281774b69 8c2e1d4518 75f6780a93 4c838cab01 27bce58dde 75bdb0064b 2bec12c824 32b85933c7 6de277e52d 8a6ee82693 61989c92a0 35c1591c77 32dd4e7db1 a4e30f55cc 2f1d702714 c6128b1139 c205f3c46f db20b96331 430bc5c2d9 f8624a6288 b0ca389c78 673a1cc884 c0d5bc541a 83084cb1fe b834c4b5f4 790a231619 f6a4d8fdd0 8ec074a174 52ece8b0c9 bd3f3f04ea 07be2cd5ec 9d2cd46b97 88365a5aee 4849ce1923 e0dcb1073b e10791ae38 1143aa3473 87855d3116 72986e22d7 27467dda92 2712c3c978 735e4afe12 bab0827f3a 1afafef48a 851eef47cf a5564a12e4 5bc5cfca78 26a7cf8bf1 564d36c43e 5d3e390723 6dc9f9a8c0 1eedaa9b36 49f19eb2cc 860cc8fdfe 3f3b7c755f fa7c87fe93 db4934caa5 8aa571a573 4be351af5a c2254729a2 311dcf43a1 7e06362e1a 1ad05dde16 f46d6201a0 d5fb9ae4ad",
++ "unseededRandomCalls": {
++  "setup": 1,
++  "ticks": 0,
++  "rebuild": 1
++ },
++ "replayRebuild": {
++  "frame": 100,
++  "digest": "845878dbea30665c",
++  "final": "12d5d0738390439b",
++  "endsLikeLiveRun": true
++ }
++}
+diff --git a/test/test-party-relay.mjs b/test/test-party-relay.mjs
+new file mode 100644
+index 0000000..ede94df
+--- /dev/null
++++ b/test/test-party-relay.mjs
+@@ -0,0 +1,109 @@
++// Five players of the Nylocas room over the party relay (relay/relay.mjs), each with an engine of his own: they stay
++// alike tick for tick, one who leaves does not stop the others, and the relay refuses what it should.
++import assert from "node:assert/strict";
++import WebSocket from "ws";
++import { loadEnvironment } from "../tools/determinism/harness.mjs";
++import { rangedGear, magicGear, meleeGear } from "../tools/determinism/scenarios/common.mjs";
++import { createRelay } from "../relay/relay.mjs";
++
++const { engineModule, objTypeLoader } = await loadEnvironment();
++const { createLockstepSession } = await import("../client/net/lockstep.js");
++const { stateHash } = await import("../client/engine/commands.js");
++const { createDefaultStats } = await import("../client/engine/playerState.js");
++const relay = await createRelay({ port: 0, host: "127.0.0.1", tick: 25 });
++const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
++const until = async (what, check, ms = 20000) => {
++  for (const end = Date.now() + ms; !check(); await wait(10)) if (Date.now() > end) throw new Error(`timed out: ${what}`);
++};
++
++const gears = [meleeGear, rangedGear, magicGear, meleeGear, rangedGear];
++const styles = ["melee", "range", "magic", "melee", "range"];
++function connect(name, index = 0) {
++  const listeners = new Set();
++  const client = { name, got: [], ws: new WebSocket(`ws://127.0.0.1:${relay.port}/?name=${name}`), send: (msg) => client.ws.send(JSON.stringify(msg)) };
++  client.session = { onRoomEvent: (fn) => (listeners.add(fn), () => listeners.delete(fn)), sendGame: (msg) => (client.send(msg), true) };
++  client.ws.on("open", () => client.send({ t: "hello", proto: 1, build: "test", enc: "json" }));
++  client.ws.on("close", (code) => (client.closed = code));
++  client.ws.on("error", (error) => (client.error = error.message));
++  client.ws.on("message", (data) => {
++    const msg = JSON.parse(data);
++    client.got.push(msg);
++    for (const fn of listeners) fn({ type: "message", msg });
++  });
++  client.last = (t) => client.got.findLast((msg) => msg.t === t);
++  client.ready = (seeds) => client.send({
++    t: "ls_ready", ...(seeds ? { seeds } : {}),
++    loadout: { start: [index === 4 ? 33 : 30 + (index % 4), 32], base_stats: createDefaultStats(), inventory: Array(28).fill(null), equipment: gears[index].equipment, combat_supplies: { ...engineModule.createEmptyCombatSupplies(), ...gears[index].supplies }, attack_style_per_category: {} },
++  });
++  client.run = createLockstepSession({
++    session: client.session,
++    buildEngine: (config) => engineModule.rebuildEngineAtReplayFrame(config, [{ input: null, actions: [], events: [], state: {} }], 0, objTypeLoader),
++    onTicked: (engine) => {
++      const id = client.run?.localPlayerId, me = id && engine.worldState.actors.get(id);
++      (client.hashes ??= new Map()).set(engine.currentTick, stateHash(engine));
++      if (engine.currentTick === 1) client.run.sendCommand({ type: "walk", tile: [29 + index, 24] });
++      if (!me?.alive || engine.worldState.actors.has(me.attackTarget)) return;
++      const target = engine.worldState.getNpcs().find((npc) => npc.alive && npc.combat.attackStyle === styles[index] && npc.position[0] > 23 && npc.position[0] < 40 && npc.position[1] > 17);
++      if (target) client.run.sendCommand({ type: "action", action: { type: "attackTarget", targetId: target.id } });
++    },
++  });
++  return client;
++}
++
++const names = ["Ann", "Bob", "Cat", "Dan", "Eve"];
++const clients = names.map(connect);
++await until("welcomes", () => clients.every((client) => client.last("welcome")));
++clients[0].send({ t: "party_travel", encounter: "nylocas" });
++await until("the party", () => clients[0].last("party_state"));
++for (const client of clients.slice(1)) {
++  client.send({ t: "party_join", name: "ann" });
++  await until("a seat", () => client.last("party_state"));
++}
++assert.deepEqual(clients[4].last("party_state").members.map(({ name }) => name), names);
++const late = connect("Fay");
++await until("Fay", () => late.last("welcome"));
++late.send({ t: "party_join", name: "Ann" });
++await until("a refusal", () => late.last("party_refused"));
++assert.equal(late.last("party_refused").reason, "full");
++late.send({ t: "party_join", name: "Nobody" });
++await until("another", () => late.last("party_refused").reason === "not_found");
++
++// Only the host's ready starts it, and everyone sends what he wears then.
++clients[2].ready();
++await wait(80);
++assert.equal(clients[0].last("ls_start"), undefined);
++clients[0].ready({ encounterSeed: 77, startWave: 1 });
++await until("the call to ready", () => clients[4].last("ls_end"));
++clients.slice(1).forEach((client, i) => client.ready.call(null, undefined, i));
++await until("the start", () => clients.every((client) => client.last("ls_start")));
++await until("120 ticks", () => clients.every((client) => client.run.getSnapshot().tick >= 120), 60000);
++const same = (tick, of) => assert.equal(new Set(of.map((client) => client.hashes.get(tick))).size, 1, `alike at tick ${tick}`);
++for (let tick = 1; tick <= 120; tick++) same(tick, clients);
++assert.ok(clients.every((client) => !client.last("ls_desync")));
++const room = clients[0].run.engine.encounter;
++assert.equal(room.partySize, 5);
++assert.equal(room.pillars[0].maxHp, 130);
++assert.ok(room.serial > 30, "the waves came");
++assert.ok(room.nylos.length < room.serial, "and nylocas died");
++
++clients[3].ws.close();
++await until("Dan is gone", () => clients[0].last("party_left"));
++const from = clients[0].run.getSnapshot().tick;
++const rest = clients.filter((_, index) => index !== 3);
++await until("30 more ticks", () => rest.every((client) => client.run.getSnapshot().tick >= from + 30), 30000);
++same(from + 30, rest);
++clients[0].send({ t: "chat", text: "  gl <col=ff0000>all  " });
++await until("chat", () => clients[4].last("chat"));
++assert.equal(clients[4].last("chat").text, "gl <col=ff0000>all");
++clients[0].ws.close();
++await until("the run ends with its host", () => clients[1].last("ls_end")?.reason === "host_left");
++assert.equal(clients[1].last("party_state").members[0].name, "Bob");
++
++const again = connect("bob");
++await until("the first Bob makes way", () => clients[1].closed === 4009);
++const bad = connect("%3Cb%3E");
++await until("a refused name", () => bad.error);
++again.ws.close();
++console.log("party relay: five players alike for", from + 30, "ticks");
++await relay.close();
++process.exit(0);
+diff --git a/tools/assets/boot-packs/nylocas.json b/tools/assets/boot-packs/nylocas.json
+new file mode 100644
+index 0000000..12a2366
+--- /dev/null
++++ b/tools/assets/boot-packs/nylocas.json
+@@ -0,0 +1,10 @@
++{
++"0":[2099,2100,2101,2105,2111,2115,2652,5287,5288,5290,5293,5294,5433,5464,5470,5478,5489,5982,7272,7570,7592,7600,7623,7690,7697,8578,10604,13064],
++"1":[0,607,901,902,912,919,1288,1290,1291,1578,1689,1799,1800,1801,1956],
++"2":[1,3,4,6,8,9,10,12,13,34],
++"4":[99,102,104,105,106,110,129,134,135,151,154,155,156,158,159,160,162,163,166,168,169,170,171,173,175,176,177,178,179,180,181,182,183,185,208,211,213,214,218,219,220,222,223,224,227,228,229,230,231,232,277,284,291,295,296,303,408,409,410,444,511,512,513,518,519,520,521,585,586,587,595,596,597,598,599,600,602,603,608,609,610,736,788,790,794,795,796,800,899,900,975,1021,1095,1309,1315,1316,1321,1352,1457,1460,1518,1519,1521,1522,1523,1641,1644,1664,1678,1784,1930,1965,2232,2233,2236,2238,2239,2240,2242,2247,2379,2393,2401,2412,2461,2496,2497,2498,2500,2501,2508,2509,2517,2520,2522,2524,2538,2548,2549,2555,2556,2562,2567,2582,2662,2663,2664,2665,2666,2667,2668,2669,2670,2672,2675,2676,2677,2678,2679,2680,2681,2684,2685,2687,2688,2689,2690,2691,2692,2695,2696,2699,2700,2706,2707,2713,2715,2720,2766,2767,2768,2769,2770,2911,2913,3052,3201,3291,3308,3403,3454,3528,3539,3749,3750,3752,3825,3826,3846,3847,3869,3887,3892,3944,3959,3969,4015,4026,4031,4032,4076,4078,4080,4083,4099,4106,4114,4120,4133,4135,4138,4139,4140,4141,4154,4161,4166,4167,4175,4180,4219,4221,4223,4225,4226,4227,4228,4232,4233,4237,4238,4239,4240,4241,4246,4248,4251,4252,4253,4254,4258,4259,4260,4262,4264,4269,4270,4271,4273,4274,4275,4278,4281,4282,4284,4286,4287,4291,4292,4293,4295,4296,4297,4301,4302,4305,4307,4310,4312,4313,4314,4315,4319,4320,4321,4322,4323,4325,4327,4328,4330,4331,4333,4334,4336,4337,4340,4341,4428,4952,4955,5000,5002,5015,5023,5027,5034,5035,5046,5047,5048,5053,5054,5056,5058,5062,5063,5196,5306,5774,5819,5823,5829,5836,5838,5843,5845,5851,5852,5860,5863,5867,5868,5878,5880,5881,5882,5884,5888,5896,5904,5908,5909,5913,6182,6410,6412,6545,6672,6735,6797,6847,6994,6996,6997,7019,7021,7023,7025,7026,7028,7030,7031,7032,7034,7035,7037,7039,7040,7041,7043,7044,7045,7049,7050,7051,7115,7181,7215,7249,7263,7275,7293,7301,7308,7311,7316,7319,7321,7325,7343,7359,7364,7365,7367,7369,7415,7437,7444,7459,7461,7480,7486,7667,7670,7696,7699,7700,7717,7722,7945,7962,7964,7965,7980,7989,8006,8007,8019,8047,8048,8051,8053,8060,8066,8070,8075,8081,8082,8094,8105,8113,8115,8116,8117,8131,8137,8139,8140,8145,8147,8150,8157,8169,8170,8171,8178,8182,8197,8198,8206,8210,8211,8213,8218,8220,8229,8230,8239,8242,8244,8246,8253,8261,8266,8271,8274,8275,8277,8278,8281,8283,8284,8286,8289,8290,8293,8296,8298,8304,8305,8308,8317,8322,8324,8327,8329,8334,8337,8339,8348,8352,8353,8356,8984,9215,9221,9315,9316,9319,9320,9321,9325,9326,9327,9328,9335,9365,9366,9367,9378,9401,9413,9470,9479,9488,10046,10100,10194,10212,10213,10215,10216,10217,10221,10223,10230,10232,10234,10238,10239,10240,10242,10243,10245,10246,10247,10248,10249,10250,10251,10252,10253,10254,10255,10258,10261,10263,10267,10268,10269,10270,10272,10273,10275,10277,10297,10301,10303,10311,10313,10318,10319,10322,10325,10326,10327,10329,10330,10331,10341,10345,10367,10372,10375,11027,11820,11822,11837,11840,11867,11868,11869,11870,12054,12055,12056,12175,12218,12398,12400,12407,12413,12416,12417,12423,12441,12454,12455,12458,12459,12460,12461,12491,12492,12493,12494,12495,12512,12513,12514,12515,12516,12518,12519,12520,12619,12640,12643,12645,12648,12652,12653,12654,12655,12657,12812,12813,12815],
++"5":[6045,12865,12867,13121,13122,13123,13377,13379],
++"7":[249,2214,3081,3082,3091,3116,3473,3569,28081,28445,32653,32655,32657,32658,32669,33009,34149,35182,35183,35184,35185,35458,35469,35482,35486,35496,35500,35629,35630,35632,35634,35637,35638,35641,35642,35644,35645,35646,35647,35648,35649,35650,35651,35652,35653,35654,35655,35656,35657,35658,35659,35660,35661,35662,35663,35664,35665,35666,35667,35668,35669,35670,35671,35672,35673,35674,35675,35676,35677,35678,35679,35680,35681,35683,35684,35687,35688,35696,35697,35699,35701,35702,41545,41551,41553,41554,41985,41988,41989,45274,57286,57294],
++"8":[318,447,448,449,450,451,452,453,454,455,456,457,458,459,460,461,462,463,464,465,466,467,468,469,470,471,472,473,474,475,476,477,478,479,480,481,482,483,484,485,486,487,488,490,491,492,493,511,530,531,532,533,643,644,763,861,866,1075,1076,1396,1635,1648,3023,3024,3025,3026,3027,3028,3029,3030,3031,3032,3033,3034,3035,3036,3037,3038,3039,3040,3041,3042,3043,3044,3045,3046,3047,3048,3049,3050,3364,3365,3523,3592,3601,3602,3603,4377,4664,4665,4666,4667,4890,4891,4923,5530,5601,5602,5603,5604,5605,5606,6313,6314,6408,7202,7203,7204,7205,7206,7207,7208,7209,7210,7211,7212,7213,7214,7215,7216,7217,7218,7219,7220,7221,7222,7223,7224,7225,7226,7227,7228,7229,7230,7231,7232,7233,7234,7235,7236,7237,7238,7239,7240,7241,7242,7243,7244,7245,7246,7247,7248,7249,7250,7251,7252,7253,7254,7255,7256,7257,7258,7259,7260,7261,7262,7263,7264,7265,7266,7267,7268,7269,7270,7271,7272,7273,7274,7275,7276,7277,7278,7279,7280,8512,8513,8556,8557,8558,8559,8803,8920],
++"9":[0]
++}
+diff --git a/tools/assets/cache-groups/nylocas.json b/tools/assets/cache-groups/nylocas.json
+new file mode 100644
+index 0000000..1040845
+--- /dev/null
++++ b/tools/assets/cache-groups/nylocas.json
+@@ -0,0 +1,7 @@
++{
++"0":[2099,2100,2101,2102,2103,2105,2109,2111,2115,5287,5288,5289,5290,5291,5292,5293,5294,5295,7143,8578,10272],
++"1":[607,1764,1799,1800,1801,1832],
++"4":[3232,3289,3291,3294,3546,3550,3932,3943,3953,3959,3966,3967,3969,3978,3980,3982,3984,3992,3993,4006,4010,4011,4020],
++"5":[12865,12867,13121,13122,13123,13377,13379],
++"7":[3569,35182,35183,35184,35185,35407,35452,35453,35454,35455,35456,35458,35469,35481,35482,35483,35486,35493,35496,35497,35500,35509,35510,35514,35629,35630,35631,35632,35633,35634,35635,35636,35637,35638,35639,35640,35641,35642,35644,35645,35646,35647,35648,35649,35650,35651,35652,35653,35654,35655,35656,35657,35658,35659,35660,35661,35662,35663,35664,35665,35666,35667,35668,35669,35670,35671,35672,35673,35674,35675,35676,35677,35678,35679,35680,35681,35682,35683,35684,35685,35686,35687,35688,35689,35690,35691,35692,35693,35694,35695,35696,35697,35698,35699,35700,35701,35702,35703,35731,35760]
++}
+diff --git a/tools/determinism/scenarios/nylocas.mjs b/tools/determinism/scenarios/nylocas.mjs
+new file mode 100644
+index 0000000..15bad02
+--- /dev/null
++++ b/tools/determinism/scenarios/nylocas.mjs
+@@ -0,0 +1,15 @@
++// The Nylocas room: nobody attacks (31 waves held back by the cap, pillars bitten down), and a melee against Vasilias.
++import { attack, meleeGear } from "./common.mjs";
++
++const KIND = "nylocas";
++export const scenarios = [
++  { name: "nylocas/untouched", kind: KIND, seed: 3, ticks: 260, script: (tick, api) => tick === 2 && api.moveTo(31, 24), mechanics: { infiniteHealth: true } },
++  {
++    name: "nylocas/vasilias", kind: KIND, seed: 5, ticks: 200, mechanics: { nyloStartWave: "boss", infiniteHealth: true }, ...meleeGear,
++    script(tick, api) {
++      if (tick === 2) api.moveTo(31, 24);
++      const boss = api.npcs().find(({ id }) => id === "nylocas-vasilias");
++      if (boss && api.player().attackTarget !== boss.id && boss.npcTypeId === 8355) attack(api, boss.id);
++    },
++  },
++];
