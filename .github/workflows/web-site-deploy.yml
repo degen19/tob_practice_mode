@@ -54,6 +54,13 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=4096
         run: node web/client/scripts/build.mjs --public-url="${{ steps.pages.outputs.base_path }}/play" --out=web/site/play
+      # the browser-only version (web/solo): osrstob.com/nylocas/, and parties when server.json names their relay
+      - if: steps.target.outputs.cloudflare == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - if: steps.target.outputs.cloudflare == 'true'
+        run: node web/solo/build.mjs --out=web/site --relay="$(python3 -c 'import json; print(json.load(open("web/site/server.json")).get("solo", {}).get("party", ""))')"
       - if: steps.target.outputs.cloudflare == 'true'
         run: npx --yes wrangler@4 pages deploy web/site --project-name=tob-site --branch=main --commit-dirty=true
       # GitHub Pages too: launchers before 1.0.2 read their server.json from degen19.github.io
