@@ -10,6 +10,9 @@
     "websocket": "wss://play-uk.osrstob.com",
     "cache": "https://cache-uk.osrstob.com"
   },
+  "solo": {
+    "party": "wss://play-uk.osrstob.com/solo"
+  },
   "runelite": {
     "version": "1.13.7",
     "bootstrap": "https://raw.githubusercontent.com/runelite/static.runelite.net/44526f62e56303fbdff98438ef680537bc943c13/bootstrap.json",

@@ -14,7 +14,7 @@ echo "Modulus for server.json: $(sed -n 's/.*Modulus: *//p' "$state/client.key")
 (
     while :; do
         java -Xmx128m -cp /opt/relay WsRelay "origins=$RELAY_ORIGINS" listen=0.0.0.0:43595 game=127.0.0.1:43594 \
-            proxy=v1 client-ip-header=CF-Connecting-IP || true
+            proxy=v1 client-ip-header=CF-Connecting-IP ${SOLO_RELAY:+solo=$SOLO_RELAY} || true
         sleep 5
     done
 ) &

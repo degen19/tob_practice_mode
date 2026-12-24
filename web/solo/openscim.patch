@@ -1401,7 +1401,7 @@ index 7216bc2..1e4583e 100644
              var whole = (boot.whole = { url: "/osrs-cache/disk.zip?v=" + encodeURIComponent(info.diskZipSha256), loaded: 0, onprogress: null });
              whole.bytes = get(whole.url).then(function (response) {
 diff --git a/client/net/duoLink.js b/client/net/duoLink.js
-index 600f7e9..bf0317b 100644
+index 600f7e9..c38a870 100644
 --- a/client/net/duoLink.js
 +++ b/client/net/duoLink.js
 @@ -30,6 +30,9 @@ import { createLockstepSession } from "./lockstep.js";
@@ -1562,7 +1562,7 @@ index 600f7e9..bf0317b 100644
 +    partySize = 0;
 +    members = [];
 +    setPartyChat(null);
-+    panel.update(reason === "lost" ? "The connection to your party was lost." : "The party server can't be reached.");
++    panel.update({ lost: "The connection to your party was lost.", taken: "Someone else is using that name: pick another." }[reason] ?? "The party server can't be reached.");
 +  });
 +const panel = createPartyPanel({
 +  view: () => ({ available: relayKind() !== null, role, members, mySlot, max: getEncounterPlayerLimits(runKind()).max, fighting: shown !== null }),
@@ -1667,10 +1667,10 @@ index 0000000..30ba45b
 +}
 diff --git a/client/net/partyRelay.js b/client/net/partyRelay.js
 new file mode 100644
-index 0000000..a238665
+index 0000000..cd1180d
 --- /dev/null
 +++ b/client/net/partyRelay.js
-@@ -0,0 +1,66 @@
+@@ -0,0 +1,81 @@
 +// The connection to the party relay (relay/relay.mjs): a session of netSession.js under the name the player typed, with
 +// no account behind it. The relay's address is the page's <meta name="party-relay">, or this machine's in development.
 +import { createNetSession } from "./netSession.js";
@@ -1698,6 +1698,21 @@ index 0000000..a238665
 +  } catch {}
 +}
 +
++// Says to the relay that it is this browser again, so that nobody else can take the name from it.
++const keyKey = "tob-party-key";
++function browserKey() {
++  try {
++    const kept = localStorage.getItem(keyKey);
++    if (kept) return kept;
++    const made = crypto.randomUUID();
++    localStorage.setItem(keyKey, made);
++    return made;
++  } catch {
++    return "";
++  }
++}
++
++const nameTaken = 4008;
 +const json = (body) => ({ ok: true, status: 200, json: async () => body });
 +export const partyRelay = { session: null, chat: null, name: null };
 +
@@ -1707,7 +1722,7 @@ index 0000000..a238665
 +  disconnectPartyRelay();
 +  savePartyName(name);
 +  const session = createNetSession({
-+    url: `${address()}/?name=${encodeURIComponent(name)}`,
++    url: `${address()}/?name=${encodeURIComponent(name)}&key=${encodeURIComponent(browserKey())}`,
 +    WebSocketImpl: WebSocket,
 +    fetchImpl: async (path) => json(path.endsWith("meta") ? { features: { realtime: true } } : { user: { name } }),
 +    now: Date.now,
@@ -1721,13 +1736,13 @@ index 0000000..a238665
 +  Object.assign(partyRelay, { session, chat, name });
 +  let answered = false;
 +  session.subscribe(() => {
-+    const { state } = session.getSnapshot();
++    const { state, lastClose } = session.getSnapshot();
 +    if (state === "open" && !answered) {
 +      answered = true;
 +      ready();
 +    } else if ((state === "waiting" || state === "stopped") && partyRelay.session === session) {
 +      disconnectPartyRelay();
-+      failed(answered ? "lost" : "unreachable");
++      failed(answered ? "lost" : lastClose?.code === nameTaken ? "taken" : "unreachable");
 +    }
 +  });
 +  session.start();
@@ -1782,10 +1797,10 @@ index a14fb49..eef7b18 100644
    "type": "module"
 diff --git a/relay/relay.mjs b/relay/relay.mjs
 new file mode 100644
-index 0000000..499464e
+index 0000000..dea8337
 --- /dev/null
 +++ b/relay/relay.mjs
-@@ -0,0 +1,188 @@
+@@ -0,0 +1,192 @@
 +// The party relay: a fight of several players in their own browsers. It never runs a fight: it keeps who is in which
 +// party, starts everyone on the same seed and sends every tick's inputs to all of them (contract/fixtures/ws/README.md,
 +// "Party and lockstep"). Names come from the address (?name=), there are no accounts and nothing is stored.
@@ -1804,6 +1819,7 @@ index 0000000..499464e
 +  chat_max_chars: 80, chat_interval_ms: 1000,
 +};
 +const helloWithinMs = 10_000, silentAfterMs = 45_000, commandsPerTick = 48, hashTicksKept = 30, maxClients = 500;
++export const nameTaken = 4008;
 +const nameRule = /^[A-Za-z0-9][A-Za-z0-9 _-]{0,11}$/;
 +
 +export function createRelay({ port = 8787, host = "0.0.0.0", origins = [], tick = tickMs } = {}) {
@@ -1817,11 +1833,12 @@ index 0000000..499464e
 +  const sockets = new WebSocketServer({ noServer: true, maxPayload: limits.max_message_bytes });
 +  http.on("upgrade", (request, socket, head) => {
 +    const refuse = (status) => socket.end(`HTTP/1.1 ${status}\r\nconnection: close\r\n\r\n`);
-+    const name = new URL(request.url, "http://relay").searchParams.get("name")?.trim() ?? "";
++    const asked = new URL(request.url, "http://relay").searchParams;
++    const name = asked.get("name")?.trim() ?? "", key = (asked.get("key") ?? "").slice(0, 64);
 +    if (origins.length > 0 && !origins.includes(request.headers.origin)) return refuse("403 Forbidden");
 +    if (!nameRule.test(name)) return refuse("400 Bad Request");
 +    if (clients.size >= maxClients) return refuse("503 Service Unavailable");
-+    sockets.handleUpgrade(request, socket, head, (ws) => open(ws, name));
++    sockets.handleUpgrade(request, socket, head, (ws) => open(ws, name, key));
 +  });
 +
 +  const send = (client, message) => client.ws.readyState === 1 && client.ws.send(JSON.stringify(message));
@@ -1829,10 +1846,12 @@ index 0000000..499464e
 +  const stateOf = (party) => ({ t: "party_state", encounter: party.encounter, host: 0, members: party.members.map(({ slot, name }) => ({ slot, name })) });
 +  const seat = (party) => party.members.forEach((member, slot) => (member.slot = slot));
 +
-+  function open(ws, name) {
-+    // A second connection of a name takes over from the first: a phone that lost its signal comes back under it.
-+    byName.get(name.toLowerCase())?.ws.close(4009, "replaced");
-+    const client = { ws, name, id: nextId++, party: null, slot: 0, welcomed: false, heardAt: Date.now(), tokens: limits.msg_burst, tokensAt: Date.now(), chatAt: 0 };
++  function open(ws, name, key) {
++    // The same browser takes its name back (a phone that lost its signal); anyone else finds it taken.
++    const holder = byName.get(name.toLowerCase());
++    if (holder && (key === "" || holder.key !== key)) return ws.close(nameTaken, "name taken");
++    holder?.ws.close(4009, "replaced");
++    const client = { ws, name, key, id: nextId++, party: null, slot: 0, welcomed: false, heardAt: Date.now(), tokens: limits.msg_burst, tokensAt: Date.now(), chatAt: 0 };
 +    clients.add(client);
 +    byName.set(name.toLowerCase(), client);
 +    const helloTimer = setTimeout(() => client.welcomed || ws.close(4002, "no hello"), helloWithinMs);
@@ -2022,10 +2041,10 @@ index 0000000..a8c1ee1
 +}
 diff --git a/test/test-party-relay.mjs b/test/test-party-relay.mjs
 new file mode 100644
-index 0000000..ede94df
+index 0000000..659c7b3
 --- /dev/null
 +++ b/test/test-party-relay.mjs
-@@ -0,0 +1,109 @@
+@@ -0,0 +1,111 @@
 +// Five players of the Nylocas room over the party relay (relay/relay.mjs), each with an engine of his own: they stay
 +// alike tick for tick, one who leaves does not stop the others, and the relay refuses what it should.
 +import assert from "node:assert/strict";
@@ -2046,9 +2065,9 @@ index 0000000..ede94df
 +
 +const gears = [meleeGear, rangedGear, magicGear, meleeGear, rangedGear];
 +const styles = ["melee", "range", "magic", "melee", "range"];
-+function connect(name, index = 0) {
++function connect(name, index = 0, key = name) {
 +  const listeners = new Set();
-+  const client = { name, got: [], ws: new WebSocket(`ws://127.0.0.1:${relay.port}/?name=${name}`), send: (msg) => client.ws.send(JSON.stringify(msg)) };
++  const client = { name, got: [], ws: new WebSocket(`ws://127.0.0.1:${relay.port}/?name=${name}&key=${key}`), send: (msg) => client.ws.send(JSON.stringify(msg)) };
 +  client.session = { onRoomEvent: (fn) => (listeners.add(fn), () => listeners.delete(fn)), sendGame: (msg) => (client.send(msg), true) };
 +  client.ws.on("open", () => client.send({ t: "hello", proto: 1, build: "test", enc: "json" }));
 +  client.ws.on("close", (code) => (client.closed = code));
@@ -2079,7 +2098,7 @@ index 0000000..ede94df
 +}
 +
 +const names = ["Ann", "Bob", "Cat", "Dan", "Eve"];
-+const clients = names.map(connect);
++const clients = names.map((name, index) => connect(name, index));
 +await until("welcomes", () => clients.every((client) => client.last("welcome")));
 +clients[0].send({ t: "party_travel", encounter: "nylocas" });
 +await until("the party", () => clients[0].last("party_state"));
@@ -2127,7 +2146,9 @@ index 0000000..ede94df
 +await until("the run ends with its host", () => clients[1].last("ls_end")?.reason === "host_left");
 +assert.equal(clients[1].last("party_state").members[0].name, "Bob");
 +
-+const again = connect("bob");
++const thief = connect("bob");
++await until("a taken name is refused", () => thief.closed === 4008);
++const again = connect("bob", 0, "Bob");
 +await until("the first Bob makes way", () => clients[1].closed === 4009);
 +const bad = connect("%3Cb%3E");
 +await until("a refused name", () => bad.error);

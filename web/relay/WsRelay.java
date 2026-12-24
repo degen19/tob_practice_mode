@@ -38,6 +38,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public final class WsRelay {
     private static final String GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+    private static final String SOLO_PATH = "/solo";
     private static final int MAX_HEADER_BYTES = 8192;
     private static final int MAX_FRAME_BYTES = 1 << 20;
     private static final int MAX_CONNECTIONS = 512;
@@ -53,6 +54,9 @@ public final class WsRelay {
     private final Set<String> origins;
     private final boolean proxyV1;
     private final String clientIpHeader;
+
+    /** Where sockets under [SOLO_PATH] go (host:port), or null: refused as any other. */
+    private final String solo;
     private final ExecutorService pool = Executors.newCachedThreadPool(r -> {
         Thread t = new Thread(r, "relay");
         t.setDaemon(true);
@@ -61,17 +65,18 @@ public final class WsRelay {
     private final AtomicInteger open = new AtomicInteger();
     private final PartyHub party = new PartyHub();
 
-    WsRelay(InetSocketAddress listen, InetSocketAddress game, Set<String> origins, boolean proxyV1, String clientIpHeader) {
+    WsRelay(InetSocketAddress listen, InetSocketAddress game, Set<String> origins, boolean proxyV1, String clientIpHeader, String solo) {
         this.listen = listen;
         this.game = game;
         this.origins = origins;
         this.proxyV1 = proxyV1;
         this.clientIpHeader = clientIpHeader;
+        this.solo = solo;
     }
 
     public static void main(String[] args) throws IOException {
         Map<String, String> opts = new HashMap<>(Map.of("listen", "127.0.0.1:43595", "game", "127.0.0.1:43594", "origins", "",
-            "proxy", "off", "client-ip-header", ""));
+            "proxy", "off", "client-ip-header", "", "solo", ""));
         for (String arg : args) {
             int eq = arg.indexOf('=');
             if (eq > 0) {
@@ -89,7 +94,8 @@ public final class WsRelay {
         }
         Set<String> origins = Set.of(opts.get("origins").split(","));
         String header = opts.get("client-ip-header").toLowerCase(Locale.ROOT);
-        new WsRelay(address(opts.get("listen")), address(opts.get("game")), origins, proxy.equals("v1"), header).serve();
+        new WsRelay(address(opts.get("listen")), address(opts.get("game")), origins, proxy.equals("v1"), header,
+            opts.get("solo").isEmpty() ? null : opts.get("solo")).serve();
     }
 
     private static InetSocketAddress address(String hostPort) {
@@ -136,6 +142,10 @@ public final class WsRelay {
                 party.serve(headers.get(":path"), in, out);
                 return;
             }
+            if (solo != null && headers.get(":path").startsWith(SOLO_PATH)) {
+                passOn(browser, in, out, headers);
+                return;
+            }
             if (origin == null || !origins.contains(origin)) {
                 out.write("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
                 return;
@@ -163,6 +173,29 @@ public final class WsRelay {
             // Either side went away; both sockets close with the try blocks.
         } finally {
             open.decrementAndGet();
+        }
+    }
+
+    /** The browser-only version's party relay (web/solo) runs beside this one: its sockets go to it as they came. */
+    private void passOn(Socket browser, InputStream in, OutputStream out, Map<String, String> headers) throws IOException {
+        try (Socket party = new Socket()) {
+            party.setTcpNoDelay(true);
+            party.connect(address(solo), 5000);
+            StringBuilder request = new StringBuilder("GET " + headers.get(":path") + " HTTP/1.1\r\nHost: party\r\n");
+            for (String name : new String[] { "upgrade", "connection", "origin", "sec-websocket-key", "sec-websocket-version" }) {
+                if (headers.containsKey(name)) request.append(name).append(": ").append(headers.get(name)).append("\r\n");
+            }
+            OutputStream toParty = party.getOutputStream();
+            toParty.write(request.append("\r\n").toString().getBytes(StandardCharsets.UTF_8));
+            browser.setSoTimeout(0);
+            pool.execute(() -> {
+                try (browser) {
+                    party.getInputStream().transferTo(out);
+                } catch (IOException ignored) {
+                    // the other side went away
+                }
+            });
+            in.transferTo(toParty);
         }
     }
 

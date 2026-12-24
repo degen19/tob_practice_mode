@@ -16,6 +16,7 @@ services:
       JAVA_OPTS: ${JAVA_OPTS:--Xms1g -Xmx3g}
       RELAY_ORIGINS: ${RELAY_ORIGINS:-https://degen19.github.io}
       TOB_CONTROL_DIR: /srv/tob/state/control
+      SOLO_RELAY: party:8787
     ports:
       - "43594:43594"
     volumes:
@@ -29,6 +30,14 @@ services:
     build: { <<: *build, target: cache }
     image: tob-uk/cache
     restart: unless-stopped
+
+  # parties of the browser-only version (web/solo): its sockets come in through the browser relay, under /solo
+  party:
+    build: { <<: *build, target: party }
+    image: tob-uk/party
+    restart: unless-stopped
+    environment:
+      ORIGINS: https://osrstob.com
 
   tunnel:
     image: cloudflare/cloudflared:latest
