@@ -21,6 +21,7 @@ services:
       WORLD_ID: ${WORLD_ID:-}
       LINK_HOST: ${LINK_HOST:-}
       OPENRUNE_LINK_KEY: ${LINK_KEY:-}
+      SOLO_RELAY: party:8787
     ports:
       - "43594:43594"
     volumes:
@@ -34,6 +35,14 @@ services:
     build: { <<: *build, target: cache }
     image: tob-uk/cache
     restart: unless-stopped
+
+  # parties of the browser-only version (web/solo): its sockets come in through the browser relay, under /solo
+  party:
+    build: { <<: *build, target: party }
+    image: tob-uk/party
+    restart: unless-stopped
+    environment:
+      ORIGINS: https://osrstob.com
 
   tunnel:
     image: cloudflare/cloudflared:latest

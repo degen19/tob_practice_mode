@@ -7,6 +7,7 @@ Root login with the owner's SSH key.
 | --- | --- | --- |
 | `game` | The game server (the public build: no bot code), with the browser relay running beside it | `uk.osrstob.com:43594` (launcher), relay on `relay:43595` inside |
 | `cache` | `web/client/scripts/cache-host.mjs` serving the image's own cache | `cache:8090` inside |
+| `party` | Parties of the browser-only version (`web/solo/party-relay.mjs`): passes players' clicks on, runs no game | `party:8787` inside, reached through the browser relay under `/solo` |
 | `tunnel` | `cloudflared`, tunnel `tob-uk` | `play-uk.osrstob.com` -> `http://relay:43595`, `cache-uk.osrstob.com` -> `http://cache:8090` |
 
 The relay runs in the game's container because the server trusts a PROXY line (each browser player's address) only

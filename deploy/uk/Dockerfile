@@ -69,3 +69,9 @@ RUN node /opt/defrag-cache.mjs /tmp/cache-built /srv/cache && rm -rf /tmp/cache-
 USER node
 EXPOSE 8090
 ENTRYPOINT ["node", "/opt/cache-host.mjs", "/srv/cache", "8090"]
+
+FROM node:22-alpine AS party
+COPY web/solo/party-relay.mjs /opt/
+USER node
+EXPOSE 8787
+ENTRYPOINT ["node", "/opt/party-relay.mjs"]
