@@ -365,6 +365,42 @@ index f9014dfe66..04931f2afe 100644
      npcOutlines(): NpcOutline[] {
          const outlines: NpcOutline[] = [];
          for (const plugin of this.implementing("npcOutlines")) outlines.push(...plugin.npcOutlines!());
+diff --git a/client/game/plugins/portraitmode/PortraitLayout.ts b/client/game/plugins/portraitmode/PortraitLayout.ts
+index c73c8241d5..5460dd607a 100644
+--- a/client/game/plugins/portraitmode/PortraitLayout.ts
++++ b/client/game/plugins/portraitmode/PortraitLayout.ts
+@@ -27,6 +27,7 @@ export const PORTRAIT_COMPONENTS = {
+     hudContainerFront: uidOf(26),
+     mainModal: uidOf(27),
+     mainCrm: uidOf(28),
++    hotkeys: uidOf(40),
+     sideLeftChat: uidOf(41),
+     chatContainer: uidOf(49),
+     sideRightTabs: uidOf(50),
+@@ -34,6 +35,7 @@ export const PORTRAIT_COMPONENTS = {
+     tabsGroupLeft: uidOf(87),
+     tabsToggleArrow: uidOf(110),
+     sideContainer: uidOf(111),
++    popout: uidOf(131),
+ } as const;
+ 
+ /** Gap kept between the panes and the gameframe's edges, in layout px. */
+@@ -239,6 +241,15 @@ export function adjustMobilePortraitWidget(node: WidgetLike, parentW: number, pa
+             w.x = 0;
+             break;
+         }
++        case PORTRAIT_COMPONENTS.hotkeys: {
++            // The hotkey column keeps its place over the popout button; both move up clear of the orbs.
++            w.y = Math.max(0, (w.y ?? 0) - (parentH - portraitBottomHudTop(parentH)));
++            break;
++        }
++        case PORTRAIT_COMPONENTS.popout: {
++            w.height = Math.max(0, (w.height ?? 0) - (parentH - portraitBottomHudTop(parentH)));
++            break;
++        }
+         case PORTRAIT_COMPONENTS.sideRightTabs: {
+             // Two rows of stones along the bottom, beside the inventory.
+             const columnH = w.height ?? 0;
 diff --git a/client/game/sidebar/BrowserSidebarPersistence.ts b/client/game/sidebar/BrowserSidebarPersistence.ts
 index 9a6837fcec..c70bd57991 100644
 --- a/client/game/sidebar/BrowserSidebarPersistence.ts
