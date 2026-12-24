@@ -102,10 +102,10 @@ index 9b755aa..3f7e726 100644
    colosseum: { category: "wave", aliases: ["fortis", "colo", "waves", "minimus"] },
 diff --git a/client/encounters/nylocas/NylocasEncounter.js b/client/encounters/nylocas/NylocasEncounter.js
 new file mode 100644
-index 0000000..904f1a7
+index 0000000..1b6e845
 --- /dev/null
 +++ b/client/encounters/nylocas/NylocasEncounter.js
-@@ -0,0 +1,736 @@
+@@ -0,0 +1,750 @@
 +// The Nylocas room of the Theatre of Blood, ported from the practice server's room (NyloSolo.kt), whose numbers come
 +// from recorded raids; the comments there say which. The room takes its step before the NPCs' turns, so a hit that
 +// lands in one tick is seen in the next, as on the server. What it decides (a step, a colour) is carried out in the
@@ -122,6 +122,7 @@ index 0000000..904f1a7
 +export const bossActorId = "nylocas-vasilias";
 +export const startWaveKey = "nyloStartWave";
 +export const deathIndicatorsKey = "nyloDeathIndicators";
++export const waveLabelsKey = "nyloWaveLabels";
 +export const bossStart = "boss";
 +
 +const firstWaveTick = 3, cycle = 4;
@@ -201,7 +202,7 @@ index 0000000..904f1a7
 +    return { encounterSeed: this.seed, startWave: this.startWave };
 +  }
 +  getDefaultMechanicsConfig() {
-+    return { [startWaveKey]: 1, [deathIndicatorsKey]: true };
++    return { [startWaveKey]: 1, [deathIndicatorsKey]: true, [waveLabelsKey]: true };
 +  }
 +  getDefaultPlayerStart() {
 +    return [...playerStart];
@@ -309,7 +310,8 @@ index 0000000..904f1a7
 +  }
 +
 +  // --- the room's step ----------------------------------------------------
-+  prepareNpcBand(context) {
++  prepareNpcBand(context, mechanics) {
++    this.labelled = mechanics?.[waveLabelsKey] !== false;
 +    const tick = context.tick;
 +    const party = livingPlayers(context);
 +    if (this.startedAt === null) {
@@ -388,6 +390,7 @@ index 0000000..904f1a7
 +    this.nylos.push(nylo);
 +    this.byId.set(actor.id, nylo);
 +    context.spawnNpc(actor);
++    this.label(nylo);
 +    return nylo;
 +  }
 +  makeActor(id, npcTypeId, size, position, hp, levels, style, tick) {
@@ -440,6 +443,7 @@ index 0000000..904f1a7
 +      nylo.style = flicker;
 +      this.stopAttackers(context, actor.id);
 +      this.look(nylo);
++      this.label(nylo);
 +    }
 +    if (age > 0) this.act(nylo, party, context);
 +  }
@@ -452,6 +456,14 @@ index 0000000..904f1a7
 +      player.manualCastSpell = null;
 +    }
 +  }
++  /** Its wave over it in its colour, with an s for a split (the Nyloer plugin's). */
++  label(nylo, text = `${nylo.lane === null ? "s" : ""}${nylo.wave}`) {
++    if (!this.labelled) return;
++    this.tickEvents.emit({
++      type: "overhead_text", anchor: { kind: "actor", actorId: nylo.actor.id }, overheadText: text,
++      overheadTextColor: labelColours[nylo.style], overheadCycle: text === "" ? 0 : life + bigBoomTicks, tick: this.tick,
++    });
++  }
 +  look(nylo) {
 +    nylo.actor.npcTypeId = typeIdOf(nylo.big, nylo.fighting, nylo.style);
 +    nylo.actor.combat.attackStyle = styleNames[nylo.style];
@@ -460,6 +472,7 @@ index 0000000..904f1a7
 +    const tick = context.tick;
 +    nylo.diedAt = tick;
 +    nylo.actor.combat.targetId = null;
++    this.label(nylo, "");
 +    this.deathStep(nylo, party, context);
 +    this.graphic(spots.death[nylo.style], nylo);
 +    if (nylo.big) {
@@ -825,6 +838,7 @@ index 0000000..904f1a7
 +  }
 +}
 +
++const labelColours = { M: "#ffffff", R: "#00ff00", G: "#00ffff" };
 +const protectionOf = { R: "ProtectRange", G: "ProtectMagic" };
 +const pillarGap = (pillar, [x, y]) => Math.abs(pillar.x + 1 - x) + Math.abs(pillar.y + 1 - y);
 +/** The footprint shares a side with the pillar (none bite from a corner). */
@@ -863,12 +877,12 @@ index 0000000..f5b4365
 +};
 diff --git a/client/encounters/nylocas/encounter.js b/client/encounters/nylocas/encounter.js
 new file mode 100644
-index 0000000..abebf39
+index 0000000..1680775
 --- /dev/null
 +++ b/client/encounters/nylocas/encounter.js
-@@ -0,0 +1,33 @@
+@@ -0,0 +1,34 @@
 +// The Nylocas room of the Theatre of Blood (NylocasEncounter.js), as the registry finds it.
-+import { deathIndicatorsKey, bossStart, nylocasKind, NylocasEncounter, startWaveKey } from "./NylocasEncounter.js";
++import { deathIndicatorsKey, bossStart, nylocasKind, NylocasEncounter, startWaveKey, waveLabelsKey } from "./NylocasEncounter.js";
 +import { mapSquare, playerStart } from "./ids.js";
 +import { nylocasLoadouts } from "./loadouts.js";
 +
@@ -890,13 +904,14 @@ index 0000000..abebf39
 +    victory: { title: "VICTORY", narrative: "NYLOCAS VASILIAS DEFEATED", accent: "blood" },
 +  },
 +  controls: {
-+    defaultMechanicsConfig: { [startWaveKey]: 1, [deathIndicatorsKey]: true },
++    defaultMechanicsConfig: { [startWaveKey]: 1, [deathIndicatorsKey]: true, [waveLabelsKey]: true },
 +    mechanicsToggles: [
 +      {
 +        key: startWaveKey, label: "Start at wave", setup: true,
 +        choices: [...[1, 8, 13, 16, 21, 24, 28, 31].map((wave) => ({ value: wave, label: String(wave) })), { value: bossStart, label: "Boss" }],
 +      },
 +      { key: deathIndicatorsKey, label: "Nylo death indicators", group: "aid" },
++      { key: waveLabelsKey, label: "Nylo wave labels", group: "aid" },
 +    ],
 +  },
 +};
@@ -1053,7 +1068,7 @@ index 0000000..5878c77
 +}
 diff --git a/client/encounters/nylocas/hud.js b/client/encounters/nylocas/hud.js
 new file mode 100644
-index 0000000..a2e5ae9
+index 0000000..9d2fcbe
 --- /dev/null
 +++ b/client/encounters/nylocas/hud.js
 @@ -0,0 +1,47 @@
@@ -1078,7 +1093,7 @@ index 0000000..a2e5ae9
 +
 +export function hudHtml(state, tick) {
 +  const { boss, pillars, wave, waves, alive, cap, stalls } = state;
-+  const lines = state.lines.filter((line) => tick - line.tick < linesShownTicks).map(({ text }) => `<div class="line">${text}</div>`).join("");
++  const lines = state.lines.filter((line) => tick - line.tick < linesShownTicks).slice(-1).map(({ text }) => `<div class="line">${text}</div>`).join("");
 +  if (state.waiting) return `<div><b>The Nylocas</b></div><div>Walk in to begin</div>`;
 +  if (boss) {
 +    const form = boss.style ? `<span style="color:${styleColours[boss.style]}">${styleLabels[boss.style]}</span>` : "Dropping in";
@@ -1995,15 +2010,15 @@ index 0000000..dea8337
 +}
 diff --git a/test/determinism-digests/nylocas/untouched.json b/test/determinism-digests/nylocas/untouched.json
 new file mode 100644
-index 0000000..f10d5b2
+index 0000000..be26127
 --- /dev/null
 +++ b/test/determinism-digests/nylocas/untouched.json
 @@ -0,0 +1,17 @@
 +{
 + "ticks": 260,
 + "outcome": "active",
-+ "final": "5149d9b4fd0997c3d088665f19f8a53f9726be6fd446b59a118e77b9ad6a1f9c",
-+ "perTick": "29b5af395e 414569c097 4d3342afc1 14796e41f7 76eb312d6b 8deb5f0873 0f95fee26d 7fc092bafe 1ae62f6457 6695a4203e c006f40233 b03e3a9c81 d32ef7652a 4c841649ae 2e1cef8d8b 51b896e6c3 03014890ff e79b9dae06 30ea082ca3 0da1a0cba3 0708c88e55 2d82dae471 852c1b8cf5 564aaac329 23aea372e6 ea911bb348 9ed533a627 03132e7453 e1e918e74c 6c2a071f11 1bd9780d41 71ca7bbfc9 dbd643fd18 bb2dc035c8 82e0630b17 7a97171126 4192cddea1 2c38963814 d25cc4f9e3 025955e36a eeb8d57346 32b3654e49 be79a4d4f4 49de61af78 10c3ebdd4d 31291f1f4a 0dfbd57811 56fdbc69b8 18d23421b7 38f78dd74e 6902f3ef55 11b06ff0d2 616abe1abd 40624cd8d1 e6205a4b17 fcaf90ccf2 3890396f15 ab385ace94 8647c5e1df d201c1adad cf5b3eb877 c0b7b7afba 94316a0755 ee6dc43801 2787467b89 be18b26aea ac4713741e 75f039985d d231640ef8 7bb2be817c 17cc765084 69f049f2f6 e1531e8916 763f4099ad 587be77e81 7a4870650f cbfc676ecf 8145ee21ed 3639718e17 1ef10e6986 82680f2fc2 28c9559849 fb7e2bee5d 20b19cfc0d b7b84d11a3 7f7cce2ae3 1c6cca7078 61b701c0f6 5a19160255 57c291e2bb 047d62a338 377d90293c 57ee4215c3 ec32e81fc2 7a3717f44d 72cd66a506 cc62241dd0 d4b5fe4a9d 75d0d919c3 0631808ba0 179209a23c 6a1a5e5df5 3dca5127a3 3250f549e8 6dc9bab2a0 b97e9bcf27 94e53d8ea6 8b1e79fc92 0f02f498d0 40b303a7f3 17b6414429 0ba4e295b8 05a7867d3f 694ec3981b 1bc088c5fe c1af532fb4 3c4bd68199 0945c6c303 047bb9bdc0 a1bf60c3a6 d44eb66555 d336e788f8 458b6405bc 72ae347412 faee3fa7d6 1feda79962 c48d93a2d1 53442ab447 8db6518a31 68fa7701a4 4d56ec29ce c2a1d8c676 43685bdb84 6cb1be392d 798ae564c5 e9c37abf49 b9323a17b8 d160b18fe3 5975e0be39 1095dcd41c 1c0768a2a0 f17ff9c51a 4a0d445aad a4835a6197 eaec27d892 3e5ea4e818 0b373cd150 adb714047b 61610eb394 3554064c4e 47e9f82bde f1bc269786 40c7c017cd e4f0ecc118 07eb96ddf9 d96b6c4490 6a729c2262 4ee5f5273d e2de9d53ee 025b344c5b 351245d605 15bcb385ac 5481967913 e489173dd8 7f68c3a21e 3f4f394e6e 847da5a344 6b7cfa7852 7cbc2bb210 2ca7113e82 6abfdcaa9a 7b8e89f5f3 06e2bccbe2 f30423a90f 10a953d9cc 99a5e9ec32 fcf192cbab 7db1587a04 893c6303a7 ca19ce4e0c fed712b350 93e8405781 03a50a03c6 e92e185586 343037d871 9c7e9d1251 34c246e947 eef1438aef 6a4ed575ad 96af7e40d0 4ed8ada7cf 21c1325b19 c98d7ac33d 75a726f874 0ce3f3b426 10680e6652 fdac5d6806 0b9300d0d0 87a3c0970c d45b830bb2 370b73f561 54affaccc7 63fe2b6e0a 3fd78608ee be9d6f7717 19495f318b a8d4df8f8f 319999aabe a02f53ec4b 1ff06f7660 6cba6d2c9e 23cd71b02a cd2588e7e7 7683fdc768 cfde72297b 09c9e8e30e b38f6dfc7e 918baf8f7a 1fc61ddfe4 9823995b53 9963791f76 942cdc5b08 cfe25b44b8 3fc11c6062 12b3848b9c 897e42b050 5bb05f642d 7c824a890f f2529796fd 83fc133ba4 aae2ae6dca 16487e1cd7 a0dc09abce 93e21d5627 7defdd9b4c 8930f88914 2d7991a607 606dfb6e39 4d1578e32f 520a9cf7fb bb283486e7 7a7f4315eb 633d00d88c 012e2ee0f8 ec30d19671 02e3fcdb02 27c79508d6 5da128f24f b8b5d4322b 1cdb71acf8 f584e3b431 d0c2df139c f2b4c671aa a2c0becec2 57a84a20d4 f2ac7250d3 497d9077b8 aa664e19cb ec30b6cbc5 67b4f2d3c6 460e598ce4",
++ "final": "2ecba9d80610c06f2c68ec0f7086ea39c05e517c8176b90f7a95721292c846fd",
++ "perTick": "28269b0ecc 55dd7ac680 df33a47f8c 1a3fd3f9fe 7556881cca aedeea2d81 8fb50100c2 b09901f788 9ea240a992 7ccad7cab4 cf2265126e 5739832c35 d646df6b58 058f6b8e40 3963108ceb 8b882c3004 522fb57990 a60fe3fae8 cdf8aeb3c4 832b4025e2 635ce8f5ad 273b05df31 c954e9c156 56b788c5d2 f03ed9fe7b df15165ed8 73f99251cd 52dc820e59 df275f9300 f7ebf617af c9a7a8a130 70df0b962f 5bc872900d 621aebf028 355341d514 3b18abb7ad 743a405dda f69478539a d37ed434a7 424d94c9bd 97e619ece3 6840db60a1 a3ca0378b6 da19dbff76 7664917157 e34ed94bea fbbe0aaa09 d4055d895c c507fe4a06 1133913b54 2031ba6550 bd204a0378 99ce38038a e54a916c97 1894782919 30abda56cb 6e5fd5b867 8f8cd243ec 97bc88acdb 843ba6e2fc 1a29337bbb 39bca090d6 e967521e6c bd7f322c8a 0994fde1e0 7c966d29d9 cb127a6642 a0c7ab2fe3 e11e53ceb7 d922a18dbc 1f26f97c80 b790c6a3eb 70782160d2 4b4b967291 d06604bee1 08dfc3a581 044f3331dc 77d9b3a889 15b796dc18 f57173216e 745fe6628c 8617aba102 3c2aa158fc 5495578491 77868634cf e263793772 574145fd48 de8b1f761e 4d015c7064 893e3252e6 9d638604eb eb2df69374 e99c2ed80c 4b59ace5c7 804dfbde4a fe0340d594 79257f970e 9fce84699d 2d3b8a43c4 d7c792cb0d 0416410844 a951f8111d 721c377209 dd2997eabd 271756b1d3 7487f80bd3 f29540a7f6 64fd63d59c b0fee7a234 97253adc1d dcaa645e8a 367d7c13f7 349388dd97 804facd8e3 1b6fc2bcaf 11b3ce3967 839715e831 5757698bc0 d4c3101b5c b452c7736a 7e67f62bc0 3bf0edd4ae 9cd7db815d 66856802ec c19583217e de6fb2c06a 866da8358e 541e94c20b f5d2636db5 66ccbd1366 6ddede6d9c 69c6260b02 17b00f91f7 8f89d5c1ac bef1fbbb7b d9a2a6dba4 8df5ee0427 06b6e06229 e1e9c6d769 e39b7b7111 4a3ae37fab 3a527d207c c395e2d1f6 e66015a011 1b7b527c73 0f7df7d6ca 6ab645dbeb 14a74e7f7d c7b8150e09 cd5736d6b9 030e750c51 1fb9d95be5 27001dffed c33ae91b99 730be10652 a648d7763e b12fbd5bb1 b0af8afcfc 7a7baad40d 38454a864d 8899ba420b ea18762756 36a319df24 6292b3a86f f2db6415f2 a65d3c216b b129a53137 e1e7736f06 acf25c8dea 1f21591004 dfa0657336 2a9f50a6f3 bc3a53fb39 dcc1a06c4b b741fcfdac cbca3ceef7 0f8d6903ea e1e53014c2 dec86927d4 7c3c237ccb caa53ed504 90c1e639ba 28a989eefb 64a3190a87 d88718e66a 5fb6c21f7a 96a2f29947 607ede18d1 c99038ffb4 b06364e34c 42834749f0 5e51f61f47 c95cd6cbd9 7f756af69f 8fb267ecd0 be2390004a fcf127781f 9bf2f9bf1f 912690597b a22eab0b12 1c6fe5af25 cd6ca5b1ab ffedd04750 917dbcde93 b0438a3881 927f24cfad 352d6c7adb ab1935d37d 500bbc4fb6 5dffaf6162 31b4ee79ba 4ece839af3 ca6813e4d7 a249ae7238 8485a72da4 13cb2e591d 6b5538d575 c0306ef952 2e30eb5cd3 d86e8715b7 e76b747459 990a5336c0 f842b9e007 ce1c4d5801 6b5c310d69 ecfdc5a857 e0f9bcea2b 4976970522 3a0e9598d9 b090036042 a7e20a4869 08b0177b91 c8ace51beb bda12133a5 9ab5b939a4 1b26e9dc92 d3ea781853 e7c5aa4e2a 3daed02ea2 0e91fabaa7 3911f89acf e014078fba 4d6c1f4854 bc8c259c94 eca00615a2 9bd46aed3e 3778061b1e b9834f3649 e8b5573f44 af9bb12bdd be3e6d73ae 6e4ff9d05d 423688033b 3f1fe891e5 ebc672169c 167af69629 055c94a4c1 b7ef38f937 441dd1015f 7cfb6eedcd c8cf88e639",
 + "unseededRandomCalls": {
 +  "setup": 1,
 +  "ticks": 0,
@@ -2011,22 +2026,22 @@ index 0000000..f10d5b2
 + },
 + "replayRebuild": {
 +  "frame": 130,
-+  "digest": "db16c5a5e690d3bf",
-+  "final": "5ff113b4d8f38937",
++  "digest": "c32e167ce23a99c7",
++  "final": "cc957ac1ef7f95a5",
 +  "endsLikeLiveRun": true
 + }
 +}
 diff --git a/test/determinism-digests/nylocas/vasilias.json b/test/determinism-digests/nylocas/vasilias.json
 new file mode 100644
-index 0000000..a8c1ee1
+index 0000000..9f0415d
 --- /dev/null
 +++ b/test/determinism-digests/nylocas/vasilias.json
 @@ -0,0 +1,17 @@
 +{
 + "ticks": 200,
 + "outcome": "active",
-+ "final": "7a3c89944f4483e20b8f394351da651c5069d2810890e4d767be59f490cc55a4",
-+ "perTick": "cb98afd972 fb6f8fa353 9e5575fbd8 7133d116fd d00a28eb10 6501e6d42a 8513ee9e9e 2fd25348b4 222d958a1e d990e0e7d2 1614d092ff bfe232f002 55a202e9e9 dff5778889 57044d0645 243274c871 c125e5c06c 865d0e2575 5b10c2cc73 7ff676ea3e 799169c34d 5dff219fe6 080b6643d4 8055090125 fd89efec00 2166eff2ec 3aa212b35f 47fda08736 f7fbb517b5 ae055a9362 559753bb07 758f7de26c 10b5b85c44 a3412c11dc 191b0827a9 9d4ca7ecad 1ffbe5a134 e8593919c7 cda85ad0df 57f4dea361 81bf91dc59 441d824e05 127bda44f8 3393572a90 918d0d4760 27f8ed0d90 0f34699290 ae48c15fa4 957675764b ef54bcd85f 4fbbc13fbe 94910be9cc 9df1b427dd 47c03cdaab 56bc3737dd 33c0095953 e9798b5930 0bbb3a25a3 e1d0012ebc e1c3293360 0d98a3fe59 7680dcd9a1 d11215ea4b d421850e09 d082e95335 b16afa79ba 05fa27aded a6381ad95f 065c92dbd8 54f983d0e1 dd2026c337 86690bdba1 17836e8f7f e784beb1ef 20f6a6a00b 340ffaf735 f768d13bf8 9392baa507 4c097d7266 7924c58f73 32cfffc3e5 cbe284270c 0443726d22 ebb80f8437 6e466edfbf 11f3bf0a44 1b9348cf71 29dc861b5d 2fb1111305 f5c315a4ce b2ad6881a4 05a2dbac13 f2dc72ac07 572a094f16 466ce71a57 5b57eb3cff 645da3f4f9 29ac31c202 5d71f25c7f 466bc4f108 6f90e0d31a 4e8a10bc6b 775c3cbfb0 a204c76ef3 836e9bf539 8edb3e6d85 1f2573abfe c97a6d6e3b d6d50cd204 05699a4b52 8a8c299e1f 607d4a5f1b 37cb7e3fec 8d9234e1c4 b5e01ebc38 2c437a3242 9fc2eba5b6 fe7f1aa8a1 17c970167f 85424dc26a b5c9e50df5 5fa6da47f1 592a22e21d 231474bad9 bcb0bd76ff 515a8f5d21 ed0e7ccfc0 752a656dec a7e6b881cf 8427b241d5 0797ff12d6 b4950cabf6 14772d8bca 339707248d 908b389f52 dea3b28444 b281774b69 8c2e1d4518 75f6780a93 4c838cab01 27bce58dde 75bdb0064b 2bec12c824 32b85933c7 6de277e52d 8a6ee82693 61989c92a0 35c1591c77 32dd4e7db1 a4e30f55cc 2f1d702714 c6128b1139 c205f3c46f db20b96331 430bc5c2d9 f8624a6288 b0ca389c78 673a1cc884 c0d5bc541a 83084cb1fe b834c4b5f4 790a231619 f6a4d8fdd0 8ec074a174 52ece8b0c9 bd3f3f04ea 07be2cd5ec 9d2cd46b97 88365a5aee 4849ce1923 e0dcb1073b e10791ae38 1143aa3473 87855d3116 72986e22d7 27467dda92 2712c3c978 735e4afe12 bab0827f3a 1afafef48a 851eef47cf a5564a12e4 5bc5cfca78 26a7cf8bf1 564d36c43e 5d3e390723 6dc9f9a8c0 1eedaa9b36 49f19eb2cc 860cc8fdfe 3f3b7c755f fa7c87fe93 db4934caa5 8aa571a573 4be351af5a c2254729a2 311dcf43a1 7e06362e1a 1ad05dde16 f46d6201a0 d5fb9ae4ad",
++ "final": "80d24fb293b7ef05eb3f1f56d4769076484dcc253d0b969c73158786f7eea412",
++ "perTick": "33ff9e13dc 7d8d344065 36e0999b86 6aedb841af 44c220b04d f44a2928c8 e9ba903786 37945f5bd9 3f6678e68f 59ea3b0dff bd207a81ff 66ef699eed 50158eb6f8 fbebde4776 43cd4f25b1 e3a177e462 598b84a611 ed02b5071f c82e05d610 a404158788 4072e1de4c 915bca2340 16ab72d8cb 4e1c7def0a c9a6a38566 a3865f97cb 2a63cb467e 78b9d94c3e eb9b38415d 3b6d1e73da f3ce3ed9ce d06465bfc1 aac821dffe f05d9fe85c 801d5b8642 40ac825d3a d0cdfa2566 1dd869ea0d 45d17537f2 748dfdf871 8871cce45a 506454a6c0 9a75e9745f 83f17506f3 5280632239 7e5ff89f9f 1b0a34115f d990294bc9 56ca5eb426 c876d123c7 7042a1979f 12aef788cb ad89dbefaf e26d50b17a b9e2d947d8 7b91469c49 7a7a1d3fea be2ec3a93b 6107d6f2dd 406119ed0c 38b714618a 1667d077cc 6b37ed0a0c d41f6e2c88 ffcbfe2b6a 5552a0a178 a5da6057b6 e0a7810d43 55f25c0592 95563af5b7 ff1ee31361 db465ebefd 46e4fb595a ae16b5b78a be0ed868a4 0f3e547666 a93ed8ab3b 5bfd11416e a55ae3a22f 15930f3e47 10d08cdcca 25bfbac57c 5aa9c2a14e 059ffbb531 fa2de76acc cf5b6c1278 2e6f474969 41d1806de5 2f49a893c1 94143c0241 98a91ff2a7 d9960dad4d 5b340f9235 abe411ac3f 04e9bf4884 410f439bd1 e23ec67cb7 2c5b203779 77690e3a31 7a32d3ad4e 0b946a6222 0fc1c471ba 2d35ec0aa1 b47052a8bd b657f94420 33d90e220f 536f6223f4 c2af3a5e1a 810acbde4f 4031d28e84 af719b28de c012e2c910 780b86ef78 8e54199cdb 76cf7d42de 8a3334c342 18065e9280 2f8fa72b15 c83302e9b3 92fe1f9068 18a48d3db3 882414e896 cef188890b 7fc1b06af6 c829ca80e4 6dfc0ed84a c284a00020 36d64c4174 0b2a5bdbee 180a932527 56a1206e13 8af16df861 5f79dc0ea6 dcd7260209 09cfa0fb4c 4ea5c6492c 26676ef033 cece6c72fd 2523f3a0af 353b3b78cc f496686af6 e0f2d93245 e04b542cba 7d524fbc2c facfdc2836 19945f6904 171ce5f38a e30b75cf3e 52e0a89135 822698373c ec6bba8e1b 61f502c1ad ec9f8dbe3f 0b0c2d787a b0dbc8432a 417213fac8 dec87ba91a 4b21cf0b67 0f133785f3 a6146a3bb1 c390fba3ed 009fe1e997 13c040c128 3a36efb053 7c47f64489 7fb93e0baa a5bf74d9f3 c8bd452135 ba75f63491 11e086927a 693d3999bb 84e95a94a4 4d68a8bb7e b1e1ff377f a77d34891a ac28a5f101 1970a11d94 e9360d858a 50b5be07d0 dae40fc146 a0074966aa 72e78800d9 b2b66e6fa0 2ff7247937 524b385953 f1eb912078 01011e593d e23dd3a328 f8409ab6f7 52368b2c47 a7ffae108e 6ef782ab0a ed88fcbaf4 6c4501a001 5c6d1afeaf 770b6cae1b c8f4c72840 289beefd8e ac931cb66a bdb1f0e761 8fad817195",
 + "unseededRandomCalls": {
 +  "setup": 1,
 +  "ticks": 0,
@@ -2034,8 +2049,8 @@ index 0000000..a8c1ee1
 + },
 + "replayRebuild": {
 +  "frame": 100,
-+  "digest": "845878dbea30665c",
-+  "final": "12d5d0738390439b",
++  "digest": "2aec2634d056781e",
++  "final": "e814fd80ba5dc13f",
 +  "endsLikeLiveRun": true
 + }
 +}
