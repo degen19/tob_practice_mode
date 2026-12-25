@@ -23,6 +23,9 @@ fun Player.seesTickCounters(): Boolean = tickCounters && TobWhitelist.contains(t
 var Player.bloatTurnAt by intVarBit("varbit.tob_bloat_turn_at")
 var Player.bloatDownAt by intVarBit("varbit.tob_bloat_down_at")
 
+/** The tick of P3 Verzik enrages on (her tornado's first), for a whitelisted player's rooms (0: at 20%). */
+var Player.verzikEnrageAt by intVarBit("varbit.tob_verzik_enrage_at")
+
 /** What [Player] has set for Bloat, or null when nothing is. */
 fun Player.bloatDetails(): String? {
     if (bloatTurnAt == 0 && bloatDownAt == 0) return null

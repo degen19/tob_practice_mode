@@ -33,6 +33,13 @@ class TobPlayerCommands : PluginScript() {
                 player.mes("Bloat's walking tick counter: ${if (player.tickCounters) "on" else "off"}.")
             }
         }
+        onCommand("p3") {
+            desc = "::p3 enrage X - the tick of Verzik's P3 her tornado comes out on, 0 for the usual 20%"
+            requiredRights = null
+            visibleTo = TobWhitelist::contains
+            invalidArgs = P3_USAGE
+            cheat { p3Settings(player, args) }
+        }
     }
 }
 
@@ -50,5 +57,15 @@ fun bloatSettings(player: Player, args: List<String>) {
     player.mes(if (at == 0) "Bloat $verb as the game rolls it again." else "Bloat $verb on walk tick $at, not before (from your party's next room or reset).")
 }
 
+private fun p3Settings(player: Player, args: List<String>) {
+    if (!TobWhitelist.contains(player)) return player.mes("That isn't available yet.")
+    val at = args.getOrNull(1)?.toIntOrNull()
+    if (args.getOrNull(0)?.lowercase() != "enrage" || at == null || at !in 0..P3_TICK_MAX) return player.mes(P3_USAGE)
+    player.verzikEnrageAt = at
+    player.mes(if (at == 0) "Verzik enrages at 20% again." else "Verzik enrages on tick $at of P3, whatever her health, and not before.")
+}
+
+private const val P3_TICK_MAX = 1000
+private const val P3_USAGE = "Usage: ::p3 enrage X (tick of P3, 1-1000, 0 to clear)"
 private const val BLOAT_TICK_MAX = 63
 private const val BLOAT_USAGE = "Usage: ::bloat turn X, ::bloat down X (1-63, 0 to clear) or ::bloat details"

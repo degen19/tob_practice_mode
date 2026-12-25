@@ -236,6 +236,7 @@ tob_party_ping_from_6 = 7976
 tob_party_ping_from_7 = 7977
 tob_room_attempt = 7980
 tob_practice = 64725
+tob_verzik_practice = 64740
 
 [gamevals.varbit]
 tob_lobby_entry = 64630
@@ -259,6 +260,7 @@ tob_practice_imp_thralls = 64651
 tob_tick_counters = 64647
 tob_bloat_turn_at = 64648
 tob_bloat_down_at = 64649
+tob_verzik_enrage_at = 64652
 
 # The lobby's models: written by tools/lobby-models/gen.py, everything below this line.
 [gamevals.models]
