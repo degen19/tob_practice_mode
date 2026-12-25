@@ -438,6 +438,18 @@ varp = "varp.tob_practice"
 startBit = 18
 endBit = 23
 
+# The P3 tick a whitelisted player's Verzik enrages on (::p3 enrage; 0: at 20%).
+[[varp]]
+id = "varp.tob_verzik_practice"
+scope = "Temp"
+transmit = "Never"
+
+[[varbit]]
+id = "varbit.tob_verzik_enrage_at"
+varp = "varp.tob_verzik_practice"
+startBit = 0
+endBit = 9
+
 [[varbit]]
 id = "varbit.tob_practice_no_deaths"
 varp = "varp.tob_practice"

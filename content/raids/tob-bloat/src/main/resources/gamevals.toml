@@ -298,6 +298,7 @@ tob_team_10_rooms = 64736
 tob_team_11_rooms = 64737
 tob_team_12_rooms = 64738
 tob_board_search = 64739
+tob_verzik_practice = 64740
 
 [gamevals.varbit]
 tob_lobby_entry = 64630
@@ -321,6 +322,7 @@ tob_practice_imp_thralls = 64651
 tob_tick_counters = 64647
 tob_bloat_turn_at = 64648
 tob_bloat_down_at = 64649
+tob_verzik_enrage_at = 64652
 
 # The lobby's models: written by tools/lobby-models/gen.py, everything below this line.
 [gamevals.models]

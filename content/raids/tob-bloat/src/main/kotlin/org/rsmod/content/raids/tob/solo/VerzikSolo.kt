@@ -18,6 +18,8 @@ import org.rsmod.api.player.stat.hitpoints
 import org.rsmod.api.player.ui.ifCloseModal
 import org.rsmod.api.player.vars.boolVarBit
 import org.rsmod.content.raids.tob.GreenBallHits
+import org.rsmod.content.raids.tob.commands.TobWhitelist
+import org.rsmod.content.raids.tob.commands.verzikEnrageAt
 import org.rsmod.content.raids.tob.stunInPlace
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
@@ -317,7 +319,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         }
         if (npc !== verzik) return null
         if (dead >= 0 || phase == 0 || phase == 12 || phase == 23) return 0
-        if (phase == 3 && !enraged && hit.damage > 0 && (npc.hitpoints - hit.damage) * 100 <= npc.baseHitpointsLvl * ENRAGE_PCT) enrage(npc)
+        if (phase == 3 && !enraged && hit.damage > 0 && enrageDue(t - phaseAt, forcedEnrage(), npc.hitpoints - hit.damage, npc.baseHitpointsLvl)) enrage(npc)
         if (phase == 2 && !healedByHits(npc, hit)) armReds(npc.hitpoints - hit.damage)
         if (phase == 1) {
             val dawn = hit.righthandType()?.id == DAWNBRINGER.asRSCM(dev.openrune.rscm.RSCMType.OBJ)
@@ -1101,7 +1103,7 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
             p3Die(v, t, spinning)
             return
         }
-        if (!enraged && v.hitpoints * 100 <= v.baseHitpointsLvl * ENRAGE_PCT) enrage(v)
+        if (!enraged && enrageDue(t - phaseAt, forcedEnrage(), v.hitpoints, v.baseHitpointsLvl)) enrage(v)
         val p = p3Target() ?: return
         tornadoTick(v, p)
         if (specialUntil >= 0) {
@@ -1565,6 +1567,9 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         tornadoAt = -1
         if (specialUntil < 0 && nextAttack > t) nextAttack = t + P3_EVERY_ENRAGED
     }
+
+    /** The P3 tick a whitelisted player in the room set with ::p3 enrage, the leader's first (0: none). */
+    private fun forcedEnrage(): Int = party().firstOrNull { it.verzikEnrageAt > 0 && TobWhitelist.contains(it) }?.verzikEnrageAt ?: 0
 
     private fun tornadoTick(v: Npc, p: Player) {
         if (!enraged) return
@@ -2108,7 +2113,6 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
         const val P3_MAX = 33
         const val P3_MAX_ENRAGED = 34
         const val P3_MELEE_MAX = 63
-        const val ENRAGE_PCT = 20
         const val WEB_X = 3165
         const val WEB_Y = 4309
 
@@ -2204,3 +2208,9 @@ internal object VerzikBounce {
     fun <T> bounced(beside: List<T>, team: Int, half: () -> Boolean, pick: (List<T>) -> T): T? =
         if (beside.isEmpty() || (beside.size < team && !half())) null else pick(beside)
 }
+
+private const val ENRAGE_PCT = 20
+
+/** A [forced] P3 tick is the only thing that enrages her; with none set (0), a fifth of her health. */
+internal fun enrageDue(p3Tick: Int, forced: Int, hitpoints: Int, base: Int): Boolean =
+    if (forced > 0) p3Tick >= forced else hitpoints * 100 <= base * ENRAGE_PCT
