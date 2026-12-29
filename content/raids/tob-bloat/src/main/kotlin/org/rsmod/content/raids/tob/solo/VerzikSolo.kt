@@ -344,10 +344,11 @@ class VerzikSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     /**
      * Her yellows: no one can attack her through the powerblast; a tester found her one tick late to come back (2 Dec), so
      * the hold ends a tick sooner than the sim's 14 (the first attack goes on the 14th tick after it starts); hits already on their way still land (the sim's P3 rules). Players act after the
-     * room's step, by when [t] has moved on to the next tick.
+     * room's step, by when [t] has moved on to the next tick, so the first click taken is one made on the tick her
+     * protection shows and its swing goes off the tick after (the owner, 29 Dec).
      */
     override fun attackable(npc: Npc): Boolean =
-        npc !== heldPurple && !(npc === verzik && (yellowAt >= 0 && t in yellowAt + 2 until yellowAt + YELLOW_TICKS + YELLOW_AFTER - YELLOW_FIRST_HIT_LEAD || walkingToWebs()))
+        npc !== heldPurple && !(npc === verzik && (yellowAt >= 0 && t in yellowAt + 2..yellowAt + YELLOW_TICKS + YELLOW_AFTER - YELLOW_FIRST_HIT_LEAD || walkingToWebs()))
 
     /** Clicking her on her way to the webs or through her yellows: you turn to her and stay put (the main game). */
     override fun holdsApproach(npc: Npc): Boolean = npc === verzik
