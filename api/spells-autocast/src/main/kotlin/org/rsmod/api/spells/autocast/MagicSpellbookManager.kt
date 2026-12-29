@@ -3,6 +3,7 @@ package org.rsmod.api.spells.autocast
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import org.rsmod.api.combat.commons.magic.Spellbook
+import org.rsmod.api.combat.commons.magic.SpellbookChanges
 import org.rsmod.api.player.righthand
 import org.rsmod.api.player.vars.boolVarBit
 import org.rsmod.api.player.vars.enumVarBit
@@ -29,6 +30,7 @@ constructor(private val autocast: AutocastWeapons) {
 
         player.spellbook = spellbook
         clearAutocast(player)
+        SpellbookChanges.changed(player, spellbook)
         return ChangeResult.Changed(previous, spellbook)
     }
 

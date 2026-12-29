@@ -8,6 +8,7 @@ import kotlin.contracts.contract
 import org.rsmod.api.combat.commons.magic.MagicSpell
 import org.rsmod.api.combat.commons.magic.SpellQuestRequirement
 import org.rsmod.api.combat.commons.magic.Spellbook
+import org.rsmod.api.combat.commons.magic.SpellbookChanges
 import org.rsmod.api.config.refs.BaseParams
 import org.rsmod.api.invtx.invDelAll
 import org.rsmod.api.player.output.mes
@@ -78,6 +79,7 @@ constructor(
         }
         VarPlayerIntMapSetter.set(player, "varbit.spellbook_swap_book", 0)
         player.spellbook = Spellbook.Lunars
+        SpellbookChanges.changed(player, Spellbook.Lunars)
     }
 
     /**
