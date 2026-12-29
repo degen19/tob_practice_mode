@@ -13,6 +13,7 @@ import jakarta.inject.Inject
 import org.rsmod.api.combat.commons.CombatStance
 import org.rsmod.api.combat.commons.magic.MagicSpell
 import org.rsmod.api.combat.commons.magic.Spellbook
+import org.rsmod.api.combat.commons.magic.SpellbookChanges
 import org.rsmod.api.combat.commons.styles.MeleeAttackStyle
 import org.rsmod.api.combat.manager.MagicRuneManager
 import org.rsmod.api.combat.weapon.styles.AttackStyles
@@ -116,6 +117,7 @@ constructor(
             onIfOverlayButton(spell.component) { player.selectAutocastSpell(autocastId, spell, it.op) }
         }
         onIfOverlayButton("component.autocast:spells") { player.selectAutocastSpell(it) }
+        SpellbookChanges.add { player, book -> player.onSpellbookChange(book) }
     }
 
     private fun Player.updateCombatTab() {
@@ -342,6 +344,25 @@ constructor(
         autocastEnabled = true
         activeAutocastSpellObj = spell.obj.id
         updateCombatTab()
+    }
+
+    /**
+     * The book changed under the player (a Spellbook Swap used up or run out): a spell list left open for the old
+     * book goes back to the combat tab, and an autocast spell the new book doesn't have is dropped.
+     */
+    private fun Player.onSpellbookChange(book: Spellbook) {
+        val stale = autocastSpell != 0 && spells.autocastSpells()[autocastSpell]?.spellbook != book
+        if (stale) {
+            val weaponCategory = WeaponCategory.getOrUnarmed(getOrNull(righthand)?.weaponCategory?.id)
+            autocast.getVarBits(weaponCategory)?.let { autocast.reset(this, it) }
+            clearActiveAutocast()
+        }
+        if (pendingAutocastDefensiveCast.remove(this) != null) {
+            ifClose(eventBus)
+            restoreCombatTabOverlay()
+        } else if (stale) {
+            updateCombatTab()
+        }
     }
 
     private fun Player.cancelAutocastSelection() {
