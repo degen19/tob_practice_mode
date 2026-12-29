@@ -325,7 +325,7 @@ Found the same way `settings.gradle.kts` finds them: any dir with a `build.gradl
 | `generic/killcount` | 1 | 36 | 0 | 0 | 2026-11-22 |
 | `interfaces/bank` | 17 | 2,450 | 3 | 1 | 2026-11-22 |
 | `interfaces/collection-log` | 4 | 543 | 0 | 0 | 2026-11-22 |
-| `interfaces/combat-tab` | 1 | 613 | 1 | 0 | 2026-11-23 |
+| `interfaces/combat-tab` | 1 | 634 | 1 | 0 | 2026-12-29 |
 | `interfaces/deposit-box` | 6 | 459 | 0 | 1 | 2026-11-22 |
 | `interfaces/emotes` | 2 | 637 | 2 | 0 | 2026-11-22 |
 | `interfaces/equipment` | 4 | 755 | 1 | 0 | 2026-11-23 |
@@ -380,7 +380,7 @@ Found the same way `settings.gradle.kts` finds them: any dir with a `build.gradl
 | `quest/pack` | 5 | 475 | 0 | 0 | 2026-11-22 |
 | `raids/toa` | 159 | 22,808 | 3 | 1 | 2026-11-22 |
 | `raids/toa/pack` | 8 | 1,629 | 0 | 0 | 2026-11-22 |
-| `raids/tob-bloat` | 93 | 21,857 | 11 | 0 | 2026-12-24 |
+| `raids/tob-bloat` | 93 | 21,858 | 11 | 0 | 2026-12-29 |
 | `raids/tob-bloat/pack` | 3 | 123 | 0 | 0 | 2026-12-24 |
 | `skills/cooking` | 13 | 1,412 | 0 | 0 | 2026-11-22 |
 | `skills/cooking/pack` | 1 | 6 | 0 | 0 | 2026-11-22 |
