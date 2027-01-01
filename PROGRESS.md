@@ -380,7 +380,7 @@ Found the same way `settings.gradle.kts` finds them: any dir with a `build.gradl
 | `quest/pack` | 5 | 475 | 0 | 0 | 2026-11-22 |
 | `raids/toa` | 159 | 22,808 | 3 | 1 | 2026-11-22 |
 | `raids/toa/pack` | 8 | 1,629 | 0 | 0 | 2026-11-22 |
-| `raids/tob-bloat` | 93 | 21,858 | 11 | 0 | 2026-12-29 |
+| `raids/tob-bloat` | 93 | 21,857 | 11 | 0 | 2026-12-29 |
 | `raids/tob-bloat/pack` | 3 | 123 | 0 | 0 | 2026-12-24 |
 | `skills/cooking` | 13 | 1,412 | 0 | 0 | 2026-11-22 |
 | `skills/cooking/pack` | 1 | 6 | 0 | 0 | 2026-11-22 |
