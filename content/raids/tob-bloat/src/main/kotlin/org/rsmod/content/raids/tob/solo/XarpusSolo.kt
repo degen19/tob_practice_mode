@@ -230,15 +230,14 @@ class XarpusSolo(owner: Player, session: InstanceSession, d: SoloDeps, origin: C
     }
 
     /**
-     * An attack thrown while he isn't looking the thrower's way doesn't come back, even if he turns before it lands. One
-     * thrown on a turn's tick is judged on where he turns to (the turn comes first; rooms step before players do, so
-     * his step for that tick is still to come).
+     * An attack is judged on the tick it is thrown, every hitsplat of it alike: one thrown while he isn't looking the
+     * thrower's way doesn't come back, even if he turns before it lands (a claw special's second pair lands a tick
+     * after its first). The room steps before players act, so a turn due this tick has already been made.
      */
     override fun queued(npc: Npc, hit: org.rsmod.game.hit.HitBuilder) {
-        if (npc !== xarpus || phase != 3) return
+        if (npc !== xarpus) return
         val p = attacker(hit) ?: return
-        val looking = if (t - gazeAt >= GAZE_TICKS) nextGaze else gaze
-        hit.queueTag = if (looking in quarters(real(p.coords))) SEEN else UNSEEN
+        hit.queueTag = if (phase == 3 && gaze in quarters(real(p.coords))) SEEN else UNSEEN
     }
 
     override fun step() {
