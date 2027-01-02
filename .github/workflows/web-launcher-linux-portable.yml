@@ -1,0 +1,46 @@
+name: Web - launcher Linux portable
+
+# Adds the portable Linux archive to a launcher release that went out without one, built from that release's own jar.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Released launcher version, e.g. 1.0.8"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  portable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: launcher-v${{ inputs.version }}
+      ARCHIVE: tob-practice-${{ inputs.version }}-linux-x64.tar.gz
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: web/launcher/icons
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Released jar
+        run: |
+          mkdir input
+          gh release download "$TAG" -R "${{ github.repository }}" -p tob-launcher.jar -p SHA256SUMS
+          grep " tob-launcher.jar$" SHA256SUMS | sha256sum -c -
+          mv tob-launcher.jar input/
+      - name: Package
+        run: |
+          jlink --add-modules ALL-MODULE-PATH --strip-debug --no-header-files --no-man-pages --output runtime
+          jpackage --type app-image --name "ToB Practice" --app-version "${{ inputs.version }}" \
+            --vendor "ToB Practice" --input input --main-jar tob-launcher.jar \
+            --main-class tob.launcher.Launcher --runtime-image runtime --dest dist \
+            --icon web/launcher/icons/tob.png
+          tar -C dist -czf "$ARCHIVE" "ToB Practice"
+          grep -v " $ARCHIVE$" SHA256SUMS > sums && sha256sum "$ARCHIVE" >> sums && mv sums SHA256SUMS
+      - name: Upload
+        run: gh release upload "$TAG" -R "${{ github.repository }}" "$ARCHIVE" SHA256SUMS --clobber
