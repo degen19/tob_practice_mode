@@ -183,17 +183,18 @@
     const files = {
       Windows: `ToB.Practice-${v}.msi`,
       Mac: `ToB.Practice-${v}.dmg`,
-      Linux: `tob-practice_${v}_amd64.deb`,
+      Linux: config.launcher.portable ? `tob-practice-${v}-linux-x64.tar.gz` : `tob-practice_${v}_amd64.deb`,
     };
+    const deb = config.launcher.portable ? ` Debian and Ubuntu can use the <a href="${base}tob-practice_${v}_amd64.deb">.deb</a> instead.` : "";
     const ua = ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent).toLowerCase();
     const mine = ua.includes("mac") ? "Mac" : ua.includes("linux") && !ua.includes("android") ? "Linux" : "Windows";
     const button = document.getElementById("launcher");
     button.href = base + files[mine];
-    button.textContent = `Download for ${mine}`;
+    button.textContent = mine === "Linux" && config.launcher.portable ? "Download for Linux (.tar.gz)" : `Download for ${mine}`;
     const others = Object.keys(files).filter((os) => os !== mine)
       .map((os) => `<a href="${base + files[os]}">${os}</a>`).join(" or ");
     document.getElementById("launcher-others").innerHTML =
-      `Also for ${others}. Your normal RuneLite install isn't changed.`;
+      `Also for ${others}.${mine === "Linux" ? deb : ""} Your normal RuneLite install isn't changed.`;
   }).catch(() => {});
 </script>
 </body>

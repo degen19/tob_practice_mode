@@ -66,7 +66,7 @@ It must print "Patch check passed".
 
 - Build and test: `cd web/launcher && ../../gradlew test jar` (Java 21; the jar targets 17).
 - Release: Actions → "Web - launcher release" (manual), with the version. It builds the jar, the
-  Windows (.msi), macOS (.dmg) and Linux (.deb) installers with a bundled Java runtime, and
+  Windows (.msi), macOS (.dmg) and Linux (.deb, plus a portable .tar.gz for any distro) installers with a bundled Java runtime, and
   publishes a GitHub release `launcher-v<version>`. Then fill `launcher.url`/`sha256` in
   `server.json`.
 - The macOS installer is unsigned for now; macOS asks the player to allow it in Privacy & Security.

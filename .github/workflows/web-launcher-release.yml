@@ -48,6 +48,9 @@ jobs:
           - os: ubuntu-latest
             type: deb
             icon: png
+          - os: ubuntu-latest
+            type: app-image
+            icon: png
     runs-on: ${{ matrix.os }}
     # GitHub's macOS runners are sometimes unavailable for a long time: the release goes out without the .dmg then,
     # and it can be added by re-running this job
@@ -77,6 +80,13 @@ jobs:
           --icon web/launcher/icons/tob.${{ matrix.icon }}
           $( [ "${{ matrix.type }}" = msi ] && echo "--win-menu --win-shortcut --win-upgrade-uuid 3f6c2b1e-6a9d-4b7e-9a51-2d0c7e4b8f10" )
           $( [ "${{ matrix.type }}" = deb ] && echo "--linux-shortcut" )
+      # any Linux, nothing to install: unpack and run "ToB Practice/bin/ToB Practice"
+      - name: Portable archive
+        if: matrix.type == 'app-image'
+        shell: bash
+        run: |
+          tar -C dist -czf "tob-practice-${{ inputs.version }}-linux-x64.tar.gz" "ToB Practice"
+          rm -rf dist/* && mv "tob-practice-${{ inputs.version }}-linux-x64.tar.gz" dist/
       - uses: actions/upload-artifact@v4
         with:
           name: installer-${{ matrix.type }}
