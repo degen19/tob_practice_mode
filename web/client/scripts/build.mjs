@@ -3,12 +3,13 @@
 // node web/client/scripts/build.mjs [--cache=<cache host URL>] [--config=web/site/server.json] [--public-url=/play] [--out=<dir>]
 // Output: web/client/upstream/client/build, copied to --out when given
 import { execFileSync } from "node:child_process";
-import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const clientDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 const app = join(clientDir, "upstream", "client");
+const LIVE_HUB = "https://osrstob.com/play/hub/";
 const args = Object.fromEntries(
     process.argv.slice(2).map((a) => {
         const m = /^--([^=]+)=(.*)$/.exec(a);
@@ -56,10 +57,22 @@ run(process.execPath, ["../scripts/run-with-env.mjs", "production", "./node_modu
 const { plugins } = JSON.parse(readFileSync(join(clientDir, "upstream.json"), "utf8"));
 const hub = join(app, "build", "hub");
 rmSync(hub, { recursive: true, force: true });
-run("git", ["init", "-q", hub], clientDir);
-run("git", ["fetch", "-q", "--depth", "1", plugins.repo, plugins.commit], hub);
-run("git", ["checkout", "-q", "FETCH_HEAD"], hub);
-rmSync(join(hub, ".git"), { recursive: true, force: true });
+try {
+    run("git", ["init", "-q", hub], clientDir);
+    run("git", ["fetch", "-q", "--depth", "1", plugins.repo, plugins.commit], hub, { GIT_TERMINAL_PROMPT: "0" });
+    run("git", ["checkout", "-q", "FETCH_HEAD"], hub);
+    rmSync(join(hub, ".git"), { recursive: true, force: true });
+} catch (e) {
+    // the packages' repository can't be read: the same pinned release is kept by copying it from the live site
+    console.warn(`build: ${plugins.repo} can't be fetched, copying the plugin packages from ${LIVE_HUB}`);
+    rmSync(hub, { recursive: true, force: true });
+    for (const name of readFileSync(join(clientDir, "hub-files.txt"), "utf8").split("\n").filter(Boolean)) {
+        const response = await fetch(LIVE_HUB + name.split("/").map(encodeURIComponent).join("/"));
+        if (!response.ok) throw new Error(`build: ${name} is not on the live site (${response.status})`);
+        mkdirSync(dirname(join(hub, name)), { recursive: true });
+        writeFileSync(join(hub, name), Buffer.from(await response.arrayBuffer()));
+    }
+}
 // the client's own server list: its login screen and World Switcher choose from it
 const LOCATIONS = ["United States", "United Kingdom", "Canada", "Australia", "Netherlands", "Sweden", "Finland", "Germany"];
 const worlds = (config.worlds ?? []).filter((w) => w.websocket).map((w) => {
