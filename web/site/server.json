@@ -21,6 +21,7 @@
   },
   "launcher": {
     "version": "1.0.8",
+    "portable": true,
     "url": "https://github.com/degen19/tob_practice_mode/releases/download/launcher-v1.0.8/tob-launcher.jar",
     "sha256": "870a0bc6df37e7b54fab0babee073d590b912b09c9e6b9351612111cebdef68d"
   }
